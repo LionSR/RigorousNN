@@ -29,7 +29,7 @@ All formalized theorems compile with zero `sorry`, zero `admit`, and only standa
 | Chapter | Result | Lean declarations |
 | --- | --- | --- |
 | Ch. 1 (FNN UAT) | Trigonometric ridge density & 1D $\to$ $d$D lifting | [`RigorousNN.FNN.trigRidge_dense`](RigorousNN/FNN/UAT.lean), [`RigorousNN.FNN.uat_of_oneDim`](RigorousNN/FNN/UAT.lean) |
-| Ch. 1 (FNN UAT) | Cybenko sigmoidal & ReLU universal approximation on compact $K \subset \mathbb{R}^d$ | [`RigorousNN.FNN.cybenko_uat`](RigorousNN/FNN/UAT.lean), [`RigorousNN.FNN.relu_uat`](RigorousNN/FNN/UAT.lean) |
+| Ch. 1 (FNN UAT) | Cybenko sigmoidal, ReLU, and Leshno--Lin--Pinkus--Schocken non-polynomial UAT on compact $K \subset \mathbb{R}^d$ | [`RigorousNN.FNN.cybenko_uat`](RigorousNN/FNN/UAT.lean), [`RigorousNN.FNN.relu_uat`](RigorousNN/FNN/UAT.lean), [`RigorousNN.FNN.llps_uat`](RigorousNN/FNN/LLPS.lean) |
 | Ch. 1 (FNN UAT) | Universal approximation of $n$-qubit quantum states by FNNs ($\ell^\infty$ and $\ell^2$) | [`RigorousNN.FNN.sigmoidal_quantum_state_uat`](RigorousNN/FNN/UAT.lean), [`RigorousNN.FNN.relu_quantum_state_uat`](RigorousNN/FNN/UAT.lean) |
 | Ch. 2 (RBM UAT) | Binary/spin RBM exact marginalization, product closure, and encoding equivalence | [`RigorousNN.RBM.BinaryRBM.eval_eq_prod`](RigorousNN/RBM/Defs.lean), [`RigorousNN.RBM.BinaryRBM.eval_mul`](RigorousNN/RBM/Defs.lean), [`RigorousNN.RBM.binaryToSpin_eval`](RigorousNN/RBM/Defs.lean), [`RigorousNN.RBM.spinToBinary_eval`](RigorousNN/RBM/Defs.lean) |
 | Ch. 2 (RBM UAT) | Classical RBM universal approximation in $\ell^1$ and KL divergence (Le Roux--Bengio) | [`RigorousNN.RBM.classical_rbm_uat_l1`](RigorousNN/RBM/UAT.lean), [`RigorousNN.RBM.classical_rbm_uat_kl`](RigorousNN/RBM/UAT.lean) |

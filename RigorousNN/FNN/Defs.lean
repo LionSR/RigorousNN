@@ -150,6 +150,23 @@ theorem mem_fnnSpace_comp_dot {d : ℕ} {σ : ℝ → ℝ} {h : (Fin 1 → ℝ) 
   congr 1
   exact Finset.sum_congr rfl fun i _ => by ring
 
+/-- Precomposing a 1D network with an affine map `t ↦ w * t + b` preserves
+`fnnSpace 1 σ` with the same width. -/
+theorem mem_fnnSpace_one_comp_affine {σ : ℝ → ℝ} {u : (Fin 1 → ℝ) → ℝ}
+    (hu : u ∈ fnnSpace 1 σ) (w b : ℝ) :
+    (fun x : Fin 1 → ℝ => u (fun _ => w * x 0 + b)) ∈ fnnSpace 1 σ := by
+  rcases hu with ⟨m, net, hnet⟩
+  refine ⟨m,
+    ⟨fun j _ => net.weights j 0 * w,
+     fun j => net.weights j 0 * b + net.biases j,
+     net.outWeights⟩, fun x => ?_⟩
+  dsimp only
+  rw [← hnet (fun _ => w * x 0 + b)]
+  simp only [SingleHiddenLayer.eval, Fin.sum_univ_one]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  congr 2
+  ring
+
 /-- An activation function `σ : ℝ → ℝ` is sigmoidal if it tends to `0` at `-∞`
 and to `1` at `+∞`. -/
 def IsSigmoidal (σ : ℝ → ℝ) : Prop :=

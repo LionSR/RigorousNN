@@ -73,19 +73,21 @@ lemma sinRidge_mem_span (K : Set (Fin d → ℝ)) (w : Fin d → ℝ) :
     sinRidge K w ∈ trigRidgeSubmodule K :=
   Submodule.subset_span (Or.inr ⟨w, rfl⟩)
 
+private lemma dot_add (w₁ w₂ x : Fin d → ℝ) :
+    ∑ i : Fin d, (w₁ i + w₂ i) * x i = (∑ i : Fin d, w₁ i * x i) + (∑ i : Fin d, w₂ i * x i) := by
+  simp [add_mul, Finset.sum_add_distrib]
+
+private lemma dot_sub (w₁ w₂ x : Fin d → ℝ) :
+    ∑ i : Fin d, (w₁ i - w₂ i) * x i = (∑ i : Fin d, w₁ i * x i) - (∑ i : Fin d, w₂ i * x i) := by
+  simp [sub_mul, Finset.sum_sub_distrib]
+
 lemma cosRidge_mul_cosRidge (K : Set (Fin d → ℝ)) (w₁ w₂ : Fin d → ℝ) :
     cosRidge K w₁ * cosRidge K w₂ =
       (1 / 2 : ℝ) • cosRidge K (w₁ + w₂) + (1 / 2 : ℝ) • cosRidge K (w₁ - w₂) := by
   ext x
   simp only [ContinuousMap.mul_apply, ContinuousMap.add_apply, ContinuousMap.smul_apply,
     smul_eq_mul, cosRidge, ContinuousMap.coe_mk, Pi.add_apply, Pi.sub_apply]
-  have hadd : ∑ i : Fin d, (w₁ i + w₂ i) * x.1 i =
-      (∑ i : Fin d, w₁ i * x.1 i) + (∑ i : Fin d, w₂ i * x.1 i) := by
-    simp [add_mul, Finset.sum_add_distrib]
-  have hsub : ∑ i : Fin d, (w₁ i - w₂ i) * x.1 i =
-      (∑ i : Fin d, w₁ i * x.1 i) - (∑ i : Fin d, w₂ i * x.1 i) := by
-    simp [sub_mul, Finset.sum_sub_distrib]
-  rw [hadd, hsub, Real.cos_add, Real.cos_sub]
+  rw [dot_add, dot_sub, Real.cos_add, Real.cos_sub]
   ring
 
 lemma sinRidge_mul_sinRidge (K : Set (Fin d → ℝ)) (w₁ w₂ : Fin d → ℝ) :
@@ -94,13 +96,7 @@ lemma sinRidge_mul_sinRidge (K : Set (Fin d → ℝ)) (w₁ w₂ : Fin d → ℝ
   ext x
   simp only [ContinuousMap.mul_apply, ContinuousMap.add_apply, ContinuousMap.smul_apply,
     smul_eq_mul, cosRidge, sinRidge, ContinuousMap.coe_mk, Pi.add_apply, Pi.sub_apply]
-  have hadd : ∑ i : Fin d, (w₁ i + w₂ i) * x.1 i =
-      (∑ i : Fin d, w₁ i * x.1 i) + (∑ i : Fin d, w₂ i * x.1 i) := by
-    simp [add_mul, Finset.sum_add_distrib]
-  have hsub : ∑ i : Fin d, (w₁ i - w₂ i) * x.1 i =
-      (∑ i : Fin d, w₁ i * x.1 i) - (∑ i : Fin d, w₂ i * x.1 i) := by
-    simp [sub_mul, Finset.sum_sub_distrib]
-  rw [hadd, hsub, Real.cos_add, Real.cos_sub]
+  rw [dot_add, dot_sub, Real.cos_add, Real.cos_sub]
   ring
 
 lemma sinRidge_mul_cosRidge (K : Set (Fin d → ℝ)) (w₁ w₂ : Fin d → ℝ) :
@@ -109,13 +105,7 @@ lemma sinRidge_mul_cosRidge (K : Set (Fin d → ℝ)) (w₁ w₂ : Fin d → ℝ
   ext x
   simp only [ContinuousMap.mul_apply, ContinuousMap.add_apply, ContinuousMap.smul_apply,
     smul_eq_mul, cosRidge, sinRidge, ContinuousMap.coe_mk, Pi.add_apply, Pi.sub_apply]
-  have hadd : ∑ i : Fin d, (w₁ i + w₂ i) * x.1 i =
-      (∑ i : Fin d, w₁ i * x.1 i) + (∑ i : Fin d, w₂ i * x.1 i) := by
-    simp [add_mul, Finset.sum_add_distrib]
-  have hsub : ∑ i : Fin d, (w₁ i - w₂ i) * x.1 i =
-      (∑ i : Fin d, w₁ i * x.1 i) - (∑ i : Fin d, w₂ i * x.1 i) := by
-    simp [sub_mul, Finset.sum_sub_distrib]
-  rw [hadd, hsub, Real.sin_add, Real.sin_sub]
+  rw [dot_add, dot_sub, Real.sin_add, Real.sin_sub]
   ring
 
 /-- The real subalgebra of `C(K, ℝ)` spanned by cosine and sine ridge functions. -/
@@ -275,32 +265,20 @@ theorem uat_of_oneDim {σ : ℝ → ℝ}
         rwa [mul_div_cancel₀ _ (ne_of_gt (abs_pos.mpr hc))] at hlt
     | mem h₀ hh₀ =>
       intro δ hδ
+      have hridge : ∀ (φ : ℝ → ℝ) (hφ : Continuous φ) (w : Fin d → ℝ),
+          ∃ u ∈ fnnSpace d σ, ∀ x ∈ K, |φ (∑ i : Fin d, w i * x i) - u x| < δ := by
+        intro φ hφ w
+        rcases hK.exists_bound_of_continuousOn (continuous_dot w).continuousOn with ⟨R, hR⟩
+        rcases h1D (-max R 0) (max R 0) φ hφ.continuousOn δ hδ with ⟨u1, hu1, hu1_bd⟩
+        refine ⟨fun x => u1 (fun _ => ∑ i, w i * x i), mem_fnnSpace_comp_dot hu1 w, fun x hx => ?_⟩
+        have hnorm : |∑ i : Fin d, w i * x i| ≤ max R 0 := by
+          have h := hR x hx
+          rw [Real.norm_eq_abs] at h
+          exact le_trans h (le_max_left R 0)
+        exact hu1_bd _ (abs_le.mp hnorm)
       rcases hh₀ with ⟨w, rfl⟩ | ⟨w, rfl⟩
-      · have hbd := hK.exists_bound_of_continuousOn (continuous_dot w).continuousOn
-        rcases hbd with ⟨R, hR⟩
-        have hR0 : 0 ≤ max R 0 := le_max_right _ _
-        rcases h1D (-max R 0) (max R 0) Real.cos Real.continuous_cos.continuousOn δ hδ with
-          ⟨u1, hu1, hu1_bd⟩
-        refine ⟨fun x => u1 (fun _ => ∑ i, w i * x i), mem_fnnSpace_comp_dot hu1 w, fun x hx => ?_⟩
-        have hnorm : |∑ i : Fin d, w i * x i| ≤ max R 0 := by
-          have h := hR x hx
-          rw [Real.norm_eq_abs] at h
-          exact le_trans h (le_max_left R 0)
-        have hIcc : (∑ i : Fin d, w i * x i) ∈ Set.Icc (-max R 0) (max R 0) :=
-          abs_le.mp hnorm
-        exact hu1_bd _ hIcc
-      · have hbd := hK.exists_bound_of_continuousOn (continuous_dot w).continuousOn
-        rcases hbd with ⟨R, hR⟩
-        rcases h1D (-max R 0) (max R 0) Real.sin Real.continuous_sin.continuousOn δ hδ with
-          ⟨u1, hu1, hu1_bd⟩
-        refine ⟨fun x => u1 (fun _ => ∑ i, w i * x i), mem_fnnSpace_comp_dot hu1 w, fun x hx => ?_⟩
-        have hnorm : |∑ i : Fin d, w i * x i| ≤ max R 0 := by
-          have h := hR x hx
-          rw [Real.norm_eq_abs] at h
-          exact le_trans h (le_max_left R 0)
-        have hIcc : (∑ i : Fin d, w i * x i) ∈ Set.Icc (-max R 0) (max R 0) :=
-          abs_le.mp hnorm
-        exact hu1_bd _ hIcc
+      · exact hridge Real.cos Real.continuous_cos w
+      · exact hridge Real.sin Real.continuous_sin w
   rcases happrox g hg (ε / 2) (half_pos hε) with ⟨u, hu, hgu⟩
   refine ⟨u, hu, fun x hx => ?_⟩
   calc

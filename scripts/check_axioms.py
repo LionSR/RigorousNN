@@ -15,6 +15,9 @@ DECLARATIONS = [
     "RigorousNN.FNN.sigmoidal_oneDim_uat",
     "RigorousNN.FNN.cybenko_uat",
     "RigorousNN.FNN.relu_uat",
+    "RigorousNN.FNN.not_universal_of_polynomial",
+    "RigorousNN.FNN.llps_oneDim_uat",
+    "RigorousNN.FNN.llps_uat",
     "RigorousNN.FNN.sigmoidal_quantum_state_uat",
     "RigorousNN.FNN.relu_quantum_state_uat",
     # Chapter 2: RBM UAT

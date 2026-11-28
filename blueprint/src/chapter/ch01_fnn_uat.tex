@@ -112,13 +112,14 @@ The ramp function $\sigma_{\mathrm{ramp}}(t) = \ReLU(t) - \ReLU(t - 1)$ is conti
 
 \begin{theorem}[Leshno--Lin--Pinkus--Schocken characterization]
 \label{thm:llps-uat}
-% Planned Lean declaration: RigorousNN.FNN.llps_uat
-\notready
+\lean{RigorousNN.FNN.llps_uat}
+\leanok
 \uses{thm:fnn-lift}
 Let $\sigma : \R \to \R$ be continuous~\cite{Leshno1993,Pinkus1999}. Then $\mathcal{N}_d(\sigma)$ is uniformly dense in $C(K, \R)$ for every $d \ge 1$ and every compact $K \subset \R^d$ if and only if $\sigma$ is not a polynomial.
 \end{theorem}
 \begin{proof}
-If $\sigma$ is a polynomial of degree $k$, then every function in $\mathcal{N}_d(\sigma)$ is a polynomial of total degree at most $k$, which is closed in $C(K, \R)$ and cannot approximate polynomials of degree $k+1$ on sets with nonempty interior. Conversely, if $\sigma$ is continuous and not a polynomial, mollification by smooth compactly supported kernels produces smooth approximations inside the closure of $\mathcal{N}_1(\sigma)$ that are non-polynomial, whose finite differences generate every monomial $t^n$; density on $[a,b]$ follows by Weierstrass approximation and lifts to $\R^d$ by Theorem~\ref{thm:fnn-lift}.
+\leanok
+If $\sigma$ is a polynomial of degree $k$, then every function in $\mathcal{N}_1(\sigma)$ restricts on $[0, 1]$ to the finite-dimensional (hence closed) subspace of polynomials of degree at most $k$, which cannot contain $t \mapsto t^{k+1}$ since $t^{k+1} - q(t)$ cannot vanish on $k+2$ distinct points in $[0,1]$. Conversely, if $\sigma$ is continuous and not a polynomial, smooth compactly supported mollifications $g_\varphi = \varphi_{\mathrm{normed}} \star \sigma$ lie in the uniform closure of $\mathcal{N}_1(\sigma)$ on compact intervals via Riemann sums. Inductively differentiating $x \mapsto g_\varphi(w x + b)$ with respect to the weight $w$ via the mean value inequality places $x \mapsto x^k g_\varphi^{(k)}(b)$ in the closure of $\mathcal{N}_1(\sigma)$. For every $k \in \N$, some mollification $g_\varphi$ has a nonvanishing $k$-th derivative (otherwise every $g_\varphi$ would be a polynomial of degree $< k$, and Lagrange interpolation on $\{0, \dots, k-1\}$ would force their pointwise limit $\sigma$ to be a polynomial). Dividing by that nonzero derivative yields every monomial $x^k$, hence all polynomials; Weierstrass approximation gives one-dimensional density, and Theorem~\ref{thm:fnn-lift} lifts it to every compact $K \subset \R^d$.
 \end{proof}
 
 \begin{corollary}[Universal approximation of $n$-qubit quantum states by FNNs]

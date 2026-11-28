@@ -108,4 +108,4 @@ representations of quantum many-body states, bridging directly to `QICLean` and
   4. Chapter 3: Graph states, hypergraph 3-edge gadget, Pauli/Clifford stabilizer normal form (Lu--Gao--Duan Appendix C elimination), and exact $O(n^2)$ RBM representation of every stabilizer state.
 - **Milestone 2 (Chapter 4 — Glasser et al.)**: EPS/SBS bridge with `TNLean.MPS.Tensor.Defs`, RBM $\subseteq$ EPS, RBM $\subseteq$ SBS ($D=2$), Jastrow $\to$ RBM, Majumdar--Ghosh.
 - **Milestone 3 (Chapter 5 — Gao--Duan)**: DBM definitions, Fusion Rules I & II, Quantum Circuit $\to$ DBM ($O(nT)$), MPS/PEPS (`TNLean.PEPS.Tensor.Network.Defs`) $\to$ DBM.
-- **Milestone 4 (Chapter 6 + Chapter 1 Upgrade)**: Carleo--Nomura--Imada exact TFI and Heisenberg DBM propagators, plus full Leshno--Lin--Pinkus--Schocken non-polynomial $\iff$ universal FNN theorem.
+- **Milestone 4 (Chapter 6 + Chapter 1 Upgrade — complete)**: Carleo--Nomura--Imada exact TFI and Heisenberg DBM propagators, plus full Leshno--Lin--Pinkus--Schocken non-polynomial $\iff$ universal FNN theorem (`RigorousNN.FNN.llps_uat`).
