@@ -18,8 +18,10 @@ DECLARATIONS = [
     "RigorousNN.FNN.not_universal_of_polynomial",
     "RigorousNN.FNN.llps_oneDim_uat",
     "RigorousNN.FNN.llps_uat",
+    "RigorousNN.FNN.quantum_state_uat_of_universal",
     "RigorousNN.FNN.sigmoidal_quantum_state_uat",
     "RigorousNN.FNN.relu_quantum_state_uat",
+    "RigorousNN.FNN.llps_quantum_state_uat",
     # Chapter 2: RBM UAT
     "RigorousNN.RBM.BinaryRBM.eval_eq_prod",
     "RigorousNN.RBM.BinaryRBM.eval_mul",
@@ -44,6 +46,16 @@ DECLARATIONS = [
     "RigorousNN.Stabilizer.cliffordCircuit_has_exact_rbm",
     "RigorousNN.Stabilizer.toricCodeVertex_rbm",
     "RigorousNN.Stabilizer.wStateUnary_rbm",
+    "RigorousNN.Stabilizer.cosineLinearFactor_rbm",
+    "RigorousNN.Stabilizer.cosinePoly_rbm",
+    "RigorousNN.Stabilizer.symmetricFunction_rbm_of_ne_zero",
+    "RigorousNN.Stabilizer.symmetricFunction_rbm",
+    "RigorousNN.Stabilizer.hyperedgeK_rbm",
+    "RigorousNN.Stabilizer.hypergraphState_rbm",
+    "RigorousNN.Stabilizer.fixedHammingWeight_rbm",
+    "RigorousNN.Stabilizer.czxPlaquette_rbm",
+    "RigorousNN.Stabilizer.akltMPTensor_mpv_formula",
+    "RigorousNN.Stabilizer.akltUnary_rbm",
     # Chapter 4: RBMs, EPS, String-Bond States, Jastrow, and Majumdar-Ghosh
     "RigorousNN.SBS.shortRangeRBM_is_eps",
     "RigorousNN.SBS.shortRangeRBM_withBias_is_eps",
@@ -54,6 +66,7 @@ DECLARATIONS = [
     "RigorousNN.SBS.jastrow_nonvanishing_rbm",
     "RigorousNN.SBS.singletSpinRBM_eval",
     "RigorousNN.SBS.majumdarGhosh_rbm",
+    "RigorousNN.SBS.laughlin_rbm",
     # Chapter 5: Deep Boltzmann Machines for Quantum Circuits and Tensor Networks
     "RigorousNN.DBM.DeepBM.eval_mul",
     "RigorousNN.DBM.edgeSplit_gadget",
@@ -76,6 +89,9 @@ DECLARATIONS = [
     "RigorousNN.ConstructiveDBM.iPiOverSixConstraint",
     "RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM_eval",
     "RigorousNN.ConstructiveDBM.nBodyIsingRBM",
+    "RigorousNN.ConstructiveDBM.plusStateSpinDBM_eval",
+    "RigorousNN.ConstructiveDBM.mulSpinRBM_eval",
+    "RigorousNN.ConstructiveDBM.nBodyDiagPropagator_dbm",
     "RigorousNN.ConstructiveDBM.tfiFieldMatrix_eq",
     "RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm",
     "RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm",
@@ -83,6 +99,7 @@ DECLARATIONS = [
     "RigorousNN.ConstructiveDBM.bipartiteGauge_conjugation",
     "RigorousNN.ConstructiveDBM.heisenbergBondMatrix_apply",
     "RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm",
+    "RigorousNN.ConstructiveDBM.heisenbergTrotterKSteps_dbm",
 ]
 
 

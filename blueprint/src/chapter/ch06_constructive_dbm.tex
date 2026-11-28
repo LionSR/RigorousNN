@@ -20,9 +20,9 @@ For any real coupling $V \in \R$ and Ising spins $s_1, s_2 \in \{-1, +1\}$, sett
 Check the sign cases $V \ge 0$ and $V < 0$ across all four spin pairs $(s_1, s_2) \in \{-1, +1\}^2$, using $\cosh(2 \tilde V_1) = e^{2|V|}$ and $\cosh(0) = 1$.
 \end{proof}
 
-\begin{lemma}[Four-body and $N$-body classical Ising gadgets]
+\begin{lemma}[Four-body and $N$-body classical Ising gadgets and diagonal DBM updates]
 \label{lem:cni-multi-body}
-\lean{RigorousNN.ConstructiveDBM.fourBodyDecoupling, RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM, RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM_eval, RigorousNN.ConstructiveDBM.nBodyIsingRBM, RigorousNN.ConstructiveDBM.iPiOverSixConstraint}
+\lean{RigorousNN.ConstructiveDBM.fourBodyDecoupling, RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM, RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM_eval, RigorousNN.ConstructiveDBM.nBodyIsingRBM, RigorousNN.ConstructiveDBM.iPiOverSixConstraint, RigorousNN.ConstructiveDBM.plusStateSpinDBM_eval, RigorousNN.ConstructiveDBM.mulSpinRBM_eval, RigorousNN.ConstructiveDBM.nBodyDiagPropagator_dbm}
 \leanok
 \uses{def:dbm}
 For any complex coupling $V \in \C$ and Ising spins $s_1, s_2, s_3, s_4 \in \{-1,+1\}$,
@@ -31,11 +31,11 @@ For any complex coupling $V \in \C$ and Ising spins $s_1, s_2, s_3, s_4 \in \{-1
   = \frac{1}{4} \sum_{s_5, s_6, s_7 \in \{-1,+1\}}
     \exp\!\left(\frac{i\pi}{4}(s_5 + s_6)(s_1 + s_2 + s_3 + s_7) + s_4 s_7 V\right).
 \]
-More generally, every $N$-body real Ising interaction $e^{V \prod_{i=1}^{N} s_i}$ is realized identically by a spin RBM with $2$ hidden units sharing purely imaginary couplings $i\pi/4$ and biases $i(\arctan(e^{-V}) - \frac{\pi}{4}N)$, and the $i\pi/6$ hidden-unit constraint vanishes precisely when $s_1 = s_2 \neq d$ and equals $\sqrt{3}$ otherwise~\cite{Carleo2018}.
+More generally, every $N$-body real Ising interaction $e^{V \prod_{i=1}^{N} s_i}$ is realized identically by a spin RBM with $2$ hidden units sharing purely imaginary couplings $i\pi/4$ and biases $i(\arctan(e^{-V}) - \frac{\pi}{4}N)$, so multiplying any spin DBM with $M$ hidden and $M'$ deep units by an arbitrary subset propagator $e^{V \prod_{i \in S} s_i}$ (such as a 4-body plaquette term) yields an exact spin DBM with $M + 2$ hidden and $M'$ deep units. The $i\pi/6$ hidden-unit constraint vanishes precisely when $s_1 = s_2 \neq d$ and equals $\sqrt{3}$ otherwise~\cite{Carleo2018}.
 \end{lemma}
 \begin{proof}
 \leanok
-Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + s_3 + s_7))$, which equals $1$ if $s_1 s_2 s_3 = s_7$ and $0$ otherwise. For the $N$-body interaction, induction on subsets shows that $\cos^2(\arctan(e^{-V}) - \frac{\pi}{4}N + \frac{\pi}{4}\sum_i s_i)$ equals $\cos^2(\arctan e^{-V}) = e^V / (2\cosh V)$ when $\prod_i s_i = +1$ and $\sin^2(\arctan e^{-V}) = e^{-V} / (2\cosh V)$ when $\prod_i s_i = -1$. The $i\pi/6$ identity follows by evaluating $2\cos(\frac{\pi}{6}(s_1 + s_2 - d))$ on all eight spin triples.
+Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + s_3 + s_7))$, which equals $1$ if $s_1 s_2 s_3 = s_7$ and $0$ otherwise. For the $N$-body interaction, induction on subsets shows that $\cos^2(\arctan(e^{-V}) - \frac{\pi}{4}N + \frac{\pi}{4}\sum_i s_i)$ equals $\cos^2(\arctan e^{-V}) = e^V / (2\cosh V)$ when $\prod_i s_i = +1$ and $\sin^2(\arctan e^{-V}) = e^{-V} / (2\cosh V)$ when $\prod_i s_i = -1$; adjoining those two hidden units uncoupled to the deep layer (\texttt{mulSpinRBM}) yields \texttt{nBodyDiagPropagator\_dbm}. The $i\pi/6$ identity follows by evaluating $2\cos(\frac{\pi}{6}(s_1 + s_2 - d))$ on all eight spin triples.
 \end{proof}
 
 \section{Transverse-field Ising and Heisenberg DBM propagators}
@@ -57,14 +57,14 @@ Consequently, $K$ first-order Trotter steps of imaginary-time evolution on any f
 Part (1) adds one hidden unit decoupling $-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z$ via Lemma~\ref{lem:cni-two-body} and absorbs $\log C$ into the logarithmic scale. Part (2) transfers both visible couplings and the visible bias $a_l$ onto one new deep unit $d_{[l]}$ ($b'_{[l]} = -a_l$, $W'_{j[l]} = -W_{lj}$, $\bar a_l = 0$, $\bar W_{lj} = 0$), decouples $W''_{l[l]} = \frac{1}{2}\log\tanh(\Gamma_l \delta_\tau)$ via one new hidden unit using Lemma~\ref{lem:cni-two-body}, and absorbs $\log(\sqrt{\cosh(\Gamma_l\delta_\tau)\sinh(\Gamma_l\delta_\tau)}\, C(W''_{l[l]}))$ into the scale. Iterating over $|E|$ bonds and $n$ sites $K$ times gives exact linear scaling in $K(|E| + n)$.
 \end{proof}
 
-\begin{theorem}[Exact DBM bond propagator for the Heisenberg model]
+\begin{theorem}[Exact DBM bond propagator and Trotter scaling for the Heisenberg model]
 \label{thm:cni-heisenberg}
-\lean{RigorousNN.ConstructiveDBM.bipartiteGauge_conjugation, RigorousNN.ConstructiveDBM.heisenbergBondMatrix_apply, RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm}
+\lean{RigorousNN.ConstructiveDBM.bipartiteGauge_conjugation, RigorousNN.ConstructiveDBM.heisenbergBondMatrix_apply, RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm, RigorousNN.ConstructiveDBM.heisenbergTrotterStep, RigorousNN.ConstructiveDBM.heisenbergTrotterKSteps_dbm}
 \leanok
 \uses{def:dbm,lem:cni-two-body,lem:cni-multi-body}
-For every distinct pair of sites $l \neq m$, exchange couplings $J^{xy} > 0$, $J^z \in \R$, and step size $\delta_\tau > 0$, the bipartite-gauge antiferromagnetic Heisenberg bond propagator $e^{\delta_\tau (J^{xy}(\sigma_l^x\sigma_m^x + \sigma_l^y\sigma_m^y) - J^z \sigma_l^z \sigma_m^z)}$ (linked to \texttt{SpinCover.pauli} and \texttt{Wolf.exp\_smul\_eq\_of\_cubic\_smul} in QICLean via the sublattice $\sigma^z$ gauge conjugation) acting on any spin DBM with $M$ hidden and $M'$ deep units is realized identically by a spin DBM with $M + 3$ hidden and $M' + 1$ deep units (the 1d-3h construction)~\cite{Carleo2018}.
+For every distinct pair of sites $l \neq m$, exchange couplings $J^{xy} > 0$, $J^z \in \R$, and step size $\delta_\tau > 0$, the bipartite-gauge antiferromagnetic Heisenberg bond propagator $e^{\delta_\tau (J^{xy}(\sigma_l^x\sigma_m^x + \sigma_l^y\sigma_m^y) - J^z \sigma_l^z \sigma_m^z)}$ (linked to QICLean's \texttt{SpinCover.pauli} and \texttt{Wolf.exp\_smul\_eq\_of\_cubic\_smul} via sublattice $\sigma^z$ gauge conjugation) acting on any spin DBM with $M$ hidden and $M'$ deep units is realized identically by a spin DBM with $M + 3$ hidden and $M' + 1$ deep units (the 1d-3h construction). Consequently, $K$ first-order Trotter steps on any finite interaction graph $G$ (\texttt{ManyBody.Edge G} in QICLean) yield an exact spin DBM with $M + 3K|E|$ hidden and $M' + K|E|$ deep units~\cite{Carleo2018}.
 \end{theorem}
 \begin{proof}
 \leanok
-Introduce one deep unit $d_{[lm]}$ constrained to satisfy $d_{[lm]} = \sigma_l^z$ whenever $\sigma_l^z = \sigma_m^z$ via the $i\pi/6$ hidden unit of Lemma~\ref{lem:cni-multi-body}, transfer both visible couplings and visible biases via $W'_{j[lm]} = W_{lj} - W_{mj}$, $\bar W_{lj} = W_{mj}$, $b'_{[lm]} = a_l - a_m$, and $\bar a_l = a_m$, decouple the remaining $(\sigma_l^z, d_{[lm]})$ weight $W'' = -\frac{1}{2}\log\tanh(2 J^{xy}\delta_\tau)$ and $(\sigma_l^z, \sigma_m^z)$ weight $V = -J^z\delta_\tau - \frac{1}{2}\log\cosh(2 J^{xy}\delta_\tau)$ via two hidden units using Lemma~\ref{lem:cni-two-body}, and absorb $\log(\sqrt{\sinh(2 J^{xy}\delta_\tau)/3}\,C(W'')C(V))$ into the scale.
+Introduce one deep unit $d_{[lm]}$ constrained to satisfy $d_{[lm]} = \sigma_l^z$ whenever $\sigma_l^z = \sigma_m^z$ via the $i\pi/6$ hidden unit of Lemma~\ref{lem:cni-multi-body}, transfer both visible couplings and visible biases via $W'_{j[lm]} = W_{lj} - W_{mj}$, $\bar W_{lj} = W_{mj}$, $b'_{[lm]} = a_l - a_m$, and $\bar a_l = a_m$, decouple the remaining $(\sigma_l^z, d_{[lm]})$ weight $W'' = -\frac{1}{2}\log\tanh(2 J^{xy}\delta_\tau)$ and $(\sigma_l^z, \sigma_m^z)$ weight $V = -J^z\delta_\tau - \frac{1}{2}\log\cosh(2 J^{xy}\delta_\tau)$ via two hidden units using Lemma~\ref{lem:cni-two-body}, and absorb $\log(\sqrt{\sinh(2 J^{xy}\delta_\tau)/3}\,C(W'')C(V))$ into the scale. Folding over the $|E|$ distinct-endpoint edges of $G$ for $K$ Trotter steps adds $3K|E|$ hidden and $K|E|$ deep units.
 \end{proof}

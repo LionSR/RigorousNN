@@ -112,7 +112,7 @@ The ramp function $\sigma_{\mathrm{ramp}}(t) = \ReLU(t) - \ReLU(t - 1)$ is conti
 
 \begin{theorem}[Leshno--Lin--Pinkus--Schocken characterization]
 \label{thm:llps-uat}
-\lean{RigorousNN.FNN.llps_uat}
+\lean{RigorousNN.FNN.not_universal_of_polynomial, RigorousNN.FNN.llps_oneDim_uat, RigorousNN.FNN.llps_uat}
 \leanok
 \uses{thm:fnn-lift}
 Let $\sigma : \R \to \R$ be continuous~\cite{Leshno1993,Pinkus1999}. Then $\mathcal{N}_d(\sigma)$ is uniformly dense in $C(K, \R)$ for every $d \ge 1$ and every compact $K \subset \R^d$ if and only if $\sigma$ is not a polynomial.
@@ -124,12 +124,12 @@ If $\sigma$ is a polynomial of degree $k$, then every function in $\mathcal{N}_1
 
 \begin{corollary}[Universal approximation of $n$-qubit quantum states by FNNs]
 \label{cor:fnn-quantum-uat}
-\lean{RigorousNN.FNN.relu_quantum_state_uat, RigorousNN.FNN.sigmoidal_quantum_state_uat}
+\lean{RigorousNN.FNN.quantum_state_uat_of_universal, RigorousNN.FNN.relu_quantum_state_uat, RigorousNN.FNN.sigmoidal_quantum_state_uat, RigorousNN.FNN.llps_quantum_state_uat}
 \leanok
-\uses{thm:cybenko-uat,thm:relu-uat}
-Let $n \in \N$ and let $\psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ be an $n$-qubit quantum state vector. For any continuous sigmoidal activation $\sigma$ (or $\sigma = \ReLU$) and every $\varepsilon > 0$, there exist single-hidden-layer networks $u_{\mathrm{Re}}, u_{\mathrm{Im}} \in \mathcal{N}_n(\sigma)$ such that the complex realization $u(v) = u_{\mathrm{Re}}(\iota(v)) + i\,u_{\mathrm{Im}}(\iota(v))$ satisfies $\max_v |\psi(v) - u(v)| < \varepsilon$ and $\|\psi - u\|_{\ell^2} < \varepsilon$, where $\iota : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \hookrightarrow \R^n$ is the canonical binary embedding.
+\uses{thm:cybenko-uat,thm:relu-uat,thm:llps-uat}
+Let $n \in \N$ and let $\psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ be an $n$-qubit quantum state vector. For any continuous non-polynomial activation $\sigma$ (in particular any continuous sigmoidal activation or $\sigma = \ReLU$) and every $\varepsilon > 0$, there exist single-hidden-layer networks $u_{\mathrm{Re}}, u_{\mathrm{Im}} \in \mathcal{N}_n(\sigma)$ such that the complex realization $u(v) = u_{\mathrm{Re}}(\iota(v)) + i\,u_{\mathrm{Im}}(\iota(v))$ satisfies $\max_v |\psi(v) - u(v)| < \varepsilon$ and $\|\psi - u\|_{\ell^2} < \varepsilon$, where $\iota : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \hookrightarrow \R^n$ is the canonical binary embedding.
 \end{corollary}
 \begin{proof}
 \leanok
-The image $\iota(\{0,1\}^n) \subset \R^n$ is finite and hence compact, and every function on a finite discrete space extends continuously to $\R^n$. Applying Theorem~\ref{thm:cybenko-uat} or Theorem~\ref{thm:relu-uat} separately to the real and imaginary parts with accuracy $\varepsilon / (\sqrt{2}\cdot 2^{n/2})$ gives both uniform and $\ell^2$ approximation.
+The image $\iota(\{0,1\}^n) \subset \R^n$ is finite and hence compact, and every function on a finite discrete space extends continuously to $\R^n$. Applying Theorem~\ref{thm:cybenko-uat}, Theorem~\ref{thm:relu-uat}, or Theorem~\ref{thm:llps-uat} separately to the real and imaginary parts with accuracy $\varepsilon / (2 \cdot 2^n)$ via the generic lifting lemma \texttt{quantum\_state\_uat\_of\_universal} gives both uniform and $\ell^2$ approximation.
 \end{proof}

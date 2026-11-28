@@ -786,6 +786,22 @@ theorem llps_uat {σ : ℝ → ℝ} (hσ : Continuous σ) :
   · intro hnp d _ K hK f hf ε hε
     exact uat_of_oneDim (fun a b g hg _ hδ => llps_oneDim_uat hσ hnp a b g hg hδ) hK f hf hε
 
+/-- Universal approximation of arbitrary `n`-qubit quantum state vectors by
+single-hidden-layer networks with any continuous non-polynomial activation `σ`,
+in both `ℓ^∞` and `ℓ^2` norms. -/
+theorem llps_quantum_state_uat {σ : ℝ → ℝ} (hσ : Continuous σ)
+    (hnp : ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, σ t = p.eval t)
+    {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) {ε : ℝ} (hε : 0 < ε) :
+    ∃ uRe ∈ fnnSpace n σ, ∃ uIm ∈ fnnSpace n σ,
+      let u : (Fin n → Fin 2) → ℂ := fun v =>
+        (uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I
+      (∀ v, ‖ψ v - u v‖ < ε) ∧
+      Real.sqrt (∑ v : Fin n → Fin 2, ‖ψ v - u v‖ ^ 2) < ε :=
+  quantum_state_uat_of_universal
+    (fun _ hK f hf _ hδ =>
+      uat_of_oneDim (fun a b g hg _ hγ => llps_oneDim_uat hσ hnp a b g hg hγ) hK f hf hδ)
+    ψ hε
+
 end NonPolynomialUniversal
 
 end FNN

@@ -6,6 +6,7 @@ Authors: RigorousNN contributors
 import Mathlib.Data.Nat.Choose.Sum
 import RigorousNN.Basic
 import RigorousNN.RBM.Defs
+import RigorousNN.Stabilizer.Hypergraph
 
 /-!
 # Exact RBM representations of Jastrow wavefunctions and the Majumdar--Ghosh state
@@ -314,6 +315,85 @@ theorem majumdarGhosh_rbm (k : ℕ) :
         Fin.prod_univ_castSucc]
       rfl
   exact haux k le_rfl
+
+/-! ### Exact RBM representation of the lattice Laughlin chiral state (Glasser et al. Sec. IV.A) -/
+
+/-- The lattice Kalmeyer--Laughlin chiral topological wavefunction at filling
+factor `1/2` on `2 * k` spins with distinct complex lattice coordinates `z`
+(Glasser et al. PRX 2018, Eq. (17)):
+`ψ_Laughlin(s) = δ_{∑ s_i = 0} (∏_i exp(iπ i (s_i + 1)/2)) ∏_{i<j} (z_i - z_j)^{s_i s_j / 2}`. -/
+noncomputable def laughlinWavefunction {k : ℕ} (z : Fin (2 * k) → ℂ)
+    (v : Fin (2 * k) → Fin 2) : ℂ :=
+  (if (∑ i : Fin (2 * k), spinVal (v i)) = 0 then (1 : ℂ) else 0) *
+  (∏ i : Fin (2 * k), Complex.exp ((Real.pi * Complex.I * (i.val : ℂ) / 2) * (spinVal (v i) + 1))) *
+  (∏ i : Fin (2 * k), ∏ j : Fin (2 * k) with i < j,
+    Complex.exp ((1 / 2 : ℂ) * spinVal (v i) * spinVal (v j) * Complex.log (z i - z j)))
+
+private lemma sum_spinVal_eq_zero_iff {k : ℕ} (v : Fin (2 * k) → Fin 2) :
+    (∑ i : Fin (2 * k), spinVal (v i)) = 0 ↔ (∑ i : Fin (2 * k), (v i).val) = k := by
+  have hspin : ∀ i : Fin (2 * k), spinVal (v i) = 2 * ((v i).val : ℂ) - 1 := by
+    intro i; generalize h : v i = x; fin_cases x <;> simp [spinVal]
+  simp_rw [hspin, Finset.sum_sub_distrib, ← Finset.mul_sum, Finset.sum_const,
+    Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
+  rw [sub_eq_zero, ← Nat.cast_sum]
+  constructor
+  · intro h
+    have hnat : ((2 * ∑ i : Fin (2 * k), (v i).val : ℕ) : ℂ) = ((2 * k : ℕ) : ℂ) := by
+      simpa [Nat.cast_mul] using h
+    have := Nat.cast_injective hnat
+    omega
+  · intro h
+    rw [h]
+    push_cast
+    ring
+
+/-- **Exact RBM representation of the lattice Kalmeyer--Laughlin chiral state**
+(Glasser et al. PRX 2018, Section IV.A): for any `2 * k` distinct complex
+lattice coordinates `z`, the half-filled chiral Laughlin wavefunction is
+realized identically by a spin RBM with at most `(2 * k).choose 2 + 4 * k`
+hidden units (`(2 * k).choose 2` Jastrow units plus at most `4 * k` units for
+the exact `S^z = 0` total-spin conservation projector). -/
+theorem laughlin_rbm {k : ℕ} (z : Fin (2 * k) → ℂ) :
+    ∃ (m : ℕ) (rbm : SpinRBM (2 * k) m),
+      m ≤ (2 * k).choose 2 + 4 * k ∧
+        ∀ v : Fin (2 * k) → Fin 2, rbm.eval v = laughlinWavefunction z v := by
+  -- 1. Jastrow factor `∏_{i < j} exp((1/2) s_i s_j log(z_i - z_j))` (always nonvanishing).
+  let F : Fin (2 * k) → Fin (2 * k) → Fin 2 → Fin 2 → ℂ := fun i j a b =>
+    Complex.exp ((1 / 2 : ℂ) * spinVal a * spinVal b * Complex.log (z i - z j))
+  have hF : ∀ i j : Fin (2 * k), i < j → ∀ a b : Fin 2, F i j a b ≠ 0 :=
+    fun _ _ _ _ _ => Complex.exp_ne_zero _
+  rcases jastrow_nonvanishing_rbm F hF with ⟨rbmJ, hJ⟩
+  -- 2. Single-site chiral gauge phase `∏_i exp(i π i (s_i + 1) / 2)` (`0` hidden units).
+  let rbmPhase : SpinRBM (2 * k) 0 :=
+    { scale := ∑ i : Fin (2 * k), Real.pi * Complex.I * (i.val : ℂ) / 2
+      visBias := fun i => Real.pi * Complex.I * (i.val : ℂ) / 2
+      hidBias := Fin.elim0
+      weights := Fin.elim0 }
+  have hPhase : ∀ v : Fin (2 * k) → Fin 2,
+      rbmPhase.eval v = ∏ i : Fin (2 * k),
+        Complex.exp ((Real.pi * Complex.I * (i.val : ℂ) / 2) * (spinVal (v i) + 1)) := by
+    intro v
+    rw [SpinRBM.eval_eq_prod]
+    simp only [rbmPhase, Finset.univ_eq_empty, Finset.prod_empty, mul_one,
+      ← Complex.exp_sum, ← Finset.sum_add_distrib]
+    congr 1
+    refine Finset.sum_congr rfl fun i _ => by ring
+  -- 3. Exact `S^z = 0` total-spin projector (`≤ 4 * k` hidden units).
+  have hcard : k ≤ (Finset.univ : Finset (Fin (2 * k))).card := by
+    simp only [Finset.card_univ, Fintype.card_fin]; omega
+  rcases RigorousNN.Stabilizer.fixedHammingWeight_rbm (Finset.univ : Finset (Fin (2 * k)))
+      k hcard with ⟨m0, rbmBin0, hm0, hBin0⟩
+  have hm0' : m0 ≤ 4 * k := by
+    simp only [Finset.card_univ, Fintype.card_fin] at hm0; omega
+  let rbmSpin0 : SpinRBM (2 * k) m0 := binaryToSpin rbmBin0
+  have hSpin0 : ∀ v : Fin (2 * k) → Fin 2,
+      rbmSpin0.eval v = if (∑ i : Fin (2 * k), spinVal (v i)) = 0 then 1 else 0 := by
+    intro v
+    rw [binaryToSpin_eval, hBin0 v]
+    simp only [sum_spinVal_eq_zero_iff]
+  refine ⟨m0 + 0 + (2 * k).choose 2, (rbmSpin0.mul rbmPhase).mul rbmJ, by omega, fun v => ?_⟩
+  rw [SpinRBM.eval_mul, SpinRBM.eval_mul, hSpin0 v, hPhase v, hJ v]
+  rfl
 
 end SBS
 end RigorousNN

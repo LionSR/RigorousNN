@@ -442,6 +442,152 @@ theorem nBodyIsingRBM (N : ℕ) (V : ℝ) :
       ∀ v : Fin N → Fin 2, rbm.eval v = Complex.exp ((V : ℂ) * ∏ i : Fin N, spinVal (v i)) :=
   ⟨nBodyIsingSpinRBM N V, nBodyIsingSpinRBM_eval N V⟩
 
+/-- The uniform product state `|+⟩^{⊗ n}` (unnormalized amplitude `1`) as a
+`0`-hidden, `0`-deep spin DBM. -/
+def plusStateSpinDBM (n : ℕ) : RigorousNN.DBM.SpinDeepBM n 0 0 where
+  scale := 0
+  visBias := 0
+  hidBias := Fin.elim0
+  deepBias := Fin.elim0
+  visHid := Fin.elim0
+  hidDeep := Fin.elim0
+
+lemma plusStateSpinDBM_eval (n : ℕ) (v : Fin n → Fin 2) :
+    (plusStateSpinDBM n).eval v = 1 := by
+  simp [RigorousNN.DBM.SpinDeepBM.eval, RigorousNN.DBM.SpinDeepBM.P1,
+    RigorousNN.DBM.SpinDeepBM.P2, plusStateSpinDBM]
+
+/-- Multiplying any `SpinDeepBM n M M'` by a `SpinRBM n M₂` adds `M₂` hidden
+units (uncoupled to the deep layer) and `0` deep units, realizing the pointwise
+product of their wavefunctions. -/
+def mulSpinRBM {n M M' M₂ : ℕ} (dbm : RigorousNN.DBM.SpinDeepBM n M M')
+    (rbm : SpinRBM n M₂) : RigorousNN.DBM.SpinDeepBM n (M + M₂) M' where
+  scale := dbm.scale + rbm.scale
+  visBias := fun i => dbm.visBias i + rbm.visBias i
+  hidBias := Fin.append dbm.hidBias rbm.hidBias
+  deepBias := dbm.deepBias
+  visHid := Fin.append dbm.visHid rbm.weights
+  hidDeep := fun k => Fin.append (dbm.hidDeep k) (fun _ => 0)
+
+theorem mulSpinRBM_eval {n M M' M₂ : ℕ} (dbm : RigorousNN.DBM.SpinDeepBM n M M')
+    (rbm : SpinRBM n M₂) (v : Fin n → Fin 2) :
+    (mulSpinRBM dbm rbm).eval v = dbm.eval v * rbm.eval v := by
+  unfold RigorousNN.DBM.SpinDeepBM.eval SpinRBM.eval
+  let eH : (Fin M → Fin 2) × (Fin M₂ → Fin 2) ≃ (Fin (M + M₂) → Fin 2) :=
+    { toFun := fun p => Fin.append p.1 p.2
+      invFun := fun h => (fun j => h (Fin.castAdd M₂ j), fun j => h (Fin.natAdd M j))
+      left_inv := fun ⟨h₁, h₂⟩ => Prod.ext
+        (funext fun j => Fin.append_left h₁ h₂ j)
+        (funext fun j => Fin.append_right h₁ h₂ j)
+      right_inv := fun h => funext fun j => by
+        refine Fin.addCases (fun a => ?_) (fun b => ?_) j
+        · exact Fin.append_left _ _ a
+        · exact Fin.append_right _ _ b }
+  rw [← Fintype.sum_equiv eH _ _ (fun _ => rfl), Fintype.sum_prod_type]
+  have hP1 : ∀ h₁ h₂,
+      (mulSpinRBM dbm rbm).P1 v (eH (h₁, h₂)) =
+        dbm.P1 v h₁ *
+        Complex.exp ((∑ i : Fin n, rbm.visBias i * spinVal (v i)) +
+          (∑ j : Fin M₂, rbm.hidBias j * spinVal (h₂ j)) +
+          ∑ j : Fin M₂, ∑ i : Fin n, rbm.weights j i * spinVal (h₂ j) * spinVal (v i)) := by
+    intro h₁ h₂
+    unfold RigorousNN.DBM.SpinDeepBM.P1
+    dsimp only [mulSpinRBM, eH, Equiv.coe_fn_mk]
+    rw [← Complex.exp_add]
+    congr 1
+    have hv : (∑ i : Fin n, (dbm.visBias i + rbm.visBias i) * spinVal (v i)) =
+        (∑ i : Fin n, dbm.visBias i * spinVal (v i)) +
+        ∑ i : Fin n, rbm.visBias i * spinVal (v i) := by
+      simp_rw [add_mul, Finset.sum_add_distrib]
+    have hh : (∑ j : Fin (M + M₂),
+        Fin.append dbm.hidBias rbm.hidBias j * spinVal (Fin.append h₁ h₂ j)) =
+        (∑ j : Fin M, dbm.hidBias j * spinVal (h₁ j)) +
+        ∑ j : Fin M₂, rbm.hidBias j * spinVal (h₂ j) := by
+      rw [Fin.sum_univ_add]
+      simp [Fin.append_left, Fin.append_right]
+    have hvh : (∑ j : Fin (M + M₂), ∑ i : Fin n,
+        Fin.append dbm.visHid rbm.weights j i * spinVal (Fin.append h₁ h₂ j) * spinVal (v i)) =
+        (∑ j : Fin M, ∑ i : Fin n, dbm.visHid j i * spinVal (h₁ j) * spinVal (v i)) +
+        ∑ j : Fin M₂, ∑ i : Fin n, rbm.weights j i * spinVal (h₂ j) * spinVal (v i) := by
+      rw [Fin.sum_univ_add]
+      simp [Fin.append_left, Fin.append_right]
+    rw [hv, hh, hvh]
+    ring
+  have hP2 : ∀ h₁ h₂ d, (mulSpinRBM dbm rbm).P2 (eH (h₁, h₂)) d = dbm.P2 h₁ d := by
+    intro h₁ h₂ d
+    unfold RigorousNN.DBM.SpinDeepBM.P2
+    dsimp only [mulSpinRBM, eH, Equiv.coe_fn_mk]
+    congr 1
+    congr 1
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [Fin.sum_univ_add]
+    simp [Fin.append_left, Fin.append_right]
+  simp_rw [hP1, hP2]
+  have hsum_split :
+      (∑ h₁ : Fin M → Fin 2, ∑ h₂ : Fin M₂ → Fin 2, ∑ d : Fin M' → Fin 2,
+        dbm.P1 v h₁ *
+          Complex.exp ((∑ i : Fin n, rbm.visBias i * spinVal (v i)) +
+            (∑ j : Fin M₂, rbm.hidBias j * spinVal (h₂ j)) +
+            ∑ j : Fin M₂, ∑ i : Fin n, rbm.weights j i * spinVal (h₂ j) * spinVal (v i)) *
+          dbm.P2 h₁ d) =
+      (∑ h₁ : Fin M → Fin 2, ∑ d : Fin M' → Fin 2, dbm.P1 v h₁ * dbm.P2 h₁ d) *
+      (∑ h₂ : Fin M₂ → Fin 2,
+        Complex.exp ((∑ i : Fin n, rbm.visBias i * spinVal (v i)) +
+          (∑ j : Fin M₂, rbm.hidBias j * spinVal (h₂ j)) +
+          ∑ j : Fin M₂, ∑ i : Fin n, rbm.weights j i * spinVal (h₂ j) * spinVal (v i))) := by
+    rw [Finset.sum_mul]
+    refine Finset.sum_congr rfl fun h₁ _ => ?_
+    rw [Finset.sum_comm, Finset.sum_mul]
+    refine Finset.sum_congr rfl fun d _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun h₂ _ => by ring
+  rw [hsum_split]
+  dsimp only [mulSpinRBM]
+  rw [Complex.exp_add]
+  ring
+
+/-- **Exact `N`-body diagonal Ising propagator DBM update** (Carleo, Nomura &
+Imada 2018, Methods): multiplying any `SpinDeepBM n M M'` by an arbitrary real
+`S`-body diagonal Ising propagator `e^{V ∏_{i ∈ S} s_i}` (such as a 4-body
+toric-code plaquette propagator `e^{-δτ V σ_1^z σ_2^z σ_3^z σ_4^z}`) adds only
+`2` hidden units and `0` deep units. -/
+theorem nBodyDiagPropagator_dbm {n M M' : ℕ} (dbm : RigorousNN.DBM.SpinDeepBM n M M')
+    (S : Finset (Fin n)) (V : ℝ) :
+    ∃ dbm' : RigorousNN.DBM.SpinDeepBM n (M + 2) M',
+      ∀ v : Fin n → Fin 2,
+        dbm'.eval v = Complex.exp ((V : ℂ) * ∏ i ∈ S, spinVal (v i)) * dbm.eval v := by
+  let rbmS : SpinRBM n 2 :=
+    { scale := Complex.log ((Real.cosh V : ℂ) / 2)
+      visBias := 0
+      hidBias := fun _ =>
+        Complex.I * ((Real.arctan (Real.exp (-V)) : ℂ) - (Real.pi / 4 : ℂ) * (S.card : ℂ))
+      weights := fun _ i => if i ∈ S then Complex.I * (Real.pi / 4 : ℂ) else 0 }
+  have hrbmS : ∀ v : Fin n → Fin 2,
+      rbmS.eval v = Complex.exp ((V : ℂ) * ∏ i ∈ S, spinVal (v i)) := by
+    intro v
+    let eS : Fin S.card ≃ S := (Fintype.equivFinOfCardEq (Fintype.card_coe S)).symm
+    have h1 := nBodyIsingSpinRBM_eval S.card V (fun r => v (eS r).1)
+    have hprod : (∏ r : Fin S.card, spinVal (v (eS r).1)) = ∏ i ∈ S, spinVal (v i) := by
+      rw [← Finset.prod_coe_sort S]
+      exact Fintype.prod_equiv eS _ _ (fun _ => rfl)
+    rw [hprod] at h1
+    rw [← h1, SpinRBM.eval_eq_prod, SpinRBM.eval_eq_prod]
+    simp only [rbmS, nBodyIsingSpinRBM, Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero]
+    congr 1
+    refine Finset.prod_congr rfl fun j _ => ?_
+    congr 2
+    simp only [SpinRBM.theta]
+    congr 1
+    have hsum :
+        (∑ i : Fin n, (if i ∈ S then Complex.I * (Real.pi / 4 : ℂ) else 0) * spinVal (v i)) =
+        ∑ r : Fin S.card, (Complex.I * (Real.pi / 4 : ℂ)) * spinVal (v (eS r).1) := by
+      simp only [ite_mul, zero_mul, Finset.sum_ite_mem, Finset.univ_inter]
+      rw [← Finset.sum_coe_sort S]
+      exact (Fintype.sum_equiv eS _ _ (fun _ => rfl)).symm
+    exact hsum
+  refine ⟨mulSpinRBM dbm rbmS, fun v => ?_⟩
+  rw [mulSpinRBM_eval, hrbmS v, mul_comm]
+
 /-- Four-fold summation reordering used by constructive DBM propagator steps:
 pull the newly added deep variable outermost and factor out the newly added hidden
 variables for each fixed value of the new deep variable. -/

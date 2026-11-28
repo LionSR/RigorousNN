@@ -1,6 +1,6 @@
 \chapter{RBMs, entangled plaquette states, and string-bond states}
 
-Following Glasser, Pancotti, August, Rodr\'iguez, and Cirac~\cite{Glasser2018}, we formalize the exact inclusions connecting restricted Boltzmann machines to Entangled Plaquette States (EPS), String-Bond States (SBS) defined over TNLean's matrix-product-state infrastructure (\texttt{TNLean.MPS.Tensor.Defs} and \texttt{QICLean.Kraus.Word}), Jastrow wavefunctions, and the Majumdar--Ghosh valence-bond dimer state.
+Following Glasser, Pancotti, August, Rodr\'iguez, and Cirac~\cite{Glasser2018}, we formalize the exact inclusions connecting restricted Boltzmann machines to Entangled Plaquette States (EPS), String-Bond States (SBS) built over TNLean's MPS layer (\texttt{TNLean.MPS.Tensor.Defs}) and QICLean's word evaluation (\texttt{QICLean.Kraus.Word}), Jastrow wavefunctions, and the Majumdar--Ghosh valence-bond dimer state.
 
 \section{Short-range RBMs as entangled plaquette states}
 
@@ -36,7 +36,7 @@ A \emph{String-Bond State} on $n$ sites of local dimension $d$ consists of a fin
 \[
   \Psi_{\mathrm{SBS}}(v) = \prod_{r=1}^{M} \Tr\!\left(\prod_{k \in L_r} A_{r,k}^{v_k}\right).
 \]
-In particular, a single translation-invariant string on $\mathrm{Fin}\, n$ reproduces \texttt{MPTensor.mpv} in \texttt{TNLean.MPS.Tensor.Defs}.
+In particular, a single translation-invariant string on $\mathrm{Fin}\, n$ reproduces TNLean's \texttt{MPTensor.mpv}.
 \end{definition}
 
 \begin{theorem}[Fully connected RBMs are bond-dimension-2 String-Bond States]
@@ -84,4 +84,23 @@ The two-qubit spin singlet $|01\rangle - |10\rangle$ is realized exactly by a sp
 \begin{proof}
 \leanok
 Setting $c = \log(i/2)$, visible biases $(i\pi/2, 0)$, hidden bias $0$, and couplings $(i\pi/4, i\pi/4)$ evaluates to $\frac{i}{2} e^{i\pi s_0/2} \cdot 2\cosh\!\bigl(\frac{i\pi}{4}(s_0 + s_1)\bigr)$, which vanishes for $s_0 = s_1$ and equals $+1$ on $(-1, +1)$ and $-1$ on $(+1, -1)$. Multiplying $k$ disjoint dimer RBMs yields a spin RBM with $k$ hidden units.
+\end{proof}
+
+\begin{corollary}[Exact RBM representation of the lattice Laughlin chiral state]
+\label{cor:laughlin-rbm}
+\lean{RigorousNN.SBS.laughlinWavefunction, RigorousNN.SBS.laughlin_rbm}
+\leanok
+\uses{thm:jastrow-rbm,thm:hypergraph-rbm,def:rbm-spin}
+For any $2k$ complex lattice coordinates $z_1, \dots, z_{2k} \in \C$, the half-filled lattice Kalmeyer--Laughlin chiral topological wavefunction~\cite{Glasser2018}
+\[
+  \psi_{\mathrm{Laughlin}}(s)
+  = \delta_{\sum_i s_i = 0}
+    \left(\prod_{j=1}^{2k} e^{\frac{i\pi (j-1)}{2}(s_j + 1)}\right)
+    \prod_{1 \le i < j \le 2k} \exp\!\left(\tfrac{1}{2} s_i s_j \log(z_i - z_j)\right)
+\]
+is realized identically by a spin RBM with at most $\binom{2k}{2} + 4k$ hidden units.
+\end{corollary}
+\begin{proof}
+\leanok
+Each pairwise Jastrow factor $F_{ij}(s_i, s_j) = \exp(\frac{1}{2} s_i s_j \log(z_i - z_j))$ is everywhere nonvanishing, so Theorem~\ref{thm:jastrow-rbm} realizes the Jastrow product with $\binom{2k}{2}$ hidden units. The single-site chiral gauge phases are absorbed into visible biases and global scale ($0$ hidden units), and the zero-total-spin constraint $\sum_{i=1}^{2k} s_i = 0 \iff \sum_{i=1}^{2k} v_i = k$ is realized identically by at most $4k$ hidden units via Theorem~\ref{thm:hypergraph-rbm} (\texttt{fixedHammingWeight\_rbm}) and binary-to-spin conversion (Definition~\ref{def:rbm-spin}).
 \end{proof}

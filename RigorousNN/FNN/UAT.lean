@@ -661,11 +661,14 @@ lemma continuousOn_range_bitEmbed {n : ℕ} (f : (Fin n → ℝ) → ℝ) :
     Finite.instDiscreteTopology
   exact continuous_of_discreteTopology
 
-/-- Universal approximation of arbitrary `n`-qubit quantum state vectors by
-single-hidden-layer networks with any continuous sigmoidal activation `σ`,
-in both `ℓ^∞` and `ℓ^2` norms. -/
-theorem sigmoidal_quantum_state_uat {σ : ℝ → ℝ} (hcont : Continuous σ) (hsig : IsSigmoidal σ)
-    {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) {ε : ℝ} (hε : 0 < ε) :
+/-- Any activation `σ` whose single-hidden-layer networks are uniformly dense on
+compact subsets of `ℝ^n` universally approximates every `n`-qubit quantum state
+vector in both `ℓ^∞` and `ℓ^2` norms. -/
+theorem quantum_state_uat_of_universal {σ : ℝ → ℝ} {n : ℕ}
+    (hUAT : ∀ (K : Set (Fin n → ℝ)), IsCompact K → ∀ (f : (Fin n → ℝ) → ℝ),
+      ContinuousOn f K → ∀ {ε : ℝ}, 0 < ε →
+        ∃ u ∈ fnnSpace n σ, ∀ x ∈ K, |f x - u x| < ε)
+    (ψ : (Fin n → Fin 2) → ℂ) {ε : ℝ} (hε : 0 < ε) :
     ∃ uRe ∈ fnnSpace n σ, ∃ uIm ∈ fnnSpace n σ,
       let u : (Fin n → Fin 2) → ℂ := fun v =>
         (uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I
@@ -690,41 +693,30 @@ theorem sigmoidal_quantum_state_uat {σ : ℝ → ℝ} (hcont : Continuous σ) (
   let δ : ℝ := ε / (2 * (2 ^ n : ℝ))
   have hpow_pos : (0 : ℝ) < (2 ^ n : ℝ) := by positivity
   have hδ : 0 < δ := div_pos hε (by positivity)
-  rcases cybenko_uat hcont hsig hK fRe (continuousOn_range_bitEmbed fRe) hδ with
-    ⟨uRe, huRe, hbdRe⟩
-  rcases cybenko_uat hcont hsig hK fIm (continuousOn_range_bitEmbed fIm) hδ with
-    ⟨uIm, huIm, hbdIm⟩
-  refine ⟨uRe, huRe, uIm, huIm, ?_, ?_⟩
-  · intro v
+  rcases hUAT K hK fRe (continuousOn_range_bitEmbed fRe) hδ with ⟨uRe, huRe, hbdRe⟩
+  rcases hUAT K hK fIm (continuousOn_range_bitEmbed fIm) hδ with ⟨uIm, huIm, hbdIm⟩
+  have hpt : ∀ v : Fin n → Fin 2,
+      ‖ψ v - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I)‖ < 2 * δ := by
+    intro v
     have hre : |(ψ v).re - uRe (bitEmbed v)| < δ := by
       simpa [hfRe_val v] using hbdRe (bitEmbed v) ⟨v, rfl⟩
     have him : |(ψ v).im - uIm (bitEmbed v)| < δ := by
       simpa [hfIm_val v] using hbdIm (bitEmbed v) ⟨v, rfl⟩
-    have hnorm : ‖ψ v - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I)‖ ≤
-        |(ψ v).re - uRe (bitEmbed v)| + |(ψ v).im - uIm (bitEmbed v)| := by
-      have h := Complex.norm_le_abs_re_add_abs_im
-        (ψ v - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I))
-      simpa using h
+    have h := Complex.norm_le_abs_re_add_abs_im
+      (ψ v - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I))
+    simp only [Complex.sub_re, Complex.add_re, Complex.ofReal_re, Complex.mul_re,
+      Complex.I_re, mul_zero, Complex.ofReal_im, Complex.I_im, mul_one, sub_zero, add_zero,
+      Complex.sub_im, Complex.add_im, Complex.mul_im, zero_add] at h
+    linarith
+  refine ⟨uRe, huRe, uIm, huIm, ?_, ?_⟩
+  · intro v
     have h2δ : 2 * δ ≤ ε := by
       dsimp [δ]
       have h1 : (1 : ℝ) ≤ (2 ^ n : ℝ) := one_le_pow₀ (by norm_num)
       rw [mul_div_assoc', div_le_iff₀ (by positivity : (0 : ℝ) < 2 * (2 ^ n : ℝ))]
       nlinarith
-    linarith
-  · have hpt : ∀ v : Fin n → Fin 2,
-        ‖ψ v - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I)‖ < 2 * δ := by
-      intro v
-      have hre : |(ψ v).re - uRe (bitEmbed v)| < δ := by
-        simpa [hfRe_val v] using hbdRe (bitEmbed v) ⟨v, rfl⟩
-      have him : |(ψ v).im - uIm (bitEmbed v)| < δ := by
-        simpa [hfIm_val v] using hbdIm (bitEmbed v) ⟨v, rfl⟩
-      have h := Complex.norm_le_abs_re_add_abs_im
-        (ψ v - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I))
-      simp only [Complex.sub_re, Complex.add_re, Complex.ofReal_re, Complex.mul_re,
-        Complex.I_re, mul_zero, Complex.ofReal_im, Complex.I_im, mul_one, sub_zero, add_zero,
-        Complex.sub_im, Complex.add_im, Complex.mul_im, zero_add] at h
-      linarith
-    have hsq_sum :
+    linarith [hpt v]
+  · have hsq_sum :
         (∑ v : Fin n → Fin 2,
           ‖ψ v - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I)‖ ^ 2) < ε ^ 2 := by
       have hle : (∑ v : Fin n → Fin 2,
@@ -742,11 +734,22 @@ theorem sigmoidal_quantum_state_uat {σ : ℝ → ℝ} (hcont : Continuous σ) (
         have hsq : (2 ^ n : ℝ) ≤ (2 ^ n : ℝ) ^ 2 := by nlinarith
         have h2 : (2 * (ε / (2 * (2 ^ n : ℝ)))) ^ 2 = ε ^ 2 / ((2 ^ n : ℝ) ^ 2) := by
           field_simp [ne_of_gt hpow_pos]
-        rw [h2]
-        rw [mul_div_assoc', div_le_iff₀ (by positivity)]
+        rw [h2, mul_div_assoc', div_le_iff₀ (by positivity)]
         nlinarith [sq_nonneg ε]
       linarith
     exact (Real.sqrt_lt' hε).mpr hsq_sum
+
+/-- Universal approximation of arbitrary `n`-qubit quantum state vectors by
+single-hidden-layer networks with any continuous sigmoidal activation `σ`,
+in both `ℓ^∞` and `ℓ^2` norms. -/
+theorem sigmoidal_quantum_state_uat {σ : ℝ → ℝ} (hcont : Continuous σ) (hsig : IsSigmoidal σ)
+    {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) {ε : ℝ} (hε : 0 < ε) :
+    ∃ uRe ∈ fnnSpace n σ, ∃ uIm ∈ fnnSpace n σ,
+      let u : (Fin n → Fin 2) → ℂ := fun v =>
+        (uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I
+      (∀ v, ‖ψ v - u v‖ < ε) ∧
+      Real.sqrt (∑ v : Fin n → Fin 2, ‖ψ v - u v‖ ^ 2) < ε :=
+  quantum_state_uat_of_universal (fun _ hK f hf _ hδ => cybenko_uat hcont hsig hK f hf hδ) ψ hε
 
 /-- Universal approximation of arbitrary `n`-qubit quantum state vectors by
 single-hidden-layer `ReLU` networks in both `ℓ^∞` and `ℓ^2` norms. -/

@@ -5,6 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.LinearAlgebra.Matrix.Kronecker
 import QICLean.Channel.LorentzNormalForm.SpinorExponential
+import QICLean.ManyBody.Sites.Lattice.Edge
 import RigorousNN.ConstructiveDBM.Gadgets
 
 /-!
@@ -697,6 +698,74 @@ theorem heisenbergBond1d3h_dbm {n M M' : ℕ} (dbm : SpinDeepBM n M M')
           Complex.exp (Jz * δτ : ℂ) * Complex.sinh (2 * Jxy * δτ : ℂ) := by
         rw [← hc_flip, sub_eq_add_neg, Complex.exp_add]; ring_nf
       rw [h_same_term, h_flip_term]; ring
+
+/-! ### Linear neuron-count scaling for `K` Heisenberg Trotter steps -/
+
+/-- One first-order Heisenberg Trotter step applying the bipartite-gauge bond
+propagator sequentially along a list of edges of a finite interaction graph `G`. -/
+noncomputable def heisenbergTrotterStep {n : ℕ} (G : SimpleGraph (Fin n))
+    (Jxy Jz : ManyBody.Edge G → ℝ) (δτ : ℝ) (edges : List (ManyBody.Edge G))
+    (ψ : (Fin n → Fin 2) → ℂ) : (Fin n → Fin 2) → ℂ :=
+  edges.foldr
+    (fun e acc => heisenbergBondOp e.1.1 e.1.2 (ne_of_lt e.2.1) (Jxy e) (Jz e) δτ acc) ψ
+
+private lemma foldr_heisenbergBond_dbm {n M M' : ℕ} (G : SimpleGraph (Fin n))
+    (Jxy Jz : ManyBody.Edge G → ℝ) (hJxy : ∀ e, 0 < Jxy e)
+    {δτ : ℝ} (hδ : 0 < δτ) (dbm : SpinDeepBM n M M') :
+    ∀ edges : List (ManyBody.Edge G),
+      ∃ dbm' : SpinDeepBM n (M + 3 * edges.length) (M' + edges.length),
+        ∀ v, dbm'.eval v = heisenbergTrotterStep G Jxy Jz δτ edges dbm.eval v
+  | [] => ⟨dbm, fun _ => rfl⟩
+  | e :: rest => by
+    rcases foldr_heisenbergBond_dbm G Jxy Jz hJxy hδ dbm rest with ⟨dbmR, hR⟩
+    have hne : e.1.1 ≠ e.1.2 := ne_of_lt e.2.1
+    rcases heisenbergBond1d3h_dbm dbmR e.1.1 e.1.2 hne (hJxy e) hδ (Jz e) with ⟨dbm', h'⟩
+    have hm₁ : M + 3 * rest.length + 3 = M + 3 * (e :: rest).length := by simp; omega
+    have hm₂ : M' + rest.length + 1 = M' + (e :: rest).length := by simp; omega
+    rw [← hm₁, ← hm₂]
+    refine ⟨dbm', fun v => ?_⟩
+    rw [h' v]
+    unfold heisenbergTrotterStep
+    rw [List.foldr_cons]
+    have hfun : dbmR.eval = heisenbergTrotterStep G Jxy Jz δτ rest dbm.eval := funext hR
+    rw [hfun]
+    rfl
+
+/-- **`K` Heisenberg Trotter steps scale linearly in `K |E|`** (Carleo, Nomura &
+Imada 2018, 1d-3h construction): iterating `K` first-order Trotter steps of the
+bipartite-gauge antiferromagnetic Heisenberg propagator on any finite interaction
+graph `G` (`ManyBody.Edge G` in QICLean) with `Jxy > 0` and arbitrary `Jz : ℝ`
+yields an exact `SpinDeepBM n (M + 3 * K * |E|) (M' + K * |E|)`. -/
+theorem heisenbergTrotterKSteps_dbm {n M M' : ℕ} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj]
+    (Jxy Jz : ManyBody.Edge G → ℝ) (hJxy : ∀ e, 0 < Jxy e)
+    {δτ : ℝ} (hδ : 0 < δτ) (dbm : SpinDeepBM n M M') :
+    ∀ K : ℕ,
+      let edges : List (ManyBody.Edge G) := (Finset.univ : Finset (ManyBody.Edge G)).toList
+      ∃ dbm' : SpinDeepBM n (M + 3 * K * Fintype.card (ManyBody.Edge G))
+          (M' + K * Fintype.card (ManyBody.Edge G)),
+        ∀ v : Fin n → Fin 2,
+          dbm'.eval v = (heisenbergTrotterStep G Jxy Jz δτ edges)^[K] dbm.eval v
+  | 0 => by
+    dsimp only
+    have h1 : M + 3 * 0 * Fintype.card (ManyBody.Edge G) = M := by simp
+    have h2 : M' + 0 * Fintype.card (ManyBody.Edge G) = M' := by simp
+    rw [h1, h2]
+    exact ⟨dbm, fun _ => rfl⟩
+  | K + 1 => by
+    dsimp only
+    set edges : List (ManyBody.Edge G) := (Finset.univ : Finset (ManyBody.Edge G)).toList
+    have helen : edges.length = Fintype.card (ManyBody.Edge G) := by simp [edges]
+    rcases heisenbergTrotterKSteps_dbm G Jxy Jz hJxy hδ dbm K with ⟨dbmK, hK⟩
+    rcases foldr_heisenbergBond_dbm G Jxy Jz hJxy hδ dbmK edges with ⟨dbm', h'⟩
+    have hm₁ : M + 3 * K * Fintype.card (ManyBody.Edge G) + 3 * edges.length =
+        M + 3 * (K + 1) * Fintype.card (ManyBody.Edge G) := by rw [helen]; ring
+    have hm₂ : M' + K * Fintype.card (ManyBody.Edge G) + edges.length =
+        M' + (K + 1) * Fintype.card (ManyBody.Edge G) := by rw [helen]; ring
+    rw [← hm₁, ← hm₂]
+    refine ⟨dbm', fun v => ?_⟩
+    rw [h' v, Function.iterate_succ_apply']
+    have hKfun : dbmK.eval = (heisenbergTrotterStep G Jxy Jz δτ edges)^[K] dbm.eval := funext hK
+    rw [hKfun]
 
 end ConstructiveDBM
 end RigorousNN

@@ -58,7 +58,7 @@ For general $k \ge 1$, because $t(k) = \cos(2\pi) = 1$ whereas $t(j) = \cos(\fra
 \begin{align}
   f(S) = \prod_{j=0}^{k-1} \frac{t(S) - t(j)}{1 - t(j)},
 \end{align}
-which equals $1$ at $S = k$ and $0$ for every integer $0 \le S \le k-1$.
+which equals $1$ at $S = k$ and $0$ for every integer $0 \le S \le k-1$. More generally, replacing the frequency $2\pi/(k+1)$ by $\pi/(k+1)$ makes the nodes $t_r = \cos(\frac{\pi r}{k+1})$ strictly decreasing (and hence pairwise distinct) for all $0 \le r \le k$, yielding exact Lagrange interpolation and $\le 2k$ hidden units for arbitrary symmetric functions $f(\sum_{i \in S} v_i)$ as formalized in \texttt{RigorousNN/Stabilizer/Hypergraph.lean}.
 
 \section{Conclusion}
 

@@ -12,10 +12,10 @@ A \emph{two-hidden-layer DBM} on $n$ visible qubits, $m_1$ hidden units $h \in \
 \[
   \Psi_{\mathrm{DBM}}(v)
   = e^c \sum_{h \in \{0,1\}^{m_1}} \sum_{d \in \{0,1\}^{m_2}}
-    \exp\!\left(
+    \exp\!\Bigl(
       \sum_i a_i v_i + \sum_j b_j h_j + \sum_k b'_k d_k
       + \sum_{j,i} W_{ji} h_j v_i + \sum_{k,j} W'_{kj} d_k h_j
-    \right).
+    \Bigr).
 \]
 We also define the spin-basis counterpart $\mathrm{SpinDeepBM}$ with $v_i, h_j, d_k \in \{-1,+1\}$.
 \end{definition}
@@ -51,7 +51,7 @@ Direct evaluation on $x_1, x_2 \in \{0,1\}$ verifies the phase gadget. Fusion Ru
 \lean{RigorousNN.DBM.UniversalGate.Z_eq_phaseShift, RigorousNN.DBM.UniversalCircuit.toGeneralBM, RigorousNN.DBM.quantumCircuit_to_dbm}
 \leanok
 \uses{lem:rbm-cz-gadget,lem:dbm-fusion,lem:fbm-to-dbm}
-Every $n$-qubit quantum state generated from $|+\rangle^{\otimes n}$ by a circuit of $G$ elementary gates from $\{H, Z(\theta), CZ\}$ (matching \texttt{QuantumCircuit.Qubit.hadamard} and \texttt{phaseShift} in QICLean) is realized identically by a two-hidden-layer DBM with at most $G$ hidden units and at most $G$ deep units~\cite{Gao2017}.
+Every $n$-qubit quantum state generated from $|+\rangle^{\otimes n}$ by a circuit of $G$ elementary gates from $\{H, Z(\theta), CZ\}$ (matching QICLean's \texttt{Qubit.hadamard} and \texttt{phaseShift}) is realized identically by a two-hidden-layer DBM with at most $G$ hidden units and at most $G$ deep units~\cite{Gao2017}.
 \end{theorem}
 \begin{proof}
 \leanok
