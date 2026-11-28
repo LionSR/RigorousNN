@@ -1,0 +1,37 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Arbitrary-Bias Extension and Normalization Absorption in Carleo, Nomura, and Imada (2018)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{clarification}{resolved}
+
+\section{The cited derivations}
+
+In~\cite{Carleo2018} (Supplementary Note~1, Transverse-Field Ising and 1d-3h Heisenberg derivations), the exact imaginary-time propagator updates are derived under the simplifying assumption that all linear biases vanish ($a_i = b_j = b'_k = 0$) and are stated up to an unabsorbed multiplicative constant $C$. Furthermore, the bipartite-gauge Heisenberg bond propagator assumes $J^z > 0$ alongside $J^{xy} > 0$, even though the Hubbard--Stratonovich two-body decoupling handles arbitrary real $V \in \R$ via $\operatorname{sgn}(V)$.
+
+\section{The formal generalizations}
+
+Our formalization\footnote{Formal declarations: \leanid{RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm}, \leanid{RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm}, \leanid{RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm}, and \leanid{RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM_eval} in \doclink{RigorousNN/ConstructiveDBM/TFI}, \doclink{RigorousNN/ConstructiveDBM/Heisenberg}, and \doclink{RigorousNN/ConstructiveDBM/Gadgets}.} drops the zero-bias restriction and establishes exact amplitude equality (absorbing every positive scalar prefactor into the DBM logarithmic scale):
+\begin{align}
+  \bar a_l &= 0, & b'_{[l]} &= -a_l && \text{(TFI transverse-field update)}, \\
+  \bar a_l &= a_m, & b'_{[lm]} &= a_l - a_m && \text{(1d-3h Heisenberg bond update)},
+\end{align}
+with arbitrary existing hidden biases $b_j$ and deep biases $b'_k$ left untouched. In the 1d-3h Heisenberg update, the weight $V = -J^z \delta_\tau - \frac{1}{2}\log\cosh(2 J^{xy}\delta_\tau)$ is real for every $J^z \in \R$, so the exact representation requires only $J^{xy} > 0$ and $\delta_\tau > 0$ (no sign restriction on $J^z$). Finally, for the $N$-body classical Ising gadget, taking the phase shift $b = \arctan(e^{-V}) - \frac{\pi}{4} N$ avoids case splitting on $N \bmod 4$ since $b + \frac{\pi}{4}\sum_{i=1}^N s_i = \arctan(e^{-V}) - \frac{\pi}{2} k$, where $k$ is the number of spins equal to $-1$.
+
+\section{Conclusion}
+
+These are harmless strict generalizations of the cited derivations in~\cite{Carleo2018}: every theorem holds without assuming zero biases, without restricting the sign of $J^z$, and with exact equality of normalized amplitudes.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

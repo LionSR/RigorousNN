@@ -22,7 +22,7 @@ This repository unifies six core pillars in a single Lean 4 library and blueprin
 5. **Deep Boltzmann Machines for Quantum Circuits and Tensor Networks** — Gao & Duan (Nat. Commun. 2017, [arXiv:1701.05039](https://arxiv.org/abs/1701.05039)): DBM gadget calculus, exact $O(nT)$ DBM representation of quantum circuits over `QICLean.Circuit.Core.Qudit`, and exact DBM representation of MPS/PEPS over `TNLean.MPS.Tensor.Defs` and `TNLean.PEPS.Tensor.Network.Defs`.
 6. **Constructive Exact DBM Imaginary-Time Evolution** — Carleo, Nomura & Imada (Nat. Commun. 2018, [arXiv:1802.09558](https://arxiv.org/abs/1802.09558)): deterministic DBM propagator updates for transverse-field Ising and antiferromagnetic Heisenberg models.
 
-## Verified results (Milestones 1–3)
+## Verified results (Milestones 1–4)
 
 All formalized theorems compile with zero `sorry`, zero `admit`, and only standard Lean foundational axioms (`propext`, `Classical.choice`, `Quot.sound`):
 
@@ -41,6 +41,8 @@ All formalized theorems compile with zero `sorry`, zero `admit`, and only standa
 | Ch. 4 (EPS & SBS) | Exact RBM representations of nonvanishing Jastrow wavefunctions ($\binom{n}{2}$ units) and Majumdar--Ghosh dimer states ($k$ units) | [`RigorousNN.SBS.twoSpin_nonvanishing_rbm`](RigorousNN/SBS/Jastrow.lean), [`RigorousNN.SBS.jastrow_nonvanishing_rbm`](RigorousNN/SBS/Jastrow.lean), [`RigorousNN.SBS.majumdarGhosh_rbm`](RigorousNN/SBS/Jastrow.lean) |
 | Ch. 5 (DBM & TNS) | General Boltzmann machine to two-hidden-layer DBM reduction, phase gadget, Fusion Rules I & II, and exact Walsh--RBM local-tensor gadgets | [`RigorousNN.DBM.edgeSplit_gadget`](RigorousNN/DBM/Defs.lean), [`RigorousNN.DBM.fbm_to_dbm`](RigorousNN/DBM/Defs.lean), [`RigorousNN.DBM.fusionRuleI_eval`](RigorousNN/DBM/Gadgets.lean), [`RigorousNN.DBM.fusionRuleII_eval`](RigorousNN/DBM/Gadgets.lean), [`RigorousNN.DBM.nBodySpinRBM`](RigorousNN/DBM/Gadgets.lean) |
 | Ch. 5 (DBM & TNS) | Exact DBM representations of universal quantum circuits over `QICLean.Circuit.Core.Qudit` ($\le G$ hidden, $\le G$ deep) and MPS/PEPS over `TNLean` | [`RigorousNN.DBM.quantumCircuit_to_dbm`](RigorousNN/DBM/Circuits.lean), [`RigorousNN.DBM.factorGraph_to_dbm`](RigorousNN/DBM/TensorNetworks.lean), [`RigorousNN.DBM.mps_to_dbm`](RigorousNN/DBM/TensorNetworks.lean), [`RigorousNN.DBM.peps_to_dbm`](RigorousNN/DBM/TensorNetworks.lean) |
+| Ch. 6 (Constructive DBM) | Two-body Hubbard--Stratonovich, four-body, $i\pi/6$ constraint, and $N$-body real Ising RBM gadgets | [`RigorousNN.ConstructiveDBM.twoBodyDecoupling`](RigorousNN/ConstructiveDBM/Gadgets.lean), [`RigorousNN.ConstructiveDBM.fourBodyDecoupling`](RigorousNN/ConstructiveDBM/Gadgets.lean), [`RigorousNN.ConstructiveDBM.nBodyIsingRBM`](RigorousNN/ConstructiveDBM/Gadgets.lean), [`RigorousNN.ConstructiveDBM.iPiOverSixConstraint`](RigorousNN/ConstructiveDBM/Gadgets.lean) |
+| Ch. 6 (Constructive DBM) | Exact TFI diagonal/transverse-field DBM propagators, $K$-step linear scaling, and 1d-3h Heisenberg bond propagator over `QICLean` Pauli exponentials | [`RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm`](RigorousNN/ConstructiveDBM/TFI.lean), [`RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm`](RigorousNN/ConstructiveDBM/TFI.lean), [`RigorousNN.ConstructiveDBM.tfiTrotterKSteps_dbm`](RigorousNN/ConstructiveDBM/TFI.lean), [`RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm`](RigorousNN/ConstructiveDBM/Heisenberg.lean) |
 
 ## Build and verify
 

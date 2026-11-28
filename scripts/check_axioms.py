@@ -67,6 +67,19 @@ DECLARATIONS = [
     "RigorousNN.DBM.factorGraph_to_dbm",
     "RigorousNN.DBM.mps_to_dbm",
     "RigorousNN.DBM.peps_to_dbm",
+    # Chapter 6: Constructive Exact DBM Imaginary-Time Evolution
+    "RigorousNN.ConstructiveDBM.twoBodyDecoupling",
+    "RigorousNN.ConstructiveDBM.fourBodyDecoupling",
+    "RigorousNN.ConstructiveDBM.iPiOverSixConstraint",
+    "RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM_eval",
+    "RigorousNN.ConstructiveDBM.nBodyIsingRBM",
+    "RigorousNN.ConstructiveDBM.tfiFieldMatrix_eq",
+    "RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm",
+    "RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm",
+    "RigorousNN.ConstructiveDBM.tfiTrotterKSteps_dbm",
+    "RigorousNN.ConstructiveDBM.bipartiteGauge_conjugation",
+    "RigorousNN.ConstructiveDBM.heisenbergBondMatrix_apply",
+    "RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm",
 ]
 
 

@@ -6,8 +6,8 @@ Following Carleo, Nomura, and Imada~\cite{Carleo2018} (building on~\cite{Carleo2
 
 \begin{lemma}[Two-body Hubbard--Stratonovich decoupling]
 \label{lem:cni-two-body}
-% Planned Lean declaration: RigorousNN.ConstructiveDBM.twoBodyDecoupling
-\notready
+\lean{RigorousNN.ConstructiveDBM.twoBodyDecoupling_real, RigorousNN.ConstructiveDBM.twoBodyDecoupling}
+\leanok
 \uses{def:rbm-spin}
 For any real coupling $V \in \R$ and Ising spins $s_1, s_2 \in \{-1, +1\}$, setting $C = \frac{1}{2} e^{-|V|}$, $\tilde V_1 = \frac{1}{2}\operatorname{arcosh}(e^{2|V|})$, and $\tilde V_2 = \operatorname{sgn}(V)\tilde V_1$ yields the exact identity~\cite{Carleo2018}
 \[
@@ -16,51 +16,55 @@ For any real coupling $V \in \R$ and Ising spins $s_1, s_2 \in \{-1, +1\}$, sett
 \]
 \end{lemma}
 \begin{proof}
-Check the two cases $s_1 s_2 = +1$ and $s_1 s_2 = -1$ using $\cosh(2 \tilde V_1) = e^{2|V|}$ and $\cosh(0) = 1$.
+\leanok
+Check the sign cases $V \ge 0$ and $V < 0$ across all four spin pairs $(s_1, s_2) \in \{-1, +1\}^2$, using $\cosh(2 \tilde V_1) = e^{2|V|}$ and $\cosh(0) = 1$.
 \end{proof}
 
 \begin{lemma}[Four-body and $N$-body classical Ising gadgets]
 \label{lem:cni-multi-body}
-% Planned Lean declarations: RigorousNN.ConstructiveDBM.fourBodyDecoupling, RigorousNN.ConstructiveDBM.nBodyIsingRBM
-\notready
+\lean{RigorousNN.ConstructiveDBM.fourBodyDecoupling, RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM, RigorousNN.ConstructiveDBM.nBodyIsingSpinRBM_eval, RigorousNN.ConstructiveDBM.nBodyIsingRBM, RigorousNN.ConstructiveDBM.iPiOverSixConstraint}
+\leanok
 \uses{def:dbm}
-For any real coupling $V \in \R$ and Ising spins $s_1, s_2, s_3, s_4 \in \{-1,+1\}$,
+For any complex coupling $V \in \C$ and Ising spins $s_1, s_2, s_3, s_4 \in \{-1,+1\}$,
 \[
   e^{s_1 s_2 s_3 s_4 V}
   = \frac{1}{4} \sum_{s_5, s_6, s_7 \in \{-1,+1\}}
     \exp\!\left(\frac{i\pi}{4}(s_5 + s_6)(s_1 + s_2 + s_3 + s_7) + s_4 s_7 V\right).
 \]
-More generally, every $N$-body interaction $e^{V \prod_{i=1}^{N} s_i}$ is realized exactly by a spin RBM with $2$ hidden units~\cite{Carleo2018}.
+More generally, every $N$-body real Ising interaction $e^{V \prod_{i=1}^{N} s_i}$ is realized identically by a spin RBM with $2$ hidden units sharing purely imaginary couplings $i\pi/4$ and biases $i(\arctan(e^{-V}) - \frac{\pi}{4}N)$, and the $i\pi/6$ hidden-unit constraint vanishes precisely when $s_1 = s_2 \neq d$ and equals $\sqrt{3}$ otherwise~\cite{Carleo2018}.
 \end{lemma}
 \begin{proof}
-Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + s_3 + s_7))$, which equals $1$ if $s_1 s_2 s_3 = s_7$ and $0$ otherwise. For the $N$-body interaction, $\cos^2(b + \frac{\pi}{4}\sum_i s_i)$ alternates between $\cos^2(\arctan e^{-V})$ and $\sin^2(\arctan e^{-V})$ according to the parity of $\prod_i s_i$.
+\leanok
+Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + s_3 + s_7))$, which equals $1$ if $s_1 s_2 s_3 = s_7$ and $0$ otherwise. For the $N$-body interaction, induction on subsets shows that $\cos^2(\arctan(e^{-V}) - \frac{\pi}{4}N + \frac{\pi}{4}\sum_i s_i)$ equals $\cos^2(\arctan e^{-V}) = e^V / (2\cosh V)$ when $\prod_i s_i = +1$ and $\sin^2(\arctan e^{-V}) = e^{-V} / (2\cosh V)$ when $\prod_i s_i = -1$. The $i\pi/6$ identity follows by evaluating $2\cos(\frac{\pi}{6}(s_1 + s_2 - d))$ on all eight spin triples.
 \end{proof}
 
 \section{Transverse-field Ising and Heisenberg DBM propagators}
 
 \begin{theorem}[Exact DBM propagators for the transverse-field Ising model]
 \label{thm:cni-tfi}
-% Planned Lean declarations: RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm, RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm
-\notready
+\lean{RigorousNN.ConstructiveDBM.tfiFieldMatrix_eq, RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm, RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm, RigorousNN.ConstructiveDBM.tfiTrotterKSteps_dbm}
+\leanok
 \uses{def:dbm,lem:cni-two-body}
-Let $\Psi_{\mathcal{W}}$ be any spin DBM on $n$ qubits with $M$ hidden and $M'$ deep units, and let $\delta_\tau > 0$~\cite{Carleo2018}.
+Let $\Psi_{\mathcal{W}}$ be any spin DBM on $n$ qubits with $M$ hidden and $M'$ deep units (with arbitrary visible, hidden, and deep biases), and let $\delta_\tau > 0$~\cite{Carleo2018}.
 \begin{enumerate}
-  \item For every bond coupling $V_{lm} \in \R$, the diagonal propagator $e^{-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z} |\Psi_{\mathcal{W}}\rangle$ is realized exactly (up to a positive scalar) by a spin DBM with $M + 1$ hidden and $M'$ deep units.
-  \item For every transverse field $\Gamma_l > 0$, the off-diagonal propagator $e^{\delta_\tau \Gamma_l \sigma_l^x} |\Psi_{\mathcal{W}}\rangle$ is realized exactly (up to a positive scalar) by a spin DBM with $M + 1$ hidden and $M' + 1$ deep units.
+  \item For every bond coupling $V_{lm} \in \R$, the diagonal propagator $e^{-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z} |\Psi_{\mathcal{W}}\rangle$ is realized identically by a spin DBM with $M + 1$ hidden and $M'$ deep units.
+  \item For every transverse field $\Gamma_l > 0$, the off-diagonal propagator $e^{\delta_\tau \Gamma_l \sigma_l^x} |\Psi_{\mathcal{W}}\rangle$ (matching \texttt{Wolf.exp\_smul\_pauliVector} in QICLean) is realized identically by a spin DBM with $M + 1$ hidden and $M' + 1$ deep units.
 \end{enumerate}
-Consequently, $K$ Trotter steps of imaginary-time evolution on an interaction graph with $|E|$ edges are realized exactly by a spin DBM whose neuron count scales linearly in $K(n + |E|)$.
+Consequently, $K$ first-order Trotter steps of imaginary-time evolution on any finite interaction graph $G$ (\texttt{ManyBody.Edge G} in QICLean) are realized identically by a spin DBM with $M + K(|E| + n)$ hidden and $M' + K n$ deep units.
 \end{theorem}
 \begin{proof}
-Part (1) follows directly from Lemma~\ref{lem:cni-two-body} applied to the bond $(l, m)$. Part (2) introduces one deep unit $d_{[l]}$ coupled to existing hidden units with $W'_{j[l]} = -W_{lj}$, zeroes the visible couplings $\bar W_{lj} = 0$, and decouples the resulting effective visible-deep interaction $W''_{l[l]} = \frac{1}{2}\log\tanh(\Gamma_l \delta_\tau)$ via one new hidden unit using Lemma~\ref{lem:cni-two-body}.
+\leanok
+Part (1) adds one hidden unit decoupling $-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z$ via Lemma~\ref{lem:cni-two-body} and absorbs $\log C$ into the logarithmic scale. Part (2) transfers both visible couplings and the visible bias $a_l$ onto one new deep unit $d_{[l]}$ ($b'_{[l]} = -a_l$, $W'_{j[l]} = -W_{lj}$, $\bar a_l = 0$, $\bar W_{lj} = 0$), decouples $W''_{l[l]} = \frac{1}{2}\log\tanh(\Gamma_l \delta_\tau)$ via one new hidden unit using Lemma~\ref{lem:cni-two-body}, and absorbs $\log(\sqrt{\cosh(\Gamma_l\delta_\tau)\sinh(\Gamma_l\delta_\tau)}\, C(W''_{l[l]}))$ into the scale. Iterating over $|E|$ bonds and $n$ sites $K$ times gives exact linear scaling in $K(|E| + n)$.
 \end{proof}
 
 \begin{theorem}[Exact DBM bond propagator for the Heisenberg model]
 \label{thm:cni-heisenberg}
-% Planned Lean declaration: RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm
-\notready
+\lean{RigorousNN.ConstructiveDBM.bipartiteGauge_conjugation, RigorousNN.ConstructiveDBM.heisenbergBondMatrix_apply, RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm}
+\leanok
 \uses{def:dbm,lem:cni-two-body,lem:cni-multi-body}
-For every bipartite-gauge antiferromagnetic bond coupling $J^z, J^{xy} > 0$ and $\delta_\tau > 0$, the exact bond propagator $e^{-\delta_\tau (J^{xy}(\sigma_l^x\sigma_m^x + \sigma_l^y\sigma_m^y) + J^z \sigma_l^z \sigma_m^z)}$ acting on any spin DBM with $M$ hidden and $M'$ deep units is realized exactly (up to a nonzero scalar) by a spin DBM with $M + 3$ hidden and $M' + 1$ deep units (the 1d-3h construction)~\cite{Carleo2018}.
+For every distinct pair of sites $l \neq m$, exchange couplings $J^{xy} > 0$, $J^z \in \R$, and step size $\delta_\tau > 0$, the bipartite-gauge antiferromagnetic Heisenberg bond propagator $e^{\delta_\tau (J^{xy}(\sigma_l^x\sigma_m^x + \sigma_l^y\sigma_m^y) - J^z \sigma_l^z \sigma_m^z)}$ (linked to \texttt{SpinCover.pauli} and \texttt{Wolf.exp\_smul\_eq\_of\_cubic\_smul} in QICLean via the sublattice $\sigma^z$ gauge conjugation) acting on any spin DBM with $M$ hidden and $M'$ deep units is realized identically by a spin DBM with $M + 3$ hidden and $M' + 1$ deep units (the 1d-3h construction)~\cite{Carleo2018}.
 \end{theorem}
 \begin{proof}
-Introduce one deep unit $d_{[lm]}$ constrained to satisfy $d_{[lm]} = \sigma_l^z$ whenever $\sigma_l^z = \sigma_m^z$ via the $i\pi/6$ cosine hidden unit, transfer couplings $W'_{j[lm]} = W_{lj} - W_{mj}$ and $\bar W_{lj} = W_{mj}$, and decouple the remaining $(\sigma_l^z, d_{[lm]})$ and $(\sigma_l^z, \sigma_m^z)$ two-body terms via Lemma~\ref{lem:cni-two-body}.
+\leanok
+Introduce one deep unit $d_{[lm]}$ constrained to satisfy $d_{[lm]} = \sigma_l^z$ whenever $\sigma_l^z = \sigma_m^z$ via the $i\pi/6$ hidden unit of Lemma~\ref{lem:cni-multi-body}, transfer both visible couplings and visible biases via $W'_{j[lm]} = W_{lj} - W_{mj}$, $\bar W_{lj} = W_{mj}$, $b'_{[lm]} = a_l - a_m$, and $\bar a_l = a_m$, decouple the remaining $(\sigma_l^z, d_{[lm]})$ weight $W'' = -\frac{1}{2}\log\tanh(2 J^{xy}\delta_\tau)$ and $(\sigma_l^z, \sigma_m^z)$ weight $V = -J^z\delta_\tau - \frac{1}{2}\log\cosh(2 J^{xy}\delta_\tau)$ via two hidden units using Lemma~\ref{lem:cni-two-body}, and absorb $\log(\sqrt{\sinh(2 J^{xy}\delta_\tau)/3}\,C(W'')C(V))$ into the scale.
 \end{proof}

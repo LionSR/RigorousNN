@@ -12,3 +12,6 @@ import RigorousNN.DBM.Defs
 import RigorousNN.DBM.Gadgets
 import RigorousNN.DBM.Circuits
 import RigorousNN.DBM.TensorNetworks
+import RigorousNN.ConstructiveDBM.Gadgets
+import RigorousNN.ConstructiveDBM.TFI
+import RigorousNN.ConstructiveDBM.Heisenberg
