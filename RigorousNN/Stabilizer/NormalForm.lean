@@ -10,6 +10,7 @@ import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.LinearAlgebra.Dimension.Finrank
 import Mathlib.LinearAlgebra.StdBasis
 import QICLean.Circuit.Core.Qudit
+import RigorousNN.Basic
 import RigorousNN.Stabilizer.Gadgets
 
 /-!
@@ -480,39 +481,7 @@ lemma activePairs_length_le {n : ℕ} (quad : Fin n → Fin n → ZMod 2) :
       fun p : Fin n × Fin n => p.1 < p.2 ∧ quad p.1 p.2 ≠ 0) ⊆ allPairs := by
     intro p hp
     exact Finset.mem_filter.mpr ⟨(Finset.mem_filter.mp hp).1, (Finset.mem_filter.mp hp).2.1⟩
-  have hcard_all : allPairs.card = n.choose 2 := by
-    have hbij : Finset.card allPairs =
-        (Finset.powersetCard 2 (Finset.univ : Finset (Fin n))).card := by
-      refine Finset.card_bij (fun p _ => ({p.1, p.2} : Finset (Fin n))) ?_ ?_ ?_
-      · intro p hp
-        have hlt : p.1 < p.2 := (Finset.mem_filter.mp hp).2
-        rw [Finset.mem_powersetCard]
-        exact ⟨Finset.subset_univ _, Finset.card_pair (ne_of_lt hlt)⟩
-      · intro p₁ hp₁ p₂ hp₂ heq
-        have h1 : p₁.1 < p₁.2 := (Finset.mem_filter.mp hp₁).2
-        have h2 : p₂.1 < p₂.2 := (Finset.mem_filter.mp hp₂).2
-        have hm1 : p₁.1 ∈ ({p₂.1, p₂.2} : Finset (Fin n)) := by
-          rw [← heq]; exact Finset.mem_insert_self _ _
-        have hm2 : p₂.1 ∈ ({p₁.1, p₁.2} : Finset (Fin n)) := by
-          rw [heq]; exact Finset.mem_insert_self _ _
-        have hm3 : p₁.2 ∈ ({p₂.1, p₂.2} : Finset (Fin n)) := by
-          rw [← heq]; exact Finset.mem_insert_of_mem (Finset.mem_singleton_self _)
-        have hm4 : p₂.2 ∈ ({p₁.1, p₁.2} : Finset (Fin n)) := by
-          rw [heq]; exact Finset.mem_insert_of_mem (Finset.mem_singleton_self _)
-        simp only [Finset.mem_insert, Finset.mem_singleton] at hm1 hm2 hm3 hm4
-        ext <;> omega
-      · intro s hs
-        rw [Finset.mem_powersetCard] at hs
-        rcases Finset.card_eq_two.mp hs.2 with ⟨a, b, hab, rfl⟩
-        rcases lt_or_gt_of_ne hab with hlt | hgt
-        · exact ⟨(a, b),
-            Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨Finset.mem_univ _, Finset.mem_univ _⟩,
-              hlt⟩, rfl⟩
-        · refine ⟨(b, a),
-            Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨Finset.mem_univ _, Finset.mem_univ _⟩,
-              hgt⟩, ?_⟩
-          exact Finset.pair_comm b a
-    rw [hbij, Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin]
+  have hcard_all : allPairs.card = n.choose 2 := orderedPairs_card n
   calc
     (activePairs quad).length
         = ((Finset.univ ×ˢ Finset.univ).filter
@@ -1023,11 +992,13 @@ lemma BinaryGaussSum.permuteHidden_eval {n m : ℕ} (g : BinaryGaussSum n m)
           rcases Finset.card_eq_two.mp hs.2 with ⟨a, b, hab, rfl⟩
           by_cases h : p a b
           · exact ⟨⟨a, b⟩,
-              Finset.mem_sigma.mpr ⟨Finset.mem_univ _, Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩⟩,
+              Finset.mem_sigma.mpr
+                ⟨Finset.mem_univ _, Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩⟩,
               rfl⟩
           · have hba : p b a := (hanti b a hab.symm).mpr (by simpa using h)
             exact ⟨⟨b, a⟩,
-              Finset.mem_sigma.mpr ⟨Finset.mem_univ _, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hba⟩⟩,
+              Finset.mem_sigma.mpr
+                ⟨Finset.mem_univ _, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hba⟩⟩,
               Finset.pair_comm b a⟩
         · intro x hx
           have hpx : p x.1 x.2 := (Finset.mem_filter.mp (Finset.mem_sigma.mp hx).2).2

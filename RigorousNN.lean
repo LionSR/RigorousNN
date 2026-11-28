@@ -5,3 +5,6 @@ import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
 import RigorousNN.Stabilizer.Gadgets
 import RigorousNN.Stabilizer.NormalForm
+import RigorousNN.SBS.EPS
+import RigorousNN.SBS.SBS
+import RigorousNN.SBS.Jastrow

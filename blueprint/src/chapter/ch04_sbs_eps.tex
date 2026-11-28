@@ -1,13 +1,13 @@
 \chapter{RBMs, entangled plaquette states, and string-bond states}
 
-Following Glasser, Pancotti, August, Rodr\'iguez, and Cirac~\cite{Glasser2018}, we formalize the exact inclusions connecting restricted Boltzmann machines to Entangled Plaquette States (EPS), String-Bond States (SBS) defined over TNLean's matrix-product-state infrastructure (\texttt{TNLean.MPS.Tensor.Defs}), and Jastrow wavefunctions.
+Following Glasser, Pancotti, August, Rodr\'iguez, and Cirac~\cite{Glasser2018}, we formalize the exact inclusions connecting restricted Boltzmann machines to Entangled Plaquette States (EPS), String-Bond States (SBS) defined over TNLean's matrix-product-state infrastructure (\texttt{TNLean.MPS.Tensor.Defs} and \texttt{QICLean.Kraus.Word}), Jastrow wavefunctions, and the Majumdar--Ghosh valence-bond dimer state.
 
 \section{Short-range RBMs as entangled plaquette states}
 
 \begin{definition}[Entangled Plaquette State]
 \label{def:eps}
-% Planned Lean declarations: RigorousNN.SBS.EntangledPlaquetteState, RigorousNN.SBS.EntangledPlaquetteState.eval
-\notready
+\lean{RigorousNN.SBS.EntangledPlaquetteState, RigorousNN.SBS.EntangledPlaquetteState.eval}
+\leanok
 An \emph{Entangled Plaquette State} on $n$ qubits with $P$ plaquettes $S_1, \dots, S_P \subseteq \mathrm{Fin}\, n$ assigns to each plaquette $p$ a complex tensor $C_p : (S_p \to \mathrm{Fin}\, 2) \to \C$ and evaluates on a configuration $v$ as
 \[
   \Psi_{\mathrm{EPS}}(v) = \prod_{p=1}^{P} C_p(v|_{S_p}).
@@ -16,54 +16,72 @@ An \emph{Entangled Plaquette State} on $n$ qubits with $P$ plaquettes $S_1, \dot
 
 \begin{theorem}[Short-range RBMs are Entangled Plaquette States]
 \label{thm:srbm-is-eps}
-% Planned Lean declaration: RigorousNN.SBS.shortRangeRBM_is_eps
-\notready
+\lean{RigorousNN.SBS.shortRangeRBM_is_eps, RigorousNN.SBS.shortRangeRBM_withBias_is_eps}
+\leanok
 \uses{def:rbm-spin,def:eps}
-Every spin RBM whose $j$-th hidden unit has nonzero couplings only on a subset $S_j \subseteq \mathrm{Fin}\, n$ (with zero visible biases, or absorbing single-site biases into single-site plaquettes) is realized identically as an Entangled Plaquette State with plaquettes $S_1, \dots, S_m$~\cite{Glasser2018}.
+Every spin RBM whose $j$-th hidden unit has nonzero couplings only on a subset $S_j \subseteq \mathrm{Fin}\, n$ is realized identically as an Entangled Plaquette State with plaquettes $S_1, \dots, S_m$ when the visible biases and global scale vanish (and with $m + n + 1$ plaquettes—adding single-site plaquettes $\{i\}$ for visible biases and one empty plaquette for the global scale—in the general case)~\cite{Glasser2018}.
 \end{theorem}
 \begin{proof}
-Define $C_j(v|_{S_j}) = 2 \cosh\!\bigl(\tilde b_j + \sum_{i \in S_j} \tilde W_{ji} s_i\bigr)$; then Lemma~\ref{lem:rbm-marginal} / Definition~\ref{def:rbm-spin} directly yields $\Psi_{\mathrm{spin}}(v) = \prod_j C_j(v|_{S_j})$.
+\leanok
+Define $C_j(v|_{S_j}) = 2 \cosh\!\bigl(\tilde b_j + \sum_{i \in S_j} \tilde W_{ji} s_i\bigr)$; since $\tilde W_{ji} = 0$ for $i \notin S_j$, Definition~\ref{def:rbm-spin} directly yields $\Psi_{\mathrm{spin}}(v) = \prod_j C_j(v|_{S_j})$ when $c = 0$ and $\tilde a = 0$. In general, adjoining $n$ single-site plaquettes $e^{\tilde a_i s_i}$ and one constant plaquette $e^c$ recovers $\Psi_{\mathrm{spin}}(v)$ identically.
 \end{proof}
 
 \section{Fully connected RBMs as string-bond states}
 
 \begin{definition}[String-Bond State]
 \label{def:sbs}
-% Planned Lean declarations: RigorousNN.SBS.StringBondState, RigorousNN.SBS.StringBondState.eval
-\notready
-A \emph{String-Bond State} on $n$ sites of local dimension $d$ consists of a finite family of strings (ordered lists of sites) $L_1, \dots, L_M$ and, for each string $r$ and position $k$ along $L_r$, a $D_r \times D_r$ complex matrix family $A_{r,k}^{s}$ (generalizing \texttt{MPSTensor} in \texttt{TNLean.MPS.Tensor.Defs}). Its amplitude is
+\lean{RigorousNN.SBS.BondString, RigorousNN.SBS.BondString.eval, RigorousNN.SBS.StringBondState, RigorousNN.SBS.StringBondState.eval, RigorousNN.SBS.StringBondState.ofMPSTensor_eval}
+\leanok
+A \emph{String-Bond State} on $n$ sites of local dimension $d$ consists of a finite family of strings $L_1, \dots, L_M$ (ordered site lists) and, for each string $r$ and position $k$ along $L_r$, a $D_r \times D_r$ complex matrix family $A_{r,k}^{s}$ evaluated via \texttt{Kraus.evalWord}. Its amplitude is
 \[
   \Psi_{\mathrm{SBS}}(v) = \prod_{r=1}^{M} \Tr\!\left(\prod_{k \in L_r} A_{r,k}^{v_k}\right).
 \]
+In particular, a single translation-invariant string on $\mathrm{Fin}\, n$ reproduces \texttt{MPTensor.mpv} in \texttt{TNLean.MPS.Tensor.Defs}.
 \end{definition}
 
 \begin{theorem}[Fully connected RBMs are bond-dimension-2 String-Bond States]
 \label{thm:rbm-is-sbs}
-% Planned Lean declaration: RigorousNN.SBS.rbm_is_sbs_bondDim_two
-\notready
+\lean{RigorousNN.SBS.rbm_is_sbs_bondDim_two, RigorousNN.SBS.rbm_is_sbs_bondDim_le_two}
+\leanok
 \uses{def:rbm-spin,def:sbs}
-For $n \ge 1$, every spin RBM on $n$ qubits with $m$ hidden units is realized identically as a String-Bond State with $m$ full-lattice strings of bond dimension $D = 2$ using diagonal $2 \times 2$ matrices~\cite{Glasser2018}.
+For $n \ge 1$ and $m \ge 1$, every spin RBM on $n$ qubits with $m$ hidden units is realized identically as a String-Bond State with $m$ full-lattice strings of bond dimension $D = 2$ using diagonal $2 \times 2$ matrices~\cite{Glasser2018}. For arbitrary $m \ge 0$ (including $m = 0$), placing the global scale and visible biases on one additional bond-dimension-$1$ string yields an exact String-Bond State with $m + 1$ strings of bond dimension at most $2$.
 \end{theorem}
 \begin{proof}
-For each hidden unit $j \in \mathrm{Fin}\, m$ and each site $i \in \mathrm{Fin}\, n$, define the diagonal $2 \times 2$ matrix
+\leanok
+For each hidden unit $j \in \mathrm{Fin}\, m$ and site $k \in \mathrm{Fin}\, n$, define the diagonal $2 \times 2$ matrix whose diagonal entries for $a \in \{-1, +1\}$ are
 \[
-  A_{j,i}^{s_i} = \begin{pmatrix}
-    \exp(\tilde a_i s_i / m + \tilde b_j / n + \tilde W_{ji} s_i) & 0 \\
-    0 & \exp(\tilde a_i s_i / m - \tilde b_j / n - \tilde W_{ji} s_i)
-  \end{pmatrix}
+  \bigl(A_{j,k}^{s}\bigr)_{aa}
+  = \exp\!\left(
+    \mathbf{1}_{j=0, k=0}\,\tilde c
+    + \mathbf{1}_{j=0}\,\tilde a_k s
+    + a\bigl(\mathbf{1}_{k=0}\,\tilde b_j + \tilde W_{jk} s\bigr)
+  \right).
 \]
-(or place the visible bias on an additional bond-dimension-$1$ string). The product of diagonal matrices multiplies diagonal entries, and the trace sums the two diagonals to yield $2 \cosh(\tilde b_j + \sum_i \tilde W_{ji} s_i)$.
+Multiplying diagonal matrices multiplies their diagonal entries, so the trace along string $j$ evaluates to $\exp(\mathbf{1}_{j=0}(\tilde c + \sum_k \tilde a_k s_k)) \cdot 2\cosh(\tilde b_j + \sum_k \tilde W_{jk} s_k)$, and taking the product over $j \in \mathrm{Fin}\, m$ yields $\Psi_{\mathrm{spin}}(v)$. Placing $\tilde c$ and $\tilde a$ on a separate bond-dimension-$1$ string handles $m = 0$ uniformly.
 \end{proof}
 
 \section{Jastrow wavefunctions and the Majumdar--Ghosh state}
 
 \begin{theorem}[Exact RBM representation of nonvanishing Jastrow wavefunctions]
 \label{thm:jastrow-rbm}
-% Planned Lean declarations: RigorousNN.SBS.twoSpin_nonvanishing_rbm, RigorousNN.SBS.jastrow_nonvanishing_rbm
-\notready
+\lean{RigorousNN.SBS.twoSpin_nonvanishing_rbm, RigorousNN.SBS.jastrow_nonvanishing_rbm}
+\leanok
 \uses{def:rbm-spin,lem:rbm-mul}
 Every nonvanishing two-spin factor $F : \{-1,+1\}^2 \to \C^{\times}$ is realized exactly by a spin RBM with $1$ hidden unit. Consequently, every nonvanishing Jastrow wavefunction $\Psi(s) = \prod_{i < j} F_{ij}(s_i, s_j)$ on $n$ spins is realized exactly by a spin RBM with $\binom{n}{2}$ hidden units~\cite{Glasser2018}.
 \end{theorem}
 \begin{proof}
-Writing $F_{1,1} = A(X + X^{-1})$, $F_{-1,-1} = A^{-1}(X + X^{-1})$, $F_{1,-1} = B(Y + Y^{-1})$, and $F_{-1,1} = B^{-1}(Y + Y^{-1})$ in terms of exponentials of the single-hidden-unit weights reduces the system to the quadratic equations $A^2 = F_{1,1}/F_{-1,-1}$, $B^2 = F_{1,-1}/F_{-1,1}$, $X^2 - (F_{1,1}/A) X + 1 = 0$, and $Y^2 - (F_{1,-1}/B) Y + 1 = 0$, each of which admits nonzero complex roots (see paper-gap note \texttt{gparc18\_jastrow\_quadratic\_equation}). Taking complex square roots recovers the weights, and multiplying across pairs $i < j$ gives $\binom{n}{2}$ hidden units.
+\leanok
+Writing $F_{1,1} = A(X + X^{-1})$, $F_{-1,-1} = A^{-1}(X + X^{-1})$, $F_{1,-1} = B(Y + Y^{-1})$, and $F_{-1,1} = B^{-1}(Y + Y^{-1})$ in terms of exponentials of the single-hidden-unit weights reduces the system to the quadratic equations $A^2 = F_{1,1}/F_{-1,-1}$, $B^2 = F_{1,-1}/F_{-1,1}$, $X^2 - (F_{1,1}/A) X + 1 = 0$, and $Y^2 - (F_{1,-1}/B) Y + 1 = 0$, each of which admits nonzero complex roots (see paper-gap note \texttt{gparc18\_jastrow\_quadratic\_equation}). Taking nonzero complex square roots for $A_1^2 = AB$ and $W_1^2 = XY$ recovers the weights, and multiplying across the $\binom{n}{2}$ ordered pairs $i < j$ gives $\binom{n}{2}$ hidden units.
+\end{proof}
+
+\begin{corollary}[Exact RBM representation of the Majumdar--Ghosh dimer state]
+\label{cor:majumdar-ghosh-rbm}
+\lean{RigorousNN.SBS.singletSpinRBM_eval, RigorousNN.SBS.majumdarGhosh_rbm}
+\leanok
+\uses{def:rbm-spin,lem:rbm-mul}
+The two-qubit spin singlet $|01\rangle - |10\rangle$ is realized exactly by a spin RBM with $1$ hidden unit, and the Majumdar--Ghosh valence-bond dimer state on $2k$ spins is realized exactly by a spin RBM with $k$ hidden units~\cite{Glasser2018}.
+\end{corollary}
+\begin{proof}
+\leanok
+Setting $c = \log(i/2)$, visible biases $(i\pi/2, 0)$, hidden bias $0$, and couplings $(i\pi/4, i\pi/4)$ evaluates to $\frac{i}{2} e^{i\pi s_0/2} \cdot 2\cosh\!\bigl(\frac{i\pi}{4}(s_0 + s_1)\bigr)$, which vanishes for $s_0 = s_1$ and equals $+1$ on $(-1, +1)$ and $-1$ on $(+1, -1)$. Multiplying $k$ disjoint dimer RBMs yields a spin RBM with $k$ hidden units.
 \end{proof}

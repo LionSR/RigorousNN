@@ -41,6 +41,16 @@ DECLARATIONS = [
     "RigorousNN.Stabilizer.cliffordCircuit_has_exact_rbm",
     "RigorousNN.Stabilizer.toricCodeVertex_rbm",
     "RigorousNN.Stabilizer.wStateUnary_rbm",
+    # Chapter 4: RBMs, EPS, String-Bond States, Jastrow, and Majumdar-Ghosh
+    "RigorousNN.SBS.shortRangeRBM_is_eps",
+    "RigorousNN.SBS.shortRangeRBM_withBias_is_eps",
+    "RigorousNN.SBS.StringBondState.ofMPSTensor_eval",
+    "RigorousNN.SBS.rbm_is_sbs_bondDim_two",
+    "RigorousNN.SBS.rbm_is_sbs_bondDim_le_two",
+    "RigorousNN.SBS.twoSpin_nonvanishing_rbm",
+    "RigorousNN.SBS.jastrow_nonvanishing_rbm",
+    "RigorousNN.SBS.singletSpinRBM_eval",
+    "RigorousNN.SBS.majumdarGhosh_rbm",
 ]
 
 

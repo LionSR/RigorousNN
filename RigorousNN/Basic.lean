@@ -5,6 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.Complex.Exponential
 import Mathlib.Analysis.SpecialFunctions.Complex.Log
+import Mathlib.Data.Nat.Choose.Sum
 import QICLean.Circuit.Core.Qudit
 import TNLean.MPS.Tensor.Defs
 import TNLean.PEPS.Tensor.Network.Defs
@@ -57,5 +58,45 @@ lemma exists_add_inv_eq (s : ℂ) : ∃ x : ℂ, x ≠ 0 ∧ x + x⁻¹ = s := b
   rw [hinv]
   dsimp [x, y]
   ring
+
+/-- The number of strictly ordered pairs `(i, j) : Fin n × Fin n` with `i < j`
+equals `n.choose 2` (reused in stabilizer normal-form and Jastrow RBM bounds). -/
+lemma orderedPairs_card (n : ℕ) :
+    ((Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2).card =
+      n.choose 2 := by
+  classical
+  have hbij :
+      ((Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2).card =
+      (Finset.powersetCard 2 (Finset.univ : Finset (Fin n))).card := by
+    refine Finset.card_bij (fun p _ => ({p.1, p.2} : Finset (Fin n))) ?_ ?_ ?_
+    · intro p hp
+      have hlt : p.1 < p.2 := (Finset.mem_filter.mp hp).2
+      rw [Finset.mem_powersetCard]
+      exact ⟨Finset.subset_univ _, Finset.card_pair (ne_of_lt hlt)⟩
+    · intro p₁ hp₁ p₂ hp₂ heq
+      have h1 : p₁.1 < p₁.2 := (Finset.mem_filter.mp hp₁).2
+      have h2 : p₂.1 < p₂.2 := (Finset.mem_filter.mp hp₂).2
+      have hm1 : p₁.1 ∈ ({p₂.1, p₂.2} : Finset (Fin n)) := by
+        rw [← heq]; exact Finset.mem_insert_self _ _
+      have hm2 : p₂.1 ∈ ({p₁.1, p₁.2} : Finset (Fin n)) := by
+        rw [heq]; exact Finset.mem_insert_self _ _
+      have hm3 : p₁.2 ∈ ({p₂.1, p₂.2} : Finset (Fin n)) := by
+        rw [← heq]; exact Finset.mem_insert_of_mem (Finset.mem_singleton_self _)
+      have hm4 : p₂.2 ∈ ({p₁.1, p₁.2} : Finset (Fin n)) := by
+        rw [heq]; exact Finset.mem_insert_of_mem (Finset.mem_singleton_self _)
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hm1 hm2 hm3 hm4
+      ext <;> omega
+    · intro s hs
+      rw [Finset.mem_powersetCard] at hs
+      rcases Finset.card_eq_two.mp hs.2 with ⟨a, b, hab, rfl⟩
+      rcases lt_or_gt_of_ne hab with hlt | hgt
+      · exact ⟨(a, b),
+          Finset.mem_filter.mpr
+            ⟨Finset.mem_product.mpr ⟨Finset.mem_univ _, Finset.mem_univ _⟩, hlt⟩, rfl⟩
+      · exact ⟨(b, a),
+          Finset.mem_filter.mpr
+            ⟨Finset.mem_product.mpr ⟨Finset.mem_univ _, Finset.mem_univ _⟩, hgt⟩,
+          Finset.pair_comm b a⟩
+  rw [hbij, Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin]
 
 end RigorousNN

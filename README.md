@@ -22,9 +22,9 @@ This repository unifies six core pillars in a single Lean 4 library and blueprin
 5. **Deep Boltzmann Machines for Quantum Circuits and Tensor Networks** — Gao & Duan (Nat. Commun. 2017, [arXiv:1701.05039](https://arxiv.org/abs/1701.05039)): DBM gadget calculus, exact $O(nT)$ DBM representation of quantum circuits over `QICLean.Circuit.Core.Qudit`, and exact DBM representation of MPS/PEPS over `TNLean.MPS.Tensor.Defs` and `TNLean.PEPS.Tensor.Network.Defs`.
 6. **Constructive Exact DBM Imaginary-Time Evolution** — Carleo, Nomura & Imada (Nat. Commun. 2018, [arXiv:1802.09558](https://arxiv.org/abs/1802.09558)): deterministic DBM propagator updates for transverse-field Ising and antiferromagnetic Heisenberg models.
 
-## Verified results (Milestone 1)
+## Verified results (Milestones 1–2)
 
-All Milestone 1 theorems compile with zero `sorry`, zero `admit`, and only standard Lean foundational axioms (`propext`, `Classical.choice`, `Quot.sound`):
+All formalized theorems compile with zero `sorry`, zero `admit`, and only standard Lean foundational axioms (`propext`, `Classical.choice`, `Quot.sound`):
 
 | Chapter | Result | Lean declarations |
 | --- | --- | --- |
@@ -37,6 +37,8 @@ All Milestone 1 theorems compile with zero `sorry`, zero `admit`, and only stand
 | Ch. 3 (Stabilizer RBM) | Exact RBM gadgets: parity constraint (1 unit), Hadamard/$CZ$ (1 unit, linked to `QICLean`), 3-body $CCZ$ (2 units) | [`RigorousNN.Stabilizer.parityConstraintRBM_eval`](RigorousNN/Stabilizer/Gadgets.lean), [`RigorousNN.Stabilizer.hadamardWeight_sum`](RigorousNN/Stabilizer/Gadgets.lean), [`RigorousNN.Stabilizer.czGadgetRBM_eval`](RigorousNN/Stabilizer/Gadgets.lean), [`RigorousNN.Stabilizer.cczGadgetRBM_eval`](RigorousNN/Stabilizer/Gadgets.lean) |
 | Ch. 3 (Stabilizer RBM) | Exact RBMs for graph states ($|E|$ units), 3-uniform hypergraph states ($2|E|$ units), toric code vertex (1 unit), unary spin-1 $W$-state (2 units) | [`RigorousNN.Stabilizer.graphState_rbm`](RigorousNN/Stabilizer/Gadgets.lean), [`RigorousNN.Stabilizer.hypergraph3State_rbm`](RigorousNN/Stabilizer/Gadgets.lean), [`RigorousNN.Stabilizer.toricCodeVertex_rbm`](RigorousNN/Stabilizer/Gadgets.lean), [`RigorousNN.Stabilizer.wStateUnary_rbm`](RigorousNN/Stabilizer/Gadgets.lean) |
 | Ch. 3 (Stabilizer RBM) | Lu--Gao--Duan binary Gauss-sum elimination, $\mathbb{F}_2$ constraint compression, and exact $\le \binom{n}{2} + n$ hidden-unit RBM for every Clifford-circuit stabilizer state | [`RigorousNN.Stabilizer.BinaryGaussSum.elim_one`](RigorousNN/Stabilizer/NormalForm.lean), [`RigorousNN.Stabilizer.compressParityConstraints`](RigorousNN/Stabilizer/NormalForm.lean), [`RigorousNN.Stabilizer.cliffordCircuit_has_exact_rbm`](RigorousNN/Stabilizer/NormalForm.lean) |
+| Ch. 4 (EPS & SBS) | Short-range RBMs as Entangled Plaquette States, fully connected RBMs as bond-dimension-$2$ String-Bond States over `TNLean.MPS.Tensor.Defs` | [`RigorousNN.SBS.shortRangeRBM_is_eps`](RigorousNN/SBS/EPS.lean), [`RigorousNN.SBS.StringBondState.ofMPSTensor_eval`](RigorousNN/SBS/SBS.lean), [`RigorousNN.SBS.rbm_is_sbs_bondDim_two`](RigorousNN/SBS/SBS.lean) |
+| Ch. 4 (EPS & SBS) | Exact RBM representations of nonvanishing Jastrow wavefunctions ($\binom{n}{2}$ units) and Majumdar--Ghosh dimer states ($k$ units) | [`RigorousNN.SBS.twoSpin_nonvanishing_rbm`](RigorousNN/SBS/Jastrow.lean), [`RigorousNN.SBS.jastrow_nonvanishing_rbm`](RigorousNN/SBS/Jastrow.lean), [`RigorousNN.SBS.majumdarGhosh_rbm`](RigorousNN/SBS/Jastrow.lean) |
 
 ## Build and verify
 
