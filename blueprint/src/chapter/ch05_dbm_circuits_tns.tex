@@ -6,8 +6,8 @@ Following Gao and Duan~\cite{Gao2017}, we formalize two-hidden-layer deep Boltzm
 
 \begin{definition}[Two-hidden-layer Deep Boltzmann Machine]
 \label{def:dbm}
-% Planned Lean declarations: RigorousNN.DBM.DeepBM, RigorousNN.DBM.DeepBM.eval
-\notready
+\lean{RigorousNN.DBM.DeepBM, RigorousNN.DBM.DeepBM.eval, RigorousNN.DBM.SpinDeepBM, RigorousNN.DBM.SpinDeepBM.eval}
+\leanok
 A \emph{two-hidden-layer DBM} on $n$ visible qubits, $m_1$ hidden units $h \in \{0,1\}^{m_1}$, and $m_2$ deep units $d \in \{0,1\}^{m_2}$ has visible-hidden couplings $W$, hidden-deep couplings $W'$, biases $(a, b, b')$, and logarithmic scale $c$, with amplitude
 \[
   \Psi_{\mathrm{DBM}}(v)
@@ -17,50 +17,55 @@ A \emph{two-hidden-layer DBM} on $n$ visible qubits, $m_1$ hidden units $h \in \
       + \sum_{j,i} W_{ji} h_j v_i + \sum_{k,j} W'_{kj} d_k h_j
     \right).
 \]
+We also define the spin-basis counterpart $\mathrm{SpinDeepBM}$ with $v_i, h_j, d_k \in \{-1,+1\}$.
 \end{definition}
 
 \begin{lemma}[Fully connected Boltzmann machines reduce to DBMs]
 \label{lem:fbm-to-dbm}
-% Planned Lean declarations: RigorousNN.DBM.edgeSplit_gadget, RigorousNN.DBM.fbm_to_dbm
-\notready
+\lean{RigorousNN.DBM.edgeSplit_gadget, RigorousNN.DBM.fbm_to_dbm}
+\leanok
 \uses{def:dbm}
-For any complex coupling $J \in \C$, there exist complex parameters $(a, b, c, d)$ such that $\sum_{h \in \{0,1\}} \exp(a - \log 2 + b(x_1 + x_2)(2h-1) + c(2h-1) + d(x_1 + x_2)) = e^{J x_1 x_2}$ for all $x_1, x_2 \in \{0,1\}$. Consequently, every general Boltzmann machine with $N$ spins and $E$ quadratic edges is realized exactly by a two-hidden-layer DBM with at most $E$ auxiliary hidden neurons~\cite{Gao2017}.
+For any complex coupling $J \in \C$, there exist complex parameters $(s, d, c, b)$ such that $\sum_{h \in \{0,1\}} \exp(s + d(x_1 + x_2) + c h + b(x_1 + x_2) h) = e^{J x_1 x_2}$ for all $x_1, x_2 \in \{0,1\}$. Consequently, every general Boltzmann machine with $n$ visible spins, $k$ latent spins, and $E$ quadratic edges is realized identically by a two-hidden-layer DBM with $E$ hidden units and $k$ deep units~\cite{Gao2017}.
 \end{lemma}
 \begin{proof}
-Set $a = -d = -J/2$ and $b = -c = -i \arccos(e^{J/2})$ (using complex $\arccos$); checking the four cases $(x_1, x_2) \in \{0,1\}^2$ verifies the identity. Subdividing each intra-layer edge by one auxiliary neuron yields a bipartite graph with no intra-layer couplings.
+\leanok
+Choose $w \in \C^\times$ solving $w + w^{-1} = 2 e^{J/2}$ and set $u = \log w$, $s = -J/2 - \log 2 + u$, $d = J/2 - u$, $c = -2u$, and $b = 2u$; checking all four cases $(x_1, x_2) \in \{0,1\}^2$ verifies the identity. Introducing one hidden unit per edge in a general Boltzmann machine removes every intra-layer coupling while keeping all $k$ latent spins in the deep layer.
 \end{proof}
 
 \begin{lemma}[Phase gadget and Fusion Rules I and II]
 \label{lem:dbm-fusion}
-% Planned Lean declarations: RigorousNN.DBM.phaseWeight, RigorousNN.DBM.phaseGadget_eval, RigorousNN.DBM.fusionRuleI, RigorousNN.DBM.fusionRuleII
-\notready
+\lean{RigorousNN.DBM.phaseWeight, RigorousNN.DBM.phaseGadget_eval, RigorousNN.DBM.fusionRuleI, RigorousNN.DBM.fusionRuleI_eval, RigorousNN.DBM.fusionRuleII, RigorousNN.DBM.fusionRuleII_eval}
+\leanok
 \uses{def:dbm,lem:rbm-cz-gadget}
-For every angle $\theta \in \R$, the phase weight $W_\theta(x, h) = -\frac{\log 2}{2} + \frac{i\theta}{2} x + i\pi x h$ satisfies $\sum_{h \in \{0,1\}} \exp(W_\theta(x_1, h) + W_\theta(x_2, h)) = \delta_{x_1 x_2} e^{i\theta x_1}$. Combining two DBM gadgets via Fusion Rule I (summing over a shared port neuron to contract indices) or Fusion Rule II (multiplying on a shared visible port neuron) yields a DBM whose neuron count is the sum of the constituent counts~\cite{Gao2017}.
+For every angle $\theta \in \R$, the phase weight $W_\theta(x, h) = -\frac{\log 2}{2} + \frac{i\theta}{2} x + i\pi x h$ satisfies $\sum_{h \in \{0,1\}} \exp(W_\theta(x_1, h) + W_\theta(x_2, h)) = \delta_{x_1 x_2} e^{i\theta x_1}$. Combining two DBM gadgets via Fusion Rule I (summing over a shared port neuron to contract indices) or Fusion Rule II (multiplying on a shared visible port neuron) yields a DBM whose hidden and deep neuron counts add (plus one deep neuron for the contracted port in Fusion Rule~I)~\cite{Gao2017}.
 \end{lemma}
 \begin{proof}
-Direct evaluation on $x_1, x_2 \in \{0,1\}$ verifies the phase gadget. Fusion Rule I promotes the contracted port to a hidden/deep neuron; Fusion Rule II identifies the port neurons and adds their linear biases.
+\leanok
+Direct evaluation on $x_1, x_2 \in \{0,1\}$ verifies the phase gadget. Fusion Rule I promotes the contracted port to a new deep neuron coupled to the two constituent hidden layers; Fusion Rule II embeds both DBMs on the combined visible register and takes their pointwise product.
 \end{proof}
 
 \section{Quantum circuits and tensor networks as exact DBMs}
 
 \begin{theorem}[Gao--Duan quantum circuit theorem]
 \label{thm:gd-circuit-dbm}
-% Planned Lean declaration: RigorousNN.DBM.quantumCircuit_to_dbm
-\notready
+\lean{RigorousNN.DBM.UniversalGate.Z_eq_phaseShift, RigorousNN.DBM.UniversalCircuit.toGeneralBM, RigorousNN.DBM.quantumCircuit_to_dbm}
+\leanok
 \uses{lem:rbm-cz-gadget,lem:dbm-fusion,lem:fbm-to-dbm}
-Every $n$-qubit quantum state generated from $|+\rangle^{\otimes n}$ by a circuit of $G$ elementary gates from $\{H, Z(\theta), CZ\}$ (matching \texttt{QuantumCircuit.Qubit.hadamard} and \texttt{phaseShift} in QICLean) is realized exactly by a two-hidden-layer DBM with $O(n + G)$ neurons~\cite{Gao2017}.
+Every $n$-qubit quantum state generated from $|+\rangle^{\otimes n}$ by a circuit of $G$ elementary gates from $\{H, Z(\theta), CZ\}$ (matching \texttt{QuantumCircuit.Qubit.hadamard} and \texttt{phaseShift} in QICLean) is realized identically by a two-hidden-layer DBM with at most $G$ hidden units and at most $G$ deep units~\cite{Gao2017}.
 \end{theorem}
 \begin{proof}
-Initialize the uniform state $\phi_0(v) = 1$. Induct on the gate sequence: apply $H$ via the Hadamard gadget and Fusion Rule I, apply $Z(\theta)$ via the phase gadget and Fusion Rule I, and apply $CZ$ via the Hadamard gadget and Fusion Rule II (tracking the global $\sqrt{2}$ normalization factor). Collapse the resulting layered bipartite graph into two hidden layers by grouping odd and even layers.
+\leanok
+Initialize the uniform state $|+\rangle^{\otimes n}$ as a general Boltzmann machine with $0$ latent spins and $0$ edges. Induct on the gate sequence: $Z(\theta)$ shifts one visible bias, $CZ$ adds one quadratic edge of weight $i\pi$, and $H$ promotes the old qubit variable to one new latent spin coupled to the fresh visible qubit by weight $i\pi$ (adding $\log(2^{-1/2})$ to the logarithmic scale). Applying Lemma~\ref{lem:fbm-to-dbm} yields a two-hidden-layer DBM with $m_1 \le G$ and $m_2 \le G$.
 \end{proof}
 
 \begin{theorem}[Gao--Duan tensor network theorem]
 \label{thm:gd-tns-dbm}
-% Planned Lean declarations: RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm
-\notready
+\lean{RigorousNN.DBM.nBodySpinRBM, RigorousNN.DBM.walsh_inversion, RigorousNN.DBM.exactNonvanishing_rbm, RigorousNN.DBM.exactFunction_to_dbm, RigorousNN.DBM.factorGraph_to_dbm, RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm}
+\leanok
 \uses{thm:gd-circuit-dbm,lem:dbm-fusion}
-Every Matrix Product State (\texttt{TNLean.MPS.Tensor.Defs}, \texttt{MPSTensor.mpv}) and every finite-graph PEPS (\texttt{TNLean.PEPS.Tensor.Network.Defs}, \texttt{TNLean.PEPS.stateCoeff}) on $n$ vertices with bond dimension $D \le 2^k$ and maximum coordination number $d$ is realized exactly by a two-hidden-layer DBM with $O(n D^{2d})$ neurons~\cite{Gao2017}.
+Every translation-invariant Matrix Product State (\texttt{TNLean.MPS.Tensor.Defs}, \texttt{MPTensor.mpv}) on $n \ge 1$ qubits with bond dimension $D \le 2^k$ is realized identically by a two-hidden-layer DBM with $8 n (2^k)^2$ hidden units and $n(k+1)$ deep units. More generally, every finite-graph PEPS (\texttt{TNLean.PEPS.Tensor.Network.Defs}, \texttt{TNLean.PEPS.stateCoeff}) on $n$ vertices with $|E|$ edges, bond dimensions $D_e \le 2^k$, and maximum vertex degree at most $d$ is realized identically by a two-hidden-layer DBM with at most $8 n (2^k)^d$ hidden units and $|E| k + n$ deep units~\cite{Gao2017}.
 \end{theorem}
 \begin{proof}
-Encode each virtual bond of dimension $D \le 2^k$ into $k$ binary spins, realize each local tensor on $k d + 1$ qubits as a local DBM gadget, and contract each graph edge by applying Fusion Rule I across its $k$ binary port neurons.
+\leanok
+Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units. Wiring all vertex gadgets onto the shared visible and virtual deep spins yields a general factor-graph-to-DBM contraction that specializes directly to both \texttt{MPTensor.mpv} and \texttt{TNLean.PEPS.stateCoeff}.
 \end{proof}

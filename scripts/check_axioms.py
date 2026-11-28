@@ -51,6 +51,22 @@ DECLARATIONS = [
     "RigorousNN.SBS.jastrow_nonvanishing_rbm",
     "RigorousNN.SBS.singletSpinRBM_eval",
     "RigorousNN.SBS.majumdarGhosh_rbm",
+    # Chapter 5: Deep Boltzmann Machines for Quantum Circuits and Tensor Networks
+    "RigorousNN.DBM.DeepBM.eval_mul",
+    "RigorousNN.DBM.edgeSplit_gadget",
+    "RigorousNN.DBM.fbm_to_dbm",
+    "RigorousNN.DBM.phaseGadget_eval",
+    "RigorousNN.DBM.fusionRuleI_eval",
+    "RigorousNN.DBM.fusionRuleII_eval",
+    "RigorousNN.DBM.nBodySpinRBM",
+    "RigorousNN.DBM.walsh_inversion",
+    "RigorousNN.DBM.exactNonvanishing_rbm",
+    "RigorousNN.DBM.exactFunction_to_dbm",
+    "RigorousNN.DBM.UniversalGate.Z_eq_phaseShift",
+    "RigorousNN.DBM.quantumCircuit_to_dbm",
+    "RigorousNN.DBM.factorGraph_to_dbm",
+    "RigorousNN.DBM.mps_to_dbm",
+    "RigorousNN.DBM.peps_to_dbm",
 ]
 
 

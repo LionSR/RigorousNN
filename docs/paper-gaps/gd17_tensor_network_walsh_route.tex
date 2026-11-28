@@ -1,0 +1,55 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Direct Walsh--RBM Local-Tensor Route for Tensor-Network DBMs in Gao and Duan (2017)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{clarification}{resolved}
+
+\section{The cited construction}
+
+In~\cite{Gao2017} (Theorem~3 and Supplementary Note~2), every tensor network state on $n$ physical qubits with virtual bond dimension $D \le 2^k$ and maximum coordination number $d$ is represented exactly by a two-hidden-layer deep Boltzmann machine (DBM) with $O(n D^{2d})$ neurons. The paper obtains each local vertex tensor gadget on $c = 1 + k d$ binary ports (one physical qubit and $d$ virtual bonds encoded in $k$ bits each) by decomposing the local state into a quantum circuit of $O(2^{2c}) = O(D^{2d})$ elementary gates and applying the quantum-circuit DBM construction, followed by contracting shared virtual bonds via Fusion Rule~I.
+
+\section{The formal route}
+
+In our formalization,\footnote{Formal declarations: \leanid{RigorousNN.DBM.exactNonvanishing_rbm}, \leanid{RigorousNN.DBM.factorGraph_to_dbm}, \leanid{RigorousNN.DBM.mps_to_dbm}, and \leanid{RigorousNN.DBM.peps_to_dbm} in \doclink{RigorousNN/DBM/Gadgets} and \doclink{RigorousNN/DBM/TensorNetworks}.} we keep the same binary encoding of virtual bonds ($D \le 2^k$) and the same factor-graph contraction over shared deep-layer port neurons, but construct each local tensor $T : \{0,1\}^c \to \C$ directly without compiling an intermediate universal quantum circuit:
+\begin{align}
+  F(x, s) &:= \begin{cases}
+    T(x) + R & \text{if } s = 0, \\
+    -R       & \text{if } s = 1,
+  \end{cases}
+  \qquad R := 1 + \sum_{x \in \{0,1\}^c} |T(x)| > 0.
+\end{align}
+Because $F(x, s) \neq 0$ everywhere on $\{0,1\}^{c+1}$, $\log F$ admits an exact Walsh--Hadamard expansion over Ising spins $s_i = 2 x_i - 1 \in \{-1, +1\}$:
+\begin{align}
+  F(x, s)
+  = \prod_{S \subseteq \{1,\dots,c+1\}}
+    \exp\!\left(\widehat{\log F}(S) \prod_{i \in S} s_i\right).
+\end{align}
+Using the cosine identity $\prod_{i \in S} s_i = \cos\bigl(\frac{\pi}{2}(\sum_{i \in S} s_i - |S|)\bigr)$, each multi-spin factor is realized exactly by $2$ complex hidden units, giving an exact binary RBM for $F$ with $2 \cdot 2^{c+1} = 4 \cdot 2^c$ hidden units. Summing over the selector bit $s \in \{0,1\}$ recovers $F(x,0) + F(x,1) = T(x)$ identically, even when $T$ has arbitrary zeros.
+
+\section{Comparison of hypotheses and bounds}
+
+Both routes require the same hypotheses: finite bond dimensions $D_e \le 2^k$ and maximum vertex degree $d$. For an MPS on $n \ge 1$ qubits and a finite-graph PEPS on $n$ vertices with $|E|$ edges, the direct Walsh--RBM route yields exact two-hidden-layer DBMs with
+\begin{align}
+  m_1^{\mathrm{MPS}} &= 8 n (2^k)^2, & m_2^{\mathrm{MPS}} &= n(k + 1), \\
+  m_1^{\mathrm{PEPS}} &\le 8 n (2^k)^d, & m_2^{\mathrm{PEPS}} &= |E| k + n,
+\end{align}
+strictly improving the hidden-unit exponent from $O(n (2^k)^{2d})$ to $O(n (2^k)^d)$ while preserving exact amplitude equality on all basis states.
+
+\section{Conclusion}
+
+This is a proof-route clarification with no extra hypotheses and a sharper quantitative bound: the formal development proves the full Gao--Duan tensor-network theorem via direct Walsh--RBM local-tensor gadgets and factor-graph contraction rather than circuit compilation of local tensors.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}
