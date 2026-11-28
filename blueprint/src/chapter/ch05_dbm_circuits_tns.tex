@@ -1,0 +1,66 @@
+\chapter{Deep Boltzmann machines for quantum circuits and tensor networks}
+
+Following Gao and Duan~\cite{Gao2017}, we formalize two-hidden-layer deep Boltzmann machines (DBMs), their algebraic gadget calculus (Fusion Rules I and II), and exact polynomial-size representations of quantum circuits (connected to \texttt{QICLean.Circuit.Core.Qudit}) and tensor network states (connected to \texttt{TNLean.MPS.Tensor.Defs} and \texttt{TNLean.PEPS.Tensor.Network.Defs}).
+
+\section{Two-hidden-layer DBMs and gadget fusion rules}
+
+\begin{definition}[Two-hidden-layer Deep Boltzmann Machine]
+\label{def:dbm}
+% Planned Lean declarations: RigorousNN.DBM.DeepBM, RigorousNN.DBM.DeepBM.eval
+\notready
+A \emph{two-hidden-layer DBM} on $n$ visible qubits, $m_1$ hidden units $h \in \{0,1\}^{m_1}$, and $m_2$ deep units $d \in \{0,1\}^{m_2}$ has visible-hidden couplings $W$, hidden-deep couplings $W'$, biases $(a, b, b')$, and logarithmic scale $c$, with amplitude
+\[
+  \Psi_{\mathrm{DBM}}(v)
+  = e^c \sum_{h \in \{0,1\}^{m_1}} \sum_{d \in \{0,1\}^{m_2}}
+    \exp\!\left(
+      \sum_i a_i v_i + \sum_j b_j h_j + \sum_k b'_k d_k
+      + \sum_{j,i} W_{ji} h_j v_i + \sum_{k,j} W'_{kj} d_k h_j
+    \right).
+\]
+\end{definition}
+
+\begin{lemma}[Fully connected Boltzmann machines reduce to DBMs]
+\label{lem:fbm-to-dbm}
+% Planned Lean declarations: RigorousNN.DBM.edgeSplit_gadget, RigorousNN.DBM.fbm_to_dbm
+\notready
+\uses{def:dbm}
+For any complex coupling $J \in \C$, there exist complex parameters $(a, b, c, d)$ such that $\sum_{h \in \{0,1\}} \exp(a - \log 2 + b(x_1 + x_2)(2h-1) + c(2h-1) + d(x_1 + x_2)) = e^{J x_1 x_2}$ for all $x_1, x_2 \in \{0,1\}$. Consequently, every general Boltzmann machine with $N$ spins and $E$ quadratic edges is realized exactly by a two-hidden-layer DBM with at most $E$ auxiliary hidden neurons~\cite{Gao2017}.
+\end{lemma}
+\begin{proof}
+Set $a = -d = -J/2$ and $b = -c = -i \arccos(e^{J/2})$ (using complex $\arccos$); checking the four cases $(x_1, x_2) \in \{0,1\}^2$ verifies the identity. Subdividing each intra-layer edge by one auxiliary neuron yields a bipartite graph with no intra-layer couplings.
+\end{proof}
+
+\begin{lemma}[Phase gadget and Fusion Rules I and II]
+\label{lem:dbm-fusion}
+% Planned Lean declarations: RigorousNN.DBM.phaseWeight, RigorousNN.DBM.phaseGadget_eval, RigorousNN.DBM.fusionRuleI, RigorousNN.DBM.fusionRuleII
+\notready
+\uses{def:dbm,lem:rbm-cz-gadget}
+For every angle $\theta \in \R$, the phase weight $W_\theta(x, h) = -\frac{\log 2}{2} + \frac{i\theta}{2} x + i\pi x h$ satisfies $\sum_{h \in \{0,1\}} \exp(W_\theta(x_1, h) + W_\theta(x_2, h)) = \delta_{x_1 x_2} e^{i\theta x_1}$. Combining two DBM gadgets via Fusion Rule I (summing over a shared port neuron to contract indices) or Fusion Rule II (multiplying on a shared visible port neuron) yields a DBM whose neuron count is the sum of the constituent counts~\cite{Gao2017}.
+\end{lemma}
+\begin{proof}
+Direct evaluation on $x_1, x_2 \in \{0,1\}$ verifies the phase gadget. Fusion Rule I promotes the contracted port to a hidden/deep neuron; Fusion Rule II identifies the port neurons and adds their linear biases.
+\end{proof}
+
+\section{Quantum circuits and tensor networks as exact DBMs}
+
+\begin{theorem}[Gao--Duan quantum circuit theorem]
+\label{thm:gd-circuit-dbm}
+% Planned Lean declaration: RigorousNN.DBM.quantumCircuit_to_dbm
+\notready
+\uses{lem:rbm-cz-gadget,lem:dbm-fusion,lem:fbm-to-dbm}
+Every $n$-qubit quantum state generated from $|+\rangle^{\otimes n}$ by a circuit of $G$ elementary gates from $\{H, Z(\theta), CZ\}$ (matching \texttt{QuantumCircuit.Qubit.hadamard} and \texttt{phaseShift} in QICLean) is realized exactly by a two-hidden-layer DBM with $O(n + G)$ neurons~\cite{Gao2017}.
+\end{theorem}
+\begin{proof}
+Initialize the uniform state $\phi_0(v) = 1$. Induct on the gate sequence: apply $H$ via the Hadamard gadget and Fusion Rule I, apply $Z(\theta)$ via the phase gadget and Fusion Rule I, and apply $CZ$ via the Hadamard gadget and Fusion Rule II (tracking the global $\sqrt{2}$ normalization factor). Collapse the resulting layered bipartite graph into two hidden layers by grouping odd and even layers.
+\end{proof}
+
+\begin{theorem}[Gao--Duan tensor network theorem]
+\label{thm:gd-tns-dbm}
+% Planned Lean declarations: RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm
+\notready
+\uses{thm:gd-circuit-dbm,lem:dbm-fusion}
+Every Matrix Product State (\texttt{TNLean.MPS.Tensor.Defs}, \texttt{MPSTensor.mpv}) and every finite-graph PEPS (\texttt{TNLean.PEPS.Tensor.Network.Defs}, \texttt{TNLean.PEPS.stateCoeff}) on $n$ vertices with bond dimension $D \le 2^k$ and maximum coordination number $d$ is realized exactly by a two-hidden-layer DBM with $O(n D^{2d})$ neurons~\cite{Gao2017}.
+\end{theorem}
+\begin{proof}
+Encode each virtual bond of dimension $D \le 2^k$ into $k$ binary spins, realize each local tensor on $k d + 1$ qubits as a local DBM gadget, and contract each graph edge by applying Fusion Rule I across its $k$ binary port neurons.
+\end{proof}

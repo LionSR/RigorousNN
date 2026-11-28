@@ -1,0 +1,70 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Local Corrections to the Hypergraph RBM Formulas in Lu, Gao, and Duan (2019)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{local-correction}{resolved}
+
+\section{The cited assertions}
+
+In~\cite{Lu2019}, Appendix~A constructs an exact restricted Boltzmann machine representation for the $k$-body controlled-$Z$ phase $(-1)^{v_1 \cdots v_k}$ on binary variables $v_1, \dots, v_k \in \{0,1\}$. Two displayed formulas appear in the source:
+\begin{enumerate}
+  \item For $k = 3$, the main text prints the two-hidden-unit decomposition
+  \begin{align}
+    (-1)^{v_1 v_2 v_3}
+    = e^{i\pi (v_1 + v_2 + v_3)} \sum_{h_1, h_2 \in \{0,1\}}
+      e^{w (v_1 + v_2 + v_3)(h_1 - h_2) + b(h_1 + h_2) + c}
+    \tag{\path{lgd19:eq2}}
+  \end{align}
+  with $w = i$, $b = \ln((1 + i\sqrt{15})/4)$, and $c = \ln(2/3) - b$.
+  \item For general $k$, Appendix~A defines $t(S) = \cos(\frac{2\pi}{k+1}(S + 1))$ for $S = \sum_{j=1}^{k} v_j$ and writes the indicator $f(S) = \mathbf{1}_{S = k}$ as
+  \begin{align}
+    f(S) = \prod_{j=0}^{k} \frac{t(S) - t(j)}{t(j) - t(1)}.
+    \tag{\path{lgd19:appA}}
+  \end{align}
+\end{enumerate}
+
+\section{The points at issue}
+
+In Eq.~(2) above (\path{lgd19:eq2}), Appendix~A correctly derives $(-1)^{v_1 v_2 v_3} = e^{i\pi S}\bigl(\frac{1}{3} + \frac{2}{3}(e^{i\theta} + e^{-i\theta})\bigr)$ where $\theta = \frac{4\pi}{3} S - \frac{\pi}{3}$, and then expands $\sum_{h_1, h_2} e^{i\theta h_1 - i\theta h_2 + b(h_1 + h_2) + c}$. Copying the result to the main text dropped the linear rescaling $\frac{4\pi}{3}$ and the phase shift $-\frac{\pi}{3}$ inside $\theta$, leaving $w = i$ instead of $w = \frac{4\pi i}{3}$ and omitting the hidden-bias shift $\mp \frac{i\pi}{3}$.
+
+In the general-$k$ product (\path{lgd19:appA}), the product index includes $j = k$, which makes the numerator vanish identically at $S = k$ instead of equaling $1$, and the denominator uses $t(j) - t(1)$ instead of $t(k) - t(j)$ (which vanishes at $j = 1$).
+
+\section{The corrected formulas}
+
+For $k = 3$, substituting $\theta = \frac{4\pi}{3}(v_1 + v_2 + v_3) - \frac{\pi}{3}$ into the two-hidden-unit expansion gives the exact identity
+\begin{align}
+  (-1)^{v_1 v_2 v_3}
+  = e^{i\pi (v_1 + v_2 + v_3) + c}
+    \sum_{h_1, h_2 \in \{0,1\}}
+    \exp\!\left(
+      \frac{4\pi i}{3}(v_1 + v_2 + v_3)(h_1 - h_2)
+      + \left(b - \frac{i\pi}{3}\right) h_1
+      + \left(b + \frac{i\pi}{3}\right) h_2
+    \right),
+\end{align}
+with $b = \ln\bigl(\frac{1 + i\sqrt{15}}{4}\bigr)$ and $c = \ln\frac{2}{3} - b$.
+
+For general $k \ge 1$, because $t(k) = \cos(2\pi) = 1$ whereas $t(j) = \cos(\frac{2\pi(j+1)}{k+1}) < 1$ for every $0 \le j \le k-1$, the corrected Lagrange product is
+\begin{align}
+  f(S) = \prod_{j=0}^{k-1} \frac{t(S) - t(j)}{1 - t(j)},
+\end{align}
+which equals $1$ at $S = k$ and $0$ for every integer $0 \le S \le k-1$.
+
+\section{Conclusion}
+
+Both discrepancies are typographical slips in the printed formulas; the underlying mechanism and hidden-unit bounds of~\cite{Lu2019} stand unchanged.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

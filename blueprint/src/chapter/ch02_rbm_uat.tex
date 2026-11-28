@@ -1,0 +1,99 @@
+\chapter{Restricted Boltzmann machines and universal approximation}
+
+Restricted Boltzmann machines (RBMs) define probability distributions over binary configurations in classical machine learning~\cite{LeRoux2008,Montufar2011} and complex-valued neural-network quantum states in many-body physics~\cite{Carleo2017}. We formalize both the binary $\{0,1\}$ and spin $\{-1,+1\}$ parameterizations, prove their exact equivalence and closure under pointwise products, establish classical universal approximation in total variation and Kullback--Leibler divergence, and prove universal approximation of arbitrary $n$-qubit quantum states by complex RBMs.
+
+\section{Binary and spin RBM architectures}
+
+\begin{definition}[Complex binary RBM]
+\label{def:rbm-binary}
+\lean{RigorousNN.RBM.BinaryRBM, RigorousNN.RBM.BinaryRBM.eval}
+\leanok
+A \emph{complex binary RBM} on $n$ visible qubits and $m$ hidden units consists of a global logarithmic scale $c \in \C$, visible biases $a : \mathrm{Fin}\, n \to \C$, hidden biases $b : \mathrm{Fin}\, m \to \C$, and couplings $W : \mathrm{Fin}\, m \to \mathrm{Fin}\, n \to \C$. Its unnormalized amplitude on a configuration $v : \mathrm{Fin}\, n \to \mathrm{Fin}\, 2$ is
+\[
+  \Psi_{\mathrm{RBM}}(v)
+  = e^c \sum_{h : \mathrm{Fin}\, m \to \mathrm{Fin}\, 2}
+    \exp\!\left(
+      \sum_{i} a_i v_i + \sum_{j} b_j h_j + \sum_{j,i} W_{ji} h_j v_i
+    \right),
+\]
+where each $v_i, h_j \in \mathrm{Fin}\, 2$ is embedded as $0, 1 \in \C$.
+\end{definition}
+
+\begin{lemma}[Exact hidden-unit marginalization]
+\label{lem:rbm-marginal}
+\lean{RigorousNN.RBM.BinaryRBM.eval_eq_prod}
+\leanok
+\uses{def:rbm-binary}
+For every binary RBM $(c, a, b, W)$ and every visible configuration $v \in \{0,1\}^n$,
+\[
+  \Psi_{\mathrm{RBM}}(v)
+  = \exp\!\left(c + \sum_{i=1}^{n} a_i v_i\right)
+    \prod_{j=1}^{m} \left(1 + \exp\!\left(b_j + \sum_{i=1}^{n} W_{ji} v_i\right)\right).
+\]
+\end{lemma}
+\begin{proof}
+\leanok
+Factor $\exp(c + \sum_i a_i v_i)$ outside the sum over $h \in \{0,1\}^m$ and apply the distributivity of finite products over sums across the $m$ independent binary coordinates $h_j \in \{0,1\}$.
+\end{proof}
+
+\begin{lemma}[Product closure of RBM amplitudes]
+\label{lem:rbm-mul}
+\lean{RigorousNN.RBM.BinaryRBM.mul, RigorousNN.RBM.BinaryRBM.eval_mul}
+\leanok
+\uses{def:rbm-binary,lem:rbm-marginal}
+If $\Psi_1$ is realized by an RBM with $m_1$ hidden units and $\Psi_2$ is realized by an RBM with $m_2$ hidden units on the same $n$ visible qubits, then the pointwise product $v \mapsto \Psi_1(v)\Psi_2(v)$ is realized by an RBM with $m_1 + m_2$ hidden units obtained by adding visible biases and concatenating hidden layers.
+\end{lemma}
+\begin{proof}
+\leanok
+Follows directly from Lemma~\ref{lem:rbm-marginal}, additivity of exponents, and splitting the product over $\mathrm{Fin}(m_1 + m_2)$ into its first $m_1$ and last $m_2$ factors.
+\end{proof}
+
+\begin{definition}[Complex spin RBM and encoding equivalence]
+\label{def:rbm-spin}
+\lean{RigorousNN.RBM.SpinRBM, RigorousNN.RBM.SpinRBM.eval, RigorousNN.RBM.SpinRBM.eval_eq_prod, RigorousNN.RBM.binaryToSpin_eval, RigorousNN.RBM.spinToBinary_eval}
+\leanok
+\uses{def:rbm-binary,lem:rbm-marginal}
+A \emph{spin RBM}~\cite{Carleo2017,Glasser2018} evaluates configurations via spin signs $s_i = 2 v_i - 1 \in \{-1, +1\}$ and hidden spins $h_j \in \{-1, +1\}$, giving
+\[
+  \Psi_{\mathrm{spin}}(v)
+  = \exp\!\left(\tilde c + \sum_i \tilde a_i s_i\right)
+    \prod_{j=1}^{m} 2 \cosh\!\left(\tilde b_j + \sum_i \tilde W_{ji} s_i\right).
+\]
+Every binary RBM with $m$ hidden units is realized identically by a spin RBM with $m$ hidden units, and conversely every spin RBM with $m$ hidden units is realized identically by a binary RBM with $m$ hidden units.
+\end{definition}
+
+\section{Classical and quantum RBM universal approximation}
+
+\begin{theorem}[Classical RBM universal approximation]
+\label{thm:rbm-classical-uat}
+\lean{RigorousNN.RBM.classical_rbm_uat_l1, RigorousNN.RBM.classical_rbm_uat_kl}
+\leanok
+\uses{def:rbm-binary,lem:rbm-marginal}
+Let $p : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \R$ be a probability distribution ($p(v) \ge 0$ and $\sum_v p(v) = 1$)~\cite{LeRoux2008,Montufar2011}. For every $\varepsilon > 0$, there exists a real-parameter binary RBM with $m = |\supp(p)| \le 2^n$ hidden units whose normalized probability distribution $q(v) = \Psi_{\mathrm{RBM}}(v) / \sum_{v'} \Psi_{\mathrm{RBM}}(v')$ satisfies
+\[
+  \sum_{v} |p(v) - q(v)| < \varepsilon
+  \qquad\text{and}\qquad
+  D_{\mathrm{KL}}(p \| q) = \sum_{v : p(v) > 0} p(v) \log\frac{p(v)}{q(v)} < \varepsilon.
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+Choose a baseline weight $\delta > 0$ strictly smaller than $\min_{u \in \supp(p)} p(u)$. For each configuration $u \in \supp(p)$, introduce one hidden unit with effective angle $\theta_u(v) = \log(p(u)/\delta - 1) - \alpha \, d_H(v, u)$, where $d_H(v, u) = \sum_i |v_i - u_i|$ is the Hamming distance (an affine function of $v$) and $\alpha > 0$ is a sharpness parameter. At $v = u$ this unit contributes $p(u)/\delta$, while at every $v \neq u$ its factor $1 + (p(u)/\delta - 1) e^{-\alpha d_H(v,u)}$ tends to $1$ as $\alpha \to \infty$. Thus $\delta \Psi_{\mathrm{RBM}}(v) \to p(v)$ for $v \in \supp(p)$ and $\delta \Psi_{\mathrm{RBM}}(v) \to \delta$ for $v \notin \supp(p)$. Taking $\delta$ sufficiently small and then $\alpha$ sufficiently large forces $q(v) \to p(v)$ uniformly over all $2^n$ configurations, yielding both $\ell^1$ and Kullback--Leibler convergence.
+\end{proof}
+
+\begin{theorem}[Universal approximation of $n$-qubit quantum states by complex RBMs]
+\label{thm:rbm-quantum-uat}
+\lean{RigorousNN.RBM.complex_rbm_quantum_uat}
+\leanok
+\uses{def:rbm-binary,lem:rbm-marginal}
+Let $n \in \N$ and let $\psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ be an arbitrary $n$-qubit quantum state vector. For every $\varepsilon > 0$, there exists a complex binary RBM with $m = |\supp(\psi)| \le 2^n$ hidden units such that
+\[
+  \max_{v \in \{0,1\}^n} \bigl|\psi(v) - \Psi_{\mathrm{RBM}}(v)\bigr| < \varepsilon
+  \qquad\text{and}\qquad
+  \sqrt{\sum_{v \in \{0,1\}^n} \bigl|\psi(v) - \Psi_{\mathrm{RBM}}(v)\bigr|^2} < \varepsilon.
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+Pick $\delta > 0$ small enough that $\delta < \min_{u \in \supp(\psi)} |\psi(u)|$ and $\delta < \varepsilon / (2 \cdot 2^{n/2})$. Set the global scale $e^c = \delta$. For each $u \in \supp(\psi)$, the complex number $z_u = \psi(u)/\delta - 1$ is nonzero because $|\psi(u)/\delta| > 1$, so $b_u = \log z_u$ satisfies $1 + e^{b_u} = \psi(u)/\delta$. Attaching the Hamming-distance weight $-\alpha \, d_H(v, u)$ with sufficiently large $\alpha > 0$ yields $\Psi_{\mathrm{RBM}}(u) \to \psi(u)$ on $\supp(\psi)$ and $|\Psi_{\mathrm{RBM}}(v)| \approx \delta$ outside $\supp(\psi)$, achieving error less than $\varepsilon$ in both $\ell^\infty$ and $\ell^2$ norms.
+\end{proof}

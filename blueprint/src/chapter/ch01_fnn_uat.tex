@@ -1,0 +1,134 @@
+\chapter{Universal approximation of feedforward neural networks}
+
+Feedforward neural networks with a single hidden layer approximate arbitrary continuous functions on compact subsets of Euclidean space $\R^d$. Following~\cite{Cybenko1989,Hornik1991,Leshno1993,Pinkus1999}, we formalize the single-hidden-layer architecture, prove a dimension-lifting principle from one-dimensional networks to $d$-dimensional compact sets via the Stone--Weierstrass theorem on trigonometric ridge polynomials, and instantiate it to continuous sigmoidal activations, the rectified linear unit $\ReLU$, and complex-valued quantum wavefunctions on finite spin configurations.
+
+\section{Single-hidden-layer feedforward networks}
+
+\begin{definition}[Single-hidden-layer feedforward neural network]
+\label{def:fnn}
+\lean{RigorousNN.FNN.SingleHiddenLayer, RigorousNN.FNN.SingleHiddenLayer.eval}
+\leanok
+Fix an input dimension $d \in \N$, a hidden width $m \in \N$, and an activation function $\sigma : \R \to \R$. A \emph{single-hidden-layer feedforward neural network} of width $m$ consists of input weight vectors $w_1, \dots, w_m \in \R^d$, hidden biases $b_1, \dots, b_m \in \R$, and output weights $c_1, \dots, c_m \in \R$. Its realization $f : \R^d \to \R$ is
+\[
+  f(x) = \sum_{j=1}^{m} c_j \,\sigma\!\left(\sum_{i=1}^{d} w_{j,i} x_i + b_j\right).
+\]
+We write $\mathcal{N}_d(\sigma)$ for the set of all functions $\R^d \to \R$ realized by single-hidden-layer networks with activation $\sigma$ and finite width $m \in \N$.
+\end{definition}
+
+\begin{lemma}[Linear subspace structure]
+\label{lem:fnn-subspace}
+\lean{RigorousNN.FNN.mem_fnnSpace_zero, RigorousNN.FNN.mem_fnnSpace_add, RigorousNN.FNN.mem_fnnSpace_smul}
+\leanok
+\uses{def:fnn}
+For every input dimension $d \in \N$ and every activation function $\sigma : \R \to \R$, the realization class $\mathcal{N}_d(\sigma)$ contains the zero function and is closed under pointwise addition and real scalar multiplication.
+\end{lemma}
+\begin{proof}
+\leanok
+The empty network ($m = 0$) realizes $0$. Concatenating the hidden units of two networks of widths $m_1$ and $m_2$ yields a network of width $m_1 + m_2$ realizing their sum, and scaling all output weights by $\lambda \in \R$ scales the realized function by $\lambda$.
+\end{proof}
+
+\section{Dimension lifting via trigonometric ridge polynomials}
+
+\begin{theorem}[Density of trigonometric ridge polynomials]
+\label{thm:trig-ridge-dense}
+\lean{RigorousNN.FNN.trigRidge_dense}
+\leanok
+Let $d \in \N$, let $K \subset \R^d$ be compact, and let $f : \R^d \to \R$ be continuous on $K$. For every $\varepsilon > 0$, there exist $M \in \N$, frequencies $w_1, \dots, w_M \in \R^d$, and coefficients $\alpha_1, \dots, \alpha_M, \beta_1, \dots, \beta_M \in \R$ such that
+\[
+  \sup_{x \in K} \left| f(x) - \sum_{k=1}^{M} \bigl(\alpha_k \cos(\langle w_k, x \rangle) + \beta_k \sin(\langle w_k, x \rangle)\bigr) \right| < \varepsilon.
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+Let $\mathcal{A} \subset C(K, \R)$ be the $\R$-linear span of the ridge functions $x \mapsto \cos(\langle w, x \rangle)$ and $x \mapsto \sin(\langle w, x \rangle)$ for $w \in \R^d$. The constant function $1 = \cos(0)$ lies in $\mathcal{A}$, and the product-to-sum identities
+\begin{align*}
+  \cos u \cos v &= \tfrac{1}{2}\bigl(\cos(u+v) + \cos(u-v)\bigr), \\
+  \sin u \sin v &= \tfrac{1}{2}\bigl(\cos(u-v) - \cos(u+v)\bigr), \\
+  \sin u \cos v &= \tfrac{1}{2}\bigl(\sin(u+v) + \sin(u-v)\bigr)
+\end{align*}
+show that $\mathcal{A}$ is a subalgebra of $C(K, \R)$. If $x, y \in K$ satisfy $x \neq y$, choose a coordinate $i$ with $x_i \neq y_i$ and set $w = \pi (x_i - y_i)^{-1} e_i$; then $\langle w, x \rangle - \langle w, y \rangle = \pi$, so either $\cos(\langle w, x \rangle) \neq \cos(\langle w, y \rangle)$ or $\sin(\langle w, x \rangle) \neq \sin(\langle w, y \rangle)$. Thus $\mathcal{A}$ separates points of $K$, and the Stone--Weierstrass theorem implies that $\mathcal{A}$ is uniformly dense in $C(K, \R)$.
+\end{proof}
+
+\begin{theorem}[One-dimensional to $d$-dimensional lifting]
+\label{thm:fnn-lift}
+\lean{RigorousNN.FNN.uat_of_oneDim}
+\leanok
+\uses{def:fnn,lem:fnn-subspace,thm:trig-ridge-dense}
+Suppose the activation function $\sigma : \R \to \R$ satisfies one-dimensional universal approximation: for every compact interval $[a, b] \subset \R$, every continuous function $g : \R \to \R$, and every $\varepsilon > 0$, there exists $h \in \mathcal{N}_1(\sigma)$ such that $\sup_{t \in [a,b]} |g(t) - h(t)| < \varepsilon$. Then for every $d \in \N$, every compact subset $K \subset \R^d$, every function $f : \R^d \to \R$ continuous on $K$, and every $\varepsilon > 0$, there exists $u \in \mathcal{N}_d(\sigma)$ such that $\sup_{x \in K} |f(x) - u(x)| < \varepsilon$.
+\end{theorem}
+\begin{proof}
+\leanok
+By Theorem~\ref{thm:trig-ridge-dense}, approximate $f$ uniformly on $K$ within $\varepsilon/2$ by a finite linear combination $\sum_{k=1}^{M} (\alpha_k \cos(\langle w_k, x \rangle) + \beta_k \sin(\langle w_k, x \rangle))$. Since $K$ is compact, each continuous linear functional $x \mapsto \langle w_k, x \rangle$ maps $K$ into a compact interval $[a_k, b_k]$. Approximating $\cos$ and $\sin$ on $[a_k, b_k]$ by one-dimensional networks in $\mathcal{N}_1(\sigma)$, composing each with $x \mapsto \langle w_k, x \rangle$, and taking the resulting linear combination via Lemma~\ref{lem:fnn-subspace} yields an element of $\mathcal{N}_d(\sigma)$ within $\varepsilon$ of $f$ uniformly on $K$.
+\end{proof}
+
+\section{Sigmoidal, ReLU, and non-polynomial universal approximation}
+
+\begin{definition}[Sigmoidal activation and ReLU]
+\label{def:sigmoidal-relu}
+\lean{RigorousNN.FNN.IsSigmoidal, RigorousNN.FNN.relu}
+\leanok
+A function $\sigma : \R \to \R$ is \emph{sigmoidal} if $\lim_{t \to -\infty} \sigma(t) = 0$ and $\lim_{t \to +\infty} \sigma(t) = 1$. The \emph{rectified linear unit} is $\ReLU(t) = \max(t, 0)$.
+\end{definition}
+
+\begin{lemma}[One-dimensional Cybenko approximation]
+\label{lem:sigmoidal-1d}
+\lean{RigorousNN.FNN.sigmoidal_oneDim_uat}
+\leanok
+\uses{def:fnn,def:sigmoidal-relu}
+Let $\sigma : \R \to \R$ be continuous and sigmoidal. For every compact interval $[a, b] \subset \R$, every function $g : \R \to \R$ continuous on $[a, b]$, and every $\varepsilon > 0$, there exists $h \in \mathcal{N}_1(\sigma)$ with $\sup_{t \in [a,b]} |g(t) - h(t)| < \varepsilon$.
+\end{lemma}
+\begin{proof}
+\leanok
+Since $\sigma$ is continuous with finite limits at $\pm\infty$, there exists $M \ge 1$ such that $|\sigma(t)| \le M$ for all $t \in \R$. Pick $\eta > 0$ small relative to $\varepsilon / (4M + 4)$. By uniform continuity of $g$ on $[a,b]$, partition $[a,b]$ into $N$ equal subintervals $[t_{k-1}, t_k]$ on each of which $g$ oscillates by at most $\eta$. Because $\lim_{t \to +\infty}\sigma(t) = 1$, choose $s_0 \in \R$ with $\sigma(s_0) > 1/2$ to represent constants, and define
+\[
+  h_\lambda(x) = g(t_0)\frac{\sigma(s_0)}{\sigma(s_0)} + \sum_{k=1}^{N} \bigl(g(t_k) - g(t_{k-1})\bigr)\,\sigma\!\bigl(\lambda(x - t_{k-1})\bigr).
+\]
+For any $x \in [t_{j-1}, t_j]$ and sufficiently large $\lambda > 0$, every term with $k \le j-1$ satisfies $|\sigma(\lambda(x - t_{k-1})) - 1| \le \tau$ and every term with $k \ge j+2$ satisfies $|\sigma(\lambda(x - t_{k-1}))| \le \tau$, while the at most two transition terms $k \in \{j, j+1\}$ are bounded by $M \eta$. Telescoping the leading terms leaves $|h_\lambda(x) - g(x)| < \varepsilon$ uniformly on $[a, b]$.
+\end{proof}
+
+\begin{theorem}[Cybenko universal approximation theorem]
+\label{thm:cybenko-uat}
+\lean{RigorousNN.FNN.cybenko_uat}
+\leanok
+\uses{thm:fnn-lift,lem:sigmoidal-1d}
+Let $\sigma : \R \to \R$ be continuous and sigmoidal~\cite{Cybenko1989}. For every $d \in \N$, every compact subset $K \subset \R^d$, every function $f : \R^d \to \R$ continuous on $K$, and every $\varepsilon > 0$, there exists $u \in \mathcal{N}_d(\sigma)$ such that $\sup_{x \in K} |f(x) - u(x)| < \varepsilon$.
+\end{theorem}
+\begin{proof}
+\leanok
+Combine Lemma~\ref{lem:sigmoidal-1d} with Theorem~\ref{thm:fnn-lift}.
+\end{proof}
+
+\begin{theorem}[Universal approximation for ReLU networks]
+\label{thm:relu-uat}
+\lean{RigorousNN.FNN.relu_uat}
+\leanok
+\uses{thm:cybenko-uat,def:sigmoidal-relu}
+For every $d \in \N$, every compact subset $K \subset \R^d$, every function $f : \R^d \to \R$ continuous on $K$, and every $\varepsilon > 0$, there exists a single-hidden-layer $\ReLU$ network $u \in \mathcal{N}_d(\ReLU)$ such that $\sup_{x \in K} |f(x) - u(x)| < \varepsilon$.
+\end{theorem}
+\begin{proof}
+\leanok
+The ramp function $\sigma_{\mathrm{ramp}}(t) = \ReLU(t) - \ReLU(t - 1)$ is continuous and sigmoidal, taking the value $0$ for $t \le 0$ and $1$ for $t \ge 1$. Applying Theorem~\ref{thm:cybenko-uat} to $\sigma_{\mathrm{ramp}}$ yields a width-$m$ network in $\mathcal{N}_d(\sigma_{\mathrm{ramp}})$, which expands directly into a width-$2m$ network in $\mathcal{N}_d(\ReLU)$.
+\end{proof}
+
+\begin{theorem}[Leshno--Lin--Pinkus--Schocken characterization]
+\label{thm:llps-uat}
+% Planned Lean declaration: RigorousNN.FNN.llps_uat
+\notready
+\uses{thm:fnn-lift}
+Let $\sigma : \R \to \R$ be continuous~\cite{Leshno1993,Pinkus1999}. Then $\mathcal{N}_d(\sigma)$ is uniformly dense in $C(K, \R)$ for every $d \ge 1$ and every compact $K \subset \R^d$ if and only if $\sigma$ is not a polynomial.
+\end{theorem}
+\begin{proof}
+If $\sigma$ is a polynomial of degree $k$, then every function in $\mathcal{N}_d(\sigma)$ is a polynomial of total degree at most $k$, which is closed in $C(K, \R)$ and cannot approximate polynomials of degree $k+1$ on sets with nonempty interior. Conversely, if $\sigma$ is continuous and not a polynomial, mollification by smooth compactly supported kernels produces smooth approximations inside the closure of $\mathcal{N}_1(\sigma)$ that are non-polynomial, whose finite differences generate every monomial $t^n$; density on $[a,b]$ follows by Weierstrass approximation and lifts to $\R^d$ by Theorem~\ref{thm:fnn-lift}.
+\end{proof}
+
+\begin{corollary}[Universal approximation of $n$-qubit quantum states by FNNs]
+\label{cor:fnn-quantum-uat}
+\lean{RigorousNN.FNN.relu_quantum_state_uat, RigorousNN.FNN.sigmoidal_quantum_state_uat}
+\leanok
+\uses{thm:cybenko-uat,thm:relu-uat}
+Let $n \in \N$ and let $\psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ be an $n$-qubit quantum state vector. For any continuous sigmoidal activation $\sigma$ (or $\sigma = \ReLU$) and every $\varepsilon > 0$, there exist single-hidden-layer networks $u_{\mathrm{Re}}, u_{\mathrm{Im}} \in \mathcal{N}_n(\sigma)$ such that the complex realization $u(v) = u_{\mathrm{Re}}(\iota(v)) + i\,u_{\mathrm{Im}}(\iota(v))$ satisfies $\max_v |\psi(v) - u(v)| < \varepsilon$ and $\|\psi - u\|_{\ell^2} < \varepsilon$, where $\iota : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \hookrightarrow \R^n$ is the canonical binary embedding.
+\end{corollary}
+\begin{proof}
+\leanok
+The image $\iota(\{0,1\}^n) \subset \R^n$ is finite and hence compact, and every function on a finite discrete space extends continuously to $\R^n$. Applying Theorem~\ref{thm:cybenko-uat} or Theorem~\ref{thm:relu-uat} separately to the real and imaginary parts with accuracy $\varepsilon / (\sqrt{2}\cdot 2^{n/2})$ gives both uniform and $\ell^2$ approximation.
+\end{proof}

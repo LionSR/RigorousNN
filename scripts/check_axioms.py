@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Run the Lean milestone axiom audit and reject nonstandard transitive axioms."""
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+
+DECLARATIONS = [
+    # Chapter 1: FNN UAT
+    "RigorousNN.FNN.trigRidge_dense",
+    "RigorousNN.FNN.uat_of_oneDim",
+    "RigorousNN.FNN.sigmoidal_oneDim_uat",
+    "RigorousNN.FNN.cybenko_uat",
+    "RigorousNN.FNN.relu_uat",
+    "RigorousNN.FNN.sigmoidal_quantum_state_uat",
+    "RigorousNN.FNN.relu_quantum_state_uat",
+    # Chapter 2: RBM UAT
+    "RigorousNN.RBM.BinaryRBM.eval_eq_prod",
+    "RigorousNN.RBM.BinaryRBM.eval_mul",
+    "RigorousNN.RBM.SpinRBM.eval_eq_prod",
+    "RigorousNN.RBM.binaryToSpin_eval",
+    "RigorousNN.RBM.spinToBinary_eval",
+    "RigorousNN.RBM.classical_rbm_uat_l1",
+    "RigorousNN.RBM.classical_rbm_uat_kl",
+    "RigorousNN.RBM.complex_rbm_quantum_uat",
+    # Chapter 3: Stabilizer, Hypergraph, and Topological RBM States
+    "RigorousNN.Stabilizer.parityConstraintRBM_eval",
+    "RigorousNN.Stabilizer.hadamardWeight_sum",
+    "RigorousNN.Stabilizer.czGadgetRBM_eval",
+    "RigorousNN.Stabilizer.graphState_rbm",
+    "RigorousNN.Stabilizer.cczGadgetRBM_eval",
+    "RigorousNN.Stabilizer.hypergraph3State_rbm",
+    "RigorousNN.Stabilizer.QuadraticNormalForm.toRBM_eval",
+    "RigorousNN.Stabilizer.compressParityConstraints",
+    "RigorousNN.Stabilizer.QuadraticNormalForm.exists_efficient_rbm",
+    "RigorousNN.Stabilizer.BinaryGaussSum.elim_one",
+    "RigorousNN.Stabilizer.BinaryGaussSum.elim_all",
+    "RigorousNN.Stabilizer.cliffordCircuit_has_exact_rbm",
+    "RigorousNN.Stabilizer.toricCodeVertex_rbm",
+    "RigorousNN.Stabilizer.wStateUnary_rbm",
+]
+
+
+def check_output(output: str) -> None:
+    entries = re.findall(r"depends on axioms:\s*\[([^]]*)\]", output)
+    if not entries:
+        raise ValueError("No axiom audit entries found; refusing an empty audit")
+    for entry in entries:
+        names = {name.strip() for name in entry.split(",") if name.strip()}
+        unexpected = names - ALLOWED
+        if unexpected:
+            raise ValueError(f"Nonstandard axiom dependencies: {sorted(unexpected)}")
+
+
+def main() -> int:
+    source = "import RigorousNN\n" + "\n".join(
+        f"#print axioms {name}" for name in DECLARATIONS
+    ) + "\n"
+    run = subprocess.run(
+        ["lake", "env", "lean", "--stdin"],
+        input=source,
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    print(run.stdout, end="")
+    if run.returncode:
+        return run.returncode
+    try:
+        check_output(run.stdout)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    print(f"Axiom audit passed ({len(DECLARATIONS)} declarations): only standard foundational axioms.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

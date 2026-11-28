@@ -1,0 +1,16 @@
+# Recorded by copier: the answers and template version this instance
+# was rendered from. Do not edit by hand.
+_commit: b7b50d1
+_src_path: gh:LionSR/oh-my-formalization
+author_name: The RigorousNN contributors
+main_source: S. Lu, X. Gao, and L.-M. Duan, Efficient representation of topologically
+    ordered states with restricted Boltzmann machines, PRB 99, 155136 (2019), arXiv:1810.02352
+project_description: Lean 4 formalization of universal approximation theorems for
+    feedforward neural networks and Boltzmann machines and their representations of
+    quantum many-body states.
+project_name: RigorousNN
+project_title: Universal Approximation of Neural Networks and Quantum Many-Body States
+repo_slug: LionSR/RigorousNN
+site_url: https://sirui-lu.com/RigorousNN
+source_key: lgd19
+

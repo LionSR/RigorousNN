@@ -1,0 +1,26 @@
+name = "RigorousNN"
+defaultTargets = ["RigorousNN"]
+
+[leanOptions]
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "TNLean"
+git = "https://github.com/LionSR/TNLean.git"
+rev = "783e6b4a876e4614cac368da1de89679bfd6a639"
+
+[[require]]
+name = "qiclean"
+git = "https://github.com/LionSR/QICLean.git"
+rev = "1b77d9e31be56dea581c72d95e2df6b63ca53772"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0-rc1"
+
+[[lean_lib]]
+name = "RigorousNN"

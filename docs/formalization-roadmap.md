@@ -1,0 +1,111 @@
+# Formalization roadmap
+
+`RigorousNN` formalizes the universal approximation theory of feedforward neural
+networks and Boltzmann machines and its applications to exact and efficient
+representations of quantum many-body states, bridging directly to `QICLean` and
+`TNLean`.
+
+## Chapter architecture
+
+1. **Chapter 1 — Universal Approximation of Feedforward Neural Networks**
+   (`RigorousNN/FNN/`)
+   - Single-hidden-layer FNNs (`FNN.Defs`): width, weights, biases, realization
+     on $\mathbb{R}^d$, closure under scalar multiplication and addition.
+   - Constructive universal approximation for $\ReLU$ networks on compact boxes
+     and compact sets $K \subset \mathbb{R}^d$ via continuous piecewise-linear
+     hat / lattice-algebra Stone--Weierstrass approximation.
+   - Classical Cybenko (1989) universal approximation for continuous sigmoidal
+     activations (via step-function / bump approximation and Stone--Weierstrass
+     / Hahn--Banach).
+   - Sharp Leshno--Lin--Pinkus--Schocken (1993) / Pinkus (1999) characterization:
+     a continuous activation $\sigma : \mathbb{R} \to \mathbb{R}$ is universal
+     on every compact $K \subset \mathbb{R}^d$ if and only if $\sigma$ is not a
+     polynomial (progressive upgrade).
+   - Application to finite-dimensional quantum states: exact and approximate
+     representation of arbitrary $n$-qubit wavefunctions
+     $\psi : \{0,1\}^n \to \mathbb{C}$ by real/complex FNNs.
+
+2. **Chapter 2 — Restricted Boltzmann Machines and Universal Approximation**
+   (`RigorousNN/RBM/`)
+   - Binary $\{0,1\}$ and spin $\{-1,+1\}$ complex/real RBM definitions, exact
+     hidden-unit marginalization (`∏ (1 + exp θ_j)` and `∏ 2 cosh θ_j`), exact
+     parameter equivalence between the two encodings, and closure under
+     pointwise products of wavefunctions (hidden-layer concatenation).
+   - Classical RBM universal approximation (Le Roux & Bengio 2008; Montúfar &
+     Ay 2011): every probability distribution $p$ on $\{0,1\}^n$ can be
+     approximated arbitrarily closely in total variation and KL divergence by a
+     real RBM with at most $|\supp(p)| + 1$ (in particular $\le 2^n$) hidden
+     units.
+   - Complex RBM universal approximation and exact representation of arbitrary
+     $n$-qubit quantum states $\psi : \{0,1\}^n \to \mathbb{C}$ (and explicit
+     single-configuration bump / polynomial-factor constructions).
+
+3. **Chapter 3 — Stabilizer, Hypergraph, and Topologically Ordered RBM States**
+   (`RigorousNN/Stabilizer/`, following Lu, Gao & Duan 2019, `arXiv:1810.02352`)
+   - Multi-qubit Pauli group $\mathcal{P}_n$, commutation relations, stabilizer
+     subgroups, Clifford group generators ($H$, $S$, $CZ$) linked to
+     `QICLean.Circuit.Core.Qudit`, and stabilizer states.
+   - Elementary RBM gadgets: affine parity constraint gadget ($\delta(L(v) \equiv 0 \pmod 2)$
+     with $1$ hidden unit), Hadamard / $CZ$ quadratic phase gadget
+     ($(-1)^{v_a v_b}$ with $1$ hidden unit), and $k$-hyperedge gadget
+     ($(-1)^{v_1 \cdots v_k}$ with $2k + O(1)$ hidden units; $2$ hidden units for $k=3$).
+   - Lu--Gao--Duan binary quadratic Gauss-sum elimination (Appendix C): every
+     Clifford-circuit state reduces to the Dehaene--De Moor normal form
+     $\Psi(v) = c\, i^{l(v)} (-1)^{q(v)} \prod_r \delta(L_r(v) \equiv 0 \pmod 2)$.
+   - **Main theorem**: Every $n$-qubit stabilizer state has an exact, efficient
+     RBM representation with at most $\binom{n}{2} + n$ hidden units; every
+     graph state has an exact RBM representation with $|E|$ hidden units; every
+     hypergraph state has an exact, efficient RBM representation.
+   - Concrete topological models: toric code, graph/cluster states, 2D CZX
+     plaquette GHZ state, unary spin-1 W-state / AKLT state, and XS-stabilizer
+     normal form.
+
+4. **Chapter 4 — RBMs, Entangled Plaquette States, and String-Bond States**
+   (`RigorousNN/SBS/`, following Glasser, Pancotti, August, Rodríguez & Cirac
+   2018, `arXiv:1710.04045`)
+   - Entangled Plaquette States (EPS) and String-Bond States (SBS) defined over
+     `TNLean.MPS.Tensor.Defs` (`Kraus.evalWord` / `MPSTensor.mpv`).
+   - Exact inclusion: every short-range RBM is an EPS.
+   - Exact inclusion: every fully connected RBM with $M$ hidden units is an SBS
+     with $M$ strings of bond dimension $D = 2$ (using diagonal $2 \times 2$
+     matrices).
+   - Jastrow wavefunctions $\to$ exact RBM with $\binom{N}{2}$ hidden units
+     (for nonvanishing two-spin factors, plus arbitrary-precision approximation
+     when zeros occur), applied to the Majumdar--Ghosh dimer state and lattice
+     Laughlin wavefunction.
+
+5. **Chapter 5 — Deep Boltzmann Machines for Quantum Circuits and Tensor Networks**
+   (`RigorousNN/DBM/`, following Gao & Duan 2017, `arXiv:1701.05039`)
+   - Two-hidden-layer DBMs (visible $v$, hidden $h$, deep $d$), fully
+     connected Boltzmann machine to DBM reduction (edge-splitting gadget), and
+     gadget encapsulation with Fusion Rules I & II.
+   - Exact Hadamard gadget $W_H$, phase gadget $W_\theta$, and $CZ$ simulation
+     linked to `QICLean.Circuit.Core.Qudit`.
+   - **Theorem 2 (Gao--Duan)**: Any $n$-qubit quantum circuit of depth $T$ over
+     $\{H, Z(\theta), CZ\}$ is represented exactly by a sparse DBM with $O(nT)$
+     neurons.
+   - **Theorem 3 (Gao--Duan)**: Any MPS (`TNLean.MPS.Tensor.Defs`) and any graph PEPS
+     (`TNLean.PEPS.Tensor.Network.Defs`) of bond dimension $D$ and max coordination $d$ is
+     represented exactly by a DBM with $O(n D^{2d})$ neurons.
+
+6. **Chapter 6 — Constructive Exact DBM Imaginary-Time Evolution**
+   (`RigorousNN/ConstructiveDBM/`, following Carleo, Nomura & Imada 2018,
+   `arXiv:1802.09558`, and Carleo & Troyer 2017, `arXiv:1606.02318`)
+   - Exact Hubbard--Stratonovich two-body decoupling identity, four-body DBM
+     decoupling gadget, and $N$-body classical Ising RBM decomposition.
+   - Exact DBM propagator updates for the Transverse-Field Ising model
+     (diagonal $ZZ$ and off-diagonal $X$ propagators, linear neuron scaling in
+     system size and Trotter steps).
+   - Exact DBM bond-propagator updates (`1d-3h`, `2d-6h`, `2d-4h`) for the
+     Heisenberg model.
+
+## Milestones
+
+- **Milestone 1 (Vertical Slice — Chapters 1, 2, 3)**:
+  1. Complete `RigorousNN` scaffolding + `QICLean`/`TNLean` integration + green CI/blueprint.
+  2. Chapter 1: FNN definitions + constructive ReLU UAT + Cybenko sigmoidal UAT + discrete quantum-state universality.
+  3. Chapter 2: RBM definitions (`{0,1}` and `{-1,+1}` equivalence) + Le Roux--Bengio classical RBM UAT + complex quantum-state RBM UAT.
+  4. Chapter 3: Graph states, hypergraph 3-edge gadget, Pauli/Clifford stabilizer normal form (Lu--Gao--Duan Appendix C elimination), and exact $O(n^2)$ RBM representation of every stabilizer state.
+- **Milestone 2 (Chapter 4 — Glasser et al.)**: EPS/SBS bridge with `TNLean.MPS.Tensor.Defs`, RBM $\subseteq$ EPS, RBM $\subseteq$ SBS ($D=2$), Jastrow $\to$ RBM, Majumdar--Ghosh.
+- **Milestone 3 (Chapter 5 — Gao--Duan)**: DBM definitions, Fusion Rules I & II, Quantum Circuit $\to$ DBM ($O(nT)$), MPS/PEPS (`TNLean.PEPS.Tensor.Network.Defs`) $\to$ DBM.
+- **Milestone 4 (Chapter 6 + Chapter 1 Upgrade)**: Carleo--Nomura--Imada exact TFI and Heisenberg DBM propagators, plus full Leshno--Lin--Pinkus--Schocken non-polynomial $\iff$ universal FNN theorem.

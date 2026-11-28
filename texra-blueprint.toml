@@ -1,0 +1,31 @@
+# Configuration for the shared texra-blueprint tooling.
+# https://github.com/LionSR/texra-blueprint
+
+[blueprint.graphs]
+by_chapter = true
+boundary = true
+
+[paper_gaps]
+dir         = "docs/paper-gaps"
+site_base   = "https://sirui-lu.com/RigorousNN"
+blob_base   = "https://github.com/LionSR/RigorousNN/blob/main/docs/paper-gaps"
+bib_author  = "The {RigorousNN} contributors"
+institution = "RigorousNN"
+title       = "RigorousNN paper-gap notes"
+scan_roots  = ["RigorousNN", "blueprint/src", "docs"]
+skip        = ["command.tex", "template.tex"]
+require_verdict = true
+
+# Source-key registry: author initials plus two-digit year.
+[paper_gaps.sources]
+cyb89   = "G. Cybenko, Approximation by superpositions of a sigmoidal function, Math. Control Signals Systems 2, 303-314 (1989)"
+llps93  = "M. Leshno, V. Ya. Lin, A. Pinkus, and S. Schocken, Multilayer feedforward networks with a nonpolynomial activation function can approximate any function, Neural Networks 6, 861-867 (1993)"
+pin99   = "A. Pinkus, Approximation theory of the MLP model in neural networks, Acta Numerica 8, 143-195 (1999)"
+lrb08   = "N. Le Roux and Y. Bengio, Representational power of restricted Boltzmann machines and deep belief networks, Neural Computation 20, 1631-1649 (2008)"
+ma11    = "G. Montufar and N. Ay, Refinements of universal approximation results for deep belief networks and restricted Boltzmann machines, Neural Computation 23, 1306-1319 (2011)"
+ct17    = "G. Carleo and M. Troyer, Solving the quantum many-body problem with artificial neural networks, Science 355, 602-606 (2017), arXiv:1606.02318"
+gd17    = "X. Gao and L.-M. Duan, Efficient representation of quantum many-body states with deep neural networks, Nature Communications 8, 662 (2017), arXiv:1701.05039"
+gparc18 = "I. Glasser, N. Pancotti, M. August, I. D. Rodriguez, and J. I. Cirac, Neural-network quantum states, string-bond states, and chiral topological states, Phys. Rev. X 8, 011006 (2018), arXiv:1710.04045"
+cni18   = "G. Carleo, Y. Nomura, and M. Imada, Constructing exact representations of quantum many-body systems with deep neural networks, Nature Communications 9, 5322 (2018), arXiv:1802.09558"
+lgd19   = "S. Lu, X. Gao, and L.-M. Duan, Efficient representation of topologically ordered states with restricted Boltzmann machines, Phys. Rev. B 99, 155136 (2019), arXiv:1810.02352"
+self    = "internal theorem-surface audit, no single external source"
