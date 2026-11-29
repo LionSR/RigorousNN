@@ -1,0 +1,55 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{The Architecture Table of Brown et al. (2020): Widths, Heads and Parameter Counts}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{local-correction}{open}
+
+\section{The cited table}
+
+The architecture table of~\cite{Brown2020} lists, for eight models, the number of layers $L$, the width $d_{\mathrm{model}}$, the number of heads $H$ and the head dimension $Q$. A second table of the same paper lists the number of parameters of each model in millions. Two rows are
+\begin{align}
+  \text{GPT-3 XL:} &\quad L = 24,\ d_{\mathrm{model}} = 2048,\ H = 24,\ Q = 128, \\
+  \text{GPT-3 13B:} &\quad L = 40,\ d_{\mathrm{model}} = 5140,\ H = 40,\ Q = 128,
+  \tag{\path{source}}
+\end{align}
+with $1320$ and $12850$ million parameters.
+
+\section{The formal statements}
+
+For a Transformer of the standard shape, with attention width $HQ = d_{\mathrm{model}}$ and feed-forward width $4 d_{\mathrm{model}}$, the parameter count of~\cite{Kaplan2020} is
+\begin{align}
+  12\, L\, d_{\mathrm{model}}^2 + (V + T)\, d_{\mathrm{model}},
+  \tag{\path{formal}}
+\end{align}
+where $V$ is the vocabulary size and $T$ the context length. The formal development\footnote{Formal declarations: \leanid{RigorousNN.Scaling.Comparison.gpt3_params}, \leanid{RigorousNN.Scaling.Comparison.gpt3_heads_mul_headDim}, \leanid{RigorousNN.Scaling.Comparison.gpt3_13B_width} in \doclink{RigorousNN/Scaling/ComputeComparison}.} evaluates it with $T = 2048$, stated in~\cite{Brown2020}, and $V = 50257$, stated in~\cite{Kaplan2020} for the same tokenization, and proves that it agrees with the listed parameters of all eight models within $1\%$.
+
+\section{Comparison}
+
+\begin{itemize}
+  \item In six rows $HQ = d_{\mathrm{model}}$. In the two rows displayed above it is not: $24 \cdot 128 = 3072 \ne 2048$ and $40 \cdot 128 = 5120 \ne 5140$.
+  \item \emph{GPT-3 13B.} With $d_{\mathrm{model}} = 5120$,
+  \begin{align}
+    12 \cdot 40 \cdot 5120^2 + 52305 \cdot 5120 = 12\,850\,713\,600,
+  \end{align}
+  which differs from the listed $12850$ million by less than $0.02\%$. With the printed $5140$ the count is $12\,950\,255\,700$, off by $0.78\%$. The parameter count therefore supports $d_{\mathrm{model}} = 5120 = HQ$, and the printed $5140$ is a misprint.
+  \item \emph{GPT-3 XL.} With the printed $d_{\mathrm{model}} = 2048$ the count is $1\,315\,080\,192$, within $0.4\%$ of the listed $1320$ million. The width is therefore consistent with the parameter count, and the inconsistency lies in the printed number of heads or head dimension; the parameter count does not depend on how the attention width is divided into heads, so it does not determine which of the two is misprinted.
+  \item The vocabulary size is taken from~\cite{Kaplan2020}; \cite{Brown2020} does not state it. The agreement within $1\%$ for all eight models is consistent with this choice but the embeddings contribute less than $0.4\%$ for the largest model, so the test is informative only for the smaller ones.
+\end{itemize}
+
+\section{Conclusion}
+
+The formal development records the table as printed. The statements that use the architecture are stated for the printed values, and the two inconsistent rows are identified by theorems. Where the attention term $12 L H Q T$ of the training cost is evaluated, GPT-3 XL is excluded from the monotonicity statement, because its printed $H Q$ exceeds its width.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+\end{document}

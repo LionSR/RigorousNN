@@ -66,7 +66,7 @@ Training $N$ parameters on $D$ tokens is charged $6 N D$ floating-point operatio
 
 \begin{theorem}[The best loss reachable on a cluster]
 \label{thm:scaling-cluster}
-\lean{RigorousNN.Scaling.Cluster.tokens_eq, RigorousNN.Scaling.Cluster.trainFlops_tokens, RigorousNN.Scaling.Cluster.mul_tokens, RigorousNN.Scaling.Cluster.flops_trainTime, RigorousNN.Scaling.Cluster.flops_scaleDevices, RigorousNN.Scaling.Cluster.budget_scaleDevices, RigorousNN.Scaling.Cluster.budget_withOverhead, RigorousNN.Scaling.Cluster.frontier_le_loss, RigorousNN.Scaling.Cluster.loss_opt, RigorousNN.Scaling.Cluster.reducibleFrontier_scaleDevices, RigorousNN.Scaling.Cluster.reducibleFrontier_withOverhead, RigorousNN.Scaling.standardAttention_utilization}
+\lean{RigorousNN.Scaling.Cluster.tokens_eq, RigorousNN.Scaling.Cluster.trainFlops_tokens, RigorousNN.Scaling.Cluster.mul_tokens, RigorousNN.Scaling.Cluster.flops_trainTime, RigorousNN.Scaling.Cluster.flops_scaleDevices, RigorousNN.Scaling.Cluster.budget_scaleDevices, RigorousNN.Scaling.Cluster.budget_withOverhead, RigorousNN.Scaling.Cluster.frontier_le_loss, RigorousNN.Scaling.Cluster.loss_opt, RigorousNN.Scaling.Cluster.reducibleFrontier_scaleDevices, RigorousNN.Scaling.Cluster.reducibleFrontier_withOverhead, RigorousNN.Scaling.standardAttention_utilization, RigorousNN.Scaling.standardAttention_utilization_total}
 \leanok
 \uses{def:scaling-cluster, thm:scaling-frontier, thm:scaling-budget, thm:attention-comm-vs-compute}
 Assume a two-term law and a cluster that delivers a positive number of operations in time $t$, with budget $K$.
@@ -74,17 +74,56 @@ Assume a two-term law and a cluster that delivers a positive number of operation
   \item Every model trained on the cluster for time $t$ has loss at least $L^{\ast}(K)$, and the model with $N^{\ast}(K)$ parameters attains it.
   \item Devices and time are interchangeable: $k$ times as many devices deliver in time $t$ what the cluster delivers in time $k t$, and multiply the reducible loss on the frontier by $k^{-\gamma}$.
   \item An overhead $\rho$ multiplies the reducible loss on the frontier by $(1 + \rho)^{\gamma}$. It changes the constant and not the exponents $a$, $b$, $\gamma$.
-  \item For standard attention in the communication model of Theorem~\ref{thm:attention-comm-vs-compute}, the fraction of time spent in matrix products is $1 / (1 + bR/(dB))$, independently of the sequence length.
+  \item For standard attention in the communication model of Theorem~\ref{thm:attention-comm-vs-compute} with sequence length $n$, the fraction of time spent in matrix products is $1 / (1 + bR/(dB))$ when only the $4n^2$ elements of the score and probability matrices are charged to slow memory, and $1 / (1 + bR/(dB) + bR/(nB))$ with the whole traffic $4nd + 4n^2$; the second tends to the first as $n$ grows.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-(1) is Theorem~\ref{thm:scaling-frontier} with $N D = K$. (2) and (3) follow from Theorem~\ref{thm:scaling-budget}, since the budget is multiplied by $k$ and by $(1 + \rho)^{-1}$. (4) is $t_m / (t_m + t_c)$ with $t_c / t_m = bR/(dB)$.
+(1) is Theorem~\ref{thm:scaling-frontier} with $N D = K$. (2) and (3) follow from Theorem~\ref{thm:scaling-budget}, since the budget is multiplied by $k$ and by $(1 + \rho)^{-1}$. (4) is $t_m / (t_m + t_c)$ with $t_m = 4n^2 d / R$ and $t_c = 4n^2 b / B$ or $t_c = (4nd + 4n^2) b / B$.
+\end{proof}
+
+\section{Operation counts at the level of the architecture}
+
+The accounting $6ND$ ignores the context length and the shape of the model. Two published refinements are formalized and related to the operation count of attention of Chapter~\ref{chap:layers}.
+
+\begin{definition}[Architecture, parameter and operation counts]
+\label{def:scaling-arch}
+\lean{RigorousNN.Scaling.Arch, RigorousNN.Scaling.Arch.dAttn, RigorousNN.Scaling.Arch.bodyParams, RigorousNN.Scaling.Arch.embedParams, RigorousNN.Scaling.Arch.params, RigorousNN.Scaling.Arch.IsStandard, RigorousNN.Scaling.Arch.attnFlopsPerSeq, RigorousNN.Scaling.Arch.attnTrainFlopsPerToken, RigorousNN.Scaling.Arch.trainFlopsPerToken, RigorousNN.Scaling.Arch.kaplanForwardFlopsPerToken, RigorousNN.Scaling.mfu, RigorousNN.Scaling.Cluster.peak, RigorousNN.Scaling.Cluster.throughput, RigorousNN.Scaling.twoRateUtilization}
+\leanok
+\uses{def:attention-cost, def:scaling-cluster}
+A decoder-only Transformer has $L$ layers, width $d$, $H$ heads of dimension $Q$ per layer, attention width $d_{\mathrm{attn}} = HQ$, feed-forward width $d_{\mathrm{ff}}$, context length $T$ and vocabulary size $V$. Following~\cite{Kaplan2020}, its non-embedding parameters are counted as
+\[
+  N = L\, d\, (3 d_{\mathrm{attn}}) + L\, d_{\mathrm{attn}}\, d + L\, (2 d\, d_{\mathrm{ff}})
+\]
+(query, key and value maps; output projection; feed-forward maps; biases and normalization omitted), its embedding parameters as $(V + T) d$, and a forward pass as $2N + 2 L T d_{\mathrm{attn}}$ operations per token. The shape is \emph{standard} if $d_{\mathrm{attn}} = d$ and $d_{\mathrm{ff}} = 4d$. Following~\cite{Chowdhery2022}, training costs
+\[
+  6N + 12\, L H Q\, T
+\]
+matrix-product operations per token, and the \emph{model FLOPs utilization} of a run with throughput $\theta$ tokens per second on a system of peak rate $P$ is $\theta\, (6N + 12 LHQT) / P$. In the \emph{two-rate model} a fraction $\varphi$ of the operations runs at a rate $\kappa$ times lower than the peak rate, and the utilization is $1 / (1 + (\kappa - 1)\varphi)$.
+\end{definition}
+
+\begin{theorem}[Architecture-level counts]
+\label{thm:scaling-arch}
+\lean{RigorousNN.Scaling.Arch.bodyParams_eq, RigorousNN.Scaling.Arch.bodyParams_of_isStandard, RigorousNN.Scaling.Arch.ctx_mul_attnTrainFlopsPerToken, RigorousNN.Scaling.Arch.trainFlopsPerToken_eq_kaplan, RigorousNN.Scaling.Arch.attn_div_body_of_isStandard, RigorousNN.Scaling.Cluster.mfu_throughput, RigorousNN.Scaling.twoRate_time, RigorousNN.Scaling.twoRateUtilization_eq_iff, RigorousNN.Scaling.LossLaw.frontier_le_loss_of_cost, RigorousNN.Scaling.LossLaw.exists_loss_eq_of_cost_le}
+\leanok
+\uses{def:scaling-arch, thm:attention-comm-vs-compute, thm:scaling-frontier, thm:scaling-budget}
+\begin{enumerate}
+  \item $N = 2 d L (2 d_{\mathrm{attn}} + d_{\mathrm{ff}})$, and $N = 12 L d^2$ for the standard shape.
+  \item Over one sequence, the attention term $T \cdot 12 LHQT$ is three times the forward matrix-product count $L H \cdot 4 T^2 Q$ of the attention heads in the cost model of Chapter~\ref{chap:layers}: one forward pass and a backward pass of twice its cost.
+  \item $6N + 12 LHQT = 3\,(2N + 2 L T d_{\mathrm{attn}}) + 6 L T d_{\mathrm{attn}}$: the count of~\cite{Chowdhery2022} has twice the attention term of~\cite{Kaplan2020}, which counts one of the two matrix products of attention.
+  \item For the standard shape the attention term is the fraction $T / (6d)$ of $6N$.
+  \item The utilization of the cluster model of Definition~\ref{def:scaling-cluster} equals the model FLOPs utilization of its throughput. In the two-rate model the time for $W$ operations is $W / R$ divided by $1 / (1 + (\kappa - 1)\varphi)$, and a utilization $u$ corresponds to $\varphi = (1/u - 1)/(\kappa - 1)$.
+  \item \emph{Effect on the best loss.} Assume a two-term law. If a token costs at least $6N$ operations, every model within the budget $C$ has loss at least $L^{\ast}(C/6)$. If a token costs at most $6N(1 + \varepsilon)$, some model within the budget has reducible loss $(1 + \varepsilon)^{\gamma}$ times the reducible loss of $L^{\ast}(C/6)$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1)--(5) are identities. For (6), $6N \le c$ and $cD \le C$ give $ND \le C/6$, and $L^{\ast}$ is nonincreasing; for the upper bound take the optimal allocation of the budget $K = C / (6(1 + \varepsilon))$ and use Theorem~\ref{thm:scaling-budget}.
 \end{proof}
 
 \section{Comparison with published numbers}
 
-The constants, tables and cluster reports of~\cite{Kaplan2020, Hoffmann2022, Besiroglu2024, Brown2020, Touvron2023} are recorded as rational data; each entry names the place in the arXiv source it was read from. The statements below are theorems about these numbers, with no fitted constant.
+The constants, tables and cluster reports of~\cite{Kaplan2020, Hoffmann2022, Besiroglu2024, Brown2020, Touvron2023, Chowdhery2022} are recorded as rational data; each entry names the place in the arXiv source it was read from. The statements below are theorems about these numbers, with no fitted constant.
 
 \begin{theorem}[Compute accounting]
 \label{thm:scaling-accounting}
@@ -152,6 +191,31 @@ A bound $y \le x^{p/q}$ for natural $p, q$ is equivalent to $y^{q} \le x^{p}$, a
 \leanok
 Computations with the recorded rational numbers.
 \end{proof}
+
+\begin{theorem}[The architecture-level model against published numbers]
+\label{thm:scaling-arch-data}
+\lean{RigorousNN.Scaling.Data.GPT3.archTable, RigorousNN.Scaling.Data.LLaMA.archs, RigorousNN.Scaling.Data.PaLM.rows, RigorousNN.Scaling.Data.PaLM.mfuTable, RigorousNN.Scaling.Data.PaLM.energyReport, RigorousNN.Scaling.Data.Chinchilla.flopRatios, RigorousNN.Scaling.Comparison.gpt3Arch, RigorousNN.Scaling.Comparison.standardParams, RigorousNN.Scaling.Comparison.gpt3_params, RigorousNN.Scaling.Comparison.gpt3_heads_mul_headDim, RigorousNN.Scaling.Comparison.gpt3_13B_width, RigorousNN.Scaling.Comparison.llama_params, RigorousNN.Scaling.Comparison.palmArch, RigorousNN.Scaling.Comparison.palmFlopsPerToken, RigorousNN.Scaling.Comparison.palm_flopsPerToken, RigorousNN.Scaling.Comparison.palm_trainFlops, RigorousNN.Scaling.Comparison.palm_pfDays, RigorousNN.Scaling.Comparison.gpt3AttentionShare, RigorousNN.Scaling.Comparison.gpt3_attention_share, RigorousNN.Scaling.Comparison.gpt3_attention_share_eq, RigorousNN.Scaling.Comparison.chinchilla_flopRatios, RigorousNN.Scaling.Comparison.chinchilla_cost_effect, RigorousNN.Scaling.Comparison.palm_mfu_noAttn, RigorousNN.Scaling.Comparison.palm_mfu_attn, RigorousNN.Scaling.Comparison.palm_hfu, RigorousNN.Scaling.Comparison.mtnlg_throughput, RigorousNN.Scaling.Comparison.mtnlg_mfu, RigorousNN.Scaling.Comparison.impliedUtilization_eq_mfu, RigorousNN.Scaling.Comparison.llama_mfu_vs_published, RigorousNN.Scaling.Comparison.a100_rate_ratio, RigorousNN.Scaling.Comparison.llama_slow_share, RigorousNN.Scaling.Comparison.palm_energy}
+\leanok
+\uses{thm:scaling-arch, thm:scaling-clusters, thm:scaling-exponents}
+\begin{enumerate}
+  \item \emph{Parameter counts.} For each of the eight GPT-3 models of~\cite{Brown2020}, $12 L d^2 + (V + T) d$ with $V = 50257$ and $T = 2048$ agrees with the listed parameters within $1\%$. For each of the four LLaMA models of~\cite{Touvron2023}, $12 L d^2$ is between $96\%$ and $100\%$ of the listed parameters.
+  \item \emph{Two rows of the GPT-3 architecture table.} The product $HQ$ equals the printed width except for GPT-3 XL ($3072$ against $2048$) and GPT-3 13B ($5120$ against $5140$). With $d = 5120$ the parameter count of GPT-3 13B agrees with the listed $12850$ million within $0.02\%$; with the printed $5140$ it is off by more than $0.7\%$.
+  \item \emph{Operations per token.} For the three PaLM models of~\cite{Chowdhery2022}, $6N + 12 LHQT$ with the listed architecture reproduces the listed operations per token within $0.1\%$, and the listed training compute and PF-days follow within $0.5\%$.
+  \item \emph{What $6ND$ omits.} Under that count, the attention term is more than $30\%$ of $6N$ for GPT-3 Small and less than $2.8\%$ for GPT-3 175B. Hoffmann et al.\ report their own detailed count to be between $0.99$ and $1.10$ times $6ND$ for six models; under their printed law, a cost of at most $1.1 \cdot 6N$ per token raises the best reducible loss at a given budget by at most $1.5\%$.
+  \item \emph{Utilization.} The reported throughput $238.3 \times 10^{3}$ tokens per second of PaLM 540B on $6144$ chips of peak rate $275$~TFLOPs/s gives a model FLOPs utilization in $[45.65\%, 45.75\%]$ without the attention term, in $[46.15\%, 46.25\%]$ with it, and in $[57.75\%, 57.85\%]$ with the listed operations including rematerialization; the paper reports $45.7\%$, $46.2\%$ and $57.8\%$. The step time quoted for Megatron-Turing NLG gives $[29.7\%, 29.8\%]$; the paper reports $29.7\%$.
+  \item \emph{LLaMA among the published utilizations.} The utilization of Theorem~\ref{thm:scaling-clusters} is the model FLOPs utilization without self-attention. Every LLaMA run exceeds the $29.7\%$ of Megatron-Turing NLG on the same accelerator, and the four runs bracket the $45.7\%$ of PaLM.
+  \item \emph{A conditional explanation.} On the A100 the quoted peak rate of matrix products is $16$ times the quoted rate of other operations. In the two-rate model with $\kappa = 16$, a utilization between $43\%$ and $52\%$ corresponds to a share $\varphi$ of slow operations between $6\%$ and $9\%$.
+  \item \emph{Energy.} For the PaLM run, chip-hours times $378.5$~W times the power usage effectiveness $1.08$ at $0.079$~tCO2e/MWh give the reported $271.43$~tCO2e within $0.01$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Computations with the recorded rational numbers; the bound $1.1^{119/775} \le 1.015$ in (4) is $1.1^{119} \le 1.015^{775}$.
+\end{proof}
+
+\begin{remark}
+What is established and what is not. The count $6N + 12LHQT$ is the published definition of~\cite{Chowdhery2022}; item (3) shows that it is the count used for the numbers of that paper, and Theorem~\ref{thm:scaling-arch}(2) derives its attention term from the matrix products of Chapter~\ref{chap:layers}. The parameter formula $12 L d^2$ is that of~\cite{Kaplan2020}; item (1) tests it on two families of models. The vocabulary size used for GPT-3 is the one stated in~\cite{Kaplan2020}, not in~\cite{Brown2020}. The context length of LLaMA is not stated in~\cite{Touvron2023}, so its utilization is given without the attention term. The list of operations of~\cite{Hoffmann2022} is not formalized: only the printed ratios are recorded. Item (7) is conditional: it assumes that operations outside matrix products are the only loss, which is not established; communication, input pipelines and parallelization overheads are not modelled, and the utilization remains a measured quantity.
+\end{remark}
 
 \begin{remark}
 The comparison supports three conclusions and no more. First, the $6ND$ accounting is used consistently by the sources, up to the misprints recorded in Theorem~\ref{thm:scaling-accounting}. Second, the printed constants of both scaling-law papers do not reproduce all the exponents derived from them in the same papers (Theorem~\ref{thm:scaling-exponents}); for~\cite{Hoffmann2022} this is the observation of~\cite{Besiroglu2024}. Third, a cluster model with one free number per machine, the utilization, accounts for the reported LLaMA runs with a utilization between $0.43$ and $0.52$; the model does not predict this number. The loss values of individual training runs are not recorded, so no theorem tests a law against measured losses other than through the fit printed in~\cite{Brown2020}; the compute in that fit excludes embedding parameters while the table value $3640$ PF-days includes them. Perplexities on a benchmark, such as the $20.5$ of GPT-3 on the Penn Tree Bank, are not comparable with losses on the training distribution and are recorded only as data.

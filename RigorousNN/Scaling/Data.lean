@@ -9,7 +9,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # Published scaling-law constants, compute tables and cluster reports
 
-Numbers printed in five papers, recorded as rational data. Nothing here is measured or fitted
+Numbers printed in six papers, recorded as rational data. Nothing here is measured or fitted
 by this project. Each entry names the place in the arXiv source it was read from, by the
 section title or the LaTeX label used there.
 
@@ -25,8 +25,11 @@ section title or the LaTeX label used there.
   training-compute table, the power-law fit printed in the compute figure, and the Penn Tree
   Bank perplexity.
 * `LLaMA` — Touvron et al., *LLaMA: Open and Efficient Foundation Language Models*
-  (arXiv:2302.13971): model sizes, training tokens, the reported throughput and cluster, and
-  the table of GPU-hours and energy.
+  (arXiv:2302.13971): model sizes, architectures, training tokens, the reported throughput
+  and cluster, and the table of GPU-hours and energy.
+* `PaLM` — Chowdhery et al., *PaLM: Scaling Language Modeling with Pathways*
+  (arXiv:2204.02311): architectures, operations per token, training compute, throughput,
+  the table of model FLOPs utilization of four large models, and the energy accounting.
 
 Losses are cross-entropies in nats per token. Compute is in floating-point operations unless
 a name says PF-days.
@@ -116,6 +119,9 @@ def optStepExponent : ℚ := 0.03
 /-- Stated exponent of the loss in compute once training is data-limited (Section
 *Contradictions and a Conjecture*). -/
 def statedDataLimitedExponent : ℚ := 0.03
+
+/-- Vocabulary size of the byte-pair encoding (Section *Background and Methods*). -/
+def vocab : ℕ := 50257
 
 /-- Compute, in PF-days, at which the two trends are stated to intersect (label
 `eq:SpecialPoint`). -/
@@ -218,6 +224,24 @@ def models : List Model :=
   [⟨"LaMDA", 137e9, 168e9⟩, ⟨"GPT-3", 175e9, 300e9⟩, ⟨"Jurassic", 178e9, 300e9⟩,
    ⟨"Gopher", 280e9, 300e9⟩, ⟨"MT-NLG 530B", 530e9, 270e9⟩]
 
+/-- One row of the comparison of the detailed operation count with `6 · N · D`
+(`tab:flops`): parameters, layers, width, feed-forward width, heads, key size, and the ratio
+of the detailed count to `6 · N · D`. -/
+structure FlopRatioRow where
+  params : ℚ
+  layers : ℕ
+  dModel : ℕ
+  dFF : ℕ
+  heads : ℕ
+  keySize : ℕ
+  ratio : ℚ
+
+/-- The table `tab:flops`. -/
+def flopRatios : List FlopRatioRow :=
+  [⟨73e6, 10, 640, 2560, 10, 64, 1.03⟩, ⟨305e6, 20, 1024, 4096, 16, 64, 1.10⟩,
+   ⟨552e6, 24, 1280, 5120, 10, 128, 1.08⟩, ⟨1.1e9, 26, 1792, 7168, 14, 128, 1.04⟩,
+   ⟨1.6e9, 28, 2048, 8192, 16, 128, 1.03⟩, ⟨6.8e9, 40, 3584, 14336, 28, 128, 0.99⟩]
+
 /-- Chinchilla (`tab:llms`). -/
 def chinchilla : Model := ⟨"Chinchilla", 70e9, 1.4e12⟩
 
@@ -282,6 +306,35 @@ def computeTable : List ComputeRow :=
    ⟨"GPT-3 13B", 268, 2.31e22, 12850, 300, 6⟩,
    ⟨"GPT-3 175B", 3640, 3.14e23, 174600, 300, 6⟩]
 
+/-- One row of the architecture table (`table:param`), with the parameters in millions as
+listed in the training-compute table. -/
+structure ArchRow where
+  name : String
+  layers : ℕ
+  dModel : ℕ
+  heads : ℕ
+  headDim : ℕ
+  paramsM : ℚ
+
+/-- The table `tables/param.tex`, as printed. -/
+def archTable : List ArchRow :=
+  [⟨"GPT-3 Small", 12, 768, 12, 64, 125⟩, ⟨"GPT-3 Medium", 24, 1024, 16, 64, 356⟩,
+   ⟨"GPT-3 Large", 24, 1536, 16, 96, 760⟩, ⟨"GPT-3 XL", 24, 2048, 24, 128, 1320⟩,
+   ⟨"GPT-3 2.7B", 32, 2560, 32, 80, 2650⟩, ⟨"GPT-3 6.7B", 32, 4096, 32, 128, 6660⟩,
+   ⟨"GPT-3 13B", 40, 5140, 40, 128, 12850⟩, ⟨"GPT-3 175B", 96, 12288, 96, 128, 174600⟩]
+
+/-- The smallest model of the architecture table. -/
+def archSmall : ArchRow := ⟨"GPT-3 Small", 12, 768, 12, 64, 125⟩
+
+/-- The 13 billion parameter model of the architecture table, as printed. -/
+def arch13B : ArchRow := ⟨"GPT-3 13B", 40, 5140, 40, 128, 12850⟩
+
+/-- The largest model of the architecture table. -/
+def arch175B : ArchRow := ⟨"GPT-3 175B", 96, 12288, 96, 128, 174600⟩
+
+/-- Context length of all models (`content/appendices/model_training.tex`). -/
+def ctx : ℕ := 2048
+
 /-- Training compute of GPT-3 175B, in PF-days (same table). -/
 def pfDays175 : ℚ := 3640
 
@@ -312,6 +365,18 @@ structure Run where
   tokens : ℚ
   gpuHours : ℚ
   energyMWh : ℚ
+
+/-- Architecture of one model (`tab:architecture`): parameters, width, heads, layers. -/
+structure ArchRow where
+  params : ℚ
+  dModel : ℕ
+  heads : ℕ
+  layers : ℕ
+
+/-- The table `tab:architecture`. -/
+def archs : List ArchRow :=
+  [⟨6.7e9, 4096, 32, 32⟩, ⟨13.0e9, 5120, 40, 40⟩, ⟨32.5e9, 6656, 52, 60⟩,
+   ⟨65.2e9, 8192, 64, 80⟩]
 
 /-- The four models. -/
 def runs : List Run :=
@@ -348,6 +413,109 @@ def optGpus : ℚ := 992
 def optDays : ℚ := 34
 
 end LLaMA
+
+/-! ## Chowdhery et al. (arXiv:2204.02311) -/
+
+namespace PaLM
+
+/-- One model: architecture (`table:model-hyperparams`) and compute usage
+(`table:compute-usage`). Operations per token are in units of `10 ^ 12`; `tflopsPerToken`
+counts the non-attention and attention operations, `tflopsPerTokenRemat` also the
+rematerialization. -/
+structure Row where
+  name : String
+  layers : ℕ
+  heads : ℕ
+  dModel : ℕ
+  params : ℚ
+  tflopsPerToken : ℚ
+  tflopsPerTokenRemat : ℚ
+  trainFlops : ℚ
+  pfDays : ℚ
+  tokens : ℚ
+
+/-- The three models. The training tokens are those of the caption of
+`table:compute-usage`. -/
+def rows : List Row :=
+  [⟨"PaLM 8B", 32, 16, 4096, 8.63e9, 0.0550, 0.0561, 4.29e22, 497, 780e9⟩,
+   ⟨"PaLM 62B", 64, 32, 8192, 62.50e9, 0.388, 0.392, 3.08e23, 3570, 795e9⟩,
+   ⟨"PaLM 540B", 118, 48, 18432, 540.35e9, 3.28, 4.10, 2.56e24, 29600, 780e9⟩]
+
+/-- The largest model. -/
+def row540 : Row := ⟨"PaLM 540B", 118, 48, 18432, 540.35e9, 3.28, 4.10, 2.56e24, 29600, 780e9⟩
+
+/-- Attention head size of all models (caption of `table:model-hyperparams`). -/
+def headDim : ℕ := 256
+
+/-- Sequence length of all models (Section *Training Setup*). -/
+def ctx : ℕ := 2048
+
+/-- Average training throughput of the 540B model, in tokens per second
+(appendix `sec:compute-usage`). -/
+def throughput : ℚ := 238.3e3
+
+/-- Number of TPU v4 chips. -/
+def chips : ℚ := 6144
+
+/-- Peak rate of one TPU v4 chip used in the utilization calculation, in operations per
+second. -/
+def tpuV4Peak : ℚ := 275e12
+
+/-- Parameters used in the printed utilization calculation. -/
+def paramsInCalc : ℚ := 540e9
+
+/-- Reported model FLOPs utilization without self-attention. -/
+def mfuNoAttn : ℚ := 0.457
+
+/-- Reported model FLOPs utilization with self-attention. -/
+def mfuAttn : ℚ := 0.462
+
+/-- Reported hardware FLOPs utilization, which includes rematerialization. -/
+def hfu : ℚ := 0.578
+
+/-- Model FLOPs utilization of four large models (`table:training-efficiency`). -/
+def mfuTable : List (String × ℚ) :=
+  [("GPT-3", 0.213), ("Gopher", 0.325), ("Megatron-Turing NLG", 0.302), ("PaLM", 0.462)]
+
+/-- Megatron-Turing NLG 530B, as quoted in the appendix: sequences per step. -/
+def mtnlgBatch : ℚ := 1920
+
+/-- Megatron-Turing NLG 530B: tokens per sequence. -/
+def mtnlgSeqLen : ℚ := 2048
+
+/-- Megatron-Turing NLG 530B: seconds per step. -/
+def mtnlgStepTime : ℚ := 60.1
+
+/-- Megatron-Turing NLG 530B: number of A100 GPUs. -/
+def mtnlgGpus : ℚ := 2240
+
+/-- Megatron-Turing NLG 530B: parameters. -/
+def mtnlgParams : ℚ := 530e9
+
+/-- Peak matrix-product rate of the A100 used in that calculation, in operations per
+second. -/
+def a100Peak : ℚ := 312e12
+
+/-- Megatron-Turing NLG 530B: reported model FLOPs utilization without self-attention. -/
+def mtnlgMfuNoAttn : ℚ := 0.297
+
+/-- Energy accounting of the 540B run (appendix `sec:compute-usage`): chips and hours of the
+two phases, measured power per chip in watts, power usage effectiveness, carbon intensity in
+tCO2e per MWh, and the reported emissions in tCO2e. -/
+structure EnergyReport where
+  chipsA : ℚ
+  hoursA : ℚ
+  chipsB : ℚ
+  hoursB : ℚ
+  power : ℚ
+  pue : ℚ
+  intensity : ℚ
+  emissions : ℚ
+
+/-- The energy accounting as printed. -/
+def energyReport : EnergyReport := ⟨6144, 1200, 3072, 336, 378.5, 1.08, 0.079, 271.43⟩
+
+end PaLM
 
 end Data
 end Scaling

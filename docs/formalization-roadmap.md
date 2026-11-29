@@ -157,12 +157,18 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - `Scaling.Compute`: a cluster as devices × peak rate × utilization; the
      best loss reachable in a given time; overhead changes constants and not
      exponents.
-   - `Scaling.Data`, `Scaling.Comparison`: published constants, tables and
-     cluster reports as data, and theorems comparing them with the model.
+   - `Scaling.Transformer`: parameter count `12·L·d²` and training cost
+     `6·N + 12·L·H·Q·T` per token (Kaplan et al.; Chowdhery et al. 2022,
+     `arXiv:2204.02311`), with the attention term derived from the
+     matrix-product count of Chapter 8; model FLOPs utilization.
+   - `Scaling.Data`, `Scaling.Comparison`, `Scaling.ComputeComparison`:
+     published constants, tables, architectures and cluster reports as data,
+     and theorems comparing them with the models.
    - Not yet covered: a derivation of the formula of Kaplan et al. for the
-     compute exponent, operation counts beyond `6·N·D` (attention and
-     embedding terms), measured losses of individual runs, and any model that
-     predicts the utilization of a cluster.
+     compute exponent, the term-by-term operation list of Hoffmann et al.,
+     embedding and normalization operations, measured losses of individual
+     runs, and any model that predicts the utilization of a cluster
+     (communication between devices, input pipelines, parallelization).
 
 ## Milestones
 
