@@ -13,7 +13,7 @@
 | [**Quick start**](#quick-start)
 | [**Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/)
 
-RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum many-body state representations, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Across 297 files (~2,000 theorems), every proof is verified with **zero `sorry`** and **only standard foundational axioms** (`propext`, `Classical.choice`, `Quot.sound`).
+RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum many-body state representations, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Across 308 files (~2,170 theorems), every proof is verified with **zero `sorry`** and **only standard foundational axioms** (`propext`, `Classical.choice`, `Quot.sound`).
 
 ## Neural networks
 
@@ -21,6 +21,7 @@ RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum 
 
 * **Approximation, depth, and sample complexity** ([`RigorousNN/FNN`](RigorousNN/FNN/LLPS.lean)) — Cybenko, ReLU, Leshno–Lin–Pinkus–Schocken (iff non-polynomial), $L^p(\mu)$, $C^1$ derivatives, Barron $O(B/\sqrt{m})$ $L^2$ rates, Telgarsky and Yarotsky depth separations, finite-sample interpolation thresholds, and minimax Lipschitz recovery.
 * **Attention, memory, and computation** ([`RigorousNN/NN`](RigorousNN/NN/Layer.lean), [`FrozenAttentionAdapter`](RigorousNN/Autoregressive/FrozenAttentionAdapter.lean), [`UniversalGrid`](RigorousNN/Autoregressive/UniversalGrid.lean)) — exact frozen-head LoRA rank and KL bounds, ALiBi streaming caches, in-context Chebyshev ridge regression, pure-softmax collapse, softmax-vs-linear cache separations, and Turing-complete looped and autoregressive decoders.
+* **FlashAttention, cost models, and scaling laws** ([`FlashAttention`](RigorousNN/NN/FlashAttention.lean), [`AttentionCost`](RigorousNN/NN/AttentionCost.lean), [`Scaling.Law`](RigorousNN/Scaling/Law.lean), [`Scaling.Comparison`](RigorousNN/Scaling/Comparison.lean)) — exactness of blockwise online softmax and split-key recombination over $\mathbb{R}$, exact HBM traffic vs. compute ratios compared against published A100 benchmarks, compute-optimal scaling frontiers ($N^* \propto K^{\beta/(\alpha+\beta)}$), and algebraic checks of published GPT-3, Chinchilla, PaLM, LLaMA, and DeepSeek tables.
 
 ## Quantum states and tensor networks
 
@@ -90,7 +91,7 @@ lake env lean scripts/check_streaming_decoder.lean       # Rational streaming at
 </details>
 
 <details>
-<summary>Blueprint build &amp; chapter index (Chapters 1–9)</summary>
+<summary>Blueprint build &amp; chapter index (Chapters 1–10)</summary>
 
 ```sh
 python3 -m unittest discover -s scripts -p test_verification_guards.py
@@ -108,8 +109,9 @@ texra-blueprint paper-gaps check
 | 5 | Deep Boltzmann machines for quantum circuits, MPS/PEPS &amp; gapped ground states | `RigorousNN/DBM/` |
 | 6 | Constructive exact DBM imaginary-time evolution (Strang TFI &amp; 1d-3h Heisenberg) | `RigorousNN/ConstructiveDBM/` |
 | 7 | Autoregressive NQS, Tensorial RNNs, 1-head Transformer QS &amp; tensor separations | `RigorousNN/Autoregressive/` |
-| 8 | Composable neural-network layers (dense, activations, normalization &amp; attention) | `RigorousNN/NN/` |
+| 8 | Composable neural-network layers, FlashAttention &amp; its I/O cost model | `RigorousNN/NN/`, `RigorousNN/Benchmarks/` |
 | 9 | Attention computation, LoRA, in-context ridge, streaming caches &amp; TM decoders | `RigorousNN/Autoregressive/` |
+| 10 | Scaling laws, compute budgets &amp; comparison with published model tables | `RigorousNN/Scaling/` |
 
 </details>
 
