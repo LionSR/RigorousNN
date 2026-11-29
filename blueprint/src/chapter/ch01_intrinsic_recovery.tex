@@ -1,0 +1,69 @@
+\subsection{Sampling and finite-bit recovery in known affine features}
+
+\begin{theorem}[Exact adaptive sampling error on a latent cube]
+\label{thm:intrinsic-cube-recovery}
+\lean{RigorousNN.FNN.CubeRecovery.center_cover, RigorousNN.FNN.CubeRecovery.vertex_hole, RigorousNN.FNN.CubeRecovery.center_relu_decoder, RigorousNN.FNN.CubeRecovery.affine_feature_recovery, RigorousNN.FNN.CubeRecovery.adaptive_feature_lower, RigorousNN.FNN.CubeRecovery.intrinsic_minimax}
+\uses{thm:optimal-relu-recovery}
+Let $E:\R^d\to\R^k$ be a known affine map and suppose
+$E(A)=[0,1]^k$. The target on $A$ is $g\circ E$, where $g$ is
+$K$-Lipschitz in the sup norm on the cube. Each queried value has
+absolute error at most $\eta$. When $m\ge1$ and
+$m^k\le N<(m+1)^k$, the minimum worst-case uniform error with $N$
+observations is exactly
+\[
+                   \eta + \frac{K}{2m}.
+\]
+Preimages of the $m^k$ grid-cell centers suffice. From their observed
+values one can fit a ReLU network with at most
+$48\max(1,k)m^k$ hidden units and
+$1+\lceil\log_2 k\rceil+\lceil\log_2(m^k)\rceil$ hidden layers
+for $k\ge1$. If the intended feature vector at $x$ is $z\in[0,1]^k$,
+the same predictor's error against $g(z)$ increases by at most
+$K\|E(x)-z\|_\infty$. The resource bound counts hidden units.
+The coefficients of the known affine map can depend on the ambient dimension.
+
+The lower bound permits arbitrary deterministic adaptive queries,
+arbitrary readout, and globally Lipschitz targets. It holds even if
+queries outside $A$ are allowed and observations satisfy the noise bound
+everywhere.
+\end{theorem}
+\begin{proof}
+The cell centers form the classical Sukharev grid \cite{Sukharev1971}
+and cover the cube in sup norm at radius $1/(2m)$.
+The globally Lipschitz midpoint predictor of
+Theorem~\ref{thm:optimal-relu-recovery} gives the upper bound.
+Composing its first affine layer with $E$ preserves the hidden-unit count.
+Conversely the $(m+1)^k$ grid vertices are pairwise separated by
+$1/m$. Each open ball of radius $1/(2m)$ contains at most one vertex.
+Run an adaptive policy on the all-zero transcript and let $S$ be its
+queried feature vectors. Some vertex $v$ has distance at least $1/(2m)$
+from $S$. Both functions $\pm(\eta+K\operatorname{dist}(\cdot,S))$
+admit zero observations along this trajectory. They differ at $v$ by
+at least $2\eta+K/m$, so at least one defeats the common readout.
+\end{proof}
+
+\begin{theorem}[Finite ReLU codebooks for the Lipschitz class]
+\label{thm:quantized-cube-recovery}
+\lean{RigorousNN.FNN.CubeRecovery.compressed_relu_codebook, RigorousNN.FNN.CubeRecovery.codebook_card_lower, RigorousNN.FNN.CubeRecovery.bit_budget_lower}
+\uses{thm:intrinsic-cube-recovery}
+For $m\ge1$, all $1$-Lipschitz functions $[0,1]^k\to[0,1]$ have a
+uniform $1/m$-approximant drawn from a single codebook of at most
+$(m+1)3^{m^k-1}$ globally $1$-Lipschitz ReLU networks. Every network
+satisfies the depth and hidden-unit bounds above. Conversely, covering
+the same class at error strictly below $1/(2m)$ requires at least
+$2^{(m+1)^k}$ codewords, even when each codeword may decode to an
+arbitrary real-valued function. For a binary code this requires at least
+$(m+1)^k$ bits.
+\end{theorem}
+\begin{proof}
+Round each center value to the nearest multiple of $1/m$. The rounding
+and the covering radius contribute at most $1/(2m)$ each. Connect each
+nonzero grid index to the index obtained by decrementing one positive
+coordinate. Along an edge the true values differ by at most $1/m$, so
+quantized levels differ by $-1$, $0$, or $1$. The root value and all
+edge increments recover the table, which bounds the number of fitted
+networks. For the converse, assign either $0$ or $1/m$ independently
+to each grid vertex. Every assignment extends to a $1$-Lipschitz
+function. Clipping the extension to $[0,1]$ preserves the assignment.
+A codeword with error strictly below $1/(2m)$ identifies every bit.
+\end{proof}
