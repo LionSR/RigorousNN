@@ -1,0 +1,74 @@
+\subsection{A fixed recurrent ReLU cell for smooth functions}
+
+\begin{theorem}[Finite-bit smooth approximation by a shared cell]
+\label{thm:shared-smooth-spline}
+\lean{RigorousNN.FNN.SmoothRecovery.chord_error, RigorousNN.FNN.SmoothRecovery.sampleLevel_curvature, RigorousNN.FNN.SmoothRecovery.quantized_spline_error, RigorousNN.FNN.SmoothRecovery.splineCell_hiddenUnits, RigorousNN.FNN.SmoothRecovery.splineCell_iterate, RigorousNN.FNN.SmoothRecovery.splineCode_card, RigorousNN.FNN.SmoothRecovery.shared_spline_uat, RigorousNN.FNN.SmoothRecovery.splinePredict_guard, RigorousNN.FNN.SmoothRecovery.splinePredict_realization}
+\uses{def:fnn}
+Let $f:[0,1]\to[0,1]$ be continuous, differentiable on $(0,1)$, with
+$1$-Lipschitz derivative. For every $n\ge0$, put $m=n+1$. There is
+a single ReLU cell on four real state coordinates, with two hidden
+layers of widths $18$ and $12$, such that applying it $n$ times
+approximates $f$ uniformly to error at most
+\[
+                         \frac{5}{8m^2}.
+\]
+The cell parameters are the same for every $f$, $n$, and iteration.
+The input is initialized affinely using two integers in
+$\{0,\ldots,m^2\}$ and a word of $n$ seven-valued digits. Thus the
+target-dependent codebook has $(m^2+1)^2 7^n$ elements. The final
+readout is affine. Unrolling gives an ordinary ReLU network with
+$2n$ hidden layers and exactly $30n$ hidden units.
+
+The stored scalar for the word is a base-sixteen fraction with at most
+$4n$ fractional bits. Centering it a quarter of one least-significant
+base-sixteen place above that fraction permits a perturbation of
+$1/(4\cdot16^n)$ in either direction with exactly the same decoded
+output throughout $[0,1]$.
+\end{theorem}
+\begin{proof}
+For the grid value $q_i$, round $m^2 f(i/m)$ to the nearest integer.
+The functions $\pm f(x)+x^2/2$ are convex because their derivatives
+are monotone. The resulting secant estimate at relative position
+$t$ is $t(1-t)/(2m^2)$, so the uniform interpolation error is at most
+$1/(8m^2)$. Rounding raises it by at most $1/(2m^2)$.
+Applying the same estimate at the midpoint of two adjacent cells yields
+$|q_{i+2}-2q_{i+1}+q_i|\le3$ after rounding. Record this second
+difference plus three as a digit from zero to six. The initial slope
+and value come from $q_0,q_1$. Each successive second difference
+adds a multiple of the positive-part hinge at its knot.
+Yarotsky uses digit extraction in deep ReLU approximation
+\cite{Yarotsky2018}. Here the shared cell extracts a digit with six
+piecewise-linear threshold tests.
+Its accumulator gates the current hinge by the six binary test
+results and subtracts three copies of the hinge. The other coordinates
+advance the word and subtract one mesh width from the distance to the knot.
+Every residual tail of a valid word lies in $[0,1/2]$, which also gives
+the stated decoding interval for the stored scalar.
+\end{proof}
+
+\begin{theorem}[Smooth finite-bit lower bound and additive ridge models]
+\label{thm:smooth-code-and-ridges}
+\lean{RigorousNN.FNN.SmoothRecovery.smooth_codebook_lower, RigorousNN.FNN.SmoothRecovery.smooth_bit_budget_lower, RigorousNN.FNN.SmoothRecovery.smooth_ridge_sum_uat}
+\uses{thm:shared-smooth-spline}
+Every decoder achieving uniform error strictly below $1/(8m^2)$ for
+the same class needs at least $2^m$ distinct codewords. Thus the
+order $\varepsilon^{-1/2}$ of the binary code length at accuracy
+$\varepsilon$ is optimal.
+
+For $r\ge1$ affine features $E_j:\R^d\to\R$ and signed coefficients
+$a_j$, a function $\sum_{j=1}^r a_jg_j(E_jx)$ with every $g_j$ in
+this smooth class admits an ordinary network of depth $2n$ and at
+most $30nr$ hidden units. Its uniform error wherever all
+$E_jx\in[0,1]$ is at most $5\sum_j|a_j|/(8m^2)$.
+\end{theorem}
+\begin{proof}
+On each grid cell choose independently a triangular tent of slopes
+$+1,-1$ or the zero function. The pointwise maximum is globally
+$1$-Lipschitz and takes values in $[0,1]$. Its integral from zero
+belongs to the target class. At the right endpoint of the first
+differing cell, two such integrals differ by the area $1/(4m^2)$
+of one tent. They cannot use the same code at the stated accuracy.
+For the ridge bound put the single-feature networks in parallel,
+absorb the features into their first affine layers, and apply the
+signed output weights.
+\end{proof}

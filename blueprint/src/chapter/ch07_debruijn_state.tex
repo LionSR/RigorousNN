@@ -1,0 +1,47 @@
+\section{Large tree bonds on a de Bruijn graph}
+
+\begin{theorem}[The binary de Bruijn graph state]
+\label{thm:debruijn-tree-separation}
+\lean{RigorousNN.Autoregressive.DeBruijn.siteEquiv_value, RigorousNN.Autoregressive.DeBruijn.routed_boundary_bound, RigorousNN.Autoregressive.GraphBoundary.boundary_le_rank_mul, RigorousNN.Autoregressive.GraphBoundary.twice_edges_le, RigorousNN.Autoregressive.DeBruijn.degree_le_four, RigorousNN.Autoregressive.DeBruijn.edge_count_le, RigorousNN.Autoregressive.DeBruijn.cut_product_le, RigorousNN.Autoregressive.DeBruijn.third_rank, RigorousNN.Autoregressive.DeBruijn.relu_tree_separation, RigorousNN.Autoregressive.DeBruijn.explicit_65536_half_error}
+\uses{thm:transformer-graph-cut-rank,thm:graph-cut-fidelity,thm:relu-all-trees}
+For $d\ge2$ let $n=2^d$. Label the qubits by all $d$-bit words. Join two
+distinct words when one is obtained from the other by shifting left and
+appending either bit. The normalized graph-state amplitudes are
+\[
+  \psi(x)=2^{-n/2}(-1)^{\sum_{\{u,v\}\in E}x_u x_v}.
+\]
+A real ReLU network with three hidden layers, at most $6n+1$ hidden units
+and at most $20n+1$ nonzero parameters evaluates $\psi(x)$ exactly on
+binary inputs. For any rooted binary tensor tree $T$ of bond dimension $D$,
+with arbitrary topology, site order and complex entries, put
+$r=\lceil(n-2)/(18d)\rceil$. Then
+\[
+   \sum_{x\in\{0,1\}^n}|\psi(x)-T(x)|^2\ \ge\ 1-D/2^r .
+\]
+Consequently any such tree with total squared error at most $\varepsilon<1$
+requires $D\ge(1-\varepsilon)2^r$. Here $d=\log_2 n$.
+\end{theorem}
+\begin{proof}
+The label of a word $p$ is $\sum_{j=0}^{d-1}p_j2^j$. Each vertex has at
+most two forward shifts and two predecessors, hence the graph has at most
+$2n$ undirected edges. The ReLU network detects each occupied edge, sums
+these indicators, and evaluates parity on the integer sum by linear
+interpolation. Its hidden widths are $|E|,1,2|E|$.
+
+Fix a cut $S$ with side sizes $a,b$. For $x\in S$ and $y\notin S$, route
+from $x$ to $y$ by appending the bits of $y$ successively. At step $i$
+the word is the suffix $x_{i},\ldots,x_{d-1}$ followed by
+$y_0,\ldots,y_{i-1}$. Select a step that leaves $S$. Its departure vertex
+belongs to the inner boundary $\partial S$. Recording this word, $i$,
+and the complementary bits $x_0,\ldots,x_{i-1},y_i,\ldots,y_{d-1}$
+determines both endpoints. This gives $ab\le |\partial S|dn$.
+
+Every inner boundary vertex supplies a nonzero column of the crossing
+adjacency. A basis of its binary row space can be chosen from actual rows,
+each with at most four nonzero coordinates. If the cut rank is $t$, then
+$|\partial S|\le4t$. Every binary tree has an edge with both sides of
+size at least $k=\lfloor n/3\rfloor$. On that edge $ab\ge k(n-k)$,
+$3k\ge n-2$ and $3(n-k)\ge2n$, so $t\ge(n-2)/(18d)$. The graph state's
+flat Schmidt spectrum on this edge gives the stated error bound. For
+example, $d=16$ gives $65{,}536$ sites and $r=228$.
+\end{proof}

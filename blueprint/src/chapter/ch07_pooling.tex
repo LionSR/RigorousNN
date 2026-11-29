@@ -1,0 +1,32 @@
+\section{A sharp head count for continuous positional pooling}
+
+\begin{theorem}[Universal approximation with scalar pooling heads]
+\label{thm:continuous-pooling-uat}
+\lean{RigorousNN.Autoregressive.Attention.universalAfter_iff_injective, RigorousNN.Autoregressive.Attention.fixed_positional_pooling_uat, RigorousNN.Autoregressive.Attention.pooling_half_error, RigorousNN.Autoregressive.Attention.pooling_half_error_attained, RigorousNN.Autoregressive.Attention.positional_pooling_universal_iff}
+\uses{thm:relu-uat,thm:attention-exact-dimensions}
+At fixed sequence length $n\ge1$, for real token values $x_j$ form $H$ full-context scalar
+pooling heads. Head $i$ has scalar query $q_i$ and shares the positional
+scalar keys $k_j$, so its output is $(Ax)_i$ with
+$A_{ij}=e^{q_ik_j}/\sum_l e^{q_ik_l}$. A single-hidden-layer ReLU network
+of arbitrary finite hidden width receives only $Ax$. This model uniformly approximates every
+real-valued continuous function
+on every compact subset of $\mathbb R^n$ if and only if $H\ge n$.
+For sufficiency, the fixed queries $q_i=i$ and keys $k_j=j$ serve all
+targets and tolerances. For $H<n$ the single target $x\mapsto\|x\|_\infty$
+on $[-1,1]^n$ has optimal uniform error $1/2$, even if the bank depends on
+the target and the output map is an arbitrary function of $Ax$.
+\end{theorem}
+\begin{proof}
+For $H\ge n$, the first $n$ rows of the bank form a row-scaled Vandermonde
+matrix in the distinct nodes $e^i$. Thus $A$ has a linear left inverse $B$.
+Choose a ReLU network $g$ approximating $f$ on compact $K$ by
+Theorem~\ref{thm:relu-uat}. Multiplying its first-layer weight matrix by $B$
+gives a network for $g\circ B$, which on pooled input $Ax$ equals $g(x)$.
+If $A$ has a kernel vector
+$u$ with $\|u\|_\infty=1$, then $Au=A0$, while the target differs by one
+between these two points. Some error is at least $1/2$, and the constant
+ReLU output $1/2$ attains that bound. A matrix with $H<n$ always has such a
+kernel vector. The argument assumes the pooling weights are independent of
+the token values and all information reaches the readout through the $H$
+scalar outputs.
+\end{proof}

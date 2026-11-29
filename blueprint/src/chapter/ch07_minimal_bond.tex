@@ -1,0 +1,206 @@
+\section{Least recurrent width and site order}
+
+\begin{theorem}[Minimum width for a prescribed or optimized site order]
+\label{thm:minimum-recurrent-width}
+\lean{RigorousNN.Autoregressive.rank_bipartitionMatrix_eq_cutRank, RigorousNN.Autoregressive.openMPS_iff_prefixRank_le, RigorousNN.Autoregressive.linearTensorialRNN_iff_prefixRank_le, RigorousNN.Autoregressive.linearTensorialRNN_iff_orderWidth_le, RigorousNN.Autoregressive.exists_order_linearTensorialRNN_iff}
+\uses{thm:trnn-tightness-2d}
+Let $\pi$ list the physical sites in input order, let $S_k$ be the first
+$k$ sites in that list, and let $M_{S_k}(\psi)$ be the amplitude matrix
+across that cut. The least hidden dimension of a site-dependent linear
+tensorial RNN realizing $\psi$ exactly in this order is
+\[
+                  \max_{0\le k\le n}\operatorname{rank} M_{S_k}(\psi).
+\]
+The same formula gives the least uniform square bond dimension of an
+open MPS with boundary vectors. Minimizing over permutations gives the
+least width achievable by changing the site order. The zero tensor has
+minimum width zero, and a nonzero tensor on the empty chain has width one.
+\end{theorem}
+\begin{proof}
+At a prefix cut the contraction factors through the recurrent state, which
+gives the lower bound. For sufficiency, TNLean's cut-basis construction
+chooses bases for the column spaces of the cut matrices. Restricting to a
+physical input induces the next transition matrix in these bases.
+Padding the matrices to the maximum rank and choosing the first coordinate
+at both endpoints preserves the amplitude. The ordered matrix product is
+the row-vector recurrence of the open MPS. Relabeling physical sites
+permutes the row and column configurations without changing rank.
+There are finitely many permutations, so the minimum is attained.
+\end{proof}
+
+\begin{theorem}[Exact graph-state memory from linear rank-width]
+\label{thm:graph-linear-rank-width}
+\lean{RigorousNN.Autoregressive.graphLayoutWidth, RigorousNN.Autoregressive.linearRankWidth, RigorousNN.Autoregressive.graphTransformer_orderWidth, RigorousNN.Autoregressive.graphTransformer_best_linearRNN_width, RigorousNN.Autoregressive.graphLinearTransformer_best_linearRNN_width}
+\uses{thm:minimum-recurrent-width}
+For the two-head softmax and one-head unnormalized linear-attention
+realizations of a graph state, the least linear tensorial RNN width over
+all site orders is
+\[
+  2^{\operatorname{lrw}(G)},\qquad
+  \operatorname{lrw}(G)=\min_\pi\,\max_{0\le k\le n}
+  \operatorname{rank}_{\mathbf F_2} A_G[S_k,S_k^c].
+\]
+For a prescribed order, the exponent is the maximum along that order.
+\end{theorem}
+\begin{proof}
+Across each cut, the complex amplitude matrix has rank two to the power
+of the binary crossing-adjacency rank. Apply
+Theorem~\ref{thm:minimum-recurrent-width} and use the monotonicity of
+$k\mapsto 2^k$ to pass through both extrema.
+\end{proof}
+
+\begin{theorem}[Schmidt-tail bounds for approximate recurrent representation]
+\label{thm:recurrent-schmidt-tail}
+\lean{RigorousNN.Autoregressive.exists_best_linearRNN, RigorousNN.Autoregressive.linearRNN_prefixTail_le_error, RigorousNN.Autoregressive.prefixSpectralProjection, RigorousNN.Autoregressive.exists_linearRNN_error_le_sum_prefixTails, RigorousNN.Autoregressive.exists_quasioptimal_linearRNN, RigorousNN.Autoregressive.exists_unit_linearRNN_fidelity_ge}
+\uses{thm:minimum-recurrent-width}
+For a unit target $\psi$ and $D\ge1$, let $\tau_k(D)$ be one minus the sum
+of the largest $D$ eigenvalues of the $k$-site prefix marginal, taking
+all eigenvalues if there are fewer than $D$. Every width-$D$ linear
+tensorial RNN state $u$ satisfies $\tau_k(D)\le\|u-\psi\|_2^2$ at each cut.
+A best width-$D$ fit exists. Projecting the original state onto its leading
+prefix marginal eigenspaces, from the rightmost internal prefix to the
+leftmost, yields a width-$D$ recurrent state $v$ with
+\[
+                  \|v-\psi\|_2^2 \le \sum_{k=1}^{n-1}\tau_k(D).
+\]
+For $n\ge2$ this particular state is within a factor $\sqrt{n-1}$ of the
+best Euclidean error. If the displayed sum is below one, rescaling the
+final readout produces a unit vector with squared fidelity at least one
+minus that sum.
+\end{theorem}
+\begin{proof}
+Across a prefix, a normalized direction of matrix rank at most $D$ has
+squared overlap at most $1-\tau_k(D)$. Optimizing its scalar multiple
+gives the lower bound for arbitrary output norm. The finite-width
+realization class is closed, since each cut rank condition is closed
+and flattening is continuous. Finite-dimensional compactness yields a
+nearest state. For the upper bound use TNLean's sequential projection
+theorem. The projected vector simultaneously has all internal cut ranks
+at most $D$ and squared error at most the sum of the discarded masses.
+Theorem~\ref{thm:minimum-recurrent-width} realizes this specific vector as a
+recurrent model. Summing the lower bound gives the approximation factor.
+Orthogonal projection onto the line of any nonzero approximant shows that
+its normalized squared overlap is at least one minus its squared error.
+\end{proof}
+
+\begin{theorem}[Exact and stable compilation of a complex tensor train to ReLU]
+\label{thm:tensor-train-relu-compiler}
+\lean{RigorousNN.Autoregressive.LinearTensorialRNN.toReLU_spec, RigorousNN.Autoregressive.LinearTensorialRNN.toPackedReLU_spec, RigorousNN.Autoregressive.openMPS_exact_complex_relu, RigorousNN.Autoregressive.openMPS_packed_layer, RigorousNN.Autoregressive.openMPS_packed_relu, RigorousNN.Autoregressive.LinearTensorialRNN.toPackedReLU_robust, RigorousNN.Autoregressive.LinearTensorialRNN.exists_robust_relu, RigorousNN.Autoregressive.exists_relu_of_prefixRank, RigorousNN.Autoregressive.exists_relu_error_le_sum_prefixTails}
+\uses{thm:minimum-recurrent-width, thm:recurrent-schmidt-tail}
+A complex binary open matrix product state of bond $D$ on $n$ sites admits
+an ordinary feedforward ReLU network of depth $n$ and hidden width $4D+3$.
+Its two real outputs give the real and imaginary parts of the amplitude
+simultaneously on every Boolean input. With exact arithmetic, the same
+network returns exactly those outputs throughout the $\ell_\infty$ ball
+of radius $1/(12\cdot3^n)$ about each input vertex. One extra layer of
+$2n$ neurons increases this radius to $1/4$. A version carrying the input
+bits separately has depth $n$ and hidden width $n+4D$.
+
+Consequently any binary tensor of maximum prefix rank $r$ is exactly a
+width-$(4r+3)$ ReLU amplitude function. For any unit target $\psi$,
+depth $n$ and width $4D+3$ suffice for squared Euclidean error at most
+$\sum_{k=1}^{n-1}\tau_k(D)$, where $D\ge 1$.
+\end{theorem}
+\begin{proof}
+The compiler keeps the $2D$ real and imaginary recurrent coordinates.
+At a site the two possible matrix updates give signed affine values
+$u,v$. An offset $B$ bounds both magnitudes. It can be computed from the
+sum of the initial coordinate magnitudes multiplied by the successive
+sums of absolute transition entries. Two shifted ReLUs per output
+coordinate suffice to select its update. For a stored bit $b$, these
+are $[u+B-2Bb]_+$ and $[v-B+2Bb]_+$, whose sum minus $B$ selects $u$
+or $v$.
+
+For the narrower network, initialize one register by
+$c=2\sum_{i=0}^{n-1}3^{-i}b_i$. Its leading zero or one places $c$ in
+$[0,1]$ or $[2,3]$. Three units shared by all coordinates produce
+$[c+1]_+$, $[5/4-c]_+$, and $[c-7/4]_+$. On the quarter-neighbourhood
+of each interval, their affine readout gives $3c-6b$, the next register.
+For a selected coordinate apply $[u+(6-4c)B]_+$ and
+$[v+(4c-6)B]_+$, then subtract $B+4B([5/4-c]_++[c-7/4]_+)$.
+This yields exactly the correct matrix update on either neighbourhood.
+The input encoding amplifies a coordinatewise noise bound by at most
+three. Each register update multiplies this error by three. The stated
+radius therefore preserves every branch. Alternatively,
+$[2x-1/2]_+-[2x-3/2]_+$ rounds a quarter-neighbourhood of a bit
+exactly. Compose the resulting compiler with
+Theorems~\ref{thm:minimum-recurrent-width} and~\ref{thm:recurrent-schmidt-tail}.
+\end{proof}
+
+\begin{theorem}[Every finite-bond tensor tree has a polynomial ReLU approximation]
+\label{thm:tensor-tree-relu-compiler}
+\lean{RigorousNN.FNN.exists_relu_outer_product, RigorousNN.Autoregressive.TreeTensor.exists_contractive_gauge, RigorousNN.Autoregressive.TreeTensor.exists_relu_of_tree, RigorousNN.Autoregressive.TreeTensor.exists_relu_unit_tree}
+Let $\psi$ be the complex amplitudes of any binary tensor tree with
+bond $D$, $n$ physical leaves, $B=n-1$ internal vertices and height $h$.
+For every integer $N\ge1$, an ordinary depth-$h$ ReLU network with two
+real outputs has at most
+\[
+                   8BD^2(N+2)+4DB^2
+\]
+hidden neurons and satisfies
+\[
+          \max_{v\in\{0,1\}^n}|F(v)-\psi(v)|
+                    \le \frac{64BD}{N}\,\|\psi\|_2 .
+\]
+Here $F(v)$ combines the two outputs into a complex number. In particular
+a unit target admits uniform amplitude error $\varepsilon>0$ with
+$N=1+\lceil64BD/\varepsilon\rceil$. A balanced tree retains logarithmic
+depth. The bounds allow arbitrary original complex coefficients.
+\end{theorem}
+\begin{proof}
+Use a compact singular value decomposition at each vertex, absorbing the
+left singular factor into the parent. The resulting local map has
+orthonormal rows on its occupied child bonds. Its rows, composed with
+the tensor product of the child row frames, remain orthonormal over the
+physical inputs. Zero padding restores the same bond $D$ and the same
+labeled topology, including at deficient ranks. At the root the physical
+bits index the columns bijectively, so the new boundary vector has norm
+$\|\psi\|_2$.
+
+For unit child vectors, all real and imaginary components lie in $[-1,1]$.
+Approximate $t^2$ on $[-2,2]$ by a width-$(N+2)$ ReLU spline with error
+at most $16/N$. Polarization approximates each real product with error
+at most $8/N$. Four real products yield a complex product, and the
+Euclidean error over all $D^2$ child pairs is at most $\delta=32D/N$.
+The contractive branch map preserves this bound. Scaling its approximate
+output by $1/(1+\delta)$ keeps the next input in the unit ball and
+costs at most a further $\delta$. The exact tensor product on unit balls
+is Lipschitz with error bounded by the sum of the two child errors.
+Adding these costs across the tree gives $2B\delta$ before the boundary
+readout. Parallel multiplication uses $8D^2(N+2)$ neurons per branch.
+Identity layers align siblings of unequal height within the stated
+$4DB^2$ extra neurons.
+\end{proof}
+
+\begin{theorem}[Logarithmic accuracy cost for an arbitrary tensor tree]
+\label{thm:tensor-tree-relu-logarithmic}
+\lean{RigorousNN.FNN.exists_deep_relu_outer_product, RigorousNN.Autoregressive.TreeTensor.exists_relu_tree_exponential_accuracy, RigorousNN.Autoregressive.TreeTensor.exists_relu_unit_tree_logarithmic, RigorousNN.Autoregressive.TreeTensor.exists_relu_tree_relative_l2, RigorousNN.Autoregressive.TreeTensor.exists_layer_tree_relative_l2}
+\uses{thm:tensor-tree-relu-compiler}
+With the notation of Theorem~\ref{thm:tensor-tree-relu-compiler}, each
+integer $k\ge0$ gives a ReLU network of depth $hk$ with at most
+\[
+                  (24BD^2+4DB^2)k
+\]
+hidden neurons and uniform complex-amplitude error at most
+$16BD\,4^{-k}\|\psi\|_2$. For a unit target, take the least $k\ge0$
+such that $4^k\ge\lceil16BD/\varepsilon\rceil$. Adding
+$\lceil n/4\rceil$ refinements bounds the global relative Euclidean error
+by $\varepsilon$, that is, $\|F-\psi\|_2\le\varepsilon\|\psi\|_2$.
+\end{theorem}
+\begin{proof}
+For $x\in[-2,2]$ set $t_0=(x+2)/4$, $s_0=4$ and let
+$g(t)=2t-4[t-1/2]_+$. A single layer computes
+$t_{j+1}=g(t_j)$ and
+$s_{j+1}=s_j-16\cdot4^{-(j+1)}t_{j+1}$.
+On $[0,1]$ the identity $g(t)(1-g(t))=4t(1-t)-g(t)$ yields
+\[
+                    s_j-x^2=16\cdot4^{-j}t_j(1-t_j).
+\]
+Thus the square error is at most $4\cdot4^{-k}$ after $k$ layers.
+Polarization gives real products to $2\cdot4^{-k}$ error. Parallelize
+these folds for every pair of bond coordinates, apply the same contractive
+gauge and output rescaling as in Theorem~\ref{thm:tensor-tree-relu-compiler},
+and sum the resulting errors across the $B$ internal vertices.
+The Euclidean norm is at most $2^{n/2}$ times the maximum amplitude error,
+and $2^{n/2}\le 4^{\lceil n/4\rceil}$.
+\end{proof}

@@ -1,0 +1,202 @@
+\section{Sparse expert evaluation and shared key banks}
+
+\begin{theorem}[Optimal expert queries and sharp truncation error]
+\label{thm:expert-query-minimax}
+\lean{RigorousNN.Autoregressive.SparseRouting.variation_restrict, RigorousNN.Autoregressive.SparseRouting.restrict_value_error, RigorousNN.Autoregressive.SparseRouting.adaptive_expert_minimax, RigorousNN.Autoregressive.SparseRouting.topIndices_spec}
+
+Let a known probability vector $p$ assign mass to a finite bank of scalar
+experts, each taking values in an interval $[a,b]$ of diameter $D$.
+For any retained set of positive mass, conditioning on it incurs total
+variation exactly equal to the omitted mass $\tau$, and worst-case output
+error exactly $D\tau$.  Among deterministic algorithms allowed to evaluate
+at most $k$ experts, even adaptively, the smallest worst-case output error
+is $D\tau_k/2$, where $\tau_k$ is the mass outside the $k$ largest weights.
+\end{theorem}
+
+\begin{proof}
+
+On the retained set the normalized weights increase, and off the set they
+vanish. The sum of the absolute weight differences is $2\tau$.
+Choosing opposite endpoints of the value interval on the two sets
+attains $D\tau$. To minimize error when unqueried experts may take any
+allowed value, keep the original weights and assign their missing mass
+to $(a+b)/2$. For the matching lower bound, answer every adaptive query
+at this midpoint, then give all unevaluated experts the value $a$ or all
+the value $b$. The observations are identical, while the true outputs
+differ by at least $D\tau_k$. Sorting the router scores and evaluating
+the top $k$ experts attains the bound. The accounting charges for expert
+evaluations. Sorting requires access to the router scores.
+The distributional truncation identity and gap analysis also appear
+in \cite{TzachristasEtAl2025}.
+\end{proof}
+
+For example, if $p=(1/2,1/3,1/6)$ and values lie in $[0,1]$, computing
+two experts gives $\tau_2=1/6$. Returning
+$v_1/2+v_2/3+1/12$ has worst error $1/12$. The normalized two-expert
+estimate has worst error $1/6$.
+
+\begin{theorem}[The exact uniform recency-window threshold]
+\label{thm:sharp-recency-window}
+\lean{RigorousNN.Autoregressive.SparseRouting.softmax_mass_certificate, RigorousNN.Autoregressive.SparseRouting.softmax_gap_attained, RigorousNN.Autoregressive.SparseRouting.recency_window_attained, RigorousNN.Autoregressive.SparseRouting.recency_window_uniform_iff}
+
+A causal head subtracts $s j$ from the content score of the key of age
+$j$, with $s>0$, as in ALiBi \cite{PressSmithLewis2022}. Keep the most
+recent $w>0$ keys. Assume their content scores are at least $a$ and the
+older content scores are at most $b$. With $r=\exp(-s)$, the least upper
+bound on discarded mass over all finite history lengths and admissible
+scores is
+\[
+  \frac{e^b r^w}{e^a(1-r^w)+e^b r^w}.
+\]
+\end{theorem}
+
+\begin{proof}
+
+With $m$ older keys, the retained unnormalized mass is at least
+$e^a\sum_{j<w}r^j$ and the omitted mass is at most
+$e^br^w\sum_{j<m}r^j$. The ratio of omitted to total mass increases with
+omitted mass and decreases with retained mass. Setting the content
+to $a$ on every recent key and $b$ on every older key attains the finite
+bound. Let $m$ tend to infinity to obtain the displayed threshold.
+The recent indices are determined by position alone.
+\end{proof}
+
+\begin{theorem}[Information retained by shared key projections]
+\label{thm:grouped-query-rank}
+\lean{RigorousNN.Autoregressive.Attention.multiQuery_min_width, RigorousNN.Autoregressive.Attention.grouped_query_total_width, RigorousNN.Autoregressive.Attention.one_two_key_identify, RigorousNN.Autoregressive.Attention.multiQuery_output_min_width}
+
+For a collection of static strictly positive probability matrices with unit
+row sums, the least common key width is the rank of all reference log-odds
+matrices stacked vertically. For bilinear unmasked attention scores
+$q^\top A_h x$ on freely supplied real feature vectors and nonzero scalar
+linear value maps, the least width for one lossless shared key projection
+is the rank of the vertically stacked $A_h$. This holds when each head's
+scalar output is observed and the candidate can refit its own value maps.
+\end{theorem}
+
+\begin{proof}
+
+In the static problem, concatenating query rows turns all heads sharing a
+key bank into a single matrix factorization. For the feature model,
+singleton prompts identify the value functional $v$. Whenever $v(x)\ne0$,
+the output on the two keys $(0,x)$ determines the second key's softmax
+probability and hence $q^\top A_hx$. For $x$ in the kernel of $v$, use
+$x+u$ and $u$ with $v(u)\ne0$. Subtraction then recovers the score at $x$.
+Testing basis directions determines all matrix entries. A rank factorization
+supplies the attaining shared projection. Multi-query and grouped-query
+architectures are described in \cite{Shazeer2019,AinslieEtAl2023}.
+\end{proof}
+
+\begin{theorem}[Shared-key lower bounds at fixed output accuracy]
+\label{thm:grouped-key-output}
+\lean{RigorousNN.Autoregressive.Attention.independent_sign_heads, RigorousNN.Autoregressive.Attention.grouped_query_value_lower, RigorousNN.Autoregressive.Attention.walsh_independent_heads, RigorousNN.Autoregressive.Attention.walsh_grouped_value_width}
+
+There are $H$ independently keyed width-$d$ heads with $N=Hd$ query rows,
+a blank key, and $2^N$ possible data keys, whose singleton and two-key
+scalar outputs cannot all be approximated to absolute error below $1/8$
+using $G$ key banks of common width $r$ unless $Gr\ge N$. Each query row
+is fixed across tests. If $N=2^\ell$, a second construction uses $N$ data
+keys for $N$ separately observed rows and forces $Gr\ge3N/4$ at error
+$1/40$. The second construction permits each query row to choose its group.
+Target logits have magnitude at most $\log 3$. Candidate key maps and
+per-head scalar value maps may be arbitrary tokenwise functions.
+\end{theorem}
+
+\begin{proof}
+
+In the first family, data words specify the sign of each query row.
+An independent head reads each designated bit with logits $\pm\log 3$
+against a blank of score zero, yielding $1/4$ or $3/4$ with values zero
+and one. Singleton prompts calibrate the candidate's two endpoint values.
+At error below $1/8$, the sign of every candidate score difference agrees
+with its target. The $N$ row vectors embedded into the $Gr$ grouped
+coordinates must be linearly independent. Given a nonzero linear
+dependence, request the signs of its coefficients and take the inner product
+with the resulting key difference. Each nonzero term is positive. This
+is the homogeneous-halfspace capacity argument of \cite{Cover1965}.
+For the smaller dictionary, the requested signs form a Walsh matrix $W$.
+Singleton calibration and error $1/40$ bound each normalized logit error
+by $1/2$. Since $WW^*=NI$, approximation by a rank-$r'$ matrix has squared
+Frobenius error at least $N(N-r')$. The entrywise bound gives at most
+$N^2/4$, and packing the grouped keys gives $r'\le Gr$.
+\end{proof}
+
+\begin{corollary}[Observing a projection of several heads]
+\label{cor:grouped-projection-observation}
+\lean{RigorousNN.Autoregressive.Attention.grouped_projected_value_lower, RigorousNN.Autoregressive.Attention.opposite_pair_sum}
+
+Let both models report the same fixed linear projection $M$ of their
+head outputs. If $L M=I$ and each row of $L$ has absolute sum at most
+$C$, then the full sign-word test still forces $Gr\ge Hd$ whenever
+the projected coordinate error is at most $\varepsilon$ and
+$C\varepsilon<1/8$.
+\end{corollary}
+
+\begin{proof}
+
+Apply $L$ to the observed difference. The triangle inequality bounds
+each head's error by $C\varepsilon$. Apply
+Theorem~\ref{thm:grouped-key-output}. Observability matters even on
+two keys. Summing two heads with the same values and opposite logit
+differences produces $v_0+v_1$ for every score, since their probabilities
+on the second key sum to one. Brunner et al. study a related identifiability
+question for the attention weights of a given input \cite{BrunnerEtAl2020}.
+\end{proof}
+
+\subsection{What token normalization preserves}
+
+\begin{theorem}[Exact information in normalized tokens]
+\label{thm:normalization-information}
+\lean{RigorousNN.Autoregressive.TokenNorm.rms_injective_range, RigorousNN.Autoregressive.TokenNorm.rms_zero_scale, RigorousNN.Autoregressive.TokenNorm.layerNorm_eq_iff, RigorousNN.Autoregressive.TokenNorm.preNormStack_shift, RigorousNN.Autoregressive.TokenNorm.finalNorm_shift}
+
+Write $m(x)$ for the mean of the squared coordinates. At stabilizer
+$\varepsilon>0$, $x\mapsto x/\sqrt{\varepsilon+m(x)}$ is a
+bijection onto $\{y:m(y)<1\}$. On a nonempty token, centered LayerNorm
+identifies exactly the pairs differing by a constant coordinate shift.
+In a stack of residual updates $X\gets X+F(\mathrm{LN}(X))$,
+an independent shift at each token propagates unchanged through every
+block and disappears at a final LayerNorm. Each $F$ may mix tokens.
+These formulas concern the normalization before learned gain and bias
+\cite{BaKirosHinton2016,ZhangSennrich2019,BrodyAlonYahav2023}.
+\end{theorem}
+
+\begin{proof}
+
+The RMS inverse is $y\mapsto y\sqrt{\varepsilon/(1-m(y))}$.
+Centering removes precisely constant shifts, and the RMS map at positive
+stabilizer is injective. Induction through the residual updates gives
+the stack statement. At zero stabilizer, multiplying an input by any
+positive scalar preserves its RMS-normalized value.
+\end{proof}
+
+\begin{theorem}[Preserving ReLU decisions after LayerNorm]
+\label{thm:anchored-relu-order}
+\lean{RigorousNN.Autoregressive.TokenNorm.anchorScale_pos, RigorousNN.Autoregressive.TokenNorm.liftAnchored_correct, RigorousNN.Autoregressive.TokenNorm.liftAnchored_order, RigorousNN.Autoregressive.TokenNorm.singleAnchor_injective, RigorousNN.Autoregressive.TokenNorm.singleAnchor_threshold_impossible, RigorousNN.Autoregressive.TokenNorm.singleAnchor_band_impossible}
+
+Append coordinates zero and one to a token, then apply LayerNorm with
+$\varepsilon\ge0$. Every rational affine/ReLU score circuit has a
+rational affine/ReLU circuit on the normalized input whose value is
+the original score times one positive token-dependent factor.
+All scores of a classifier share the factor, so every ordering and tie
+is preserved in exact real arithmetic. At zero stabilizer, one fixed
+anchor cannot preserve every rational scalar threshold under any decoder.
+Even a task-specific anchor fails on the fixed two-ReLU decision $|x|\le1$.
+At positive stabilizer, one fixed anchor already makes the token map injective.
+\end{theorem}
+
+\begin{proof}
+
+Let the normalized anchor coordinates be $y_0,y_1$ and put
+$\alpha=y_1-y_0$. The anchors ensure positive variance, and $\alpha$
+is the reciprocal standard deviation with stabilizer. Replace each input
+$x_i$ by $y_i-y_0=\alpha x_i$ and each rational constant $c$ by
+$c(y_1-y_0)$. Addition, scaling and ReLU then propagate the same factor
+by induction. A token-dependent factor can change softmax probabilities.
+For a single anchor $c$ at zero stabilizer, every positive dilation about
+$c$ has the same normalized representation. Choose an integer $q>c$.
+Inputs $(c+q)/2$ and $q$ are on the same ray and the decision $x\ge q$
+separates them. For the fixed decision $|x|\le1$, use $1,2$ if $c\le0$
+and $-1,-2$ otherwise. Each pair lies on one ray from $c$. The absolute
+value is the sum of two ReLUs. At positive stabilizer, the anchor fixes the common shift
+in Theorem~\ref{thm:normalization-information}.
+\end{proof}

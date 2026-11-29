@@ -1,0 +1,119 @@
+\section{Attention width, exact copying, and approximation}
+
+Fix the query and key vectors and let each key carry an independently variable
+scalar value. On a fully visible block the output is the matrix of attention
+weights applied to the value vector. Projection weights below are real scalars
+shared by all positions. The causal result also allows bit-dependent keys and
+values and measures the context before the conditional wavefunction readout.
+
+\begin{theorem}[Exact dimensions for linear features and softmax]
+\label{thm:attention-exact-dimensions}
+\lean{RigorousNN.Autoregressive.Attention.linearMixer_min_dimension, RigorousNN.Autoregressive.Attention.softmax_min_dimension, RigorousNN.Autoregressive.Attention.scalar_softmax_min_width, RigorousNN.Autoregressive.Attention.positive_linear_two_features_require_softmax_width}
+For a real mixing matrix $A$, the least width of a linear feature
+factorization $A=DQK^\top$ with arbitrary diagonal row scaling $D$ is
+$\operatorname{rank} A$. For a strictly positive row-stochastic matrix $P$
+and a reference key $j_0$, the least key dimension of a dot-product softmax
+head for $P$ is
+\[
+   \operatorname{rank}\bigl[\log P_{ij}-\log P_{ij_0}\bigr]_{ij}.
+\]
+For every $n$, one scalar softmax head on $n$ queries and $n$ keys requires
+linear feature width $n$ for exact simulation. Conversely, a normalized
+linear head with two strictly positive features on $n$ queries and $n+1$
+keys can require softmax dimension $n$.
+\end{theorem}
+\begin{proof}
+Factoring through a basis of the column space attains ordinary rank.
+Subtracting reference logits preserves softmax and centers each key
+against the reference key, which proves both directions of the second formula.
+With distinct scalar queries $q_i$ and integer keys $j=0,\dots,n-1$,
+the unnormalized softmax kernel $(e^{q_i})^j$ is Vandermonde.
+For the converse use features $(1,e^{-ti})$ and $(1,e^{tj})$.
+After dividing the reference-centered log probabilities by $t$, the minor
+on columns $j=1,\dots,n$ converges as $t\to\infty$ to the matrix
+$\max(0,j-i)$ on rows $i=0,\dots,n-1$. This upper triangular matrix has
+unit diagonal. Continuity of the determinant gives a finite $t$ with
+full-rank log odds.
+\end{proof}
+
+\begin{theorem}[Exact copying and the number of heads]
+\label{thm:softmax-copy-width}
+\lean{RigorousNN.Autoregressive.Attention.two_softmax_identity_min_width, RigorousNN.Autoregressive.Attention.two_softmax_identity_attain_width, RigorousNN.Autoregressive.Attention.tuple_distance_kernel_exact, RigorousNN.Autoregressive.Attention.tuple_identity_exact, RigorousNN.Autoregressive.Attention.tuple_identity_min_radial_heads}
+\uses{thm:attention-exact-dimensions}
+On $N\ge 1$ positions, two softmax heads can realize identity mixing with
+a fixed output projection only if their total key dimension is at least
+$N-1$. The bound is attained with one constant zero-score head.
+On $N=s^d$ tuple positions over an alphabet of size $s\ge1$, every prescribed
+function of Hamming distance, including exact identity mixing, is realized
+by $d+1$ heads of dimension $d(s-1)$. In particular, on $s^2$ positions
+three heads of width $2(s-1)$ suffice. For $s\ge2$, identity mixing requires exactly $d+1$ heads within this
+Hamming-distance family, even with arbitrary temperatures and signed output
+weights.
+\end{theorem}
+\begin{proof}
+When $N>1$, cancellation off the diagonal forces one positive head matrix
+to be a positive scalar multiple of the other at every off-diagonal entry.
+Taking log ratios and subtracting this log scalar gives an invertible
+diagonal matrix. The two score factorizations and one row-normalization
+constant bound its rank by the total key dimension plus one.
+For attainment, take the stochastic matrices $(I+J)/(N+1)$ and $J/N$,
+where $J$ has all entries equal to one. Their projected difference is $I$.
+For tuple positions, a reference-symbol encoding gives one set of $s-1$
+features per coordinate. The head at node $t>0$ then has weights
+$t^h/(1+(s-1)t)^d$ at Hamming distance $h$. The $d+1$ nodes
+$t=1,\dots,d+1$ form a nonsingular Vandermonde system on
+$h=0,\dots,d$, so fixed output coefficients interpolate all desired values.
+For minimality, suppose $r\le d$ nodes $t_i>0$ could realize the identity.
+Absorb each row normalizer into its coefficient. The moments
+$m_j=\sum_i c_i t_i^j$ would have $m_0=1$ and $m_1=\cdots=m_r=0$.
+Replacing $m_j$ by $m_{j+1}-t_1m_j$ eliminates the first node while
+keeping a nonzero zeroth moment. Iterating eliminates every node,
+a contradiction.
+\end{proof}
+
+\begin{theorem}[Causal separation on binary prefixes]
+\label{thm:causal-linear-width}
+\lean{RigorousNN.Autoregressive.Attention.projectedLinear_response_rank, RigorousNN.Autoregressive.Attention.scalarCausal_response_rank, RigorousNN.Autoregressive.Attention.scalarCausal_exceeds_projectedLinear}
+\uses{def:causal-transformer-qs,thm:attention-exact-dimensions}
+On sequences of length $2n$, a scalar causal softmax head disagrees
+on a binary prefix with every affine scalar projection of $H$ unnormalized
+causal linear heads of width $r$ with position-dependent queries whenever
+$Hr<n$. Each query is fixed by its site. The keys and values may depend on
+both the site and its bit, and the bias may vary with the query position.
+\end{theorem}
+\begin{proof}
+For each of the last $n$ query positions, subtract the all-zero response
+from the response to flipping each of the first $n$ bits. In the linear
+model this matrix factors through the $Hr$ head coordinates. In the
+softmax witness the keys and queries are the scalar positions and the
+values are the bits. Its response matrix is Vandermonde up to positive
+row scaling, including normalization over BOS and the full visible prefix.
+\end{proof}
+
+\begin{theorem}[Approximation on bounded values]
+\label{thm:attention-mixing-error}
+\lean{RigorousNN.Autoregressive.Attention.robust_positional_softmax_separation, RigorousNN.Autoregressive.Attention.bounded_scalar_softmax_taylor_error, RigorousNN.Autoregressive.Attention.bounded_dotProduct_softmax_taylor_error, RigorousNN.Autoregressive.Attention.card_taylorMonomial}
+Let $|x_j|\le1$. For $n\ge1$ and $0<\varepsilon\le1$, some
+two-coordinate positional softmax head copies every $x_i$ to within
+$\varepsilon$. Every row-scaled linear mixer of width below $n$ differs
+from that head by at least $1-\varepsilon$ on some such input at some
+position. Conversely, suppose that all dot products in dimension $d$
+satisfy $|q_i\cdot k_j|\le1$. For every $r\ge3$, a normalized linear
+head approximates softmax within $12/r!$ on every query, uniformly
+in the number of keys. Its features are the monomials of total degree
+below $r$, giving width $\sum_{l=0}^{r-1} \left(\!\binom{d}{l}\!\right)$,
+where the summand counts multisets of size $l$ on $d$ coordinates.
+In dimension one the width is $r$.
+\end{theorem}
+\begin{proof}
+The positional scores $g(2ij-j^2)$ favor $j=i$ by at least $g$.
+Their value error is at most $2n e^{-g}$, so choose
+$g=\log(2n/\varepsilon)$. A narrower linear mixer has a null vector
+normalized to equal one at a maximal absolute entry. For bounded
+dot products, expand the first $r$ Taylor terms of $e^{q_i\cdot k_j}$
+by the multinomial theorem. Each monomial factors into one query and
+one key feature.
+The kernel error is at most $2/r!$, the true kernel exceeds $1/3$,
+and all approximate weights are positive. Normalizing changes a bounded
+weighted mean by at most twice the relative kernel error.
+\end{proof}

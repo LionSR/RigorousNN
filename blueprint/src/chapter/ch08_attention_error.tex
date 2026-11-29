@@ -1,0 +1,60 @@
+\section{Which errors preserve an attention width gap?}
+
+\begin{theorem}[Two positive features under two notions of accuracy]
+\label{thm:robust-log-odds}
+\lean{RigorousNN.Autoregressive.Attention.stable_ramp_rank, RigorousNN.Autoregressive.Attention.softplus_logOdds_ramp, RigorousNN.Autoregressive.Attention.softplus_logOdds_require_width, RigorousNN.Autoregressive.Attention.positive_two_features_robust_logProb, RigorousNN.Autoregressive.Attention.positive_two_feature_softmax_approx, RigorousNN.Autoregressive.Attention.positive_two_features_logOdds_vs_width_one, RigorousNN.Autoregressive.Attention.softplus_width_one_l1}
+\uses{thm:attention-exact-dimensions}
+For every $n$ and $\varepsilon\ge0$ there are two strictly positive
+normalized linear features on $n$ queries and $n+1$ keys for which
+entrywise log-probability error at most $\varepsilon$ forces a softmax
+head to have dimension at least $n$. For ordinary probability error,
+every positive two-feature normalized linear head on a nonempty key
+set can be approximated by a single $k$-dimensional softmax head with
+row total variation at most $1/(2k)$, for all integers $k\ge1$.
+\end{theorem}
+\begin{proof}
+The two positive features give unnormalized masses $1+\exp(t(j-i))$.
+Subtract the log mass of key zero from each log mass. On columns
+$j+1$ the result differs by at most $\log 2$ from the ramp
+$t\max(0,j+1-i)$. Applying a second difference to this ramp gives
+$tI$. An entrywise perturbation of size $\delta$ changes each resulting
+entry by at most $4\delta$. If $t>4n\delta$ the perturbed minor is
+strictly diagonally dominant. Taking
+$\delta=2\varepsilon+\log 2$ proves the dimension bound.
+
+For the probability estimate, normalize each of the two columns of key
+features to obtain two distributions $p,q$. Each query row lies on the
+segment between them. Round its mixture coefficient to one of the
+$k$ bin midpoints on $[0,1]$. The row changes by at most $1/k$ in
+$\ell^1$. One-hot queries select the prototype rows whose coordinatewise
+logarithms are stored in the keys. The feature count is independent of
+the number of sites. For the specific lower-bound witness at scale $t$,
+a constant query and scalar keys $tj$ achieve row $\ell^1$ error at
+most $2(n+1)e^{-t}$. The same matrix can therefore force full width
+in log odds while admitting any prescribed positive absolute error
+with one feature.
+\end{proof}
+
+\begin{theorem}[Finite mixtures with arbitrarily many features]
+\label{thm:positive-linear-softmax-cover}
+\lean{RigorousNN.Autoregressive.Attention.positive_linear_mixture, RigorousNN.Autoregressive.Attention.finite_mixture_softmax_approximation, RigorousNN.Autoregressive.Attention.positive_linear_softmax_approximation, RigorousNN.Autoregressive.Attention.nonnegative_linear_softmax_approximation}
+\uses{thm:robust-log-odds}
+Let a normalized linear head have $r+1$ features, a nonempty key set,
+strictly positive keys, and nonnegative queries with positive row sum.
+For any positive integer $k$, one softmax head achieves row $\ell^1$
+error at most $2r/k$ using width at most
+\[
+    \min\left\{k^r,\binom{r+k}{k}\right\}.
+\]
+Nonnegative keys with positive row normalizers admit the same width
+with an arbitrarily small additive slack in the error bound.
+\end{theorem}
+\begin{proof}
+Normalize each key feature across positions. Each row is then a mixture
+of $r+1$ fixed positive distributions. Round the first $r$ mixture
+coefficients down to a finite grid and transfer their total residual to
+the last coefficient. At most $r/k$ of mass moves. The grid has at most
+$k^r$ choices in the first $r$ bins. Alternatively the integral counts
+sum to $k$, giving the displayed binomial bound. One-hot queries select
+the resulting probability rows from their stored log probabilities.
+\end{proof}

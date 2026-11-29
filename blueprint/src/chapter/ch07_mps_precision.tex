@@ -1,0 +1,104 @@
+\section{Storage precision for matrix product states}
+
+Let $\psi$ be a normalized open-boundary MPS of length $L\geq1$, physical
+dimension $d$, and maximum bond dimension $D$. The input tensors can have
+arbitrarily large entries under changes of gauge. Passing to left-canonical
+tensors gives unit column norms in the vertically stacked site matrix and
+bounds the magnitude of every entry by one.
+
+\begin{theorem}[Dyadic MPS compression in global amplitude error]
+\label{thm:mps-dyadic-compression}
+\lean{RigorousNN.Autoregressive.MPSPrecision.chain_perturbation, RigorousNN.Autoregressive.MPSPrecision.exists_dyadic_chain, RigorousNN.Autoregressive.MPSPrecision.exists_dyadic_chain_of_bits}
+For any $b\geq0$, there is an open MPS $\widehat\psi$ with each bond
+dimension at most the corresponding bond dimension of $\psi$. Its real and
+imaginary tensor entries are integer multiples of $2^{-b}$ in $[-1,1]$.
+Putting $\delta=2D\sqrt d\,2^{-b}$ gives
+\[
+ \Bigl(\sum_w|\widehat\psi(w)-\psi(w)|^2\Bigr)^{1/2}
+ \leq (1+\delta)^L-1.
+\]
+For $0<\varepsilon\leq1$, $2^b\varepsilon\geq4LD\sqrt d$ suffices
+for error at most $\varepsilon$.
+\end{theorem}
+\begin{proof}
+Canonicalize the chain, pad each site to square bond matrices, and round
+each real and imaginary part down to the dyadic grid. The stacked
+site operator has norm at most one. Its rounding perturbation has norm
+at most its Frobenius norm, bounded by $\delta$. For an exact suffix
+field $f$ and its rounded counterpart $g$, the next error is
+$Q(g-f)+(\widehat Q-Q)g$. Its norm is at most
+$\lVert g-f\rVert+\delta\lVert g\rVert$, where the norm sums over
+physical suffixes and the virtual index. Induction gives the first
+bound and selecting the open boundary coordinate gives the displayed
+wavefunction error. If $L\delta\leq1/2$, the binomial bound
+$(1+\delta)^L-1\leq 2L\delta$ gives the bit budget.
+\end{proof}
+
+\begin{corollary}[A finite codebook independent of the input gauge]
+\label{cor:mps-finite-codebook}
+\lean{RigorousNN.Autoregressive.MPSPrecision.exists_dyadic_codebook}
+Under the same bit budget, a single set of at most
+$(2^{b+1}+1)^{2LdD^2}$ amplitude functions covers all normalized
+open MPS with these dimensions within $\ell^2$ distance
+$\varepsilon$. Each complex padded entry uses two signed numerators
+from $-2^b$ to $2^b$. Decoding contracts the site matrices against
+the two fixed boundary coordinates.
+\end{corollary}
+\begin{proof}
+Enumerate the grid assignments to $LdD^2$ complex entries in the padded
+site matrices and take the image under contraction. The preceding theorem
+places an approximation of every target in this image.
+\end{proof}
+
+\begin{theorem}[Storage requirements for product states and full bond capacity]
+\label{thm:mps-codebook-converses}
+\lean{RigorousNN.Autoregressive.MPSPrecision.product_codebook_card_lower, RigorousNN.Autoregressive.MPSPrecision.product_codebook_volume_lower, RigorousNN.Autoregressive.MPSPrecision.saturated_codebook_volume_lower}
+Let $C$ be any finite set of amplitude functions covering all normalized
+length-$L$ MPS of physical dimension $d$ and positive bond cap $D$ to
+global amplitude error $\varepsilon>0$. Then
+\[
+ |C|\geq(4\varepsilon)^{-L(d-1)} .
+\]
+At $L\geq1$ and $D\geq d^{\lfloor L/2\rfloor}$, the stronger lower
+bound $|C|\geq\varepsilon^{-2(d^L-1)}$ holds.
+\end{theorem}
+\begin{proof}
+For the first bound, put a real vector $x_i$ of norm at most $1/2$
+at each site, and add the coordinate $\sqrt{1-\|x_i\|^2}$ to
+normalize it. Every pair of these local vectors has nonnegative inner
+product. The overlap of the product states is the product of these
+inner products, so wavefunction distance bounds the Euclidean distance
+at each site. Select one target from each nonempty covering ball.
+The selected targets cover the product of the local coordinate balls
+in the maximum-of-site-norms metric at radius $2\varepsilon$. Comparing
+real volumes in dimension $L(d-1)$ gives the claim. A discrete version
+uses $m+1$ levels per free site coordinate whenever the spacing $s$ obeys
+$2\varepsilon<s$ and $(d-1)m^2s^2\leq1$.
+
+At full bond capacity every normalized vector on the $d^L$ words has
+an open MPS representation. Its projection onto the first $d^L-1$
+complex coordinates contains the entire unit ball in that space.
+Projection decreases distance. The projected codebook covers the
+unit ball with radius-$\varepsilon$ balls in real dimension $2(d^L-1)$.
+\end{proof}
+
+\begin{theorem}[Length and bond dependence in a fixed-length binary code]
+\label{thm:mps-block-precision}
+\lean{RigorousNN.Autoregressive.MPSPrecision.exists_append_chain, RigorousNN.Autoregressive.MPSPrecision.block_codebook_volume_lower, RigorousNN.Autoregressive.MPSPrecision.block_codebook_bits, RigorousNN.Autoregressive.MPSPrecision.storage_bits_qubits_63}
+Take $L=bK$ with integer block length $K\geq1$ and
+$D\geq d^{\lfloor K/2\rfloor}$. At amplitude error $1/(4\cdot2^r)$,
+any universal fixed-length code needs at least $rb(d^K-1)$ bits.
+For $K=2t+1$ and $D=d^t$, this is
+$rL(dD^2-1)/(2t+1)$. For 63 qubits, bond eight, and error $1/128$,
+the resulting lower bound is 5715 bits.
+\end{theorem}
+\begin{proof}
+Regard each block as a single site of physical dimension $d^K$.
+An arbitrary block vector has an exact length-$K$ representation
+at the stated bond cap. Joining two open MPS at singleton endpoints
+multiplies their amplitudes and preserves the cap. Consequently all coarse
+product states occur among the fine MPS. Transporting the fine codebook
+across the configuration bijection leaves its error and cardinality
+bound intact. The product-state volume lower bound on $b$ sites gives
+the result. The numerical case takes $K=7$, $b=9$, and $r=5$.
+\end{proof}

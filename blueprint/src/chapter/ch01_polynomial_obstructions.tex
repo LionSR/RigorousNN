@@ -1,0 +1,32 @@
+\begin{theorem}[Optimal error below the finite-sample degree threshold]
+\label{thm:polynomial-alternating-errors}
+\lean{RigorousNN.FNN.exists_poly_of_mem_fnnSpace_poly, RigorousNN.FNN.polynomial_alternating_minimax, RigorousNN.FNN.polynomial_fails_on_consecutive, RigorousNN.FNN.polynomial_binomial_orthogonal, RigorousNN.FNN.polynomial_binomial_error_identity, RigorousNN.FNN.polynomial_binomial_minimax}
+\uses{def:fnn}
+Let the one-hidden-layer networks in $\mathcal{N}_1(p)$ have polynomial
+activation $p$, with $p=0$ or $\deg p<N$. On any real sites
+$x_0<\cdots<x_N$, the labels $y_i=(-1)^i$ satisfy
+\[
+  \min_{u\in\mathcal{N}_1(p)}\ \max_{0\le i\le N}|y_i-u(x_i)|=1.
+\]
+For the consecutive sites $x_i=i$, draw $I$ from the binomial distribution
+with parameters $N$ and $1/2$. Every such network satisfies
+\[
+  \mathbb{E}\big[(y_I-u(I))^2\big]=1+\mathbb{E}\big[u(I)^2\big].
+\]
+The zero-width network attains both minima. This includes the singleton
+sample when $p=0$.
+\end{theorem}
+
+\begin{proof}
+Every summand in the network is a scaled affine translate of $p$, so the
+resulting polynomial has degree at most $\deg p$ when both are nonzero.
+Error below one at every site would give strictly alternating signs.
+Continuity then gives one root in each of the $N$ disjoint open intervals
+$(x_i,x_{i+1})$, exceeding the degree bound. The zero network has error one
+at every site. When $p=0$ it is the only function in the model.
+
+On consecutive sites the $N$-th forward difference of a polynomial of
+degree less than $N$ vanishes. Expanding this difference at zero gives
+$\sum_{i=0}^{N}\binom{N}{i}(-1)^i u(i)=0$. Hence the cross term in the
+mean squared error vanishes, while $y_I^2=1$ for every sample.
+\end{proof}

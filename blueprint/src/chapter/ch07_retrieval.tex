@@ -1,0 +1,104 @@
+\section{Indexed retrieval and finite memory}
+
+A writer reads $x\in\{0,1\}^n$ and retains a state $E(x)\in S$.
+A reader receives an index $i$ and returns $A(E(x),i)$. The entire answer
+row must factor through the retained state. This allows arbitrary nonlinear
+updates, rounding and position-dependent parameters. A full-context head can
+instead inspect every stored key and value at query time.
+
+\begin{theorem}[Finite-state retrieval with errors]
+\label{thm:retrieval-memory}
+\lean{RigorousNN.Autoregressive.Retrieval.goodPrefixes_card_le, RigorousNN.Autoregressive.Retrieval.total_errors_lower_bound, RigorousNN.Autoregressive.Retrieval.exact_states, RigorousNN.Autoregressive.Retrieval.normalizedLinearCache_bit_bound}
+Let $e(x)$ count the indices on which the answer for $x$ is wrong and put
+$V(n,r)=\sum_{k=0}^r\binom{n}{k}$. Then
+\[
+  |\{x:e(x)\le r\}|\le |S|V(n,r),\qquad
+  \sum_x e(x)\ge \sum_{r=0}^{n-1}\max\{0,2^n-|S|V(n,r)\}.
+\]
+Exact retrieval at every index of every word over an alphabet of size $q$
+requires at least $q^n$ distinct states.
+Consequently a normalized linear-attention cache consisting of a $d\times v$
+key-value sum and a $d$-coordinate key sum, each coordinate stored in $p$
+bits, requires $pd(v+1)\ge n$ for exact binary retrieval.
+\end{theorem}
+\begin{proof}
+A binary prefix is determined by its retained state and the set of indices
+on which it disagrees with that state's answer row. There are $V(n,r)$
+possible error sets of size at most $r$. Summing the complementary bound over
+$r$ counts each prefix $e(x)$ times. With zero errors the encoding is injective
+for arbitrary finite alphabets.
+\end{proof}
+
+\begin{theorem}[Approximate retrieval under shared randomness]
+\label{thm:retrieval-entropy}
+\lean{RigorousNN.Autoregressive.Retrieval.error_mask_likelihood_le, RigorousNN.Autoregressive.Retrieval.randomized_retrieval_entropy_bound, RigorousNN.Autoregressive.Retrieval.exists_approximate_memory_of_log_bound}
+\uses{thm:retrieval-memory}
+Choose a uniform binary prefix of length $n\ge1$, a uniform index, and a
+finite shared random seed independently. Both the encoder and decoder may
+depend on the seed. If the error probability averaged over all three
+choices is at most $p$, where $0<p\le 1/2$, then
+\[
+  \log |S| \ge n(\log 2-H(p)),\qquad
+  H(p)=-p\log p-(1-p)\log(1-p).
+\]
+All logarithms are natural.
+For a worst-case error budget $r$, set $N=2^n$ and $V=V(n,r)$.
+An integer $m>(N/V)\log N$ suffices for a deterministic $m$-state encoder
+with at most $r$ erroneous indices on every prefix.
+\end{theorem}
+\begin{proof}
+For each seed, give an error set $D$ the Bernoulli weight
+$p^{|D|}(1-p)^{n-|D|}$. These weights sum to one for each state, and each
+prefix yields a distinct state/error-set pair. Concavity of the logarithm
+bounds the mean log weight by $\log (|S|/2^n)$. Average this inequality over
+the seed and use $\log p\le\log(1-p)$ to obtain the entropy bound. For
+achievability, at most $N(N-V)^m$ ordered $m$-row tables miss at least one
+prefix. The total number of tables is $N^m$, and
+$(1-V/N)^m\le e^{-mV/N}$. Store the index of a covering row. This encoder
+has access to the whole prefix when selecting that index.
+\end{proof}
+
+\begin{theorem}[Sharp bit capacity of an additive feature cache]
+\label{thm:packed-linear-retrieval}
+\lean{RigorousNN.Autoregressive.Retrieval.packedHead_exact, RigorousNN.Autoregressive.Retrieval.packed_linear_retrieval_iff}
+\uses{thm:retrieval-memory}
+Consider a scalar-value unnormalized linear-attention head with $d$ unsigned
+$p$-bit key-value accumulators and nonnegative positional integer keys and
+queries. Only these accumulators retain prefix-dependent information. The
+output decoder may be any function of the queried address and its scalar
+dot product with the cache. Exact binary retrieval at length $n$ is possible
+if and only if $n\le dp$.
+\end{theorem}
+\begin{proof}
+Necessity follows from the number of possible caches. For sufficiency assign
+each position a distinct slot $(r,t)$, with $r<d$ and $t<p$. Its key has the
+single nonzero entry $2^t$ in row $r$. Each bit contributes to a different
+binary place in its row, so every partial sum fits in $p$ bits. The one-hot
+query selects the row, and the output decoder extracts bit $t$.
+\end{proof}
+
+\begin{theorem}[Uniform retrieval with one positional softmax head]
+\label{thm:uniform-softmax-retrieval}
+\lean{RigorousNN.Autoregressive.Attention.positional_diagonal_uniform, RigorousNN.Autoregressive.Attention.bitRead_mem_unit_interval, RigorousNN.Autoregressive.Attention.bitRead_margin, RigorousNN.Autoregressive.Attention.bitRead_relu_exact, RigorousNN.Autoregressive.Attention.finite_state_simulation_lower_bound, RigorousNN.Autoregressive.Attention.score_range_required_for_three_quarters}
+\uses{thm:retrieval-memory}
+Let $g=\log 7$. At any finite context length, use positional queries
+$q_i=(2gi,-g)$, keys $k_j=(j,j^2)$, and binary scalar values $x_j$.
+The softmax output at $i$ lies in $[0,1/4]$ when $x_i=0$ and in $[3/4,1]$
+when $x_i=1$. A fixed two-ReLU readout thus recovers every bit exactly.
+Any finite-state decoder emulating all its binary decisions at length $n$
+requires at least $2^n$ states. If every competing score in a row lies at
+most $B$ below its target score, target mass at least $3/4$ requires
+$3(n-1)\le e^B$.
+\end{theorem}
+\begin{proof}
+For $a=e^{-g}$, the weight at $j$ divided by the weight at $i$ is
+$a^{(i-j)^2}$. Each positive integer distance occurs at most twice, so the
+sum of these relative weights is at most $1+2a/(1-a)$. For $a=1/7$ the
+diagonal receives at least $3/4$ of the normalized mass. The readout
+$2(\max\{z-1/4,0\}-\max\{z-3/4,0\})$ is constant on each output interval.
+The memory conclusion follows from Theorem~\ref{thm:retrieval-memory}. For
+the converse score bound, every competing position supplies relative weight
+at least $e^{-B}$, so the diagonal mass is at most
+$1/(1+(n-1)e^{-B})$. The positional features above grow with the index, and
+the head has access to the entire table at read time.
+\end{proof}

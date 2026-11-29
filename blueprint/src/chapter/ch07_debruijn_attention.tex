@@ -1,0 +1,41 @@
+\begin{theorem}[One softmax head for the de Bruijn state]
+\label{thm:debruijn-three-heads}
+\lean{RigorousNN.Autoregressive.DeBruijn.site_le_shift_true, RigorousNN.Autoregressive.DeBruijn.earlier_neighbors_le_three, RigorousNN.Autoregressive.DeBruijn.three_head_exact, RigorousNN.Autoregressive.DeBruijn.supportGraph_adj, RigorousNN.Autoregressive.DeBruijn.three_head_peps, RigorousNN.Autoregressive.DeBruijn.three_head_tree_error, RigorousNN.Autoregressive.DeBruijn.explicit_three_head_65536, RigorousNN.Autoregressive.DeBruijn.one_head_eq_three, RigorousNN.Autoregressive.DeBruijn.one_head_robust, RigorousNN.Autoregressive.DeBruijn.one_head_tree_error, RigorousNN.Autoregressive.DeBruijn.explicit_one_head_65536}
+\uses{thm:one-head-graph-attention,thm:sparse-graph-attention,thm:debruijn-tree-separation}
+On $n=2^d$ binary sites, the de Bruijn graph-state amplitudes are represented
+exactly by one causal softmax head with six-dimensional positional queries
+and keys and a scalar output. Its conditional readout uses the number of
+earlier neighbors at the current site, six shared ReLU hinges, and a
+normalized complex phase. Every amplitude is unchanged by perturbations
+of at most $1/24$ in the scalar head output at each site and prefix.
+A second representation uses three two-dimensional heads and a readout
+shared across all sites. The same state has a PEPS with virtual dimension
+two on every edge of the de Bruijn graph.
+
+For $d\ge2$ every binary tensor tree of bond $D$ incurs total squared
+amplitude error at least $1-D/2^{\lceil(n-2)/(18d)\rceil}$. In particular,
+on $65{,}536$ sites even bond $2^{227}$ gives error at least $1/2$.
+\end{theorem}
+\begin{proof}
+Let the current word have little-endian site label $u$. Shifting by one
+place and appending a bit $b$ gives site label
+$\lfloor u/2\rfloor+b2^{d-1}$ for $d\ge1$. The successor for $b=1$ is
+at least $u$. Consequently there is at most one earlier successor and at
+most two earlier predecessors, specified by their dropped bit. Three heads
+suffice by Theorem~\ref{thm:sparse-graph-attention}. At each site their
+addressed values supply the earlier occupied neighbors, with unused heads
+reading the zero sentinel. The shared readout produces the corresponding
+conditional sign times $2^{-1/2}$.
+
+For the single head, let $S$ be the set of earlier neighbor addresses.
+With the same gain $g=\log 17$ for all lengths, the polynomial
+$-g\prod_{a\in S}(x-a)^2$ has degree at most six because $|S|\le3$. Its nonconstant coefficients form the query for the key
+$(x,x^2,\ldots,x^6)$. Dropping the constant term preserves softmax weights.
+Multiplying the scalar average by $|S|$ gives the occupied neighbor
+count to within $1/8$. The allowed perturbation contributes at most a
+further $3/24=1/8$, so the shared staircase recovers the integer exactly.
+
+Contracting one virtual bit per
+de Bruijn edge gives the same graph-state amplitudes in PEPS form. The tree
+bound then follows from Theorem~\ref{thm:debruijn-tree-separation}.
+\end{proof}

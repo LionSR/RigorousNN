@@ -1,0 +1,143 @@
+\section{Streaming ordinary softmax with finite precision}
+
+Consider scalar value coordinates in $[-1,1]$ and ordinary positive-temperature
+attention $A(s,v)=\sum_i e^{s_i}v_i/\sum_i e^{s_i}$ on a nonempty prefix.
+The current query and every arriving key and value may depend on the input.
+Integer counters allow a fresh query to read the entire encoded prefix without
+revisiting its tokens. All the bounds below hold simultaneously for all
+prefix lengths and admissible inputs. Batch polynomial approximation,
+randomized streaming sketches, and low-order Taylor attention are studied in
+\cite{AlmanSong2023,KochetkovaEtAl2025,NauenEtAl2024,AroraEtAl2024}.
+
+\begin{theorem}[Sharp softmax perturbation]
+\label{thm:streaming-softmax-sharp}
+\lean{RigorousNN.Autoregressive.Streaming.softmax_perturbation, RigorousNN.Autoregressive.Streaming.softmax_perturbation_sharp, RigorousNN.Autoregressive.Streaming.mean_ratio_interval}
+Suppose $|t_i-s_i-b|\le\delta$ for a common row shift $b$,
+$|x_i|\le1$, and $|y_i-x_i|\le e$. Then
+\[
+ |A(t,y)-A(s,x)|\le e+2\frac{e^\delta-1}{e^\delta+1}.
+\]
+Two keys attain equality in the logit term for every $\delta\ge0$.
+More generally, let positive weights change from $w_i$ to $u_i$, with
+$Lw_i\le u_i\le Hw_i$ and $0<L\le H$. The output on the same values changes
+by at most $2(\sqrt H-\sqrt L)/(\sqrt H+\sqrt L)$.
+\end{theorem}
+\begin{proof}
+Map $x$ to $(1+x)/2$ and split both sets of weights into the masses carried by
+this value and its complement. Comparing the two normalized means reduces
+to $(A a-b)^2\ge0$ for the original masses $a,b$ and a symmetric
+multiplicative factor $A$. Rescaling by $\sqrt{LH}$ gives the asymmetric
+formula. Exchanging the two logits $(-\delta,0)$ with $(0,-\delta)$ on
+opposite endpoint values attains the bound.
+\end{proof}
+
+\begin{theorem}[A mergeable integer dictionary and an executable decoder]
+\label{thm:streaming-quantized-dictionary}
+\lean{RigorousNN.Autoregressive.Streaming.fold_push, RigorousNN.Autoregressive.Streaming.summarize_append, RigorousNN.Autoregressive.Streaming.slide_exact, RigorousNN.Autoregressive.Streaming.packedCache_card, RigorousNN.Autoregressive.Streaming.encoded_prefix_packable, RigorousNN.Autoregressive.Streaming.integer_causal_softmax, RigorousNN.Autoregressive.Streaming.rational_causal_softmax, RigorousNN.Autoregressive.Streaming.finiteWeights_bounded, RigorousNN.Autoregressive.Streaming.compileTable_get, RigorousNN.Autoregressive.Streaming.categorical_rollout_eq}
+\uses{thm:streaming-softmax-sharp}
+A dictionary with $B$ key cells and $V$ value coordinates stores one count
+and $V$ signed sums per cell. At horizon $N$, with values rounded to units
+of $1/M$, its state fits in a layout of
+$(N+1)^B(2MN+1)^{BV}$ codes. Summaries merge by integer addition.
+Subtracting a supplied outgoing block and adding an incoming block recovers
+the correct sliding-window summary.
+
+For rational $d$-dimensional query and key coordinates in $[-1,1]$, there
+is an entirely rational and integer implementation. Key and query grid
+spacings are $1/J$ and $1/H$, respectively, with $B=(2J+1)^d$.
+A positive integer weight table has $(2H+1)^d$ rows, and each entry is
+at most $(U+1)3^{2d}$. Put
+\[
+ \delta=d\left(\frac1{2J}+\frac1{2H}\right)
+      +\frac{d^3}{K^2}+\frac12\log(1+1/U).
+\]
+For all positive integer resolutions $J,H,K,M,U$, every coordinate error is
+at most $E=1/(2M)+2(e^\delta-1)/(e^\delta+1)$. The table size is a fixed
+model cost, separate from the persistent state.
+
+A group of query heads can share this cache. With output projection rows
+$W_a$ and a residual bias, let $a$ be the reference greedy label. If its
+score advantage over every $b\ne a$ is greater than $E\|W_a-W_b\|_1$ at
+each visited reference prefix, the compiled decoder emits exactly the same
+labels throughout that rollout.
+\end{theorem}
+\begin{proof}
+Round each key once and accumulate its fixed-point payload. A query reads
+the count-weighted denominator and value-weighted numerators. On each finite
+query and key grid cell, approximate $e^z$ for the shifted score
+$z\in[0,2d]$ by $(1+z/K+(z/K)^2/2)^K$, multiply by $U$, and take the
+ceiling. The logarithmic polynomial deficit is at most $z^3/(4K^2)$.
+The upward integer rounding adds at most $\log(1+1/U)$ in log space.
+Centering the combined interval removes half its width as a common shift.
+The sharp perturbation theorem gives $E$. Pairwise margins survive the
+affine projection, so induction preserves the next token and the next
+persistent state.
+\end{proof}
+
+\begin{theorem}[Positive integer Taylor moments]
+\label{thm:streaming-positive-moments}
+\lean{RigorousNN.Autoregressive.Streaming.positive_exp_tail, RigorousNN.Autoregressive.Streaming.positive_kernel_relative, RigorousNN.Autoregressive.Streaming.positive_taylor_streaming, RigorousNN.Autoregressive.Streaming.moments_append, RigorousNN.Autoregressive.Streaming.finiteMoments_card, RigorousNN.Autoregressive.Streaming.storeMoments_exact, RigorousNN.Autoregressive.Streaming.positiveFeature_card_le, RigorousNN.Autoregressive.Streaming.dyadic_feature_error}
+\uses{thm:streaming-softmax-sharp}
+For $\|q\|_1\le R$ and key coordinates bounded by one, let
+$C=\sum_{l<r}\binom{2d+l-1}{l}$, interpreted as the count of symmetric
+monomials including the degree-zero term. A rational normalized linear
+attention head uses $C$ nonnegative integer key moments and $CV$ signed
+value moments. Its horizon-$N$ layout has
+$(FN+1)^C(2FMN+1)^{CV}$ codes for key precision $F$ and value precision
+$M$. Put $a=(2R)^r/r!$ and $b=e^{2R}/F$. For $r\ge1$ and $a<1$, its
+coordinate error relative to ordinary softmax is bounded by
+\[
+ \frac{1}{2M}+
+ 2\frac{\sqrt{1+b}-\sqrt{1-a}}{\sqrt{1+b}+\sqrt{1-a}}.
+\]
+In particular, choose $r=2m$, $m\ge1$, $m\ge8R^2$,
+$F=\lceil e^{2R}2^m\rceil$ and $M=2^m$. The error is at most
+$5/(2\cdot2^m)$, and $C\le(2m)^{2d}$. The number of moments is independent of the key precision $F$.
+\end{theorem}
+\begin{proof}
+Map each coordinate of $q$ to $(2q_+,2q_-)$ and of $k$ to
+$((1+k)/2,(1-k)/2)$. Their positive dot product is
+$z=q\cdot k+\|q\|_1$. Expanding the Taylor polynomial by the multinomial
+theorem yields nonnegative features with key monomials in $[0,1]$. Truncation
+loses at most $e^z z^r/r!$. Upward key rounding adds at most $e^{2R}/F$,
+and the constant feature keeps the integer kernel at least one. Consequently
+the relative weight lies between $1-a$ and $1+b$. Exact integer accumulation
+introduces no additional prefix-length error. The dyadic bound follows from
+$(2m)!\ge m^m$ and encoding a degree-below-$r$ monomial by $2d$ exponents
+less than $r$.
+\end{proof}
+
+\begin{theorem}[Growing memory for unbiased attention and bounded memory with recency]
+\label{thm:streaming-memory-dichotomy}
+\lean{RigorousNN.Autoregressive.Streaming.finite_cache_collision, RigorousNN.Autoregressive.Streaming.uniform_attention_memory_lower, RigorousNN.Autoregressive.Streaming.finiteDecayRun_exact, RigorousNN.Autoregressive.Streaming.finiteDecayCache_card, RigorousNN.Autoregressive.Streaming.decayCache_softmax, RigorousNN.Autoregressive.Streaming.integer_recency_softmax}
+\uses{thm:streaming-quantized-dictionary}
+For every deterministic time-homogeneous $P$-state update, some nonempty binary
+input of length at most $8P+6P^2$ has empirical-mean error at least $3/8$.
+The comparison uses equal-length input histories and allows the readout to see
+the clock. Hence even a uniform softmax head requires $\Omega(\log N)$ bits to
+guarantee smaller error up to horizon $N$. The probabilistic i.i.d. estimation
+problem has a different risk criterion \cite{BergEtAl2021}.
+
+For a negative linear age bias $i\log\beta$, $\beta=p/q\in(0,1)$ rational,
+there is a fixed finite-state implementation. With integer cell weights
+$w_b\ge w_{\min}>0$ and integer payloads in $[0,L]$, every normalized
+coordinate differs from full biased softmax by at most
+$\sum_b w_b/(Lw_{\min})$, for every prefix length. Each counter fits in
+$\{0,\ldots,\lceil L/(1-\beta)\rceil\}$. For signed payloads and the
+bounded dot-product model above, the complete error is
+$E+\sum_b w_b/(UM)$ using $L=2M$. The residual error bound is independent of
+$\beta$, while the counter capacity grows as $\beta\uparrow1$.
+\end{theorem}
+\begin{proof}
+Runs of zeros and ones each eventually enter cycles of period at most $P$.
+Adding a common multiple of the two periods to the zero run in one input and
+to the one run in another gives equal final states and equal total lengths.
+The count proportions can be separated by at least $3/4$ within the stated
+horizon.
+
+In the biased cache each update replaces an old counter $z$ by
+$\lfloor pz/q\rfloor$ and adds its new payload. The total loss per counter is
+bounded by $1+\beta+\cdots+\beta^{n-1}$. The true positive denominator
+grows at least as $Lw_{\min}$ times this same mass. Monotonicity keeps the
+integer numerators below the denominator, giving the stated normalized bound.
+\end{proof}

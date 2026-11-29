@@ -1,0 +1,123 @@
+\section{What changes when tensor cores are shared across lengths?}
+
+For a scalar series $f$ on finite words, one symbol-dependent transition
+$T_a$ can be reused at every position and length. A prefix $p$ defines the
+function $h_p(s)=f(ps)$ on continuations. The matrix $H(p,s)=h_p(s)$ is the
+word Hankel matrix. These shared linear recurrences are weighted finite
+automata and uniform open-boundary tensor trains. Finite Hankel blocks also
+provide a spectral learning algorithm \cite{RabusseauLiPrecup2019}.
+
+\begin{theorem}[Minimum tied state dimension]
+\label{thm:word-hankel-minimal-core}
+\lean{RigorousNN.Autoregressive.SharedCore.exists_iff_hankel, RigorousNN.Autoregressive.SharedCore.uniform_openMPS_iff_hankel}
+Over any field, one $d$-dimensional linear core and a linear readout give
+$f$ on all words if and only if $\operatorname{span}\{h_p:p\}$ is finite
+dimensional with dimension at most $d$. On binary complex amplitudes this
+is equivalent to using the same two bond-$d$ matrices and the same two
+boundary vectors in an open MPS at every chain length.
+\end{theorem}
+\begin{proof}
+Each reachable hidden state determines the outputs on every suffix, so
+the Hankel row space has dimension at most the hidden dimension.
+Conversely, store the current residual. Reading $a$ shifts a function
+$h$ to $s\mapsto h(as)$, which preserves the residual span. The initial
+residual is $h_{\varnothing}$ and the readout evaluates at the empty word.
+Representing the resulting linear maps in coordinates gives the tensor
+cores and permits padding to dimension $d$.
+\end{proof}
+
+\begin{theorem}[Finite equivalence test and sharp horizon]
+\label{thm:word-core-finite-test}
+\lean{RigorousNN.Autoregressive.SharedCore.score_eq_iff_short, RigorousNN.Autoregressive.SharedCore.short_horizon_sharp}
+Two shared linear cores of dimensions $d,e$ agree on all words if they
+agree on every word of length less than $d+e$. For a unary alphabet and
+$d+e>0$, there are diagonal cores agreeing through length $d+e-2$ whose
+outputs differ by one at length $d+e-1$. Any $d+e$ distinct prescribed
+transition rates over the field suffice for this example.
+\end{theorem}
+\begin{proof}
+The span of the states reached by words of length at most $k$ either
+grows at the next step or remains invariant under every symbol. Apply
+this observation to the direct-sum difference of the two models.
+For sharpness, solve a transposed Vandermonde system for a linear
+combination of the $d+e$ power sequences whose initial outputs are zero
+and whose last prescribed output is one. Split the terms into two groups.
+\end{proof}
+
+\begin{theorem}[Reconstruction from finite subblocks]
+\label{thm:word-hankel-spectral}
+\lean{RigorousNN.Autoregressive.SharedCore.hankelBlock_rank_le, RigorousNN.Autoregressive.SharedCore.exists_short_dictionaries, RigorousNN.Autoregressive.SharedCore.spectralCore_score, RigorousNN.Autoregressive.SharedCore.eq_of_hankel_observations}
+Assume the Hankel row space has dimension at most $d$. Let $P,S$ be lists
+of $d$ prefixes and suffixes for which $H_{ij}=f(P_iS_j)$ is invertible.
+Set $(H_a)_{ij}=f(P_i a S_j)$. In column coordinates the initial state is
+$H^{-\mathsf T}(f(S_j))_j$, the update is $H^{-\mathsf T}H_a^{\mathsf T}$,
+and the readout has coefficients $(f(P_i))_i$. These parameters recover
+$f$ on all words. Thus agreement of the boundary samples and the
+$1+|\mathcal A|$ observed blocks certifies equality within the rank-bounded
+class for a finite alphabet $\mathcal A$. At the true Hankel dimension
+$d$, such dictionaries always exist with each prefix and suffix shorter
+than $d$. The shifted measurements then have length at most $2d-1$.
+\end{theorem}
+\begin{proof}
+Evaluating a combination of the prefix residuals on $S$ multiplies its
+coefficient vector by $H^{\mathsf T}$. Consequently, these evaluations
+are onto the $d$-dimensional sample space and injective on the
+rank-bounded residual space. Inverting this map before and after a symbol
+shift gives the stated realization.
+\end{proof}
+
+\begin{theorem}[A six-unit terminal nonlinearity separates tied models]
+\label{thm:center-marker-readout-separation}
+\lean{RigorousNN.Autoregressive.SharedCore.CenterMarker.unit_slice, RigorousNN.Autoregressive.SharedCore.CenterMarker.product_slice, RigorousNN.Autoregressive.SharedCore.CenterMarker.sum_odd_error, RigorousNN.Autoregressive.SharedCore.CenterMarker.exists_odd_error, RigorousNN.Autoregressive.SharedCore.CenterMarker.uniform_error_iff, RigorousNN.Autoregressive.SharedCore.CenterMarker.hidden_integer_bound, RigorousNN.Autoregressive.SharedCore.CenterMarker.counter_readout_layer, RigorousNN.Autoregressive.SharedCore.CenterMarker.relu_readout_separates}
+There is a family of normalized binary product states with an exact
+five-register shared real linear recurrence and a ReLU terminal network
+of hidden widths four and two. Its integer hidden coordinates at length
+$n$ have magnitude at most $n+1$. For every tied complex
+linear core of dimension $d$ with linear readout and every $N>0$,
+some odd length at most $4N-1$ has squared state-vector error at least
+$1-d/N$. The optimal uniform squared-error budget over all lengths is
+exactly one for each finite $d$.
+\end{theorem}
+\begin{proof}
+The target basis word is all zeros at even lengths and has a single
+central one at odd lengths. For $b=0,1$, use prefixes
+$0^{2i+b}1$ and suffixes $0^{2j+b}$ with $0\le i,j<N$. Each resulting
+Hankel block is $I_N$. A candidate block has rank at most $d$ and hence
+squared Frobenius error at least $N-d$. The two blocks use disjoint words
+at only $2N$ odd lengths. Summing the errors and averaging proves the
+lower bound, and the zero-output model attains a uniform budget of one.
+
+The real recurrence stores the integer $2\ell+1-n$, where $\ell$ is the
+position of the first one or $n$ when there is none. It also stores zero-
+and one-marker indicators, an even-length indicator, and a constant.
+The first ReLU layer extracts the positive and negative parts of the
+offset. The second accepts a unique marker at zero offset or an all-zero
+word of even length.
+\end{proof}
+
+\begin{theorem}[Perturbation and noisy finite observations]
+\label{thm:shared-core-prediction-stability}
+\lean{RigorousNN.Autoregressive.SharedCore.score_stability, RigorousNN.Autoregressive.SharedCore.noisy_unary_extrapolation}
+Compare cores $M,N$ in the same normed state coordinates. Suppose the
+transition norms are bounded by $\rho<1$ for $M$ and by one for $N$,
+and corresponding transitions differ in operator norm by at most
+$\delta$. If the readout of $M$ has norm at most $L$ and the readouts
+differ by at most $\eta$, then every word has score error at most
+\[
+ L\max\!\left\{\|x_M-x_N\|,\frac{\delta\|x_N\|}{1-\rho}\right\}
+ +\eta\|x_N\|.
+\]
+For every finite observation horizon $T$ and positive tolerances $u,v$,
+there are two positive rational unary decay rates strictly below one
+whose unit-initialized, unit-readout scalar cores differ by less than
+$u$ through time $T$ and by more than $1-v$ at a later time.
+\end{theorem}
+\begin{proof}
+The hidden state of $N$ stays within radius $\|x_N\|$. One step sends
+a hidden error $h$ to at most $\rho h+\delta\|x_N\|$, giving the
+invariant bound and then the readout estimate. For the second claim,
+choose a rational decay rate sufficiently close to one that its first
+$T$ powers exceed $1-u$. At some later time $t$ it falls below $v/2$.
+Choose the second rate still closer to one so its $t$th power exceeds
+$1-v/2$. Bernoulli's inequality controls the finite-horizon powers.
+\end{proof}

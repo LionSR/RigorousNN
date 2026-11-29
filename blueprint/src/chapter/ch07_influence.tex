@@ -1,0 +1,54 @@
+\subsection{How much can one earlier token affect a bounded causal stack?}
+
+Consider a causal softmax layer with a fixed bound on each logit, value
+and Lipschitz constant. Both arguments of each score may depend on their
+positions. The local update can include an output projection, a residual
+connection and a feedforward block. It is Lipschitz in the current state
+and in the maximum norm of the vector of head outputs. The gain $K$ below
+bounds the amplification of a local change plus the mean change across
+the prefix. Bounded dot-product projections give explicit gains in terms
+of their dimension, coordinate bounds and Lipschitz constants.
+
+\begin{theorem}[Sharp context-length dependence of one-token influence]
+\label{thm:bounded-causal-influence}
+\lean{RigorousNN.Autoregressive.Influence.DotParameters.head, RigorousNN.Autoregressive.Influence.Layer.influence, RigorousNN.Autoregressive.Influence.stack_remote_log_upper, RigorousNN.Autoregressive.Influence.uniform_stack_log_lower, RigorousNN.Autoregressive.Influence.log_depth_required}
+Let two sequences have identical embeddings except at one position,
+where their distance is $E$. At any other position with inclusive prefix
+length $n$, a stack of $D\ge1$ layers of gain at most $K$ changes its
+output state by at most
+\[
+       \frac{E D K^D (2+\log n)^{D-1}}{n}.
+\]
+For the unit change at the first token, $D$ copies of one scalar
+uniform-softmax layer attain distance at least
+\[
+       \frac{\log(n+1)^{D-1}}{(D-1)!\,n}.
+\]
+For a change to the first token there is also a depth-uniform upper
+bound $E(3K)^D/\sqrt n$. For $E>0$ and $3K>1$, separation $m>0$ in the
+final state metric requires $D\ge \log(m\sqrt n/E)/\log(3K)$.
+\end{theorem}
+
+\begin{proof}
+For unnormalized masses $a_j$ and $b_j$ from two runs, subtract the
+second row's weighted mean inside the difference of the two normalized
+sums. Bounded logits control both the change in mass and the reciprocal
+normalizer. At position $i$ the output distance is bounded by $K$ times
+the sum of the local distance and the mean distance over the prefix.
+Iterating the latter term introduces the harmonic numbers $H_n$.
+A change at the queried site itself also has a local residual term.
+After excluding that site, $H_n\le 1+\log n$ gives the displayed bound.
+
+For the reverse bound, start with one unit entry followed by zeros and
+compare to the all-zero sequence. Each zero-score head takes a prefix
+mean. Iterating it gives a lower bound
+$H_n^{D-1}/((D-1)!\,n)$ by telescoping powers of consecutive harmonic
+numbers. For the separate depth bound, the prefix average of the envelope
+$j^{-1/2}$ for $1\le j\le n$ is at most $2/\sqrt n$. One layer
+therefore multiplies that envelope by at most $3K$.
+\end{proof}
+
+The fixed-depth rate is also proved in Theorem 4.2 and Section 4.2.1 of
+\href{https://arxiv.org/html/2609.20335v1}{the 2026 analysis of autoregressive transformers}.
+The numerical hypotheses distinguish the result from the fixed-gain grid
+simulator, whose logit range grows with the encoded positions.

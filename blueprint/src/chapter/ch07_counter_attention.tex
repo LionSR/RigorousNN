@@ -1,0 +1,92 @@
+\section{Counter machines with position-free attention}
+
+A finite register program has a finite state set and $d$ natural-number
+registers. Each instruction halts, increments a register and jumps, or tests
+a register for zero and decrements it on the positive branch. An emitted token
+contains its arrival state and one update in
+$\{0,+e_1,-e_1,\ldots,+e_d,-e_d\}$. The latest state one-hot is available to
+the feedforward readout through the local token representation.
+
+\begin{theorem}[Unit-register programs as discrete-token attention decoders]
+\label{thm:counter-attention-eval}
+\lean{RigorousNN.Autoregressive.Counter.attention_eval_eq, RigorousNN.Autoregressive.Counter.uniform_attention_eval_eq, RigorousNN.Autoregressive.Counter.uniformLogit_margin}
+Every finite register program has a causal unnormalized linear-attention
+decoder and a causal ordinary-softmax decoder whose partial results agree
+with the program on every initial configuration. Each uses one head with
+constant scalar query and key, no positional embeddings, and only discrete
+tokens for feedback. The input contains one increment token for each unit of
+initial register content and one token carrying the initial control state.
+Each executed nonhalting instruction emits one token. The ordinary-softmax
+decoder uses $d+1$ value coordinates, a single hidden ReLU layer, and greedy
+selection over the token vocabulary and an end-of-sequence symbol.
+\end{theorem}
+\begin{proof}
+With all dot products equal to one, unnormalized attention sums the updates,
+so its output vector equals the register contents $c$. The ReLU
+$\max(1-c_j,0)$ gives the exact zero indicator at integer values.
+
+For ordinary softmax, use zero logits, a permanent BOS key, and $N$ visible
+positions including BOS. Assign the BOS token unit value in a reference
+coordinate and zero value in all register coordinates. The head then returns
+$s=1/N$ and $z_j=c_j/N$. For a state one-hot coordinate $b$, use the ReLUs
+\[
+  A=\max(b+s-1,0),\qquad Z_j=\max(b+s-1-z_j,0).
+\]
+Both vanish for an inactive state. At an active state $A=s$, and $Z_j=s$ at
+zero or $0$ at a positive integer. The increment logit receives $A$, while
+the zero and positive branch logits receive $Z_j$ and $A-Z_j$ respectively.
+An EOS logit of $s/2$ ensures a unique greedy winner, including at halt.
+Induction on transitions preserves both the control and every represented
+register. The state-transition refinement preserves the complete partial
+result, including divergence.
+\end{proof}
+
+\begin{theorem}[Logit precision and raw input order]
+\label{thm:uniform-counter-boundaries}
+\lean{RigorousNN.Autoregressive.Counter.greedy_stable, RigorousNN.Autoregressive.Counter.eos_tie_at_radius, RigorousNN.Autoregressive.Counter.uniform_attention_permute_past}
+\uses{thm:counter-attention-eval}
+At a valid softmax decoding step, perturbing each final logit by strictly
+less than $1/(4N)$ preserves the emitted token. At a nonhalting step, errors
+of size $1/(4N)$ can tie the intended token with EOS. Moreover, two raw
+prefixes with the same latest token and permuted pasts have identical
+partial results for this decoder.
+\end{theorem}
+\begin{proof}
+The correct logit exceeds every competing logit by at least $1/(2N)$.
+At a nonhalting step, move the winning logit down and the EOS logit up by
+$1/(4N)$. For the symmetry statement, permutation preserves each softmax
+value sum and the denominator. Equal latest tokens therefore yield equal
+next logits. Appending the same winner preserves the permutation relation
+until both executions stop, or throughout both divergent computations.
+\end{proof}
+
+\begin{theorem}[Uniform softmax with integer-rounded head outputs]
+\label{thm:rounded-counter-attention}
+\lean{RigorousNN.Autoregressive.Counter.integerRead_spec, RigorousNN.Autoregressive.Counter.doubledSum_bounds, RigorousNN.Autoregressive.Counter.roundOutput_zeroFlag, RigorousNN.Autoregressive.Counter.roundOutput_boundary, RigorousNN.Autoregressive.Counter.integerStep_spec, RigorousNN.Autoregressive.Counter.rounded_noisy_attention_eval_eq, RigorousNN.Autoregressive.Counter.Tape.rounded_counter_universal_interpreter}
+\uses{thm:counter-attention-eval,thm:counter-tape-compiler}
+One ordinary zero-score head with $d$ value coordinates and nearest-integer
+rounding after normalization suffices to run a $d$-register program.
+With $d=3$, a single fixed decoder interprets every partial recursive
+program on its unary-encoded input. The value embeddings are fixed
+half-integers. The normalized head outputs take only the values zero and
+one on valid prefixes. The entire forward pass has an integer implementation
+with attention accumulator magnitude at most $3N$, where $N$ includes BOS.
+\end{theorem}
+\begin{proof}
+For each register assign value one to BOS and $1/2-\Delta$ to a token
+whose signed update is $\Delta$. A register containing $c$ gives the mean
+\[
+    a=\frac12+\frac{1/2-c}{N}.
+\]
+Since $0\le c\le N-1$, rounding $a$ to the nearest integer gives one
+at zero and zero at every positive count. Errors strictly below $1/(2N)$
+in the computed average preserve its flag. When $c=1$, an upward error
+of exactly $1/(2N)$ reaches the tie at $1/2$, which rounds up.
+The fixed ReLU readout now gives ordinary zero-or-one token logits.
+
+Let $S$ be the sum of the doubled value embeddings. The rounded mean is
+the integer quotient $\lfloor(S+N)/(2N)\rfloor$, and $-N\le S\le3N$.
+The bit budget for integer accumulation grows logarithmically with context
+length. Register compilation and the partial-output convention are the same
+as in Theorem~\ref{thm:counter-tape-compiler}.
+\end{proof}

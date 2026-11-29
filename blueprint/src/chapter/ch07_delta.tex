@@ -1,0 +1,89 @@
+\section{Overwrite memory with causal delta-rule attention}
+
+Schlag, Irie and Schmidhuber introduce a fast-weight update that subtracts
+the current value prediction before writing. We analyze their unit-gate
+specialization with fixed address keys and zero initial memory. See
+\href{https://proceedings.mlr.press/v139/schlag21a.html}{Schlag, Irie and Schmidhuber, ICML 2021, Section 4}.
+
+\begin{theorem}[Exact dictionaries and the feature dimension]
+\label{thm:delta-exact-dictionary}
+\lean{RigorousNN.Autoregressive.Delta.exact_iff_pairings, RigorousNN.Autoregressive.Delta.exact_dimension_iff}
+Let $k_i,q_i\in\mathbb R^d$ be the write and read vectors for $n$ addresses,
+and let $K,Q$ be the matrices with these rows. Initialize a real matrix $W$
+to zero. On a write of vector value $v$ at address $i$, update
+\[
+  W\;\leftarrow\; W+(v-Wk_i)k_i^{\mathsf T}.
+\]
+Querying address $j$ returns $Wq_j$. For any nonempty set of value coordinates,
+this unit-gate delta rule returns the most recently written value at every
+address, with zero at unwritten addresses, for every finite write history
+if and only if $KK^{\mathsf T}=KQ^{\mathsf T}=I_n$. Consequently the minimum
+feature dimension is exactly $n$, independently of the number of writes.
+\end{theorem}
+\begin{proof}
+Write a vector of ones at $i$ and read $j$. Every coordinate of the result is
+$k_i^{\mathsf T}q_j$, which must equal $\delta_{ij}$. Next write zero at $j$
+and read $j$ again. Its pre-update readout equals $\delta_{ij}$, its
+correction is $-k_i^{\mathsf T}k_j$, and its post-update value must vanish.
+Thus $k_i^{\mathsf T}k_j=\delta_{ij}$ as well. Conversely, under these two
+identities a write changes the selected value to $v$ and leaves every other
+address unchanged, for both the key reads $Wk_j$ and the query reads $Wq_j$.
+Induct on the number of writes. The identity matrix has rank $n$, and a
+product through $d$ coordinates has rank at most $d$. The first $n$
+coordinate vectors realize equality whenever $d\ge n$.
+\end{proof}
+
+\begin{theorem}[Minimax error below dictionary width]
+\label{thm:delta-width-minimax}
+\lean{RigorousNN.Autoregressive.Delta.insufficient_width_error_one, RigorousNN.Autoregressive.Delta.zero_read_error_le_one}
+Suppose the values are scalars in $[-1,1]$ and $d<n$. For every choice of
+write keys and every function that reads the entire delta memory and an
+address, there is an input table and an address with absolute error at least
+one. The zero readout has worst-case error one. This holds even when each
+address is written exactly once in a fixed order.
+\end{theorem}
+\begin{proof}
+For fixed keys and write order, the final one-row memory is linear in the
+$n$ scalar values. Indeed each update subtracts the current linear prediction
+from one input coordinate and multiplies by the fixed key. The resulting
+map from $\mathbb R^n$ to $\mathbb R^d$ has a nonzero kernel vector $u$.
+Scale it to have $u_i=1$ at an address maximizing $|u_i|$. The inputs $u$
+and $-u$ are both in the cube and both give zero final memory. Their desired
+answers at $i$ are $1$ and $-1$, so any common answer errs by at least one
+on one of them.
+\end{proof}
+
+\begin{theorem}[Exact error from a perturbed read query]
+\label{thm:delta-query-error}
+\lean{RigorousNN.Autoregressive.Delta.read_expansion, RigorousNN.Autoregressive.Delta.worst_query_error}
+\uses{thm:delta-exact-dictionary}
+Suppose $KK^{\mathsf T}=I_n$. Across all histories whose current scalar
+values lie in $[-1,1]$, the maximum absolute error for reading address $i$
+with a vector $q$ is exactly $\lVert Kq-e_i\rVert_1$. In particular, if
+the latest value is a sign and $\lVert Kq-e_i\rVert_1<1$, then the sign of
+the readout recovers it. The bound is uniform over the number of overwrites.
+\end{theorem}
+\begin{proof}
+If $v_j$ is the current value at address $j$, expansion of the delta update
+gives $Wq=\sum_j(k_j^{\mathsf T}q)v_j$. Its signed error is the dot product
+of $Kq-e_i$ with the vector of latest values. The triangle inequality gives
+the upper bound. For equality write $v_j=1$ when the corresponding
+coefficient is nonnegative and $v_j=-1$ otherwise. Every such table is
+reachable by one write per address.
+\end{proof}
+
+\begin{theorem}[A timestamp-free additive cache loses overwrite order]
+\label{thm:delta-additive-separation}
+\lean{RigorousNN.Autoregressive.Delta.additive_swap_error}
+Suppose a cache sums fixed contributions $\phi(i,v)$ of individual writes in
+a commutative monoid. For every readout of this cache and the query address,
+one of the two histories writing $0,1$ or $1,0$ at the same address incurs
+absolute last-value error at least $1/2$. This applies to arbitrary cache
+dimension, precision and nonlinear readouts when $\phi$ has access only to
+the address and value of the current token.
+\end{theorem}
+\begin{proof}
+Both histories yield the same sum and the same query. Their required
+outputs are one unit apart. The constant output $1/2$ attains equality on
+this pair. The delta rule above distinguishes them using one scalar key.
+\end{proof}

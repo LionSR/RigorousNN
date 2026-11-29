@@ -1,0 +1,74 @@
+\section{Binary assignments with many high-rank submatrices}
+
+\begin{theorem}[A simultaneous cut-rank bound]
+\label{thm:robust-binary-cuts}
+\lean{RigorousNN.Autoregressive.binary_lowRank_card_le_pivots, RigorousNN.Autoregressive.exists_binary_robust_blocks_of_deficiency}
+Let $C$ be a finite family of cuts. Each cut selects an $m\times m$ array of
+distinct coordinates from the same finite set $U$. Coordinates may coincide
+between different cuts. If $0\le r\le m$ and
+\[
+  |C|\binom{m}{r}<2^{(m-r)^2},
+\]
+there exists one function $U\to\mathbb F_2$ whose matrix on every cut has
+binary rank greater than $r$.
+\end{theorem}
+\begin{proof}
+For any matrix of rank at most $r$, choose $r$ rows spanning its row space
+by padding a basis drawn from its rows. Specify the row indices, their $mr$
+entries, and $r$ coefficients for each of the other $m-r$ rows. This gives
+at most $\binom{m}{r}2^{mr+(m-r)r}$ matrices of low rank.
+For a fixed cut, its remaining $|U|-m^2$ coordinates are free. Summing this
+bound over all cuts counts strictly fewer than $2^{|U|}$ assignments under
+the stated inequality. Some assignment therefore avoids every low-rank cut.
+\end{proof}
+
+\begin{theorem}[Squared-deficiency tail with an absolute constant]
+\label{thm:robust-binary-frame}
+\lean{RigorousNN.Autoregressive.binary_lowRank_frame_bound, RigorousNN.Autoregressive.binaryFrameCount_quarter, RigorousNN.Autoregressive.exists_binary_robust_blocks_of_frame}
+\uses{thm:robust-binary-cuts}
+For $0\le d\le m$, the same conclusion with rank greater than $m-d$ holds
+whenever $4|C|<2^{d^2}$. In particular the number of possible pivot sets drops out.
+\end{theorem}
+\begin{proof}
+Count pairs of an $m\times m$ binary matrix and an independent ordered
+$d$-tuple in its kernel. For a fixed tuple each matrix row has $2^{m-d}$
+choices. There are at most $2^{md}$ tuples, so there are at most $2^{m^2}$
+pairs. For each matrix of nullity at least $d$, there are at least
+$\prod_{i=0}^{d-1}(2^d-2^i)$ tuples. For $d\ge 1$, factor out
+$2^{d^2}$. The last relative factor is $1/2$, and the product of the
+other factors is at least $1-\sum_{i=0}^{d-2}2^{i-d}\ge 1/2$.
+Thus the fraction of matrices of nullity at least $d$ is at most
+$4\cdot 2^{-d^2}$. Sum over cuts as before.
+\end{proof}
+
+\begin{theorem}[An obstruction to simultaneous maximal rank]
+\label{thm:graph-balanced-obstruction}
+\lean{RigorousNN.Autoregressive.quaternary_half_projection_bound, RigorousNN.Autoregressive.graph_has_nonmaximal_balanced_cut, RigorousNN.Autoregressive.graph_transformers_miss_a_balanced_cut, RigorousNN.Autoregressive.sixWheel_all_balanced_cuts}
+For $2m\ge 8$, every qubit graph phase has some balanced cut of Schmidt rank
+strictly below $2^m$, for both its softmax and linear-attention realizations.
+The six-vertex wheel attains rank eight on every three-versus-three cut.
+Six is consequently the largest even qubit count permitting simultaneous
+maximal balanced-cut rank in this graph-state family.
+\end{theorem}
+\begin{proof}
+Let $A$ be the symmetric binary adjacency determined by the phase and encode
+$x\in\mathbb F_2^{2m}$ sitewise as $(x_i,(Ax)_i)$, a four-letter word. If
+all crossing matrices had rank $m$, the word on any $m$ sites would determine
+$x$. Indeed its first components give those $m$ input bits, and its second
+components determine the other bits by the crossing linear system.
+The domain and codomain of each projection both have size $4^m$, so these
+projections are bijective.
+
+Fix $m-2$ sites to zero. Each pair of remaining sites projects the shortened
+code bijectively onto all $4^2$ symbol pairs. For each remaining site there
+are three nonzero words agreeing with zero at that site. The groups of three
+are disjoint, since agreement at two sites forces a word to be zero. There
+are $m+2$ remaining sites and fifteen nonzero words, giving $3(m+2)\le15$.
+This contradicts $m\ge4$.
+
+For the wheel, take a five-cycle and connect its hub to every rim vertex.
+Enumeration of the 63 nonzero binary vectors verifies that every associated
+four-letter word has at least four nonzero sites. A kernel vector of any
+three-versus-three crossing matrix would extend by zero to a word supported
+on at most three sites. Each crossing matrix is therefore nonsingular.
+\end{proof}

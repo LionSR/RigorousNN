@@ -1,0 +1,46 @@
+\section{A balanced cut and an optimal site order}
+
+\begin{theorem}[A balanced Schmidt rank of two and an optimal bond of four]
+\label{thm:claw-layout}
+\lean{RigorousNN.Autoregressive.ClawLayout.shortArms_schmidt, RigorousNN.Autoregressive.ClawLayout.every_order_schmidt, RigorousNN.Autoregressive.ClawLayout.natural_order_upper, RigorousNN.Autoregressive.ClawLayout.optimal_memory}
+\uses{thm:minimum-recurrent-width,thm:graph-linear-rank-width}
+On eight vertices take the tree with edges
+$01,12,03,34,05,56,67$. The cut $\{1,2,3,4\}$ separates two length-two
+arms from the rest and has graph-state Schmidt rank two. Every ordering
+has a prefix of length three, four or five with Schmidt rank at least four.
+The natural order $0,\ldots,7$ attains maximum Schmidt rank four. Thus the
+least exact open-MPS bond dimension, equivalently the least linear tensorial
+RNN hidden dimension after optimizing site order, is four.
+\end{theorem}
+
+\begin{proof}
+The binary crossing matrix at $S=\{1,2,3,4\}$ has one nonzero row, for
+vertex zero. Every other bisection except its complement has a nonsingular
+$2\times2$ crossing minor. If the fourth prefix is $S$, each possible
+third prefix has such a minor. If it is $S^c$, each possible fifth prefix
+has one. These finite minor checks are verified by Lean's kernel. In the
+natural order every cut has at most two columns or at most two nonzero
+rows. Exponentiating the binary cut ranks gives the Schmidt ranks.
+\end{proof}
+
+\section{Exact bond-two PEPS on the interaction graph}
+
+\begin{theorem}[Quadratic graph states as PEPS and deep Boltzmann machines]
+\label{thm:graph-peps}
+\lean{RigorousNN.Autoregressive.GraphPEPS.bond_dimension, RigorousNN.Autoregressive.GraphPEPS.stateCoeff_eq, RigorousNN.Autoregressive.GraphPEPS.exact_on_graph, RigorousNN.Autoregressive.GraphPEPS.exact_on_support, RigorousNN.Autoregressive.GraphPEPS.dbm_on_graph}
+Let $Q$ be a binary quadratic phase on $n$ sites, using its strict upper
+triangle, and let $G$ be any simple graph containing its nonzero interactions.
+The normalized graph-state transformer has an exact PEPS on $G$ with one
+virtual qubit on every edge. If $G$ has maximum degree $\Delta$, the same
+amplitudes admit a two-hidden-layer deep Boltzmann machine with at most
+$8n\,2^\Delta$ units in its first hidden layer and $|E|+n$ in its second.
+\end{theorem}
+
+\begin{proof}
+On the edge $i<j$, the site tensor at $j$ constrains the virtual bit to
+equal its physical bit $x_j$. The tensor at $i$ supplies the phase
+$(-1)^{Q_{ij} x_i x_j}$ using that virtual bit. Every site supplies the
+factor $1/\sqrt{2}$. Exactly one virtual assignment survives the contraction,
+giving the transformer amplitude including its normalization. The
+factor-graph-to-DBM compiler then applies with one virtual bit per edge.
+\end{proof}

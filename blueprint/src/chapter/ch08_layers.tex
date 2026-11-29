@@ -1,7 +1,7 @@
 \chapter{A library of composable layers}
 \label{chap:layers}
 
-All networks in this development are terms of one small layer library in the style of the standard deep-learning frameworks: a network is built from dense layers, activations, normalizations, attention heads, sequential composition and skip connections; its meaning is a function defined by recursion on the term; and structural quantities (parameter count, depth, width) and structural theorems (continuity, linear-region bounds, causality, permutation equivariance) are proved by induction on the term. There is no second, architecture-specific representation: the multilayer perceptrons of Chapter~1 are terms of type \texttt{Layer}, and the causal Transformer quantum states of Chapter~7 are attention layers of this chapter applied to one-hot embedded tokens.
+The layer library supplies typed dense layers, activations, normalizations, attention heads, sequential composition and skip connections. Evaluation recurses on a network term. This supports induction proofs of continuity, linear-region bounds, causality and permutation equivariance, and defines parameter count, depth and width. The feedforward networks of Chapter~1 use \texttt{Layer} terms, including depth-indexed constructions whose evaluator is the native layer evaluator. The causal Transformer quantum states of Chapter~7 apply native masked attention heads to one-hot embedded tokens. The tensor-network and computation chapters also give explicit semantics for tensor contractions, streaming caches and tape updates.
 
 \section{Activations and normalization}
 

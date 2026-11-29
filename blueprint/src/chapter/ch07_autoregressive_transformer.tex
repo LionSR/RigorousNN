@@ -108,7 +108,9 @@ a sum of $D$ rank-$1$ outer products, bounding the Schmidt rank by $D$; combinin
 \lean{RigorousNN.Autoregressive.bosEmbed, RigorousNN.Autoregressive.tokEmbed, RigorousNN.Autoregressive.embedSeq, RigorousNN.Autoregressive.tableHead, RigorousNN.Autoregressive.tableHead_attend, RigorousNN.Autoregressive.tableHead_attendLinear, RigorousNN.Autoregressive.sum_causalMask_castSucc, RigorousNN.Autoregressive.CausalTransformerQS, RigorousNN.Autoregressive.CausalTransformerQS.layer, RigorousNN.Autoregressive.CausalTransformerQS.layer_isCausal, RigorousNN.Autoregressive.CausalTransformerQS.context, RigorousNN.Autoregressive.CausalTransformerQS.context_apply, RigorousNN.Autoregressive.CausalTransformerQS.eval, RigorousNN.Autoregressive.CausalTransformerQS.eval_eq_prod_condAmp, RigorousNN.Autoregressive.CausalTransformerQS.toARState, RigorousNN.Autoregressive.CausalTransformerQS.norm_sq_eq_one, RigorousNN.Autoregressive.CausalLinearTransformerQS, RigorousNN.Autoregressive.CausalLinearTransformerQS.layer, RigorousNN.Autoregressive.CausalLinearTransformerQS.eval, RigorousNN.Autoregressive.CausalLinearTransformerQS.norm_sq_eq_one}
 \leanok
 \uses{def:ar-state,thm:ar-universal,def:nn-attention,thm:nn-attention-structure}
-A \emph{one-layer $H$-head standard-softmax causal Transformer quantum state} on $n$ qubits with key dimension $d_k$ and feature dimension $m$ is built from the attention layer of Definition~\ref{def:nn-attention}. The sequence $\mathrm{BOS}, v_1, \dots, v_n$ is embedded by one-hot vectors in $\R^{1 + 2n}$ indexed by $\{\mathrm{BOS}\} \cup (\{1, \dots, n\} \times \{0, 1\})$~\cite{Vaswani2017}. The state consists of $H$ dot-product attention heads $(W_Q^{(h)}, W_K^{(h)}, W_V^{(h)})$ on these tokens with scalar values, a position-independent output projection $W_O \in \R^{m \times H}$, and a pointwise normalized conditional readout $\psi_i(s \mid y)$ ($\sum_{s \in \{0,1\}} |\psi_i(s \mid y)|^2 = 1$). The context vector $y_i \in \R^m$ is the output of the causally masked multi-head attention layer at the position preceding site $i$, and the wavefunction is $\Psi_{\mathrm{Tr}}(v) = \prod_{i=1}^{n} \psi_i(v_i \mid y_i)$. By the autoregressive property of causal attention (Theorem~\ref{thm:nn-attention-structure}), $y_i$ depends only on $v_{<i}$, so $\Psi_{\mathrm{Tr}}$ is an autoregressive state and is automatically unit-normalized.
+A \emph{one-layer $H$-head standard-softmax causal Transformer quantum state} on $n$ qubits with key dimension $d_k$ and feature dimension $m$ is built from the attention layer of Definition~\ref{def:nn-attention}. Embed $\mathrm{BOS}, v_1, \dots, v_n$ as one-hot vectors in $\R^{1+2n}$.
+One coordinate represents $\mathrm{BOS}$. The other $2n$ coordinates represent
+the two bit values at each of the $n$ sites~\cite{Vaswani2017}. The state consists of $H$ dot-product attention heads $(W_Q^{(h)}, W_K^{(h)}, W_V^{(h)})$ on these tokens with scalar values, a position-independent output projection $W_O \in \R^{m \times H}$, and a pointwise normalized conditional readout $\psi_i(s \mid y)$ ($\sum_{s \in \{0,1\}} |\psi_i(s \mid y)|^2 = 1$). The context vector $y_i \in \R^m$ is the output of the causally masked multi-head attention layer at the position preceding site $i$, and the wavefunction is $\Psi_{\mathrm{Tr}}(v) = \prod_{i=1}^{n} \psi_i(v_i \mid y_i)$. By the autoregressive property of causal attention (Theorem~\ref{thm:nn-attention-structure}), $y_i$ depends only on $v_{<i}$, so $\Psi_{\mathrm{Tr}}$ is an autoregressive state and is automatically unit-normalized.
 
 On one-hot tokens the three matrices are lookup tables: writing $q^{(h)}_i$ for the query column of the token preceding site $i$, $k^{(h)}_{\mathrm{BOS}}, k^{(h)}_{j}(v_j)$ for the key columns and $u^{(h)}_{\mathrm{BOS}}, u^{(h)}_j(v_j)$ for the value columns, the scores are $\ell^{(h)}_{i,0} = \langle q^{(h)}_i, k^{(h)}_{\mathrm{BOS}} \rangle$ and $\ell^{(h)}_{i,j} = \langle q^{(h)}_i, k^{(h)}_{j}(v_j) \rangle$ ($j < i$), and
 \[
@@ -249,7 +251,7 @@ For every $L \in \N$, there exists an explicit one-layer, \textbf{1-head} standa
 Apply Theorem~\ref{thm:graph-state-transformer} to the $L$-edge pairing graph connecting site $r$ to site $L + r$ ($1 \le r \le L$). The resulting $1$-layer, $1$-head standard-softmax Transformer (and equally its $2$-head variant) evaluates to $2^{-L} \Psi_{\mathrm{vol},L}(v)$, whose half-chain bipartition matrix is a nonzero scalar multiple of the $2^L \times 2^L$ Walsh--Hadamard matrix from Theorem~\ref{thm:rbm-volume-law-mps} and therefore has Schmidt rank $2^L$. Combining this rank equality with the periodic MPS upper bound $D^2$ (Theorem~\ref{thm:rbm-volume-law-mps}) and the one-dimensional linear tensorial RNN upper bound $D$ (Theorem~\ref{thm:trnn-tightness-2d}) yields both unconditional separations.
 \end{proof}
 
-\section{Matrix product states as exact deep $\ReLU$ networks}
+\section{Matrix product states as exact deep ReLU networks}
 
 \begin{theorem}[Open-boundary MPS amplitudes are deep $\ReLU$ networks]
 \label{thm:mps-exact-relu}
@@ -267,3 +269,40 @@ Store a complex row vector $c \in \C^D$ as $(\operatorname{Re} c, \operatorname{
 The recurrence of Theorem~\ref{thm:mps-relu} is not specific to one dimension. Contracting a projected entangled-pair state on an $\ell \times W$ strip site by site keeps a boundary tensor with at most $W + 1$ open virtual legs, that is, a vector in a space of dimension at most $D^{W+1}$, and each site applies a linear map selected by the bit of that site. Theorem~\ref{thm:mps-relu} then yields exact $\ReLU$ networks with $n$ hidden layers of width at most $n + 4 D^{W+1}$: polynomial in $D$ for fixed strip width $W$, and exponential in $W$, as expected from the hardness of contracting two-dimensional networks. This instance is not formalized here.
 \end{remark}
 
+\section{Exact finite-prefix representation with one scalar head}
+
+\begin{theorem}[A scalar feature for every normalized finite wavefunction]
+\label{thm:scalar-prefix-wavefunction}
+\lean{RigorousNN.Autoregressive.uniformPrefixHead_eval, RigorousNN.Autoregressive.linearPrefixHead_eval, RigorousNN.Autoregressive.tableNetwork_eval, RigorousNN.Autoregressive.continuous_unitTable, RigorousNN.Autoregressive.normalized_exact_scalar_transformers}
+\uses{thm:ar-universal}
+Fix $n\ge 1$. Every normalized $n$-qubit amplitude function admits an exact
+causal realization with one scalar uniform softmax head, and another with one
+scalar unnormalized linear head. At site $i$ the readout consists of three
+angle tables with shared ReLU features and a fixed polar output map. It is
+continuous and has unit conditional norm on the whole real line.
+\end{theorem}
+\begin{proof}
+Assign the bit at position $j$ value $2^j b_j$. The linear head returns
+the integer code $c=\sum_{j<i}2^j b_j$. The uniform head, including its
+zero-valued sentinel, returns $c/(i+1)$. Each integer in $[0,2^i)$ thus
+identifies one prefix. Write its normalized conditional pair as
+$(\cos\theta\,e^{\mathrm i\phi_0},\sin\theta\,e^{\mathrm i\phi_1})$.
+The triangular functions centered at the integers interpolate the three
+angles, using three ReLU hinges at each of the $2^i$ centers.
+The polar map gives unit norm for every real input, and recovers the exact
+conditional amplitudes at the codes. Multiplying those conditionals recovers
+the wavefunction. The tables depend on the target and can grow exponentially.
+\end{proof}
+
+\input{chapter/ch07_minimal_bond}
+\input{chapter/ch07_layout}
+\input{chapter/ch07_robust_cuts}
+\input{chapter/ch07_third_cuts}
+\input{chapter/ch07_sparse_rectangle}
+\input{chapter/ch07_approximation}
+\input{chapter/ch07_square_state}
+\input{chapter/ch07_debruijn_state}
+\input{chapter/ch07_sparse_attention}
+\input{chapter/ch07_debruijn_attention}
+\input{chapter/ch07_shared_cores}
+\input{chapter/ch07_mps_precision}

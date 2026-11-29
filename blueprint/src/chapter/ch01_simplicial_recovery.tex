@@ -1,0 +1,108 @@
+\subsection{Sharp smooth recovery on a rectangular grid}
+
+\begin{theorem}[One ReLU feature extractor for every table of nodal values]
+\label{thm:simplicial-extractor}
+\lean{RigorousNN.FNN.SimplicialGrid.hat_sum, RigorousNN.FNN.SimplicialGrid.hat_barycenter, RigorousNN.FNN.SimplicialGrid.hat_variance, RigorousNN.FNN.SimplicialGrid.active_hats_card, RigorousNN.FNN.SimplicialGrid.fixed_simplicial_features, RigorousNN.FNN.SimplicialGrid.fixed_simplicial_decoder}
+\uses{thm:intrinsic-cube-recovery}
+In coordinate $i$ divide $[0,1]$ into $m_i\ge1$ equal intervals.
+Write $V=\prod_i(m_i+1)$ for the number of vertices in the $k$-dimensional
+grid. Its standard simplicial interpolant is a ReLU network with fixed
+hidden weights, $1+\lceil\log_2(k+1)\rceil$ hidden layers, and at most
+$12(k+1)V$ hidden units. Its scalar output weights are exactly the
+$V$ nodal values, with zero output bias. A known affine input map
+$\R^d\to\R^k$ can be composed into the extractor at the same depth
+and hidden-unit count. At each point of the unit cube at most $k+1$
+of the $V$ shape functions have positive value. For the broader connection
+between linear finite elements and ReLU networks see \cite{HeEtAl2020}.
+\end{theorem}
+\begin{proof}
+For mesh coordinates $u_i=m_i x_i$, round every coordinate using one
+common threshold $s\in(0,1]$. The integer vertex $z$ is selected when
+$z_i<u_i+s\le z_i+1$ for every $i$. Its weight $w_z$ is the length
+of this interval of thresholds, namely the positive part of
+\[
+  \min\{1,\min_i(z_i+1-u_i)\}-\max\{0,\max_i(z_i-u_i)\}.
+\]
+Disjoint threshold intervals partition $(0,1]$. Their endpoints can
+change only at the $k$ coordinate-rounding thresholds. Coordinate $i$
+rounds up with probability $t_i=u_i-\lfloor u_i\rfloor$ and has
+variance $t_i(1-t_i)$. Balanced ReLU reductions realize the two extrema.
+One final ReLU computes their positive difference. All vertex functions
+can run in parallel.
+\end{proof}
+
+\begin{theorem}[Exact pointwise minimax for smooth grid data]
+\label{thm:simplicial-minimax}
+\lean{RigorousNN.FNN.SimplicialGrid.diagonal_remainder_of_derivative, RigorousNN.FNN.SimplicialGrid.nodal_error, RigorousNN.FNN.SimplicialGrid.smooth_simplicial_uat, RigorousNN.FNN.SimplicialGrid.fixed_grid_pointwise_lower, RigorousNN.FNN.SimplicialGrid.fixed_grid_uniform_lower, RigorousNN.FNN.SimplicialGrid.euclidean_grid_minimax}
+\uses{thm:simplicial-extractor}
+Suppose $K_i\ge0$ and at each $x$ there is a linear form $L_x$ such
+that the absolute first-order Taylor remainder at $y$ is bounded by
+$\tfrac12\sum_i K_i(y_i-x_i)^2$ on the cube. Observe every grid
+value with absolute error at most $\eta$. Among all decoders of these
+observations, the exact worst-case error at a specified $x$ and the
+exact worst-case uniform error are, respectively,
+\[
+  \eta+\frac12\sum_i\frac{K_i t_i(1-t_i)}{m_i^2},
+  \qquad
+  \eta+\frac18\sum_i\frac{K_i}{m_i^2}.
+\]
+The network in Theorem~\ref{thm:simplicial-extractor} attains both
+guarantees using the observed values. For $K_i=K$ the exact same
+minimax values hold for the class of functions with $K$-Lipschitz
+Euclidean gradient. With equal mesh sizes $m$ this gives uniform
+error $\eta+Kk/(8m^2)$. The observation locations here are fixed.
+For example, $m_1=4$, $m_2=8$ and $(K_1,K_2)=(1,4)$ give
+$45$ grid values and exact uniform error $\eta+1/64$.
+\end{theorem}
+\begin{proof}
+Sharp pointwise estimates for linear interpolation on a single simplex
+are classical \cite{Waldron1998}. Barycentric reproduction cancels the
+linear term in the Taylor bound.
+Taking the coordinate variances under $w_z$ gives the pointwise
+curvature term exactly. Convex weights preserve the uniform noise bound.
+For the converse, integrate the one-Lipschitz function
+$\operatorname{dist}(t,(2\mathbb{Z}+1)h)-h/2$ for each width $h=1/m_i$,
+starting at zero. The resulting alternating parabolic spline vanishes
+at every grid node, and at relative cell position $t_i$ its magnitude
+is $h^2 t_i(1-t_i)/2$. Choose its sign in each coordinate to align
+the evaluations at the query, multiply by $K_i$, and sum. The two
+opposite signed targets, shifted by opposite offsets $\eta$, share
+the admissible all-zero table. Their Euclidean gradients are globally
+$\max_i K_i$-Lipschitz for $k\ge1$. Taking $t_i=1/2$ in all coordinates
+gives the uniform lower bound. For classical optimal recovery of smooth
+functions see \cite{MicchelliRivlinWinograd1976}.
+\end{proof}
+
+\begin{theorem}[Optimal sample exponent under adaptive smooth recovery]
+\label{thm:adaptive-smooth-rate}
+\lean{RigorousNN.FNN.SimplicialGrid.exists_smooth_hole_bump, RigorousNN.FNN.SimplicialGrid.adaptive_smooth_lower, RigorousNN.FNN.SimplicialGrid.adaptive_smooth_rate}
+\uses{thm:simplicial-minimax,thm:intrinsic-cube-recovery}
+Let $k,m\ge1$, let $E$ be a known affine feature map with
+$E(A)=[0,1]^k$, and assume that the latent target has $K$-Lipschitz
+Euclidean gradient. For any budget $(m+1)^k\le N<(m+2)^k$ with
+observation noise at most $\eta$, the adaptive minimax uniform error satisfies
+\[
+    \eta+\frac{K}{48(m+1)^2}
+    \;\le\; e_N \;\le\;
+    \eta+\frac{Kk}{8m^2}.
+\]
+The upper bound is realized by a ReLU network with at most
+$12(k+1)(m+1)^k$ hidden units and $1+\lceil\log_2(k+1)\rceil$ hidden
+layers. For fixed $k$, the excess above the noise floor therefore
+has sample exponent $2/k$. The lower bound allows every deterministic
+adaptive procedure, including physical queries outside $A$.
+\end{theorem}
+\begin{proof}
+Theorem~\ref{thm:simplicial-minimax} gives the upper bound from the
+$(m+1)^k$ grid vertices. On the all-zero transcript, a grid with one
+additional subdivision has a vertex $c$ at sup distance at least
+$r=1/(2(m+1))$ from every queried feature vector. The function
+\[
+      b(z)=\frac{r^2}{12}\bigl(1-\|z-c\|_2^2/r^2\bigr)_+^2
+\]
+vanishes at all these queries and equals $r^2/12$ at $c$. Its gradient
+is globally $1$-Lipschitz. Indeed, the map
+$u\mapsto(1-\|u\|_2^2)_+u$ is $3$-Lipschitz on the whole Euclidean space. The targets $\pm(Kb+\eta)$ have the same
+admissible zero transcript. At a preimage of $c$, their half-separation
+is $\eta+Kr^2/12$.
+\end{proof}
