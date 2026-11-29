@@ -388,6 +388,8 @@ DECLARATIONS = [
     "RigorousNN.Scaling.Cluster.mfu_throughput",
     "RigorousNN.Scaling.twoRate_time",
     "RigorousNN.Scaling.twoRateUtilization_eq_iff",
+    "RigorousNN.Scaling.twoRate_mfu",
+    "RigorousNN.Scaling.twoRateMfu_eq_iff",
     "RigorousNN.Scaling.LossLaw.frontier_le_loss_of_cost",
     "RigorousNN.Scaling.LossLaw.exists_loss_eq_of_cost_le",
     "RigorousNN.Scaling.Comparison.gpt3_params",

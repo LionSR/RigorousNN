@@ -88,7 +88,7 @@ The accounting $6ND$ ignores the context length and the shape of the model. Two 
 
 \begin{definition}[Architecture, parameter and operation counts]
 \label{def:scaling-arch}
-\lean{RigorousNN.Scaling.Arch, RigorousNN.Scaling.Arch.dAttn, RigorousNN.Scaling.Arch.bodyParams, RigorousNN.Scaling.Arch.embedParams, RigorousNN.Scaling.Arch.params, RigorousNN.Scaling.Arch.IsStandard, RigorousNN.Scaling.Arch.attnFlopsPerSeq, RigorousNN.Scaling.Arch.attnTrainFlopsPerToken, RigorousNN.Scaling.Arch.trainFlopsPerToken, RigorousNN.Scaling.Arch.kaplanForwardFlopsPerToken, RigorousNN.Scaling.mfu, RigorousNN.Scaling.Cluster.peak, RigorousNN.Scaling.Cluster.throughput, RigorousNN.Scaling.twoRateUtilization}
+\lean{RigorousNN.Scaling.Arch, RigorousNN.Scaling.Arch.dAttn, RigorousNN.Scaling.Arch.bodyParams, RigorousNN.Scaling.Arch.embedParams, RigorousNN.Scaling.Arch.params, RigorousNN.Scaling.Arch.IsStandard, RigorousNN.Scaling.Arch.attnFlopsPerSeq, RigorousNN.Scaling.Arch.attnTrainFlopsPerToken, RigorousNN.Scaling.Arch.trainFlopsPerToken, RigorousNN.Scaling.Arch.kaplanForwardFlopsPerToken, RigorousNN.Scaling.mfu, RigorousNN.Scaling.Cluster.peak, RigorousNN.Scaling.Cluster.throughput, RigorousNN.Scaling.twoRateUtilization, RigorousNN.Scaling.twoRateMfu}
 \leanok
 \uses{def:attention-cost, def:scaling-cluster}
 A decoder-only Transformer has $L$ layers, width $d$, $H$ heads of dimension $Q$ per layer, attention width $d_{\mathrm{attn}} = HQ$, feed-forward width $d_{\mathrm{ff}}$, context length $T$ and vocabulary size $V$. Following~\cite{Kaplan2020}, its non-embedding parameters are counted as
@@ -99,12 +99,12 @@ A decoder-only Transformer has $L$ layers, width $d$, $H$ heads of dimension $Q$
 \[
   6N + 12\, L H Q\, T
 \]
-matrix-product operations per token, and the \emph{model FLOPs utilization} of a run with throughput $\theta$ tokens per second on a system of peak rate $P$ is $\theta\, (6N + 12 LHQT) / P$. In the \emph{two-rate model} a fraction $\varphi$ of the operations runs at a rate $\kappa$ times lower than the peak rate, and the utilization is $1 / (1 + (\kappa - 1)\varphi)$.
+matrix-product operations per token, and the \emph{model FLOPs utilization} of a run with throughput $\theta$ tokens per second on a system of peak rate $P$ is $\theta\, (6N + 12 LHQT) / P$. In the \emph{two-rate model} a fraction $\varphi$ of all operations is outside matrix products and runs at a rate $\kappa$ times lower than the peak rate. Since the model FLOPs utilization counts only the matrix products, it equals $(1 - \varphi) / (1 + (\kappa - 1)\varphi)$ in this model.
 \end{definition}
 
 \begin{theorem}[Architecture-level counts]
 \label{thm:scaling-arch}
-\lean{RigorousNN.Scaling.Arch.bodyParams_eq, RigorousNN.Scaling.Arch.bodyParams_of_isStandard, RigorousNN.Scaling.Arch.ctx_mul_attnTrainFlopsPerToken, RigorousNN.Scaling.Arch.trainFlopsPerToken_eq_kaplan, RigorousNN.Scaling.Arch.attn_div_body_of_isStandard, RigorousNN.Scaling.Cluster.mfu_throughput, RigorousNN.Scaling.twoRate_time, RigorousNN.Scaling.twoRateUtilization_eq_iff, RigorousNN.Scaling.LossLaw.frontier_le_loss_of_cost, RigorousNN.Scaling.LossLaw.exists_loss_eq_of_cost_le}
+\lean{RigorousNN.Scaling.Arch.bodyParams_eq, RigorousNN.Scaling.Arch.bodyParams_of_isStandard, RigorousNN.Scaling.Arch.ctx_mul_attnTrainFlopsPerToken, RigorousNN.Scaling.Arch.trainFlopsPerToken_eq_kaplan, RigorousNN.Scaling.Arch.attn_div_body_of_isStandard, RigorousNN.Scaling.Cluster.mfu_throughput, RigorousNN.Scaling.twoRate_time, RigorousNN.Scaling.twoRateUtilization_eq_iff, RigorousNN.Scaling.twoRate_mfu, RigorousNN.Scaling.twoRateMfu_eq_iff, RigorousNN.Scaling.LossLaw.frontier_le_loss_of_cost, RigorousNN.Scaling.LossLaw.exists_loss_eq_of_cost_le}
 \leanok
 \uses{def:scaling-arch, thm:attention-comm-vs-compute, thm:scaling-frontier, thm:scaling-budget}
 \begin{enumerate}
@@ -112,7 +112,7 @@ matrix-product operations per token, and the \emph{model FLOPs utilization} of a
   \item Over one sequence, the attention term $T \cdot 12 LHQT$ is three times the forward matrix-product count $L H \cdot 4 T^2 Q$ of the attention heads in the cost model of Chapter~\ref{chap:layers}: one forward pass and a backward pass of twice its cost.
   \item $6N + 12 LHQT = 3\,(2N + 2 L T d_{\mathrm{attn}}) + 6 L T d_{\mathrm{attn}}$: the count of~\cite{Chowdhery2022} has twice the attention term of~\cite{Kaplan2020}, which counts one of the two matrix products of attention.
   \item For the standard shape the attention term is the fraction $T / (6d)$ of $6N$.
-  \item The utilization of the cluster model of Definition~\ref{def:scaling-cluster} equals the model FLOPs utilization of its throughput. In the two-rate model the time for $W$ operations is $W / R$ divided by $1 / (1 + (\kappa - 1)\varphi)$, and a utilization $u$ corresponds to $\varphi = (1/u - 1)/(\kappa - 1)$.
+  \item The utilization of the cluster model of Definition~\ref{def:scaling-cluster} equals the model FLOPs utilization of its throughput. In the two-rate model the time for $W$ operations is $(W/R)(1 + (\kappa - 1)\varphi)$; the matrix-product operations $W(1 - \varphi)$ divided by the peak rate times that time are $(1 - \varphi)/(1 + (\kappa - 1)\varphi)$; and a model FLOPs utilization $u$ corresponds to $\varphi = (1 - u)/(1 + (\kappa - 1)u)$.
   \item \emph{Effect on the best loss.} Assume a two-term law. If a token costs at least $6N$ operations, every model within the budget $C$ has loss at least $L^{\ast}(C/6)$. If a token costs at most $6N(1 + \varepsilon)$, some model within the budget has reducible loss $(1 + \varepsilon)^{\gamma}$ times the reducible loss of $L^{\ast}(C/6)$.
 \end{enumerate}
 \end{theorem}
@@ -201,10 +201,10 @@ Computations with the recorded rational numbers.
   \item \emph{Parameter counts.} For each of the eight GPT-3 models of~\cite{Brown2020}, $12 L d^2 + (V + T) d$ with $V = 50257$ and $T = 2048$ agrees with the listed parameters within $1\%$. For each of the four LLaMA models of~\cite{Touvron2023}, $12 L d^2$ is between $96\%$ and $100\%$ of the listed parameters.
   \item \emph{Two rows of the GPT-3 architecture table.} The product $HQ$ equals the printed width except for GPT-3 XL ($3072$ against $2048$) and GPT-3 13B ($5120$ against $5140$). With $d = 5120$ the parameter count of GPT-3 13B agrees with the listed $12850$ million within $0.02\%$; with the printed $5140$ it is off by more than $0.7\%$.
   \item \emph{Operations per token.} For the three PaLM models of~\cite{Chowdhery2022}, $6N + 12 LHQT$ with the listed architecture reproduces the listed operations per token within $0.1\%$, and the listed training compute and PF-days follow within $0.5\%$.
-  \item \emph{What $6ND$ omits.} Under that count, the attention term is more than $30\%$ of $6N$ for GPT-3 Small and less than $2.8\%$ for GPT-3 175B. Hoffmann et al.\ report their own detailed count to be between $0.99$ and $1.10$ times $6ND$ for six models; under their printed law, a cost of at most $1.1 \cdot 6N$ per token raises the best reducible loss at a given budget by at most $1.5\%$.
+  \item \emph{What $6ND$ omits.} Under that count, the attention term is more than $30\%$ of $6N$ for GPT-3 Small (about $23\%$ of the full count $6N + 12LHQT$) and less than $2.8\%$ of $6N$ for GPT-3 175B. Hoffmann et al.\ report their own detailed count to be between $0.99$ and $1.10$ times $6ND$ for six models; under their printed law, a cost of at most $1.1 \cdot 6N$ per token raises the best reducible loss at a given budget by at most $1.5\%$.
   \item \emph{Utilization.} The reported throughput $238.3 \times 10^{3}$ tokens per second of PaLM 540B on $6144$ chips of peak rate $275$~TFLOPs/s gives a model FLOPs utilization in $[45.65\%, 45.75\%]$ without the attention term, in $[46.15\%, 46.25\%]$ with it, and in $[57.75\%, 57.85\%]$ with the listed operations including rematerialization; the paper reports $45.7\%$, $46.2\%$ and $57.8\%$. The step time quoted for Megatron-Turing NLG gives $[29.7\%, 29.8\%]$; the paper reports $29.7\%$.
   \item \emph{LLaMA among the published utilizations.} The utilization of Theorem~\ref{thm:scaling-clusters} is the model FLOPs utilization without self-attention. Every LLaMA run exceeds the $29.7\%$ of Megatron-Turing NLG on the same accelerator, and the four runs bracket the $45.7\%$ of PaLM.
-  \item \emph{A conditional explanation.} On the A100 the quoted peak rate of matrix products is $16$ times the quoted rate of other operations. In the two-rate model with $\kappa = 16$, a utilization between $43\%$ and $52\%$ corresponds to a share $\varphi$ of slow operations between $6\%$ and $9\%$.
+  \item \emph{A conditional explanation.} On the A100 the quoted peak rate of matrix products is $16$ times the quoted rate of other operations. In the two-rate model with $\kappa = 16$, a model FLOPs utilization between $43\%$ and $52\%$ corresponds to a share $\varphi$ of slow operations, among all operations, between $5\%$ and $8\%$.
   \item \emph{Energy.} For the PaLM run, chip-hours times $378.5$~W times the power usage effectiveness $1.08$ at $0.079$~tCO2e/MWh give the reported $271.43$~tCO2e within $0.01$.
 \end{enumerate}
 \end{theorem}
