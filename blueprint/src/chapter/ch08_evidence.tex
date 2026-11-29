@@ -136,8 +136,8 @@ Label a length-$2k$ binary input by whether its consecutive halves agree.
 Each token has a public pair label and its own bit. A single full-mask
 linear or uniform-softmax head followed by a ReLU readout computes the label.
 An open MPS in the same physical order represents its scalar amplitude
-exactly if and only if $D\ge 2^k$. For a Born readout whose mean
-probability of copying the first half into the second is at least
+exactly if and only if $D\ge 2^k$. For a Born readout whose probability of copying the first half into the
+second, averaged uniformly over first words, is at least
 $1-\delta$, the middle bond satisfies $D\ge (1-\delta)2^k$.
 \end{theorem}
 \begin{proof}
@@ -190,7 +190,7 @@ squared diagonal probability in each column is $D/N$.
 
 \begin{theorem}[Approximation of independent noisy copies at one cut]
 \label{thm:born-noisy-copy}
-\lean{RigorousNN.Autoregressive.BornCopy.noisyCopy_rankOne_softmax, RigorousNN.Autoregressive.BornCopy.noisyCopy_ball_mass, RigorousNN.Autoregressive.BornCopy.noisyCopy_bond_lower}
+\lean{RigorousNN.Autoregressive.BornCopy.noisyCopy_rankOne_softmax, RigorousNN.Autoregressive.BornCopy.noisyCopy_ball_mass, RigorousNN.Autoregressive.BornCopy.noisyCopy_bond_lower, RigorousNN.Autoregressive.BornCopy.openMPS_noisyCopy_exponential_bond}
 \leanok
 Consider $m$ independent binary symmetric channels with common crossover
 probability $e$. If a Born MPS with bond $D$ at the chosen cut and
@@ -202,7 +202,10 @@ for every Hamming radius $a$,
  \ge 2^m\bigl(\Pr[\mathrm{Bin}(m,e)\le a]-\delta\bigr).
 \]
 For $0<e<1$ the target uses independent draws from a single scalar
-query/key softmax channel shared across all positions.
+query/key softmax channel shared across all positions. Fix $0<e<1/2$ and
+$\delta<1$. If such an MPS exists at every length, the bond grows at
+least exponentially for all sufficiently large lengths, allowing the
+encoding, cut and decoder to depend on length.
 \end{theorem}
 \begin{proof}
 \uses{thm:independent-born-reads}
@@ -210,7 +213,11 @@ One output's radius-$a$ list has size $\sum_{j\le a}{m\choose j}$.
 Count the Born mass over the list using the cut projection bound.
 Each matched bit contributes $1-e$ and each mismatch contributes $e$
 in the target distribution. Group by the number of mismatches and
-subtract the variation budget.
+subtract the variation budget. Choose a rational relative radius strictly
+between $e$ and $1/2$. Weighting the binomial sums geometrically shows
+that the ball has target mass tending to one and occupies an exponentially
+small fraction of the cube. Writing the length as a multiple of the slope
+denominator plus a bounded remainder preserves both estimates.
 \end{proof}
 
 \begin{theorem}[Exactly representable observables in a permutation-equivariant loop]
@@ -284,7 +291,8 @@ construction the first reply identifies exactly which address to read.
 \label{thm:evidence-coverage}
 \lean{RigorousNN.Autoregressive.ReadCoverage.twice_correct_incomplete_eq_incomplete, RigorousNN.Autoregressive.ReadCoverage.joint_copy_inverse_weight_le, RigorousNN.Autoregressive.ReadCoverage.joint_copy_moment_le_cache}
 \leanok
-Fix a set of required coordinates. Without a payload-dependent prefill
+Draw the binary input uniformly and fix a set of required coordinates.
+Without a payload-dependent prefill
 state, an adaptive parity decoder is correct on exactly half the inputs on
 which some required coordinate is unread. For exact copying, if $U$ counts
 unread required bits and $C$ denotes the event that every output is correct,
