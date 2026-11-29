@@ -91,3 +91,37 @@ The \emph{causal mask} is $M_t = \{s \le t\}$ and the \emph{full mask} is $M_t =
 \leanok
 (1) and (2) are immediate from the formula. (3) and (4) are inductions on the sequence layer: token-wise layers and embeddings act position by position, attention is handled by (2) respectively by reindexing the two sums over all positions along $\pi$, and sequential composition and skip connections preserve both properties.
 \end{proof}
+
+\section{FlashAttention}
+
+\begin{definition}[Blockwise attention with an online softmax]
+\label{def:flash-attention}
+\lean{RigorousNN.NN.FlashState, RigorousNN.NN.FlashState.init, RigorousNN.NN.FlashState.step, RigorousNN.NN.FlashState.output, RigorousNN.NN.FlashState.Represents, RigorousNN.NN.flashFold, RigorousNN.NN.blockUnion, RigorousNN.NN.BlocksDisjoint, RigorousNN.NN.AttentionHead.flashAttend}
+\leanok
+\uses{def:nn-attention}
+Fix a query with scores $s_j$ and value vectors $v_j$ over a set of keys. FlashAttention~\cite{Dao2022} processes the keys in blocks and keeps, instead of the row of the attention matrix, the \emph{state} $(m, \ell, a)$ consisting of a reference logit $m \in \R$, a normalizer $\ell \in \R$ and an accumulator $a \in \R^{d_v}$. The empty state is $(m_0, 0, 0)$. A block $B$ with new reference logit $m'$ updates the state to
+\[
+  \bigl(m',\; e^{m - m'}\ell + \sum_{j \in B} e^{s_j - m'},\; e^{m - m'} a + \sum_{j \in B} e^{s_j - m'} v_j\bigr),
+\]
+and the output is $a / \ell$. In~\cite{Dao2022} the reference logit is the running maximum, $m' = \max(m, \max_{j \in B} s_j)$, and the normalized output $a/\ell$ is stored instead of $a$. The state has $d_v + 2$ real entries, independently of the number of keys.
+\end{definition}
+
+\begin{theorem}[FlashAttention is exact]
+\label{thm:flash-attention-exact}
+\lean{RigorousNN.NN.FlashState.represents_init, RigorousNN.NN.FlashState.Represents.step, RigorousNN.NN.FlashState.Represents.output_eq, RigorousNN.NN.flashFold_represents, RigorousNN.NN.flashFold_output, RigorousNN.NN.AttentionHead.attend_eq_div, RigorousNN.NN.AttentionHead.flashAttend_eq_attend, RigorousNN.NN.AttentionHead.flashAttend_eq_attend_causal, RigorousNN.NN.FlashState.exp_le_one_of_ref_ge, RigorousNN.NN.FlashState.Represents.norm_le_card, RigorousNN.NN.FlashState.Represents.one_le_norm}
+\leanok
+\uses{def:flash-attention,def:nn-attention}
+\begin{enumerate}
+  \item After processing pairwise disjoint blocks with union $P$, for \emph{any} choice of reference logits, the state satisfies $\ell = \sum_{j \in P} e^{s_j - m}$ and $a = \sum_{j \in P} e^{s_j - m} v_j$.
+  \item Consequently, for every attention head, every mask, and every tiling of each mask $M_t$ into pairwise disjoint blocks processed in any order, the blockwise pass returns exactly $\mathrm{Attn}(X)_t$ of Definition~\ref{def:nn-attention}; in particular this holds for the causal mask.
+  \item If each new reference logit dominates the previous one and the scores of the new block, every exponential evaluated by the update is at most $1$. If moreover the reference logit is attained by a processed score, then $1 \le \ell \le |P|$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) is an induction over the blocks: $e^{m - m'} e^{s_j - m} = e^{s_j - m'}$ rescales the old sums to the new reference logit, and the sum over $P \cup B$ splits because $P$ and $B$ are disjoint. For (2), $a/\ell = \sum_{j} e^{s_j} v_j / \sum_j e^{s_j}$ after cancelling $e^{-m}$, which is the quotient form of softmax attention. (3) holds because all exponents are nonpositive, and one of them is nonnegative.
+\end{proof}
+
+\begin{remark}
+Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. The operation and memory counts of that theorem, the input/output complexity $\Theta(N^2 d^2 M^{-1})$ of its Theorem~2 in a two-level memory model, the matching lower bound of its Proposition~3, the backward pass, and floating-point rounding are not formalized.
+\end{remark}

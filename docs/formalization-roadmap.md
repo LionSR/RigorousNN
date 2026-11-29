@@ -134,6 +134,9 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      property of causal stacks and permutation equivariance of unmasked stacks.
      Chapter 7 defines causal Transformer quantum states as these attention
      layers on one-hot embedded tokens.
+   - FlashAttention: the blockwise online-softmax pass is exact for every
+     tiling and every choice of reference logits; its operation counts and
+     input/output complexity in a two-level memory model are not formalized.
    - Not yet covered: convolution and pooling layers, batch normalization,
      encoder–decoder cross-attention, gradients and training dynamics.
 

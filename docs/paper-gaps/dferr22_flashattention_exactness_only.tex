@@ -1,0 +1,64 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{FlashAttention: Exactness of the Blockwise Online Softmax, without the Cost Model of Dao et al. (2022)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{scope-restriction}{open}
+
+\section{The cited results}
+
+Algorithm~1 of~\cite{Dao2022} computes $O = \operatorname{softmax}(Q K^\top) V$ for $Q, K, V \in \R^{N \times d}$ block by block. For each block of queries it keeps the row statistics $m$ (running row maximum of the scores), $\ell$ (row sum of $e^{S - m}$) and the partial output $O$, initialized as $m = -\infty$, $\ell = 0$, $O = 0$, and updates them with a block of keys by
+\begin{align}
+  m^{\mathrm{new}} = \max(m, \tilde m), \quad
+  \ell^{\mathrm{new}} = e^{m - m^{\mathrm{new}}} \ell + e^{\tilde m - m^{\mathrm{new}}} \tilde\ell, \quad
+  O \leftarrow \operatorname{diag}(\ell^{\mathrm{new}})^{-1}\bigl(\operatorname{diag}(\ell)\, e^{m - m^{\mathrm{new}}} O + e^{\tilde m - m^{\mathrm{new}}} \tilde P V_j\bigr),
+  \tag{\path{source}}
+\end{align}
+where $\tilde m$, $\tilde\ell$ and $\tilde P$ are the row maximum, the row sum and the exponentials of the block scores relative to $\tilde m$. The paper states three results about it.
+\begin{itemize}
+  \item Theorem~1: the algorithm returns $O = \operatorname{softmax}(Q K^\top) V$ with $O(N^2 d)$ floating-point operations and $O(N)$ additional memory.
+  \item Theorem~2: for fast memory of size $M$ with $d \le M \le N d$, standard attention needs $\Theta(N d + N^2)$ accesses to slow memory, and the algorithm needs $\Theta(N^2 d^2 M^{-1})$.
+  \item Proposition~3: no algorithm computes exact attention with $o(N^2 d^2 M^{-1})$ accesses to slow memory for all $M \in [d, N d]$.
+\end{itemize}
+
+\section{The formal results}
+
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.NN.FlashState.Represents.step}, \leanid{RigorousNN.NN.flashFold_represents}, \leanid{RigorousNN.NN.AttentionHead.flashAttend_eq_attend}, \leanid{RigorousNN.NN.FlashState.exp_le_one_of_ref_ge}, \leanid{RigorousNN.NN.FlashState.Represents.norm_le_card} and \leanid{RigorousNN.NN.FlashState.Represents.one_le_norm} in \doclink{RigorousNN/NN/FlashAttention}.} treats one query with scores $s_j$ and values $v_j$ and the state $(m, \ell, a)$ with update
+\begin{align}
+  (m, \ell, a) \;\mapsto\; \Bigl(m',\; e^{m - m'} \ell + \sum_{j \in B} e^{s_j - m'},\; e^{m - m'} a + \sum_{j \in B} e^{s_j - m'} v_j\Bigr)
+  \tag{\path{formal}}
+\end{align}
+for a block $B$ and an \emph{arbitrary} new reference logit $m' \in \R$, starting from $(m_0, 0, 0)$ with arbitrary $m_0 \in \R$. It proves that after processing pairwise disjoint blocks with union $P$,
+\[
+  \ell = \sum_{j \in P} e^{s_j - m}, \qquad a = \sum_{j \in P} e^{s_j - m} v_j, \qquad
+  \frac{a}{\ell} = \frac{\sum_{j \in P} e^{s_j} v_j}{\sum_{j \in P} e^{s_j}},
+\]
+hence that the blockwise pass equals masked softmax attention for every attention head, every mask and every tiling of the mask into blocks. It also proves that if $m'$ dominates $m$ and the scores of $B$ then all exponentials in the update are at most $1$, and that $1 \le \ell \le |P|$ when $m$ is the maximum of the processed scores.
+
+\section{Comparison}
+
+\begin{itemize}
+  \item \emph{Same recurrence.} With $m' = \max(m, \tilde m)$ the formal update of $\ell$ is the source update, because $\sum_{j \in B} e^{s_j - m'} = e^{\tilde m - m'} \tilde\ell$. The formal accumulator is the unnormalized $a = \ell\, O$; the source stores $O = a / \ell$ after every block. The two differ by a rescaling of the stored quantity, not in the result.
+  \item \emph{More general in the reference logit.} The formal invariant holds for every sequence of reference logits, not only the running maximum; the running maximum enters only the bounds on the exponentials and on $\ell$.
+  \item \emph{Initialization.} The source starts from $m = -\infty$. The formal state starts from an arbitrary real $m_0$, which is harmless because $\ell = 0$ and $a = 0$ are rescaled to $0$; with $m_0$ above all scores the reference logit stays at $m_0$ and the bound $1 \le \ell$ need not hold.
+  \item \emph{Real numbers.} The formal statement is over $\R$. The source's purpose for the running maximum is numerical stability in floating point, which is represented here only by the bounds on the exponentials and on $\ell$; rounding errors are not modelled.
+  \item \emph{Not formalized.} The operation and memory counts of Theorem~1, the two-level memory model and the bounds of Theorem~2 and Proposition~3, block sparsity, and the backward pass. The formal state has $d_v + 2$ real entries per query, which reflects but does not prove the memory claim.
+\end{itemize}
+
+\section{Conclusion}
+
+The formal theorem is the correctness half of Theorem~1 of the source, in exact real arithmetic and for arbitrary reference logits and tilings. The cost statements of the source, which are the reason the algorithm is fast in practice, are not formalized.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}
