@@ -5,6 +5,7 @@ import RigorousNN.FNN.LLPS
 import RigorousNN.FNN.UATVariants
 import RigorousNN.FNN.DepthSeparation
 import RigorousNN.FNN.PiecewiseAffine
+import RigorousNN.FNN.DepthSeparationAverage
 import RigorousNN.FNN.DeepSquare
 import RigorousNN.FNN.DeepProduct
 import RigorousNN.FNN.DeepNarrow

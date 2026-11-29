@@ -614,6 +614,49 @@ theorem relu_depth_separation_shallow (k m : ℕ) (hm : m < 2 ^ k)
   rw [sawtoothNet_eval, ← DeepFNN.eval_ofSingleHiddenLayer]
   exact hx
 
+/-! ## Depth separation in terms of the number of neurons -/
+
+/-- The total number of hidden neurons of a deep network. -/
+def DeepFNN.numNeurons {dIn dOut L : ℕ} : DeepFNN dIn dOut L → ℕ
+  | .affine _ => 0
+  | @DeepFNN.cons _ dMid _ _ _ rest => dMid + rest.numNeurons
+
+/-- The width of a network is at most its number of hidden neurons. -/
+lemma DeepFNN.maxWidth_le_numNeurons {dIn dOut L : ℕ} (net : DeepFNN dIn dOut L) :
+    net.maxWidth ≤ net.numNeurons := by
+  induction net with
+  | affine layer => exact le_rfl
+  | @cons dIn dMid dOut L layer rest ih =>
+    change max dMid rest.maxWidth ≤ dMid + rest.numNeurons
+    exact max_le (Nat.le_add_right _ _) (ih.trans (Nat.le_add_left _ _))
+
+lemma tentTail_numNeurons (k : ℕ) : (tentTail k).numNeurons = 2 * k := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    change 2 + (tentTail k).numNeurons = 2 * (k + 1)
+    rw [ih]
+    ring
+
+/-- The sawtooth network has `2 (k + 1)` hidden neurons. -/
+theorem sawtoothNet_numNeurons (k : ℕ) : (sawtoothNet k).numNeurons = 2 * (k + 1) := by
+  change 2 + (tentTail k).numNeurons = 2 * (k + 1)
+  rw [tentTail_numNeurons]
+  ring
+
+/-- **Depth separation by neuron count (Telgarsky).** The sawtooth network has `k + 1`
+hidden layers and `2 (k + 1)` hidden neurons, while every ReLU network with `L` hidden
+layers and at most `N` hidden neurons, where `(N + 1) ^ L ≤ 2 ^ k`, differs from it by at
+least `1 / 2` somewhere on `[0, 1]`. Networks of bounded depth `L` therefore need more
+than `2 ^ (k / L) - 1` neurons. -/
+theorem relu_depth_separation_neurons (k L N : ℕ) (hsize : (N + 1) ^ L ≤ 2 ^ k)
+    (net : DeepFNN 1 1 L) (hN : net.numNeurons ≤ N) :
+    ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧
+      1 / 2 ≤ |(sawtoothNet k).eval relu (fun _ => x) 0 - net.eval relu (fun _ => x) 0| := by
+  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar (net.maxWidth_le_numNeurons.trans hN)
+  obtain ⟨x, h0, h1, hx⟩ := hT.sawtooth_error k (by omega)
+  exact ⟨x, h0, h1, by rw [sawtoothNet_eval]; exact hx⟩
+
 /-! ## Width one is never enough -/
 
 /-- `relu` is monotone. -/

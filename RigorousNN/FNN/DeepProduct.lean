@@ -16,6 +16,9 @@ import RigorousNN.FNN.DeepSquare
    `x y = 2 ((x + y) / 2)^2 - x^2 / 2 - y^2 / 2`, three copies of the square network give a
    ReLU network with `k + 1` hidden layers of width at most `9` that approximates
    `(x, y) ↦ x y` on `[0, 1]^2` within `2 · 4^{-(k+2)}` (Yarotsky).
+3. **Depth separation in every input dimension** (`relu_depth_separation_multiDim`):
+   restricting a network on `ℝ^d` to a coordinate line does not change its depth or width,
+   so the sawtooth separation holds on the unit cube of every dimension.
 -/
 
 open scoped BigOperators
@@ -230,6 +233,58 @@ theorem relu_product_approx (k : ℕ) :
   constructor
   · nlinarith [ea.1, ea.2, eb.1, eb.2, ec.1, ec.2]
   · nlinarith [ea.1, ea.2, eb.1, eb.2, ec.1, ec.2]
+
+/-! ## Depth separation in every input dimension -/
+
+/-- The embedding `t ↦ (t, 0, …, 0)` of the line into `ℝ^d`. -/
+noncomputable def lineEmbedLayer (d : ℕ) : AffineLayer 1 d where
+  weights := fun i _ => if (i : ℕ) = 0 then 1 else 0
+  biases := fun _ => 0
+
+/-- The projection `x ↦ x₀` of `ℝ^d` onto its first coordinate. -/
+noncomputable def firstCoordLayer (d : ℕ) : AffineLayer d 1 where
+  weights := fun _ i => if (i : ℕ) = 0 then 1 else 0
+  biases := fun _ => 0
+
+lemma lineEmbedLayer_eval (d : ℕ) (t : ℝ) (i : Fin d) :
+    (lineEmbedLayer d).eval (fun _ => t) i = if (i : ℕ) = 0 then t else 0 := by
+  simp [lineEmbedLayer, AffineLayer.eval]
+
+lemma firstCoordLayer_lineEmbed (e : ℕ) (t : ℝ) :
+    (firstCoordLayer (e + 1)).eval ((lineEmbedLayer (e + 1)).eval (fun _ => t)) =
+      fun _ => t := by
+  funext r
+  change (∑ i : Fin (e + 1), (firstCoordLayer (e + 1)).weights r i *
+    (lineEmbedLayer (e + 1)).eval (fun _ => t) i) + (firstCoordLayer (e + 1)).biases r = t
+  rw [Fin.sum_univ_succ]
+  simp [firstCoordLayer, lineEmbedLayer_eval]
+
+/-- **Depth separation in every input dimension.** For all `k`, `L`, `m` with
+`(m + 1) ^ L ≤ 2 ^ k` and every input dimension `e + 1 ≥ 1`, there is a ReLU network
+`ℝ^{e+1} → ℝ` with `k + 1` hidden layers of width `2` such that every ReLU network with
+`L` hidden layers of width at most `m` differs from it by at least `1 / 2` somewhere on
+the unit cube `[0, 1]^{e+1}`. -/
+theorem relu_depth_separation_multiDim (e k L m : ℕ) (hsize : (m + 1) ^ L ≤ 2 ^ k) :
+    ∃ deep : DeepFNN (e + 1) 1 (k + 1), deep.maxWidth ≤ 2 ∧
+      ∀ net : DeepFNN (e + 1) 1 L, net.maxWidth ≤ m →
+        ∃ x : Fin (e + 1) → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) ∧
+          1 / 2 ≤ |deep.eval relu x 0 - net.eval relu x 0| := by
+  refine ⟨(sawtoothNet k).mapInput (firstCoordLayer (e + 1)), ?_, fun net hw => ?_⟩
+  · rw [DeepFNN.mapInput_maxWidth]
+    exact sawtoothNet_maxWidth k
+  · have hw' : (net.mapInput (lineEmbedLayer (e + 1))).maxWidth ≤ m := by
+      rw [DeepFNN.mapInput_maxWidth]
+      exact hw
+    obtain ⟨T, hTcard, hT⟩ := (net.mapInput (lineEmbedLayer (e + 1))).isCPWA_scalar hw'
+    obtain ⟨t, h0, h1, ht⟩ := hT.sawtooth_error k (by omega)
+    rw [DeepFNN.mapInput_eval] at ht
+    refine ⟨(lineEmbedLayer (e + 1)).eval (fun _ => t), fun i => ?_, ?_⟩
+    · rw [lineEmbedLayer_eval]
+      split_ifs
+      · exact ⟨h0, h1⟩
+      · exact ⟨le_rfl, zero_le_one⟩
+    · rw [DeepFNN.mapInput_eval, firstCoordLayer_lineEmbed, sawtoothNet_eval]
+      exact ht
 
 end FNN
 end RigorousNN

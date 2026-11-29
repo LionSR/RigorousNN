@@ -94,65 +94,43 @@ noncomputable def narrowOutLayer (c : ℝ) : AffineLayer 4 1 where
 lemma narrowInLayer_eval_zero (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 0 = x - a := by
   simp [narrowInLayer, AffineLayer.eval]
-  first
-    | done
-    | ring
+  ring
 
 lemma narrowInLayer_eval_one (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 1 = w0 * x + β0 := by
   simp [narrowInLayer, AffineLayer.eval]
-  first
-    | done
-    | ring
 
 lemma narrowInLayer_eval_two (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 2 = 0 := by
   simp [narrowInLayer, AffineLayer.eval]
-  first
-    | done
-    | ring
 
 lemma narrowInLayer_eval_three (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 3 = 0 := by
   simp [narrowInLayer, AffineLayer.eval]
-  first
-    | done
-    | ring
 
 lemma narrowHiddenLayer_eval_zero (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 0 = h 0 := by
   simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
-  first
-    | done
-    | ring
 
 lemma narrowHiddenLayer_eval_one (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 1 = w' * (h 0 + a) + β' := by
   simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
-  first
-    | done
-    | ring
+  ring
 
 lemma narrowHiddenLayer_eval_two (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 2 = h 2 + cp * h 1 := by
   simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
-  first
-    | done
-    | ring
+  ring
 
 lemma narrowHiddenLayer_eval_three (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 3 = h 3 + cn * h 1 := by
   simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
-  first
-    | done
-    | ring
+  ring
 
 lemma narrowOutLayer_eval (c : ℝ) (h : Fin 4 → ℝ) :
     (narrowOutLayer c).eval h 0 = c * h 1 + h 2 - h 3 := by
   simp [narrowOutLayer, AffineLayer.eval, Fin.sum_univ_four]
-  first
-    | done
-    | ring
+  ring
 
 /-- The part of the narrow network after the hidden layer holding neuron `j`. -/
 noncomputable def narrowTail (a : ℝ) (w β c : ℕ → ℝ) : (j k : ℕ) → DeepFNN 4 1 k
@@ -266,12 +244,12 @@ theorem relu_deep_narrow_of_shallow {m : ℕ} (net : SingleHiddenLayer 1 m) (a :
       ∀ x : ℝ, a ≤ x → deep.eval relu (fun _ => x) 0 = net.eval relu (fun _ => x) := by
   refine ⟨narrowNet a (extWeights net) (extBiases net) (extOutWeights net) m,
     narrowNet_maxWidth _ _ _ _ _, fun x hax => ?_⟩
-  have hc : extOutWeights net m = 0 := dif_neg (lt_irrefl m)
+  have hc : extOutWeights net m = 0 := by simp [extOutWeights]
   rw [narrowNet_eval _ _ _ _ _ hax, shallowSum_succ, hc, zero_mul, add_zero]
   unfold shallowSum SingleHiddenLayer.eval
   rw [Finset.sum_range]
   refine Finset.sum_congr rfl fun i _ => ?_
-  simp [extWeights, extBiases, extOutWeights, Fin.sum_univ_one]
+  simp [extWeights, extBiases, extOutWeights]
 
 /-- **Deep narrow universal approximation.** Every continuous function on a compact
 interval `[a, b]` is uniformly approximated by ReLU networks of width at most `4` (and

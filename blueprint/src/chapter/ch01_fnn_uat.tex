@@ -287,18 +287,34 @@ An affine function cannot be below $v$ at $x_{2i}$, above $v$ at $x_{2i+1}$, and
 
 \begin{theorem}[Depth separation for $\ReLU$ networks]
 \label{thm:depth-separation}
-\lean{RigorousNN.FNN.tent, RigorousNN.FNN.tent_iterate_dyadic, RigorousNN.FNN.sawtoothNet, RigorousNN.FNN.sawtoothNet_eval, RigorousNN.FNN.sawtoothNet_maxWidth, RigorousNN.FNN.IsCPWA.sawtooth_error, RigorousNN.FNN.IsCPWA.sawtooth_card_ge, RigorousNN.FNN.sawtoothNet_linear_regions, RigorousNN.FNN.relu_depth_separation, RigorousNN.FNN.relu_depth_separation_shallow}
+\lean{RigorousNN.FNN.tent, RigorousNN.FNN.tent_iterate_dyadic, RigorousNN.FNN.sawtoothNet, RigorousNN.FNN.sawtoothNet_eval, RigorousNN.FNN.sawtoothNet_maxWidth, RigorousNN.FNN.IsCPWA.sawtooth_error, RigorousNN.FNN.IsCPWA.sawtooth_card_ge, RigorousNN.FNN.sawtoothNet_linear_regions, RigorousNN.FNN.relu_depth_separation, RigorousNN.FNN.relu_depth_separation_shallow, RigorousNN.FNN.relu_depth_separation_multiDim, RigorousNN.FNN.DeepFNN.numNeurons, RigorousNN.FNN.sawtoothNet_numNeurons, RigorousNN.FNN.relu_depth_separation_neurons}
 \leanok
 \uses{thm:linear-regions, lem:oscillation}
 Let $T(x) = 2\,\ReLU(x) - 4\,\ReLU(x - \tfrac{1}{2})$ be the tent map. For every $k \ge 0$, the iterate $T^{k+1}$ is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$. If $(m + 1)^L \le 2^k$, then every $\ReLU$ network $g$ with $L$ hidden layers of width at most $m$ satisfies
 \[
   \sup_{x \in [0, 1]} \bigl| T^{k+1}(x) - g(x) \bigr| \ge \tfrac{1}{2}.
 \]
-In particular, every single-hidden-layer $\ReLU$ network of width $m < 2^k$ has uniform error at least $\tfrac{1}{2}$~\cite{Telgarsky2016}. Moreover every breakpoint set of $T^{k+1}$ has at least $2^k$ points, so the bound of Theorem~\ref{thm:linear-regions} is attained up to the base of the exponential: the sawtooth network has between $2^k$ and $3^{k+1} - 1$ breakpoints.
+In particular, every single-hidden-layer $\ReLU$ network of width $m < 2^k$ has uniform error at least $\tfrac{1}{2}$~\cite{Telgarsky2016}. In terms of the total number of hidden neurons: the sawtooth network has $2(k + 1)$ neurons, while a network with $L$ hidden layers needs more than $2^{k/L} - 1$ neurons to come within $\tfrac{1}{2}$ of it. The same separation holds on the unit cube $[0, 1]^d$ of every input dimension $d \ge 1$ for the target $x \mapsto T^{k+1}(x_1)$, because restricting a network to a coordinate line changes neither its depth nor its width. Moreover every breakpoint set of $T^{k+1}$ has at least $2^k$ points, so the bound of Theorem~\ref{thm:linear-regions} is attained up to the base of the exponential: the sawtooth network has between $2^k$ and $3^{k+1} - 1$ breakpoints.
 \end{theorem}
 \begin{proof}
 \leanok
 On $[0, 1]$ the tent map sends $j / 2^{k+1}$ to $j / 2^k$ for $j \le 2^k$ and to $(2^{k+1} - j) / 2^k$ for $j \ge 2^k$, preserving the parity of $j$; by induction $T^{k}(j / 2^{k})$ equals $0$ for even $j$ and $1$ for odd $j$. If $|T^{k+1} - g| < \tfrac{1}{2}$ on $[0, 1]$, then $g$ is below $\tfrac{1}{2}$ at the even and above $\tfrac{1}{2}$ at the odd multiples of $2^{-(k+1)}$, so by Lemma~\ref{lem:oscillation} it has at least $2^k$ breakpoints. Theorem~\ref{thm:linear-regions} allows at most $(m + 1)^L - 1 < 2^k$.
+\end{proof}
+
+\begin{theorem}[Depth separation in mean absolute error]
+\label{thm:depth-separation-average}
+\lean{RigorousNN.FNN.affine_triple_error, RigorousNN.FNN.sum_triples_le, RigorousNN.FNN.card_le_of_gaps_hit_on, RigorousNN.FNN.IsCPWA.alternating_sum_ge, RigorousNN.FNN.relu_depth_separation_average}
+\leanok
+\uses{thm:depth-separation}
+Let $g$ be a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$, and let $x_j = j / 2^{k+1}$ for $0 \le j \le 2^{k+1}$. Then
+\[
+  \sum_{j=0}^{2^{k+1}} \bigl| g(x_j) - T^{k+1}(x_j) \bigr| \ge 2^{k} + 1 - (m + 1)^L .
+\]
+In particular, if $(m + 1)^L \le 2^{k-1}$, the mean absolute error of $g$ on these $2^{k+1} + 1$ sample points exceeds $\tfrac{1}{4}$.
+\end{theorem}
+\begin{proof}
+\leanok
+If an affine function $\ell$ is evaluated at three equally spaced points $p < q < r$, then $\ell(q) = \tfrac{1}{2}(\ell(p) + \ell(r))$ and hence $\tfrac{1}{2}|\ell(p)| + |\ell(q) - 1| + \tfrac{1}{2}|\ell(r)| \ge 1$. The $2^k$ triples $(x_{2i}, x_{2i+1}, x_{2i+2})$ carry the labels $0, 1, 0$, their open intervals $(x_{2i}, x_{2i+2})$ are pairwise disjoint, and by Theorem~\ref{thm:linear-regions} at most $(m + 1)^L - 1$ of them contain a breakpoint of $g$. Each remaining triple contributes at least $1$ to $\sum_i \bigl(\tfrac{1}{2}e_{2i} + e_{2i+1} + \tfrac{1}{2}e_{2i+2}\bigr) \le \sum_j e_j$, where $e_j = |g(x_j) - T^{k+1}(x_j)|$.
 \end{proof}
 
 \begin{theorem}[Width one is never universal]
