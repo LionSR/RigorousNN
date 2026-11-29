@@ -1,8 +1,4 @@
-<div align="center">
-
 # RigorousNN
-
-**Machine-checked Lean 4 theory of neural-network approximation, quantum many-body states, tensor networks, and Transformers.**
 
 [![CI](https://github.com/LionSR/RigorousNN/actions/workflows/ci.yml/badge.svg)](https://github.com/LionSR/RigorousNN/actions/workflows/ci.yml)
 [![Website](https://img.shields.io/badge/Website-sirui--lu.com%2FRigorousNN-2c557d.svg)](https://sirui-lu.com/RigorousNN/)
@@ -11,34 +7,11 @@
 [![axioms](https://img.shields.io/endpoint?url=https://sirui-lu.com/RigorousNN/badges/axioms.json)](scripts/check_axioms.py)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-[**Web Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/) ·
-[**Dependency Graph**](https://sirui-lu.com/RigorousNN/blueprint/dep_graph_document.html) ·
-[**PDF Monograph**](https://sirui-lu.com/RigorousNN/blueprint.pdf) ·
-[**Paper-Gap Notes**](https://sirui-lu.com/RigorousNN/paper-gaps/)
+Machine-checked Lean 4 theory of neural-network approximation, quantum many-body states, tensor networks, and Transformers — built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean) with **zero `sorry`** and **only standard foundational axioms**.
 
-<br/>
+[**Web Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/) · [**Dependency Graph**](https://sirui-lu.com/RigorousNN/blueprint/dep_graph_document.html) · [**PDF Monograph**](https://sirui-lu.com/RigorousNN/blueprint.pdf) · [**Paper-Gap Notes**](https://sirui-lu.com/RigorousNN/paper-gaps/)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/overview-light.svg">
-  <img alt="RigorousNN four-pillar overview" src="docs/assets/overview-light.svg" width="100%">
-</picture>
-
-</div>
-
----
-
-**RigorousNN** formalizes classical and modern neural-network expressivity alongside quantum many-body state representations in Lean 4, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Every theorem is machine-checked with **zero `sorry`**, **zero custom axioms** (`propext`, `Classical.choice`, `Quot.sound` only), and an automatically verified web & PDF blueprint.
-
-## Expressive Power & Separations
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hierarchy-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/hierarchy-light.svg">
-    <img alt="Proven expressive power hierarchy and exponential separations" src="docs/assets/hierarchy-light.svg" width="100%">
-  </picture>
-</p>
+![Expressive Hierarchy and Unconditional Separations](docs/assets/expressivity-map.svg)
 
 ## Headline Results
 
