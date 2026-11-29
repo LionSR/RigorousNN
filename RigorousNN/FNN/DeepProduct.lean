@@ -261,19 +261,31 @@ lemma firstCoordLayer_lineEmbed (e : ℕ) (t : ℝ) :
   rw [Fin.sum_univ_succ]
   simp [firstCoordLayer, lineEmbedLayer_eval]
 
+lemma firstCoordLayer_eval (e : ℕ) (x : Fin (e + 1) → ℝ) :
+    (firstCoordLayer (e + 1)).eval x = fun _ => x 0 := by
+  funext r
+  change (∑ i : Fin (e + 1), (firstCoordLayer (e + 1)).weights r i * x i) +
+    (firstCoordLayer (e + 1)).biases r = x 0
+  rw [Fin.sum_univ_succ]
+  simp [firstCoordLayer]
+
 /-- **Depth separation in every input dimension.** For all `k`, `L`, `m` with
 `(m + 1) ^ L ≤ 2 ^ k` and every input dimension `e + 1 ≥ 1`, there is a ReLU network
-`ℝ^{e+1} → ℝ` with `k + 1` hidden layers of width `2` such that every ReLU network with
+`ℝ^{e+1} → ℝ` with `k + 1` hidden layers of width `2`, computing the `(k + 1)`-fold tent
+map of the first coordinate, such that every ReLU network with
 `L` hidden layers of width at most `m` differs from it by at least `1 / 2` somewhere on
 the unit cube `[0, 1]^{e+1}`. -/
 theorem relu_depth_separation_multiDim (e k L m : ℕ) (hsize : (m + 1) ^ L ≤ 2 ^ k) :
     ∃ deep : DeepFNN (e + 1) 1 (k + 1), deep.maxWidth ≤ 2 ∧
+      (∀ x : Fin (e + 1) → ℝ, deep.eval relu x 0 = tent^[k + 1] (x 0)) ∧
       ∀ net : DeepFNN (e + 1) 1 L, net.maxWidth ≤ m →
         ∃ x : Fin (e + 1) → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) ∧
           1 / 2 ≤ |deep.eval relu x 0 - net.eval relu x 0| := by
-  refine ⟨(sawtoothNet k).mapInput (firstCoordLayer (e + 1)), ?_, fun net hw => ?_⟩
+  refine ⟨(sawtoothNet k).mapInput (firstCoordLayer (e + 1)), ?_, fun x => ?_,
+    fun net hw => ?_⟩
   · rw [DeepFNN.mapInput_maxWidth]
     exact sawtoothNet_maxWidth k
+  · rw [DeepFNN.mapInput_eval, firstCoordLayer_eval, sawtoothNet_eval]
   · have hw' : (net.mapInput (lineEmbedLayer (e + 1))).maxWidth ≤ m := by
       rw [DeepFNN.mapInput_maxWidth]
       exact hw

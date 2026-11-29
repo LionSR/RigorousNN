@@ -8,7 +8,7 @@ import RigorousNN.FNN.DepthSeparation
 /-!
 # Depth Separation in Mean Absolute Error
 
-The uniform-norm depth separation of `RigorousNN.FNN.DepthSeparation` is strengthened to
+The uniform-norm depth separation of `RigorousNN.FNN.DepthSeparation` is complemented by
 an averaged (`ℓ¹`) statement on the dyadic sample points, in the spirit of the integral
 bound of Telgarsky.
 
@@ -20,8 +20,9 @@ bound of Telgarsky.
 3. **Depth separation in mean** (`relu_depth_separation_average`): a ReLU network with
    `L` hidden layers of width at most `m` has total absolute error at least
    `2 ^ k + 1 - (m + 1) ^ L` against the sawtooth `tent^[k + 1]` on the `2 ^ (k + 1) + 1`
-   dyadic points of `[0, 1]`; if `(m + 1) ^ L ≤ 2 ^ (k - 1)` the mean absolute error
-   exceeds `1 / 4`.
+   dyadic points of `[0, 1]`; if `2 (m + 1) ^ L ≤ 2 ^ k` the total is at least
+   `2 ^ k / 2 + 1`, more than a quarter of the number of points
+   (`relu_depth_separation_mean`).
 -/
 
 open scoped BigOperators

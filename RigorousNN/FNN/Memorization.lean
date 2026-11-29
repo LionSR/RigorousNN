@@ -14,9 +14,9 @@ bounds from below the size needed to do so.
 1. **Separating direction** (`exists_separating_direction`): finitely many nonzero vectors
    of `ℝ^d` have a common linear functional that vanishes on none of them.
 2. **Interpolation along a direction** (`exists_relu_interpolant_along`): for every finite
-   set `s ⊂ ℝ` and every target `f`, a single-hidden-layer ReLU network of width `|s|`
-   whose neurons all share the weight vector `a` matches `f` at every point projecting
-   into `s`.
+   set `s ⊂ ℝ` and every target `f`, a single-hidden-layer ReLU network of width `|s|` that
+   depends on its input `x` only through `∑ i, a i * x i` matches `f` at every point
+   projecting into `s`.
 3. **Memorization** (`relu_memorization`): any `n` distinct points of `ℝ^d` with arbitrary
    real labels are fitted exactly by a single-hidden-layer ReLU network of width `n`
    (Zhang, Bengio, Hardt, Recht and Vinyals).

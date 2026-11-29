@@ -266,7 +266,7 @@ A function $f : \R \to \R$ is continuous piecewise affine with at most $n$ break
 \[
   f(x) = a x + b + \sum_{j=1}^{m} c_j\, \ReLU(w_j x + \beta_j)
 \]
-for some $m \le n$ and real $a, b, c_j, w_j, \beta_j$. For a breakpoint set $S$ one may take $m = |S|$ and the neurons $\ReLU(x - t)$, $t \in S$.
+for some $m \le n$ and real $a, b, c_j, w_j, \beta_j$. For a breakpoint set $S$ one may take $m = |S|$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -310,7 +310,7 @@ Let $g$ be a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most
 \[
   \sum_{j=0}^{2^{k+1}} \bigl| g(x_j) - T^{k+1}(x_j) \bigr| \ge 2^{k} + 1 - (m + 1)^L .
 \]
-In particular, if $(m + 1)^L \le 2^{k-1}$, the mean absolute error of $g$ on these $2^{k+1} + 1$ sample points exceeds $\tfrac{1}{4}$.
+In particular, if $2(m + 1)^L \le 2^{k}$, the sum is at least $2^{k-1} + 1$, so the mean absolute error of $g$ on these $2^{k+1} + 1$ sample points exceeds $\tfrac{1}{4}$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -418,7 +418,7 @@ Let $s_0 \in \R^D$, $R \in \R^D$, and real $D \times D$ matrices $W_k, \Delta_k$
 \[
   s_{k+1}(x) = s_k(x)\, W_k + x_k \cdot s_k(x)\, \Delta_k .
 \]
-With $W_k = A_k^{0}$ and $\Delta_k = A_k^{1} - A_k^{0}$ this is the left-to-right contraction $s_{k+1}(v) = s_k(v) A_k^{v_k}$ of a matrix-product state on bit strings $v \in \{0, 1\}^n$. For every $r \ge 0$ there is a $\ReLU$ network with $r + 1$ hidden layers of width at most $n + 2D$ whose output on every $v \in \{0, 1\}^n$ equals $\langle s_{r+1}(v), R \rangle$ exactly.
+where $x_k := 0$ for $k \ge n$. With $W_k = A_k^{0}$ and $\Delta_k = A_k^{1} - A_k^{0}$ this is the left-to-right contraction $s_{k+1}(v) = s_k(v) A_k^{v_k}$ of a matrix-product state on bit strings $v \in \{0, 1\}^n$. For every $r \ge 0$ there is a $\ReLU$ network with $r + 1$ hidden layers of width at most $n + 2D$ whose output on every $v \in \{0, 1\}^n$ equals $\langle s_{r+1}(v), R \rangle$ exactly.
 \end{theorem}
 \begin{proof}
 \leanok

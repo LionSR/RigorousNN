@@ -568,28 +568,34 @@ theorem IsCPWA.sawtooth_card_ge {T : Finset ℝ} (k : ℕ) (hT : IsCPWA (tent^[k
   norm_num at hx
 
 /-- The sawtooth network with `k + 1` hidden layers of width `2` has between `2 ^ k` and
-`3 ^ (k + 1) - 1` breakpoints: the number of linear regions of a ReLU network can grow
-exponentially with depth, and no faster. -/
+`3 ^ (k + 1) - 1` breakpoints: every breakpoint set has at least `2 ^ k` points, and some
+breakpoint set has at most `3 ^ (k + 1) - 1` points. The number of linear regions of a ReLU
+network can grow exponentially with depth, and no faster. -/
 theorem sawtoothNet_linear_regions (k : ℕ) :
+    (∀ T : Finset ℝ, IsCPWA (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) T →
+      2 ^ k ≤ T.card) ∧
     ∃ T : Finset ℝ, IsCPWA (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) T ∧
-      2 ^ k ≤ T.card ∧ T.card + 1 ≤ 3 ^ (k + 1) := by
-  obtain ⟨T, hTcard, hT⟩ := (sawtoothNet k).isCPWA_scalar (sawtoothNet_maxWidth k)
+      T.card + 1 ≤ 3 ^ (k + 1) := by
   have e : (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) = tent^[k + 1] :=
     funext fun x => sawtoothNet_eval k x
-  refine ⟨T, hT, ?_, hTcard⟩
-  rw [e] at hT
-  exact hT.sawtooth_card_ge k
+  refine ⟨fun T hT => ?_, ?_⟩
+  · rw [e] at hT
+    exact hT.sawtooth_card_ge k
+  · obtain ⟨T, hTcard, hT⟩ := (sawtoothNet k).isCPWA_scalar (sawtoothNet_maxWidth k)
+    exact ⟨T, hT, hTcard⟩
 
 /-- **Depth separation for ReLU networks (Telgarsky).** For all `k`, `L`, `m` with
 `(m + 1) ^ L ≤ 2 ^ k`, there is a ReLU network with `k + 1` hidden layers of width `2`
-(the sawtooth network) such that every ReLU network with `L` hidden layers of width at most
-`m` differs from it by at least `1 / 2` somewhere on `[0, 1]`. -/
+computing the `(k + 1)`-fold tent map (the sawtooth network) such that every ReLU network
+with `L` hidden layers of width at most `m` differs from it by at least `1 / 2` somewhere
+on `[0, 1]`. -/
 theorem relu_depth_separation (k L m : ℕ) (hsize : (m + 1) ^ L ≤ 2 ^ k) :
     ∃ deep : DeepFNN 1 1 (k + 1), deep.maxWidth ≤ 2 ∧
+      (∀ x : ℝ, deep.eval relu (fun _ => x) 0 = tent^[k + 1] x) ∧
       ∀ net : DeepFNN 1 1 L, net.maxWidth ≤ m →
         ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧
           1 / 2 ≤ |deep.eval relu (fun _ => x) 0 - net.eval relu (fun _ => x) 0| := by
-  refine ⟨sawtoothNet k, sawtoothNet_maxWidth k, fun net hw => ?_⟩
+  refine ⟨sawtoothNet k, sawtoothNet_maxWidth k, sawtoothNet_eval k, fun net hw => ?_⟩
   obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hw
   obtain ⟨x, h0, h1, hx⟩ := hT.sawtooth_error k (by omega)
   exact ⟨x, h0, h1, by rw [sawtoothNet_eval]; exact hx⟩
