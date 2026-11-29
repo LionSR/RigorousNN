@@ -30,4 +30,5 @@ cni18   = "G. Carleo, Y. Nomura, and M. Imada, Constructing exact representation
 lgd19   = "S. Lu, X. Gao, and L.-M. Duan, Efficient representation of topologically ordered states with restricted Boltzmann machines, Phys. Rev. B 99, 155136 (2019), arXiv:1810.02352"
 tel16   = "M. Telgarsky, Benefits of depth in neural networks, COLT 2016, PMLR 49, 1517-1539, arXiv:1602.04485"
 yar17   = "D. Yarotsky, Error bounds for approximations with deep ReLU networks, Neural Networks 94, 103-114 (2017), arXiv:1610.01145"
+ssc22   = "O. Sharir, A. Shashua, and G. Carleo, Neural tensor contractions and the expressive power of deep neural quantum states, Phys. Rev. B 106, 205136 (2022), arXiv:2103.10293"
 self    = "internal theorem-surface audit, no single external source"

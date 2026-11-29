@@ -16,12 +16,12 @@
 
 \section{The cited theorem}
 
-The main theorem of~\cite{Telgarsky2016} exhibits, for every $k \ge 1$ and every input dimension $d \ge 1$, a function $f : \R^d \to \R$ computed by a $\operatorname{ReLU}$ network with $\Theta(k^3)$ layers and a bounded number of nodes per layer, and proves a lower bound
+Theorem~1.1 of~\cite{Telgarsky2016} states: for every integer $k \ge 1$ and every dimension $d \ge 1$ there is a function $f : \R^d \to \R$ computed by a neural network with standard $\operatorname{ReLU}$ gates in $2k^3 + 8$ layers, $3k^3 + 12$ total nodes, and $4 + d$ distinct parameters such that
 \begin{align}
-  \inf_{g \in \mathcal C_k} \int_{[0,1]^d} |f(x) - g(x)| \, dx \ge c
+  \inf_{g \in \mathcal C} \int_{[0,1]^d} |f(x) - g(x)| \, dx \ge \frac{1}{64},
   \tag{\path{source}}
 \end{align}
-with an absolute constant $c > 0$, where $\mathcal C_k$ contains all networks with at most $k$ layers and at most $2^k$ nodes built from a general class of piecewise-polynomial (semi-algebraic) gates. The numerical constants of the source are not reproduced in this note.
+where $\mathcal C$ contains the functions computed by networks of $(t, \alpha, \beta)$-semi-algebraic gates in at most $k$ layers and at most $2^k / (t\alpha\beta)$ nodes (for instance standard $\operatorname{ReLU}$ networks), and the linear combinations of at most $t$ decision trees with at most $2^{k^3}/t$ nodes each.
 
 \section{The formal theorem}
 
@@ -41,17 +41,17 @@ so the mean absolute error on these $2^{k+1} + 1$ points exceeds $\tfrac{1}{4}$ 
 
 \section{Comparison}
 
-The formal theorem uses the same two mechanisms as the source: a network with $L$ layers of width $m$ computes a piecewise-affine function with at most $(m + 1)^L$ pieces, and the iterated tent map oscillates $2^k$ times. It differs from the source in three respects.
+The formal theorem uses the same two mechanisms as the source: a network with $L$ layers of width $m$ computes a piecewise-affine function with at most $(m + 1)^L$ pieces, and the iterated tent map oscillates $2^k$ times. The source compares depth $\Theta(k^3)$ with depth $k$ at $2^k$ nodes; the formal theorem compares depth $k + 1$ with any depth $L$ and width $m$ subject to $(m + 1)^L \le 2^k$, so it does not reproduce the cubic depth gap of the source statement but applies to every pair of depths. It differs from the source in three respects.
 \begin{align}
   \text{norm:}\quad & \|\cdot\|_{L^\infty([0,1]^d)} \text{ instead of } \|\cdot\|_{L^1([0,1]^d)},\\
   \text{gates:}\quad & \operatorname{ReLU} \text{ only},\\
   \text{size measure:}\quad & (m + 1)^L \le 2^k \text{ in terms of the width } m \text{ and depth } L.
 \end{align}
-A lower bound in $L^1([0,1]^d)$ implies the same lower bound in the uniform norm, so the source inequality is stronger in the choice of norm; the formal inequality has the sharp uniform constant $\tfrac{1}{2}$, attained by the constant function $\tfrac{1}{2}$. The formal size condition is a statement about the product structure of depth and width and applies to every depth $L$, including $L = 1$, where it gives the width bound $m \ge 2^k$ for single-hidden-layer networks.
+A lower bound in $L^1([0,1]^d)$ implies the same lower bound in the uniform norm, so the source inequality, with its constant $\tfrac{1}{64}$, is stronger in the choice of norm; the formal inequality has the sharp uniform constant $\tfrac{1}{2}$, attained by the constant function $\tfrac{1}{2}$. The formal size condition is a statement about the product structure of depth and width and applies to every depth $L$, including $L = 1$, where it gives the width bound $m \ge 2^k$ for single-hidden-layer networks.
 
 \section{Conclusion}
 
-The formal theorem is a scope restriction of the cited theorem to $\operatorname{ReLU}$ gates and the uniform norm. The integral ($L^1$) lower bound is formalized only in the discrete form of an average over the dyadic sample points, and semi-algebraic gates are not formalized.
+The formal theorem is a scope restriction of the cited theorem to $\operatorname{ReLU}$ gates and the uniform norm. The integral ($L^1$) lower bound is formalized only in the discrete form of an average over the dyadic sample points; semi-algebraic gates and decision trees are not formalized.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

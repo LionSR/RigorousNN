@@ -16,12 +16,12 @@
 
 \section{The cited results}
 
-In~\cite{Yarotsky2017} the function $x \mapsto x^2$ on $[0,1]$ is approximated within $\varepsilon$ by a $\operatorname{ReLU}$ network whose depth and number of weights are $O(\log(1/\varepsilon))$, using the series
+Proposition~2 of~\cite{Yarotsky2017} states that $f(x) = x^2$ on $[0,1]$ can be approximated with any error $\varepsilon > 0$ by a $\operatorname{ReLU}$ network whose depth and number of weights and computation units are $O(\ln(1/\varepsilon))$. The proof uses the series
 \begin{align}
   x^2 = x - \sum_{s=1}^{\infty} \frac{T^{s}(x)}{4^{s}},
   \tag{\path{source}}
 \end{align}
-where $T$ is the tent map. Multiplication is then obtained from a polarization identity, and these two networks are the building blocks of the main theorems of the source: upper bounds for approximating functions in Sobolev balls, and lower bounds on the number of weights of fixed-depth networks approximating a nonlinear $C^2$ function.
+where $T$ is the tent map. Proposition~3 derives, for every $M > 0$ and $\varepsilon \in (0,1)$, a $\operatorname{ReLU}$ network $\widetilde\times$ with $|\widetilde\times(x, y) - xy| \le \varepsilon$ for $|x|, |y| \le M$. These two networks are the building blocks of the main theorems of the source: upper bounds for approximating functions in Sobolev balls, and Theorem~6, which states that for a nonlinear $f \in C^2([0,1]^d)$ and fixed $L$ a depth-$L$ $\operatorname{ReLU}$ network approximating $f$ with error $\varepsilon \in (0,1)$ must have at least $c\,\varepsilon^{-1/(2(L-2))}$ weights and computation units, with $c = c(f, L) > 0$.
 
 \section{The formal results}
 
@@ -41,7 +41,7 @@ The remainder formula is proved through the self-similarity $q(y) = \tfrac{1}{4}
 \end{align}
 whose three squares have arguments in $[0,1]$ when $x, y \in [0,1]$, so no rescaling to a larger box is needed; the source treats $|x|, |y| \le M$.
 
-The formal lower bound is stated only for the function $x^2$ and is expressed through the width $m$ and depth $L$, not through the number of weights, and the formal development contains no statement about Sobolev classes.
+The formal lower bound is stated only for the function $x^2$ on $[0,1]$ and is expressed through the width $m$ and the number $L$ of hidden layers, or through the number $N$ of hidden neurons as $(N + 1)^{2L} \ge 1/(8\varepsilon)$, i.e.\ $N \ge (8\varepsilon)^{-1/(2L)} - 1$; the source bounds the number of weights for every nonlinear $C^2$ function, with exponent $1/(2(L-2))$ in its own depth convention. The formal development contains no statement about Sobolev classes.
 
 \section{Conclusion}
 

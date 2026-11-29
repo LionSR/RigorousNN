@@ -250,7 +250,7 @@ The set $S$ cuts $\R$ into at most $|S| + 1$ maximal breakpoint-free regions: th
 \lean{RigorousNN.FNN.DeepFNN.isCPWA_eval_relu, RigorousNN.FNN.DeepFNN.isCPWA_scalar}
 \leanok
 \uses{lem:relu-breakpoints}
-Every function $\R \to \R$ computed by a $\ReLU$ network with $L$ hidden layers of width at most $m$ is continuous piecewise affine with at most $(m + 1)^L - 1$ breakpoints, hence has at most $(m + 1)^L$ affine pieces~\cite{Montufar2014}.
+Every function $\R \to \R$ computed by a $\ReLU$ network with $L$ hidden layers of width at most $m$ is continuous piecewise affine with at most $(m + 1)^L - 1$ breakpoints, hence has at most $(m + 1)^L$ affine pieces. This is the one-dimensional piece count underlying~\cite{Telgarsky2016}; for the number of linear regions in higher dimensions see~\cite{Montufar2014}.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -322,7 +322,7 @@ If an affine function $\ell$ is evaluated at three equally spaced points $p < q 
 \lean{RigorousNN.FNN.relu_monotone, RigorousNN.FNN.DeepFNN.monotone_or_antitone_of_width_one, RigorousNN.FNN.relu_width_one_not_universal}
 \leanok
 \uses{thm:depth-separation}
-A $\ReLU$ network $\R \to \R$ of width $1$ computes a monotone or antitone function, whatever its depth. Consequently every such network $g$ satisfies $\sup_{x \in [0, 1]} |T(x) - g(x)| \ge \tfrac{1}{2}$, although $T$ itself is a network with one hidden layer of width $2$~\cite{Lu2017}.
+A $\ReLU$ network $\R \to \R$ of width $1$ computes a monotone or antitone function, whatever its depth. Consequently every such network $g$ satisfies $\sup_{x \in [0, 1]} |T(x) - g(x)| \ge \tfrac{1}{2}$, although $T$ itself is a network with one hidden layer of width $2$. For comparison, \cite{Lu2017} proves in the $L^1(\R^n)$ setting that width at most $n$ is not universal and width $n + 4$ is.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -402,7 +402,7 @@ By the polarization identity $x y = 2\bigl(\tfrac{x+y}{2}\bigr)^2 - \tfrac{1}{2}
 \lean{RigorousNN.FNN.exists_separating_direction, RigorousNN.FNN.exists_relu_interpolant_along, RigorousNN.FNN.relu_memorization, RigorousNN.FNN.exists_injective_projection, RigorousNN.FNN.relu_memorization_narrow, RigorousNN.FNN.symmetric_function_exact_relu, RigorousNN.FNN.DeepFNN.alternating_labels_bound, RigorousNN.FNN.relu_parity_log_depth}
 \leanok
 \uses{thm:linear-regions, lem:oscillation, thm:deep-narrow, thm:depth-separation}
-For any $n$ distinct points $x_1, \dots, x_n \in \R^d$ and any labels $y_1, \dots, y_n \in \R$ there is a single-hidden-layer $\ReLU$ network $u$ of width $n$ with $u(x_i) = y_i$ for all $i$~\cite{Zhang2017}. The same data are fitted exactly by a $\ReLU$ network with $n + 1$ hidden layers of width at most $4$. Every function of the Hamming weight of $n$ bits, in particular the amplitudes of every real permutation-symmetric $n$-qubit state, is computed exactly on $\{0, 1\}^n$ by a single-hidden-layer $\ReLU$ network of width $n + 1$. Conversely, a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$ that takes the values $0, 1, 0, 1, \dots, 0$ at the points $0, 1, \dots, 2N$ satisfies $(m + 1)^L \ge N + 1$. For example, the parity of $n \le 2^{k+1}$ bits, which is this alternating pattern in the Hamming weight, is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$, while a network of depth $L$ and width $m$ reading the Hamming weight needs $(m + 1)^L \ge \lfloor n/2 \rfloor + 1$.
+For any $n$ distinct points $x_1, \dots, x_n \in \R^d$ and any labels $y_1, \dots, y_n \in \R$ there is a single-hidden-layer $\ReLU$ network $u$ of width $n$ with $u(x_i) = y_i$ for all $i$; its neurons can be taken to share one weight vector, giving the $2n + d$ weights of~\cite[Theorem~1]{Zhang2017}. The same data are fitted exactly by a $\ReLU$ network with $n + 1$ hidden layers of width at most $4$. Every function of the Hamming weight of $n$ bits, in particular the amplitudes of every real permutation-symmetric $n$-qubit state, is computed exactly on $\{0, 1\}^n$ by a single-hidden-layer $\ReLU$ network of width $n + 1$. Conversely, a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$ that takes the values $0, 1, 0, 1, \dots, 0$ at the points $0, 1, \dots, 2N$ satisfies $(m + 1)^L \ge N + 1$. For example, the parity of $n \le 2^{k+1}$ bits, which is this alternating pattern in the Hamming weight, is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$, while a network of depth $L$ and width $m$ reading the Hamming weight needs $(m + 1)^L \ge \lfloor n/2 \rfloor + 1$.
 \end{theorem}
 \begin{proof}
 \leanok

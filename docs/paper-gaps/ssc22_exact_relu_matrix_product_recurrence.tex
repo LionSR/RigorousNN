@@ -1,0 +1,54 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Exact ReLU Networks for Matrix Product States versus the Approximate Contraction Networks of Sharir, Shashua and Carleo (2022)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{clarification}{resolved}
+
+\section{The cited results}
+
+Theorem~1 of~\cite{Sharir2022} converts a complex arithmetic circuit $f$ with $n$ nodes, $m$ edges and depth $l$, whose real and imaginary parts are bounded away from zero, into a real neural network $g = (g_1, g_2)$ with softplus activations, $O(n + m + c)$ nodes, $O(m + c)$ edges and depth $O(l \log m + c)$ such that
+\begin{align}
+  \max_{x} \bigl| g_1(x) + i\, g_2(x) - \log f(x) \bigr| < \varepsilon ,
+  \tag{\path{source}}
+\end{align}
+where $c$ depends on $\varepsilon$, $m$, the largest weight and the lower bound on $|\operatorname{Re} f|, |\operatorname{Im} f|$. As a corollary, a matrix product state on $N$ sites with bond dimension $\chi$ and fixed precision is approximated to accuracy $\varepsilon$ by a network of depth $\tilde O(N + \sqrt{1/\varepsilon})$ following the sequential contraction, or of depth $\tilde O(\ln N + \sqrt{1/\varepsilon})$ following a parallel contraction.
+
+\section{The formal results}
+
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.bit_recurrence_exact_relu} in \doclink{RigorousNN/FNN/TensorNetworkReLU}; \leanid{RigorousNN.Autoregressive.openMPS_exact_relu} and \leanid{RigorousNN.Autoregressive.periodicMPS_exact_relu} in \doclink{RigorousNN/Autoregressive/MPSReLU}.} proves a statement of a different kind. For real data $s_0, R \in \R^D$ and $W_k, \Delta_k \in \R^{D \times D}$, define on $x \in \R^n$
+\begin{align}
+  s_{k+1}(x) = s_k(x)\, W_k + x_k \cdot s_k(x)\, \Delta_k .
+  \tag{\path{formal}}
+\end{align}
+Then there is a feedforward $\operatorname{ReLU}$ network with $r + 1$ hidden layers of width at most $n + 2D$ whose output equals $\langle s_{r+1}(v), R \rangle$ for every $v \in \{0,1\}^n$. Taking $W_k = A_k^0$, $\Delta_k = A_k^1 - A_k^0$ and separating real and imaginary parts, the real and the imaginary part of every open-boundary MPS amplitude on $n$ qubits are the outputs of $\operatorname{ReLU}$ networks with $n$ hidden layers of width at most $n + 4D$; for periodic MPS the width is at most $n + 4D^2$.
+
+\section{Comparison}
+
+The two results agree in spirit, in that an efficiently contractible tensor network is turned into a feedforward network whose size follows the contraction, and differ as follows.
+\begin{align}
+  \text{accuracy:}\quad & \text{exact on } \{0,1\}^n \text{ versus } \varepsilon\text{-approximate in the logarithm},\\
+  \text{activation:}\quad & \operatorname{ReLU} \text{ versus softplus},\\
+  \text{depth:}\quad & n \text{ (sequential contraction only) versus } \tilde O(\ln N + \sqrt{1/\varepsilon}) \text{ (parallel contraction)},\\
+  \text{hypotheses:}\quad & \text{none on the amplitudes versus amplitudes bounded away from zero, fixed precision},\\
+  \text{scope:}\quad & \text{matrix-product recurrences versus arbitrary arithmetic circuits.}
+\end{align}
+The formal mechanism is the identity $\beta u = \max(u - K + 2K\beta, 0) - K\beta$ for a bit $\beta \in \{0,1\}$ and $|u| \le K$, which multiplies a bounded real number by an input bit without error; it does not multiply two real numbers, which is why the formal network follows the sequential contraction and has depth $n$. The logarithmic-depth parallel contraction of the source multiplies matrices of real numbers and is not formalized.
+
+\section{Conclusion}
+
+The formal theorems are not formalizations of the cited theorem. They establish exact $\operatorname{ReLU}$ representations for matrix product states under no positivity or precision hypotheses, at linear depth; the approximate, logarithmic-depth, general-circuit statements of the source are not formalized.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}
