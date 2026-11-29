@@ -1,6 +1,6 @@
-\chapter{Stabilizer, hypergraph, and topologically ordered RBM states}
+\chapter{Stabilizer, XS-stabilizer, hypergraph, and topological RBM states}
 
-Following Lu, Gao, and Duan~\cite{Lu2019} (building on~\cite{Dehaene2003,Gao2017}), we formalize the exact and efficient representation of graph states, hypergraph states, and arbitrary $n$-qubit stabilizer states by restricted Boltzmann machines.
+Following Lu, Gao, and Duan~\cite{Lu2019} (building on~\cite{Dehaene2003,Ni2015,Gao2017}), we formalize the exact and efficient representation of graph states, hypergraph states, Pauli stabilizer states (together with their Pauli-stabilizer group characterization), regular XS-stabilizer states, and topologically ordered spin models by restricted Boltzmann machines.
 
 \section{Elementary RBM phase and parity gadgets}
 
@@ -9,30 +9,30 @@ Following Lu, Gao, and Duan~\cite{Lu2019} (building on~\cite{Dehaene2003,Gao2017
 \lean{RigorousNN.Stabilizer.parityConstraintRBM, RigorousNN.Stabilizer.parityConstraintRBM_eval}
 \leanok
 \uses{def:rbm-binary,lem:rbm-marginal}
-Let $c \in \mathrm{Fin}\, 2$ and $s : \mathrm{Fin}\, n \to \mathrm{Fin}\, 2$. There exists a binary RBM with $1$ hidden unit whose amplitude on every $v : \mathrm{Fin}\, n \to \mathrm{Fin}\, 2$ equals the parity indicator
+Let $c \in \{0, 1\}$ and $s \in \{0, 1\}^n$. There exists a binary RBM with $1$ hidden unit whose amplitude on every $v \in \{0,1\}^n$ equals the parity indicator
 \[
   \delta\!\left(\left(c + \sum_{i=1}^{n} s_i v_i\right) \bmod 2 = 0\right) \in \{0, 1\}.
 \]
 \end{lemma}
 \begin{proof}
 \leanok
-Take $c_{\mathrm{glob}} = -\log 2$, zero visible biases, hidden bias $b_0 = i\pi c$, and couplings $W_{0,i} = i\pi s_i$. By Lemma~\ref{lem:rbm-marginal}, the RBM evaluates to $\frac{1}{2}(1 + e^{i\pi (c + \sum_i s_i v_i)}) = \frac{1}{2}(1 + (-1)^{c + \sum_i s_i v_i})$, which equals $1$ when $c + \sum_i s_i v_i$ is even and $0$ when it is odd.
+Take global logarithmic scale $-\log 2$, zero visible biases, hidden bias $b_0 = i\pi c$, and couplings $W_{0,i} = i\pi s_i$. By Lemma~\ref{lem:rbm-marginal}, the RBM evaluates to $\frac{1}{2}(1 + e^{i\pi (c + \sum_i s_i v_i)}) = \frac{1}{2}(1 + (-1)^{c + \sum_i s_i v_i})$, which equals $1$ when $c + \sum_i s_i v_i$ is even and $0$ when it is odd.
 \end{proof}
 
-\begin{lemma}[Hadamard / controlled-$Z$ quadratic gadget]
+\begin{lemma}[Hadamard, controlled-$Z$, and general two-body phase gadgets]
 \label{lem:rbm-cz-gadget}
-\lean{RigorousNN.Stabilizer.hadamardWeight, RigorousNN.Stabilizer.hadamardWeight_sum, RigorousNN.Stabilizer.czGadgetRBM, RigorousNN.Stabilizer.czGadgetRBM_eval}
+\lean{RigorousNN.Stabilizer.hadamardWeight, RigorousNN.Stabilizer.hadamardWeight_sum, RigorousNN.Stabilizer.czGadgetRBM, RigorousNN.Stabilizer.czGadgetRBM_eval, RigorousNN.Stabilizer.quadPhaseGadgetRBM, RigorousNN.Stabilizer.quadPhaseGadgetRBM_eval, RigorousNN.Stabilizer.csGadgetRBM, RigorousNN.Stabilizer.csGadgetRBM_eval}
 \leanok
 \uses{def:rbm-binary,lem:rbm-marginal}
-Let $a, b \in \mathrm{Fin}\, n$. Defining Gao and Duan's Hadamard weight~\cite{Gao2017}
+Let $a, b \in \{1, \dots, n\}$. Defining Gao and Duan's Hadamard weight~\cite{Gao2017}
 \[
   W_H(x, h) = \frac{i\pi}{8} - \frac{\log 2}{2} - \frac{i\pi}{2} x - \frac{i\pi}{4} h + i\pi x h,
 \]
-the identity $\sum_{h \in \{0,1\}} \exp(W_H(x_1, h) + W_H(x_2, h)) = (-1)^{x_1 x_2} / \sqrt{2}$ holds for all $x_1, x_2 \in \{0,1\}$. Consequently, there exists a binary RBM with $1$ hidden unit realizing $v \mapsto (-1)^{v_a v_b}$ exactly on $\{0,1\}^n$.
+the identity $\sum_{h \in \{0,1\}} \exp(W_H(x_1, h) + W_H(x_2, h)) = (-1)^{x_1 x_2} / \sqrt{2}$ holds for all $x_1, x_2 \in \{0,1\}$. More generally, for every complex coupling $J \in \C$, the two-body factor $v \mapsto e^{J v_a v_b}$—and in particular both the controlled-$Z$ phase $(-1)^{v_a v_b}$ and the controlled-$S$ phase $i^{v_a v_b}$—is realized identically on $\{0,1\}^n$ by a binary RBM with $1$ hidden unit.
 \end{lemma}
 \begin{proof}
 \leanok
-Evaluate the finite sum over $h \in \{0,1\}$ directly for the four pairs $(x_1, x_2) \in \{0,1\}^2$, absorbing the global factor $\sqrt{2}$ into the RBM global scale $c$.
+For $W_H$, direct evaluation over $h \in \{0,1\}$ across $(x_1, x_2) \in \{0,1\}^2$ verifies the controlled-$Z$ identity. For arbitrary $J \in \C$, solving $w + w^{-1} = 2 e^{J/2}$ yields $w \in \C^\times$ and $u = \log w$ such that $e^{J/2 - u(x_1+x_2)} \cdot \frac{1}{2}(e^{u} + e^{-u + 2u(x_1+x_2)}) = e^{J x_1 x_2}$ on all four pairs $(x_1, x_2) \in \{0,1\}^2$; specializing $J = i\pi/2$ yields the controlled-$S$ gadget $i^{v_a v_b}$.
 \end{proof}
 
 \begin{theorem}[Exact RBM representation of graph states]
@@ -40,7 +40,7 @@ Evaluate the finite sum over $h \in \{0,1\}$ directly for the four pairs $(x_1, 
 \lean{RigorousNN.Stabilizer.graphState, RigorousNN.Stabilizer.graphState_rbm}
 \leanok
 \uses{lem:rbm-mul,lem:rbm-cz-gadget}
-For any finite simple graph $G = (\mathrm{Fin}\, n, E)$, the graph state wavefunction $\Psi_G(v) = \prod_{\{a,b\} \in E} (-1)^{v_a v_b}$ is realized exactly by a binary RBM with $|E| \le \binom{n}{2}$ hidden units.
+For any finite simple graph $G = (\{1, \dots, n\}, E)$, the graph state wavefunction $\Psi_G(v) = \prod_{\{a,b\} \in E} (-1)^{v_a v_b}$ is realized identically by a binary RBM with $|E| \le \binom{n}{2}$ hidden units.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -52,7 +52,7 @@ Apply Lemma~\ref{lem:rbm-cz-gadget} to each edge $\{a,b\} \in E$ and multiply th
 \lean{RigorousNN.Stabilizer.cczGadgetRBM, RigorousNN.Stabilizer.cczGadgetRBM_eval}
 \leanok
 \uses{def:rbm-binary,lem:rbm-marginal}
-For any three qubits $a, b, c \in \mathrm{Fin}\, n$, the controlled-controlled-$Z$ gate phase $v \mapsto (-1)^{v_a v_b v_c}$ is realized exactly by a binary RBM with $2$ hidden units~\cite{Lu2019}.
+For any three qubits $a, b, c \in \{1, \dots, n\}$, the controlled-controlled-$Z$ gate phase $v \mapsto (-1)^{v_a v_b v_c}$ is realized identically by a binary RBM with $2$ hidden units~\cite{Lu2019}.
 \end{lemma}
 \begin{proof}
 \leanok
@@ -64,20 +64,24 @@ Set $S = v_a + v_b + v_c \in \{0, 1, 2, 3\}$ and $\theta = \frac{4\pi}{3} S - \f
 \lean{RigorousNN.Stabilizer.hypergraph3State_rbm, RigorousNN.Stabilizer.cosineLinearFactor_rbm, RigorousNN.Stabilizer.cosinePoly_rbm, RigorousNN.Stabilizer.symmetricFunction_rbm_of_ne_zero, RigorousNN.Stabilizer.symmetricFunction_rbm, RigorousNN.Stabilizer.hyperedgeK_rbm, RigorousNN.Stabilizer.hypergraphState_rbm, RigorousNN.Stabilizer.fixedHammingWeight_rbm}
 \leanok
 \uses{lem:rbm-mul,lem:rbm-ccz-gadget}
-For any list $E$ of $3$-hyperedges on $\mathrm{Fin}\, n$, the $3$-uniform hypergraph state $\Psi_E(v) = \prod_{(a,b,c) \in E} (-1)^{v_a v_b v_c}$ is realized exactly by a binary RBM with $2|E|$ hidden units~\cite{Lu2019}. More generally, for any subset $S \subseteq \mathrm{Fin}\, n$ of size $k$, every nonzero symmetric function $f(\sum_{i \in S} v_i)$ (including the $k$-body hyperedge $(-1)^{\prod_{i \in S} v_i}$ and the Hamming-weight projector $\mathbf{1}_{\sum_{i \in S} v_i = w}$ for $w \le k$) is realized identically by a binary RBM with at most $2k$ hidden units. Consequently, any general hypergraph state on hyperedge list $E$ is realized identically by a binary RBM with at most $2 \sum_{S \in E} |S|$ hidden units.
+For any list $E$ of $3$-hyperedges on $n$ qubits, the $3$-uniform hypergraph state
+\[
+  \Psi_E(v) = \prod_{(a,b,c) \in E} (-1)^{v_a v_b v_c}
+\]
+is realized identically by a binary RBM with $2|E|$ hidden units~\cite{Lu2019}. More generally, for any subset $S \subseteq \{1, \dots, n\}$ of size $k$, every nonzero symmetric function $f(\sum_{i \in S} v_i)$ (including the $k$-body hyperedge $(-1)^{\prod_{i \in S} v_i}$ and the Hamming-weight projector $\mathbf{1}_{\sum_{i \in S} v_i = w}$ for $w \le k$) is realized identically by a binary RBM with at most $2k$ hidden units. Consequently, any general hypergraph state on hyperedge list $E$ is realized identically by a binary RBM with at most $2 \sum_{S \in E} |S|$ hidden units.
 \end{theorem}
 \begin{proof}
 \leanok
-For $3$-uniform hypergraphs, apply Lemma~\ref{lem:rbm-ccz-gadget} to each $3$-hyperedge and concatenate hidden layers via Lemma~\ref{lem:rbm-mul}. For general subsets $S$ of size $k$, the nodes $t_r = \cos(\frac{\pi r}{k+1})$ ($0 \le r \le k$) are strictly decreasing and hence distinct (resolving the node collision noted in paper-gap note \texttt{lgd19\_hypergraph\_lagrange\_formula}). Lagrange interpolation produces a complex polynomial $P$ of degree at most $k$ with $P(t_r) = f(r)$; since $\C$ is algebraically closed, $P$ factors into at most $k$ linear factors $\cos(\frac{\pi}{k+1}\sum_{i \in S} v_i) - \alpha_j$. Solving $z_j + z_j^{-1} = -2\alpha_j$ realizes each linear factor with $2$ hidden units, giving at most $2k$ hidden units per hyperedge or symmetric constraint.
+For $3$-uniform hypergraphs, apply Lemma~\ref{lem:rbm-ccz-gadget} to each $3$-hyperedge and concatenate hidden layers via Lemma~\ref{lem:rbm-mul}. For general subsets $S$ of size $k$, the nodes $t_r = \cos(\frac{\pi r}{k+1})$ ($0 \le r \le k$) are strictly decreasing and hence distinct (as recorded in the companion paper-gap note on hypergraph Lagrange interpolation). Lagrange interpolation produces a complex polynomial $P$ of degree at most $k$ with $P(t_r) = f(r)$; since $\C$ is algebraically closed, $P$ factors into at most $k$ linear factors $\cos(\frac{\pi}{k+1}\sum_{i \in S} v_i) - \alpha_j$. Solving $z_j + z_j^{-1} = -2\alpha_j$ realizes each linear factor with $2$ hidden units, giving at most $2k$ hidden units per hyperedge or symmetric constraint.
 \end{proof}
 
-\section{Clifford circuits, Gauss-sum elimination, and stabilizer states}
+\section{Clifford circuits, Pauli stabilizers, and XS-stabilizer states}
 
 \begin{definition}[Stabilizer quadratic normal form]
 \label{def:stabilizer-normal-form}
 \lean{RigorousNN.Stabilizer.QuadraticNormalForm, RigorousNN.Stabilizer.QuadraticNormalForm.eval}
 \leanok
-A function $\Psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ is in \emph{Dehaene--De Moor--Lu--Gao--Duan quadratic normal form}~\cite{Dehaene2003,Lu2019} with $R$ parity constraints if there exist a nonzero scalar $C \in \C$, an integer linear form $l(v) = \sum_a \alpha_a v_a$, a strictly upper-triangular binary quadratic form $q(v) = \sum_{a < b} Q_{ab} v_a v_b$, and $R$ affine $\F_2$-linear forms $L_1, \dots, L_R$ such that for every $v \in \{0,1\}^n$,
+A function $\Psi : \{0,1\}^n \to \C$ is in \emph{Dehaene--De Moor--Lu--Gao--Duan quadratic normal form}~\cite{Dehaene2003,Lu2019} with $R$ parity constraints if there exist a nonzero scalar $C \in \C$, a linear form $l(v) = \sum_{a=1}^{n} \alpha_a v_a$ with $\alpha_a \in \Z/4\Z$, a strictly upper-triangular binary quadratic form $q(v) = \sum_{a < b} Q_{ab} v_a v_b$, and $R$ affine $\F_2$-linear forms $L_1, \dots, L_R$ such that for every $v \in \{0,1\}^n$,
 \[
   \Psi(v) = C \cdot i^{l(v)} (-1)^{q(v)} \prod_{r=1}^{R} \delta\bigl(L_r(v) \equiv 0 \pmod 2\bigr).
 \]
@@ -88,7 +92,7 @@ A function $\Psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ is in \emph{D
 \lean{RigorousNN.Stabilizer.QuadraticNormalForm.toRBM, RigorousNN.Stabilizer.QuadraticNormalForm.toRBM_eval, RigorousNN.Stabilizer.compressParityConstraints, RigorousNN.Stabilizer.QuadraticNormalForm.exists_efficient_rbm}
 \leanok
 \uses{def:stabilizer-normal-form,lem:rbm-mul,lem:rbm-parity-gadget,lem:rbm-cz-gadget}
-Every function $\Psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ in quadratic normal form with $R$ parity constraints is realized exactly by a binary RBM with at most $\binom{n}{2} + R$ hidden units. Moreover, after $\F_2$-row reduction of the constraint matrix, any consistent system of affine parity constraints has an equivalent constraint set of size $R \le n$, yielding at most $\binom{n}{2} + n$ hidden units.
+Every function $\Psi : \{0,1\}^n \to \C$ in quadratic normal form with $R$ parity constraints is realized identically by a binary RBM with at most $\binom{n}{2} + R$ hidden units. Moreover, after $\F_2$-row reduction of the constraint matrix, any consistent system of affine parity constraints has an equivalent constraint set of size $R \le n$, yielding at most $\binom{n}{2} + n$ hidden units.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -119,16 +123,39 @@ Inspect the linear coefficient $c \in \Z/4\Z$ of the eliminated hidden bit $h_0$
 \end{enumerate}
 \end{proof}
 
-\begin{theorem}[Every Clifford-circuit / stabilizer state has an efficient exact RBM representation]
+\begin{theorem}[Clifford-circuit stabilizer states and Pauli-stabilizer group bridge]
 \label{thm:stabilizer-rbm}
-\lean{RigorousNN.Stabilizer.CliffordCircuit, RigorousNN.Stabilizer.CliffordCircuit.eval, RigorousNN.Stabilizer.cliffordCircuit_has_exact_rbm}
+\lean{RigorousNN.Stabilizer.CliffordCircuit, RigorousNN.Stabilizer.CliffordCircuit.eval, RigorousNN.Stabilizer.cliffordCircuit_has_exact_rbm, RigorousNN.Stabilizer.PauliString, RigorousNN.Stabilizer.CliffordCircuit.stabilizerGenerator, RigorousNN.Stabilizer.cliffordCircuit_stabilized, RigorousNN.Stabilizer.cliffordCircuit_generators_involution, RigorousNN.Stabilizer.cliffordCircuit_generators_commute, RigorousNN.Stabilizer.cliffordCircuit_unique_stabilizer_state}
 \leanok
 \uses{thm:normal-form-rbm,lem:gauss-sum-elim}
-Let $|\psi\rangle = U_T \cdots U_1 |+\rangle^{\otimes n}$ be any $n$-qubit stabilizer state generated by a Clifford circuit of Hadamard ($H$), phase ($S$), and controlled-$Z$ ($CZ$) gates (matching QICLean's \texttt{Qubit.hadamard} and \texttt{phaseShift})~\cite{Lu2019}. Then $\psi$ has an exact binary RBM representation with at most $\binom{n}{2} + n$ hidden units.
+Let $|\psi\rangle = U_T \cdots U_1 |+\rangle^{\otimes n}$ be any $n$-qubit stabilizer state generated by a Clifford circuit $U$ of Hadamard ($H$), phase ($S$), and controlled-$Z$ ($CZ$) gates~\cite{Lu2019}.
+\begin{enumerate}
+  \item \textbf{Pauli-stabilizer characterization:} The $n$ conjugated Pauli strings $g_k = U X_k U^\dagger$ ($1 \le k \le n$) are pairwise commuting involutions ($g_k^2 = I$, $g_j g_k = g_k g_j$) for which $|\psi\rangle$ is the unique simultaneous $+1$ eigenstate up to a global scalar.
+  \item \textbf{Exact efficient RBM:} $|\psi\rangle$ admits an exact binary RBM representation with at most $\binom{n}{2} + n$ hidden units.
+\end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-Each gate $S$ adds a linear term $i^{x_a}$, each $CZ$ adds a quadratic term $(-1)^{x_a x_b}$, and each $H$ introduces one summed binary variable with weight $(-1)^{x_a x_a'}/\sqrt{2}$, so the circuit output is a binary quadratic Gauss sum of the form in Lemma~\ref{lem:gauss-sum-elim}. Inducting on the number of hidden variables via Lemma~\ref{lem:gauss-sum-elim} yields a quadratic normal form (nonzero because every Clifford circuit is unitary on $|+\rangle^{\otimes n}$), and Theorem~\ref{thm:normal-form-rbm} constructs an exact binary RBM with at most $\binom{n}{2} + n$ hidden units.
+For (1), each elementary gate conjugates Pauli strings into Pauli strings by the Clifford update rules ($H$ swaps $X \leftrightarrow Z$ and flips the sign of $Y$, $S$ maps $X \mapsto Y$, $CZ$ multiplies $X_a$ by $Z_b$), preserving commutativity and involutivity from the commuting generators $X_1, \dots, X_n$ of $|+\rangle^{\otimes n}$. If $g_k |\phi\rangle = |\phi\rangle$ for all $k$, then $U^\dagger |\phi\rangle$ is fixed by every $X_k$ and is therefore constant across $\{0,1\}^n$, hence proportional to $|+\rangle^{\otimes n}$, so $|\phi\rangle \propto |\psi\rangle$. For (2), each gate $S$ adds $i^{x_a}$, each $CZ$ adds $(-1)^{x_a x_b}$, and each $H$ introduces one summed binary variable with weight $(-1)^{x_a x_a'}/\sqrt{2}$, yielding a binary quadratic Gauss sum. Inducting via Lemma~\ref{lem:gauss-sum-elim} produces a nonzero quadratic normal form, and Theorem~\ref{thm:normal-form-rbm} constructs an exact binary RBM with at most $\binom{n}{2} + n$ hidden units.
+\end{proof}
+
+\begin{theorem}[Exact efficient RBM representation of regular XS-stabilizer states]
+\label{thm:xs-stabilizer-rbm}
+\lean{RigorousNN.Stabilizer.XSNormalForm, RigorousNN.Stabilizer.XSNormalForm.eval, RigorousNN.Stabilizer.XSNormalForm.exists_efficient_rbm}
+\leanok
+\uses{lem:rbm-mul,lem:rbm-parity-gadget,lem:rbm-cz-gadget,lem:rbm-ccz-gadget,thm:normal-form-rbm}
+Every consistent regular XS-stabilizer state~\cite{Ni2015,Lu2019} on $n$ qubits—whose wavefunction takes the cubic normal form
+\[
+  \Psi(v) = C \cdot e^{\frac{i\pi}{4}\sum_a l_a v_a}
+    \left(\prod_{a < b} i^{q_{ab} v_a v_b}\right)
+    \left(\prod_{a < b < c} (-1)^{t_{abc} v_a v_b v_c}\right)
+    \prod_{r=1}^{R} \delta\bigl(L_r(v) \equiv 0 \pmod 2\bigr),
+\]
+with $C \neq 0$, $l_a \in \Z/8\Z$, $q_{ab} \in \Z/4\Z$, $t_{abc} \in \F_2$, and consistent affine $\F_2$-constraints $L_1, \dots, L_R$—is realized identically by a binary RBM with at most $2\binom{n}{3} + \binom{n}{2} + n$ hidden units.
+\end{theorem}
+\begin{proof}
+\leanok
+Absorb the global scale $C$ and eighth-root linear phases $e^{\frac{i\pi}{4} l_a v_a}$ into visible biases ($0$ hidden units). Realize each quadratic factor $i^{q_{ab} v_a v_b} = \exp(\frac{i\pi}{2} q_{ab} v_a v_b)$ ($a < b$) with $1$ hidden unit via Lemma~\ref{lem:rbm-cz-gadget} (at most $\binom{n}{2}$ hidden units), each cubic factor $(-1)^{t_{abc} v_a v_b v_c}$ ($a < b < c$) with $2$ hidden units via Lemma~\ref{lem:rbm-ccz-gadget} (at most $2\binom{n}{3}$ hidden units), and compress the consistent affine parity constraints to at most $n$ independent constraints via $\F_2$-row reduction (Theorem~\ref{thm:normal-form-rbm}), realizing each with $1$ hidden unit via Lemma~\ref{lem:rbm-parity-gadget}. Multiplying all factors via Lemma~\ref{lem:rbm-mul} yields at most $2\binom{n}{3} + \binom{n}{2} + n$ hidden units.
 \end{proof}
 
 \section{Topologically ordered stabilizer and unary models}
@@ -138,7 +165,7 @@ Each gate $S$ adds a linear term $i^{x_a}$, each $CZ$ adds a quadratic term $(-1
 \lean{RigorousNN.Stabilizer.toricCodeVertex_rbm, RigorousNN.Stabilizer.wStateUnary_rbm, RigorousNN.Stabilizer.czxSinglePlaquette_rbm, RigorousNN.Stabilizer.czxPlaquette_rbm, RigorousNN.Stabilizer.akltMPTensor, RigorousNN.Stabilizer.akltMPTensor_mpv_formula, RigorousNN.Stabilizer.akltUnary_rbm}
 \leanok
 \uses{lem:rbm-parity-gadget,lem:rbm-ccz-gadget,thm:stabilizer-rbm}
-The toric code vertex parity constraint $\delta((v_1 + v_2 + v_3 + v_4) \bmod 2 = 0)$ is realized identically by $1$ hidden unit; a tensor product of $P$ disjoint 4-qubit 2D CZX plaquette GHZ states $|0000\rangle + |1111\rangle$ is realized identically by $3P$ hidden units; the three-qubit unary spin-$1$ subspace projector ($W$-state indicator $\mathbf{1}_{v_1+v_2+v_3=1}$) is realized identically by $2$ hidden units; and the periodic 1D spin-$1$ AKLT ground state (\texttt{MPTensor.mpv} in TNLean with Pauli matrices $A_{-1} = X$, $A_0 = Y$, $A_{+1} = Z$ from \texttt{SpinCover.pauli} in QICLean) in unary encoding on $3N$ qubits is realized identically by a binary RBM with at most $\binom{3N}{2} + 2N + 2$ hidden units~\cite{Lu2019}.
+The toric code vertex parity constraint $\delta((v_1 + v_2 + v_3 + v_4) \bmod 2 = 0)$ is realized identically by $1$ hidden unit; a tensor product of $P$ disjoint 4-qubit 2D CZX plaquette GHZ states $|0000\rangle + |1111\rangle$ is realized identically by $3P$ hidden units; the three-qubit unary spin-$1$ subspace projector ($W$-state indicator $\mathbf{1}_{v_1+v_2+v_3=1}$) is realized identically by $2$ hidden units; and the periodic 1D spin-$1$ AKLT Matrix Product State (defined by Pauli matrices $A_{-1} = X$, $A_0 = Y$, $A_{+1} = Z$) in unary encoding on $3N$ qubits is realized identically by a binary RBM with at most $\binom{3N}{2} + 2N + 2$ hidden units~\cite{Lu2019}.
 \end{corollary}
 \begin{proof}
 \leanok

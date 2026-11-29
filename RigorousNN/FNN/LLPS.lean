@@ -802,6 +802,368 @@ theorem llps_quantum_state_uat {σ : ℝ → ℝ} (hσ : Continuous σ)
       uat_of_oneDim (fun a b g hg _ hγ => llps_oneDim_uat hσ hnp a b g hg hγ) hK f hf hδ)
     ψ hε
 
+/-! ### Exact representation of `n`-qubit quantum states and sharp discrete converse -/
+
+/-- Exact single-hidden-layer `ReLU` representation of an arbitrary `n`-qubit quantum
+state with explicit width bound `m = |supp(ψ)| ≤ 2^n`. Each computational basis vector
+`u ∈ supp(ψ)` is isolated by one Hamming-distance spike `ReLU (1 - d_H(v, u))`. -/
+theorem relu_quantum_state_exact {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
+    let m := (Finset.univ.filter fun u : Fin n → Fin 2 => ψ u ≠ 0).card
+    ∃ (netRe netIm : SingleHiddenLayer n m),
+      m ≤ 2 ^ n ∧
+      ∀ v : Fin n → Fin 2,
+        ψ v = (netRe.eval relu (bitEmbed v) : ℂ) +
+              (netIm.eval relu (bitEmbed v) : ℂ) * Complex.I := by
+  let S : Finset (Fin n → Fin 2) := Finset.univ.filter fun u => ψ u ≠ 0
+  let e : Fin S.card ≃ S := (Fintype.equivFinOfCardEq (Fintype.card_coe S)).symm
+  let w : Fin S.card → Fin n → ℝ := fun j i => if (e j).1 i = 0 then -1 else 1
+  let b : Fin S.card → ℝ := fun j =>
+    1 - ∑ i : Fin n, if (e j).1 i = 0 then (0 : ℝ) else 1
+  let netRe : SingleHiddenLayer n S.card :=
+    { weights := w, biases := b, outWeights := fun j => (ψ (e j).1).re }
+  let netIm : SingleHiddenLayer n S.card :=
+    { weights := w, biases := b, outWeights := fun j => (ψ (e j).1).im }
+  have hspike : ∀ (u v : Fin n → Fin 2),
+      relu ((∑ i : Fin n, (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i) +
+        (1 - ∑ i : Fin n, if u i = 0 then (0 : ℝ) else 1)) =
+      if v = u then (1 : ℝ) else 0 := by
+    intro u v
+    have harg : (∑ i : Fin n, (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i) +
+        (1 - ∑ i : Fin n, if u i = 0 then (0 : ℝ) else 1) =
+        1 - ∑ i : Fin n, if v i = u i then (0 : ℝ) else 1 := by
+      have hterm : ∀ i : Fin n,
+          (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i -
+          (if u i = 0 then (0 : ℝ) else 1) =
+          -(if v i = u i then (0 : ℝ) else 1) := by
+        intro i
+        have hu : u i = 0 ∨ u i = 1 := by omega
+        have hv : v i = 0 ∨ v i = 1 := by omega
+        rcases hu with hu | hu <;> rcases hv with hv | hv <;>
+          simp [hu, hv, bitEmbed]
+      calc
+        (∑ i : Fin n, (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i) +
+            (1 - ∑ i : Fin n, if u i = 0 then (0 : ℝ) else 1)
+            = 1 + ∑ i : Fin n, ((if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i -
+                (if u i = 0 then (0 : ℝ) else 1)) := by
+              rw [Finset.sum_sub_distrib]; ring
+        _ = 1 + ∑ i : Fin n, -(if v i = u i then (0 : ℝ) else 1) := by
+              congr 1; exact Finset.sum_congr rfl fun i _ => hterm i
+        _ = 1 - ∑ i : Fin n, if v i = u i then (0 : ℝ) else 1 := by
+              rw [Finset.sum_neg_distrib]; ring
+    rw [harg]
+    by_cases hvu : v = u
+    · subst hvu
+      simp [relu]
+    · have hex : ∃ i : Fin n, v i ≠ u i := by
+        by_contra h
+        push Not at h
+        exact hvu (funext h)
+      rcases hex with ⟨i₀, hi₀⟩
+      have hsum_ge : (1 : ℝ) ≤ ∑ i : Fin n, if v i = u i then (0 : ℝ) else 1 := by
+        calc
+          (1 : ℝ) = if v i₀ = u i₀ then (0 : ℝ) else 1 := by simp [hi₀]
+          _ ≤ ∑ i : Fin n, if v i = u i then (0 : ℝ) else 1 :=
+            Finset.single_le_sum (f := fun i => if v i = u i then (0 : ℝ) else 1)
+              (fun i _ => by split_ifs <;> norm_num) (Finset.mem_univ i₀)
+      simp only [hvu, ↓reduceIte, relu]
+      exact max_eq_right (by linarith)
+  have heval_fn : ∀ (f : (Fin n → Fin 2) → ℝ) (v : Fin n → Fin 2),
+      (∑ j : Fin S.card, f (e j).1 *
+        relu ((∑ i : Fin n, w j i * bitEmbed v i) + b j)) =
+      if v ∈ S then f v else 0 := by
+    intro f v
+    have h1 : (∑ j : Fin S.card, f (e j).1 *
+        relu ((∑ i : Fin n, w j i * bitEmbed v i) + b j)) =
+        ∑ u ∈ S, f u * (if v = u then (1 : ℝ) else 0) := by
+      rw [← Finset.sum_coe_sort S]
+      refine Fintype.sum_equiv e _ _ fun j => ?_
+      simp only [w, b, hspike (e j).1 v]
+    rw [h1]
+    by_cases hv : v ∈ S
+    · rw [ite_eq_left hv, Finset.sum_eq_single v]
+      · simp
+      · intro u _ huv
+        simp [Ne.symm huv]
+      · intro hnot; exact absurd hv hnot
+    · rw [ite_eq_right hv]
+      refine Finset.sum_eq_zero fun u hu => ?_
+      have hne : v ≠ u := fun h => hv (h ▸ hu)
+      simp [hne]
+  refine ⟨netRe, netIm, ?_, ?_⟩
+  · calc
+      S.card ≤ (Finset.univ : Finset (Fin n → Fin 2)).card := Finset.card_le_univ S
+      _ = 2 ^ n := by simp [Fintype.card_fin]
+  · intro v
+    have hre : netRe.eval relu (bitEmbed v) = (ψ v).re := by
+      change (∑ j : Fin S.card, (ψ (e j).1).re *
+        relu ((∑ i : Fin n, w j i * bitEmbed v i) + b j)) = (ψ v).re
+      rw [heval_fn (fun u => (ψ u).re) v]
+      by_cases hv : ψ v = 0
+      · simp [S, hv]
+      · simp [S, hv]
+    have him : netIm.eval relu (bitEmbed v) = (ψ v).im := by
+      change (∑ j : Fin S.card, (ψ (e j).1).im *
+        relu ((∑ i : Fin n, w j i * bitEmbed v i) + b j)) = (ψ v).im
+      rw [heval_fn (fun u => (ψ u).im) v]
+      by_cases hv : ψ v = 0
+      · simp [S, hv]
+      · simp [S, hv]
+    rw [hre, him]
+    exact (Complex.re_add_im (ψ v)).symm
+
+/-- Exact representation of arbitrary `n`-qubit quantum states by single-hidden-layer
+networks with any continuous non-polynomial activation `σ`. Since the restricted network
+class on `{0, 1}^n` is a dense linear subspace of the finite-dimensional space
+`ℝ^({0, 1}^n)`, it is closed and hence equals the entire space. -/
+theorem llps_quantum_state_exact {σ : ℝ → ℝ} (hσ : Continuous σ)
+    (hnp : ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, σ t = p.eval t)
+    {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
+    ∃ uRe ∈ fnnSpace n σ, ∃ uIm ∈ fnnSpace n σ,
+      ∀ v : Fin n → Fin 2,
+        ψ v = (uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I := by
+  let sub : Submodule ℝ ((Fin n → Fin 2) → ℝ) :=
+    { carrier := { g | ∃ u ∈ fnnSpace n σ, ∀ v, u (bitEmbed v) = g v }
+      zero_mem' := ⟨0, mem_fnnSpace_zero n σ, fun _ => rfl⟩
+      add_mem' := by
+        rintro _ _ ⟨u₁, hu₁, h₁⟩ ⟨u₂, hu₂, h₂⟩
+        exact ⟨fun x => u₁ x + u₂ x, mem_fnnSpace_add hu₁ hu₂, fun v => by simp [h₁ v, h₂ v]⟩
+      smul_mem' := by
+        rintro c _ ⟨u, hu, h⟩
+        exact ⟨fun x => c * u x, mem_fnnSpace_smul c hu, fun v => by simp [h v]⟩ }
+  have hclosed : IsClosed (sub : Set ((Fin n → Fin 2) → ℝ)) :=
+    Submodule.closed_of_finiteDimensional sub
+  have hmem : ∀ g : (Fin n → Fin 2) → ℝ, g ∈ sub := by
+    intro g
+    change g ∈ (sub : Set ((Fin n → Fin 2) → ℝ))
+    rw [← hclosed.closure_eq, Metric.mem_closure_iff]
+    intro ε hε
+    rcases llps_quantum_state_uat hσ hnp (fun v => (g v : ℂ)) hε with
+      ⟨uRe, huRe, uIm, _, hpt, _⟩
+    refine ⟨fun v => uRe (bitEmbed v), ⟨uRe, huRe, fun _ => rfl⟩, ?_⟩
+    rw [dist_pi_lt_iff hε]
+    intro v
+    have hv := hpt v
+    have hre_le : |g v - uRe (bitEmbed v)| ≤
+        ‖(g v : ℂ) - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I)‖ := by
+      simpa using Complex.abs_re_le_norm
+        ((g v : ℂ) - ((uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I))
+    rw [Real.dist_eq]
+    exact lt_of_le_of_lt hre_le hv
+  rcases hmem (fun v => (ψ v).re) with ⟨uRe, huRe, hRe⟩
+  rcases hmem (fun v => (ψ v).im) with ⟨uIm, huIm, hIm⟩
+  refine ⟨uRe, huRe, uIm, huIm, fun v => ?_⟩
+  rw [hRe v, hIm v]
+  exact (Complex.re_add_im (ψ v)).symm
+
+private def hypercubeAltSum {n : ℕ} (g : (Fin n → Fin 2) → ℝ) : ℝ :=
+  ∑ v : Fin n → Fin 2, (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) * g v
+
+private lemma hypercubeAltSum_eq_zero_of_indep {n : ℕ} (g : (Fin n → Fin 2) → ℝ)
+    (i₀ : Fin n) (hindep : ∀ v : Fin n → Fin 2,
+      g (Function.update v i₀ (if v i₀ = 0 then 1 else 0)) = g v) :
+    hypercubeAltSum g = 0 := by
+  let flip : (Fin n → Fin 2) ≃ (Fin n → Fin 2) :=
+    { toFun := fun v => Function.update v i₀ (if v i₀ = 0 then 1 else 0)
+      invFun := fun v => Function.update v i₀ (if v i₀ = 0 then 1 else 0)
+      left_inv := fun v => by
+        funext i
+        by_cases h : i = i₀
+        · subst h
+          have hv : v i = 0 ∨ v i = 1 := by omega
+          rcases hv with hv | hv <;> simp [hv]
+        · simp [Function.update, h]
+      right_inv := fun v => by
+        funext i
+        by_cases h : i = i₀
+        · subst h
+          have hv : v i = 0 ∨ v i = 1 := by omega
+          rcases hv with hv | hv <;> simp [hv]
+        · simp [Function.update, h] }
+  have hneg : ∀ v : Fin n → Fin 2,
+      (∏ i : Fin n, if flip v i = 1 then (1 : ℝ) else -1) =
+      -(∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) := by
+    intro v
+    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i₀),
+        ← Finset.mul_prod_erase _ _ (Finset.mem_univ i₀)]
+    have hrest : (∏ i ∈ Finset.univ.erase i₀, if flip v i = 1 then (1 : ℝ) else -1) =
+        ∏ i ∈ Finset.univ.erase i₀, if v i = 1 then (1 : ℝ) else -1 := by
+      refine Finset.prod_congr rfl fun i hi => ?_
+      have hne : i ≠ i₀ := (Finset.mem_erase.mp hi).1
+      simp [flip, Function.update, hne]
+    rw [hrest]
+    have hv : v i₀ = 0 ∨ v i₀ = 1 := by omega
+    rcases hv with hv | hv <;> simp [flip, hv]
+  have hself : hypercubeAltSum g = -hypercubeAltSum g := by
+    unfold hypercubeAltSum
+    calc
+      (∑ v : Fin n → Fin 2, (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) * g v)
+          = ∑ v : Fin n → Fin 2,
+              (∏ i : Fin n, if flip v i = 1 then (1 : ℝ) else -1) * g (flip v) :=
+            (Fintype.sum_equiv flip _ _ fun _ => rfl).symm
+      _ = ∑ v : Fin n → Fin 2,
+              -((∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) * g v) := by
+            refine Finset.sum_congr rfl fun v _ => ?_
+            have hgf : g (flip v) = g v := hindep v
+            rw [hneg v, hgf]; ring
+      _ = -(∑ v : Fin n → Fin 2,
+              (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) * g v) :=
+            Finset.sum_neg_distrib _
+  linarith
+
+private lemma hypercubeAltSum_affine_pow_eq_zero {n r : ℕ} (hr : r < n)
+    (w : Fin n → ℝ) (b : ℝ) :
+    hypercubeAltSum (fun v => (∑ i : Fin n, w i * bitEmbed v i + b) ^ r) = 0 := by
+  let coeff : Option (Fin n) → ℝ := fun o => match o with
+    | none => b
+    | some i => w i
+  let term : Option (Fin n) → (Fin n → Fin 2) → ℝ := fun o v => match o with
+    | none => 1
+    | some i => bitEmbed v i
+  have hsum_eq : ∀ v : Fin n → Fin 2,
+      (∑ i : Fin n, w i * bitEmbed v i + b) =
+      ∑ o : Option (Fin n), coeff o * term o v := by
+    intro v
+    rw [Fintype.sum_option]
+    simp [coeff, term, add_comm]
+  have hexp : ∀ v : Fin n → Fin 2,
+      (∑ i : Fin n, w i * bitEmbed v i + b) ^ r =
+      ∑ f : Fin r → Option (Fin n),
+        (∏ t : Fin r, coeff (f t)) * (∏ t : Fin r, term (f t) v) := by
+    intro v
+    rw [hsum_eq v, Fintype.sum_pow]
+    refine Finset.sum_congr rfl fun f _ => ?_
+    rw [Finset.prod_mul_distrib]
+  simp_rw [hexp]
+  unfold hypercubeAltSum
+  simp_rw [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_eq_zero fun f _ => ?_
+  have hpull : (∑ v : Fin n → Fin 2,
+      (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) *
+        ((∏ t : Fin r, coeff (f t)) * (∏ t : Fin r, term (f t) v))) =
+      (∏ t : Fin r, coeff (f t)) *
+        hypercubeAltSum (fun v => ∏ t : Fin r, term (f t) v) := by
+    unfold hypercubeAltSum
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun v _ => by ring
+  rw [hpull]
+  let used : Finset (Fin n) := Finset.univ.biUnion fun t : Fin r =>
+    match f t with | none => ∅ | some i => {i}
+  have hcard : used.card < (Finset.univ : Finset (Fin n)).card := by
+    have hle : used.card ≤ r := by
+      calc
+        used.card ≤ ∑ t : Fin r,
+            (match f t with | none => (∅ : Finset (Fin n)) | some i => {i}).card :=
+          Finset.card_biUnion_le
+        _ ≤ ∑ _t : Fin r, 1 := by
+          refine Finset.sum_le_sum fun t _ => ?_
+          cases f t <;> simp
+        _ = r := by simp
+    simpa [Finset.card_univ, Fintype.card_fin] using lt_of_le_of_lt hle hr
+  have hne : used ≠ Finset.univ := fun h => by rw [h] at hcard; exact lt_irrefl _ hcard
+  obtain ⟨i₀, hi₀⟩ : ∃ i₀ : Fin n, i₀ ∉ used := by
+    by_contra h
+    push Not at h
+    exact hne (Finset.eq_univ_of_forall h)
+  have hindep : ∀ v : Fin n → Fin 2,
+      (∏ t : Fin r, term (f t) (Function.update v i₀ (if v i₀ = 0 then 1 else 0))) =
+      ∏ t : Fin r, term (f t) v := by
+    intro v
+    refine Finset.prod_congr rfl fun t _ => ?_
+    cases hft : f t with
+    | none => rfl
+    | some i =>
+      have hneq : i ≠ i₀ := by
+        intro heq
+        apply hi₀
+        refine Finset.mem_biUnion.mpr ⟨t, Finset.mem_univ t, ?_⟩
+        simp [hft, heq]
+      simp [term, bitEmbed, Function.update, hneq]
+  rw [hypercubeAltSum_eq_zero_of_indep _ i₀ hindep, mul_zero]
+
+/-- Sharp Leshno--Lin--Pinkus--Schocken characterization for **exact** representation of
+all finite-qubit quantum states: a continuous activation `σ : ℝ → ℝ` represents every
+`n`-qubit quantum state identically for all `n : ℕ` if and only if `σ` is not a
+polynomial. -/
+theorem llps_quantum_state_exact_iff {σ : ℝ → ℝ} (hσ : Continuous σ) :
+    (∀ (n : ℕ) (ψ : (Fin n → Fin 2) → ℂ),
+      ∃ uRe ∈ fnnSpace n σ, ∃ uIm ∈ fnnSpace n σ,
+        ∀ v : Fin n → Fin 2,
+          ψ v = (uRe (bitEmbed v) : ℂ) + (uIm (bitEmbed v) : ℂ) * Complex.I) ↔
+    (¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, σ t = p.eval t) := by
+  constructor
+  · intro hexact ⟨p, hp⟩
+    let n : ℕ := p.natDegree + 1
+    let ψ : (Fin n → Fin 2) → ℂ := fun v =>
+      (((∏ i : Fin n, bitEmbed v i : ℝ)) : ℂ)
+    rcases hexact n ψ with ⟨uRe, ⟨m, net, hnet⟩, _, _, hψ⟩
+    have hre : ∀ v : Fin n → Fin 2,
+        net.eval σ (bitEmbed v) = ∏ i : Fin n, bitEmbed v i := by
+      intro v
+      have hv := congrArg Complex.re (hψ v)
+      rw [← hnet (bitEmbed v)] at hv
+      have hψre : (ψ v).re = ∏ i : Fin n, bitEmbed v i := Complex.ofReal_re _
+      rw [hψre] at hv
+      simpa using hv.symm
+    have hprod_sum : hypercubeAltSum (fun v : Fin n → Fin 2 => ∏ i : Fin n, bitEmbed v i) = 1 := by
+      unfold hypercubeAltSum
+      rw [Finset.sum_eq_single (fun _ : Fin n => (1 : Fin 2))]
+      · simp [bitEmbed]
+      · intro v _ hv
+        have hex : ∃ i : Fin n, v i ≠ 1 := by
+          by_contra h
+          push Not at h
+          exact hv (funext h)
+        rcases hex with ⟨i₀, hi₀⟩
+        have hv0 : v i₀ = 0 := by omega
+        have hzero : (∏ i : Fin n, bitEmbed v i) = 0 :=
+          Finset.prod_eq_zero (Finset.mem_univ i₀) (by simp [bitEmbed, hv0])
+        simp [hzero]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    have hnet_sum : hypercubeAltSum (fun v : Fin n → Fin 2 => net.eval σ (bitEmbed v)) = 0 := by
+      have heval_poly : ∀ v : Fin n → Fin 2,
+          net.eval σ (bitEmbed v) =
+          ∑ j : Fin m, net.outWeights j *
+            ∑ r ∈ Finset.range (p.natDegree + 1),
+              p.coeff r * (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r := by
+        intro v
+        unfold SingleHiddenLayer.eval
+        refine Finset.sum_congr rfl fun j _ => ?_
+        congr 1
+        rw [hp, Polynomial.eval_eq_sum_range]
+      have hstep : hypercubeAltSum (fun v : Fin n → Fin 2 => net.eval σ (bitEmbed v)) =
+          ∑ v : Fin n → Fin 2, (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) *
+            (∑ j : Fin m, net.outWeights j *
+              ∑ r ∈ Finset.range (p.natDegree + 1),
+                p.coeff r * (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r) := by
+        unfold hypercubeAltSum
+        exact Finset.sum_congr rfl fun v _ => by dsimp only; rw [heval_poly v]
+      rw [hstep]
+      simp_rw [Finset.mul_sum]
+      rw [Finset.sum_comm]
+      refine Finset.sum_eq_zero fun j _ => ?_
+      rw [Finset.sum_comm]
+      refine Finset.sum_eq_zero fun r hr => ?_
+      have hr_lt : r < n := Finset.mem_range.mp hr
+      have hpull : (∑ v : Fin n → Fin 2,
+          (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) *
+            (net.outWeights j *
+              (p.coeff r * (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r))) =
+          net.outWeights j * p.coeff r *
+            hypercubeAltSum (fun v =>
+              (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r) := by
+        unfold hypercubeAltSum
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun v _ => by ring
+      rw [hpull, hypercubeAltSum_affine_pow_eq_zero hr_lt, mul_zero]
+    have heq : hypercubeAltSum (fun v : Fin n → Fin 2 => net.eval σ (bitEmbed v)) =
+        hypercubeAltSum (fun v : Fin n → Fin 2 => ∏ i : Fin n, bitEmbed v i) := by
+      unfold hypercubeAltSum
+      exact Finset.sum_congr rfl fun v _ => by dsimp only; rw [hre v]
+    linarith
+  · intro hnp n ψ
+    exact llps_quantum_state_exact hσ hnp ψ
+
 end NonPolynomialUniversal
 
 end FNN

@@ -79,9 +79,10 @@
       <h1>Neural-Network Universal Approximation &amp; Quantum States <span class="abbr">(RigorousNN)</span></h1>
       <p>
         RigorousNN is a Lean&nbsp;4 formalization of universal approximation theorems for
-        feedforward neural networks and restricted Boltzmann machines, together with exact
-        neural-network representations of stabilizer, hypergraph, tensor-network, and
-        many-body quantum states over Mathlib,
+        feedforward neural networks and restricted Boltzmann machines, together with exact,
+        tight neural-network representations of stabilizer, hypergraph, tensor-network,
+        ground-state, autoregressive, tensorial RNN, and causal Transformer quantum states
+        over Mathlib,
         <a href="https://github.com/LionSR/QICLean">QICLean</a>, and
         <a href="https://github.com/LionSR/TNLean">TNLean</a>.
       </p>
@@ -94,27 +95,31 @@
           </thead>
           <tbody>
             <tr>
-              <td>1. Feedforward Neural Network UAT (Cybenko, ReLU, LLPS, quantum states)</td>
+              <td>1. Feedforward Neural Network UAT &amp; Variants (Cybenko, ReLU, LLPS, <i>L<sup>p</sup></i>, <i>C</i><sup>1</sup>, Barron, deep, exact quantum states)</td>
               <td class="state done">Lean 4 verified</td>
             </tr>
             <tr>
-              <td>2. Restricted Boltzmann Machine UAT (Le Roux&ndash;Bengio, complex NQS)</td>
+              <td>2. Restricted Boltzmann Machines: Universality, Area Law &amp; Volume-Law MPS Separation (Le Roux&ndash;Bengio, Deng et&nbsp;al.)</td>
               <td class="state done">Lean 4 verified</td>
             </tr>
             <tr>
-              <td>3. Stabilizer, General Hypergraph, CZX &amp; AKLT RBM States (Lu&ndash;Gao&ndash;Duan)</td>
+              <td>3. Stabilizer, XS-Stabilizer, Hypergraph, CZX &amp; AKLT RBM States (Lu&ndash;Gao&ndash;Duan, Ni et&nbsp;al.)</td>
               <td class="state done">Lean 4 verified</td>
             </tr>
             <tr>
-              <td>4. RBMs, EPS, String-Bond States, Jastrow &amp; Laughlin Chiral State (Glasser et&nbsp;al.)</td>
+              <td>4. RBMs, EPS, String-Bond States, Jastrow, Laughlin &amp; Ansatz Hierarchy (Glasser et&nbsp;al.)</td>
               <td class="state done">Lean 4 verified</td>
             </tr>
             <tr>
-              <td>5. DBMs for Quantum Circuits &amp; Tensor Networks (Gao&ndash;Duan)</td>
+              <td>5. DBMs for Quantum Circuits, Tensor Networks &amp; Gapped Ground States (Gao&ndash;Duan)</td>
               <td class="state done">Lean 4 verified</td>
             </tr>
             <tr>
-              <td>6. Constructive Exact DBM Imaginary-Time Evolution (TFI, Heisenberg, <i>N</i>-body; Carleo&ndash;Nomura&ndash;Imada)</td>
+              <td>6. Constructive Exact DBM Imaginary-Time Evolution &amp; Second-Order Strang Convergence (Carleo&ndash;Nomura&ndash;Imada)</td>
+              <td class="state done">Lean 4 verified</td>
+            </tr>
+            <tr>
+              <td>7. Autoregressive, Tensorial RNN &amp; Causal Transformer Quantum States (Sharir et&nbsp;al., Wu&ndash;Rossi&ndash;Vicentini&ndash;Carleo)</td>
               <td class="state done">Lean 4 verified</td>
             </tr>
           </tbody>

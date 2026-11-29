@@ -1,6 +1,6 @@
 \chapter{Constructive exact DBM representations of imaginary-time evolution}
 
-Following Carleo, Nomura, and Imada~\cite{Carleo2018} (building on~\cite{Carleo2017}), we formalize deterministic exact DBM updates for Trotterized imaginary-time propagators of lattice spin Hamiltonians, including the transverse-field Ising and antiferromagnetic Heisenberg models.
+Following Carleo, Nomura, and Imada~\cite{Carleo2018} (building on~\cite{Carleo2017}), we formalize deterministic exact DBM updates for first-order and merged second-order (Strang) Trotter--Suzuki imaginary-time propagators of lattice spin Hamiltonians—including the transverse-field Ising and antiferromagnetic Heisenberg models—and establish end-to-end $\ell^2$ convergence of constructive Strang DBMs to gapped transverse-field Ising ground states.
 
 \section{Spin decoupling gadgets}
 
@@ -35,10 +35,10 @@ More generally, every $N$-body real Ising interaction $e^{V \prod_{i=1}^{N} s_i}
 \end{lemma}
 \begin{proof}
 \leanok
-Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + s_3 + s_7))$, which equals $1$ if $s_1 s_2 s_3 = s_7$ and $0$ otherwise. For the $N$-body interaction, induction on subsets shows that $\cos^2(\arctan(e^{-V}) - \frac{\pi}{4}N + \frac{\pi}{4}\sum_i s_i)$ equals $\cos^2(\arctan e^{-V}) = e^V / (2\cosh V)$ when $\prod_i s_i = +1$ and $\sin^2(\arctan e^{-V}) = e^{-V} / (2\cosh V)$ when $\prod_i s_i = -1$; adjoining those two hidden units uncoupled to the deep layer (\texttt{mulSpinRBM}) yields \texttt{nBodyDiagPropagator\_dbm}. The $i\pi/6$ identity follows by evaluating $2\cos(\frac{\pi}{6}(s_1 + s_2 - d))$ on all eight spin triples.
+Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + s_3 + s_7))$, which equals $1$ if $s_1 s_2 s_3 = s_7$ and $0$ otherwise. For the $N$-body interaction, induction on subsets shows that $\cos^2(\arctan(e^{-V}) - \frac{\pi}{4}N + \frac{\pi}{4}\sum_i s_i)$ equals $\cos^2(\arctan e^{-V}) = e^V / (2\cosh V)$ when $\prod_i s_i = +1$ and $\sin^2(\arctan e^{-V}) = e^{-V} / (2\cosh V)$ when $\prod_i s_i = -1$; adjoining those two hidden units uncoupled to the deep layer multiplies any spin DBM by $e^{V \prod_{i \in S} s_i}$ identically. The $i\pi/6$ identity follows by evaluating $2\cos(\frac{\pi}{6}(s_1 + s_2 - d))$ on all eight spin triples.
 \end{proof}
 
-\section{Transverse-field Ising and Heisenberg DBM propagators}
+\section{Transverse-field Ising, Heisenberg, and second-order Strang DBM propagators}
 
 \begin{theorem}[Exact DBM propagators for the transverse-field Ising model]
 \label{thm:cni-tfi}
@@ -48,13 +48,37 @@ Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + 
 Let $\Psi_{\mathcal{W}}$ be any spin DBM on $n$ qubits with $M$ hidden and $M'$ deep units (with arbitrary visible, hidden, and deep biases), and let $\delta_\tau > 0$~\cite{Carleo2018}.
 \begin{enumerate}
   \item For every bond coupling $V_{lm} \in \R$, the diagonal propagator $e^{-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z} |\Psi_{\mathcal{W}}\rangle$ is realized identically by a spin DBM with $M + 1$ hidden and $M'$ deep units.
-  \item For every transverse field $\Gamma_l > 0$, the off-diagonal propagator $e^{\delta_\tau \Gamma_l \sigma_l^x} |\Psi_{\mathcal{W}}\rangle$ (matching \texttt{Wolf.exp\_smul\_pauliVector} in QICLean) is realized identically by a spin DBM with $M + 1$ hidden and $M' + 1$ deep units.
+  \item For every transverse field $\Gamma_l > 0$, the off-diagonal propagator $e^{\delta_\tau \Gamma_l \sigma_l^x} |\Psi_{\mathcal{W}}\rangle$ is realized identically by a spin DBM with $M + 1$ hidden and $M' + 1$ deep units.
 \end{enumerate}
-Consequently, $K$ first-order Trotter steps of imaginary-time evolution on any finite interaction graph $G$ (\texttt{ManyBody.Edge G} in QICLean) are realized identically by a spin DBM with $M + K(|E| + n)$ hidden and $M' + K n$ deep units.
+Consequently, $K$ first-order Trotter steps of imaginary-time evolution on any finite interaction graph $G = (V, E)$ are realized identically by a spin DBM with $M + K(|E| + n)$ hidden and $M' + K n$ deep units.
 \end{theorem}
 \begin{proof}
 \leanok
-Part (1) adds one hidden unit decoupling $-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z$ via Lemma~\ref{lem:cni-two-body} and absorbs $\log C$ into the logarithmic scale. Part (2) transfers both visible couplings and the visible bias $a_l$ onto one new deep unit $d_{[l]}$ ($b'_{[l]} = -a_l$, $W'_{j[l]} = -W_{lj}$, $\bar a_l = 0$, $\bar W_{lj} = 0$), decouples $W''_{l[l]} = \frac{1}{2}\log\tanh(\Gamma_l \delta_\tau)$ via one new hidden unit using Lemma~\ref{lem:cni-two-body}, and absorbs $\log(\sqrt{\cosh(\Gamma_l\delta_\tau)\sinh(\Gamma_l\delta_\tau)}\, C(W''_{l[l]}))$ into the scale. Iterating over $|E|$ bonds and $n$ sites $K$ times gives exact linear scaling in $K(|E| + n)$.
+Part (1) adds one hidden unit decoupling $-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z$ via Lemma~\ref{lem:cni-two-body} and absorbs $\log C$ into the logarithmic scale. Part (2) transfers both visible couplings and the visible bias $a_l$ onto one new deep unit $d_{[l]}$ ($b'_{[l]} = -a_l$, $W'_{j[l]} = -W_{lj}$, $\bar a_l = 0$, $\bar W_{lj} = 0$), decouples $W''_{l[l]} = \frac{1}{2}\log\tanh(\Gamma_l \delta_\tau)$ via one new hidden unit using Lemma~\ref{lem:cni-two-body}, and absorbs the resulting normalization factor
+\[
+  \log\!\Bigl(\sqrt{\cosh(\Gamma_l\delta_\tau)\sinh(\Gamma_l\delta_\tau)}\, C(W''_{l[l]})\Bigr)
+\]
+into the scale. Iterating over $|E|$ bonds and $n$ sites $K$ times gives exact linear scaling in $K(|E| + n)$.
+\end{proof}
+
+\begin{theorem}[Second-order merged Strang DBM and constructive TFI ground-state convergence]
+\label{thm:cni-strang-gs}
+\lean{RigorousNN.ConstructiveDBM.tfiStrangStep, RigorousNN.ConstructiveDBM.tfiStrangStep_iterate_merged, RigorousNN.ConstructiveDBM.tfiStrangKSteps_dbm, RigorousNN.ConstructiveDBM.tfiHamiltonian, RigorousNN.ConstructiveDBM.tfi_strang_error_le, RigorousNN.ConstructiveDBM.tfi_groundState_constructive_dbm}
+\leanok
+\uses{thm:cni-tfi,lem:spectral-cooling}
+Let $G = (V, E)$ be a finite simple interaction graph on $n$ qubits with Ising couplings $V_e \in \R$ and positive transverse fields $\Gamma_l > 0$, defining $H_{\mathrm{TFI}} = H_Z + H_X = \sum_{(l,m) \in E} V_{lm}\sigma_l^z\sigma_m^z - \sum_{l=1}^{n} \Gamma_l \sigma_l^x$~\cite{Carleo2018}.
+\begin{enumerate}
+  \item \textbf{Merged second-order Strang DBM:} For every initial spin DBM with $M$ hidden and $M'$ deep units, every $\delta_\tau > 0$, and every $K \ge 1$, the $K$-step symmetric second-order Strang propagator $(e^{-\frac{\delta_\tau}{2} H_Z} e^{-\delta_\tau H_X} e^{-\frac{\delta_\tau}{2} H_Z})^K$ is realized identically by a spin DBM with $M + K(|E| + n) + |E|$ hidden units and $M' + K n$ deep units—saving $(K - 1)|E|$ hidden units over unmerged repetition.
+  \item \textbf{Second-order operator-norm error:} For every $\tau \ge 0$ and $K \ge 1$, the $K$-step Strang propagator approximates $e^{-\tau H_{\mathrm{TFI}}}$ in operator norm at second-order rate $O(\tau^3 / K^2)$.
+  \item \textbf{End-to-end constructive ground-state convergence:} If $H_{\mathrm{TFI}}$ has a unique ground state $|\psi_0\rangle$ with spectral gap $\Delta > 0$ and an initial spin DBM state $|\phi\rangle$ satisfies $\langle \psi_0 | \phi \rangle \neq 0$, then for every $\varepsilon > 0$ there exist $K \ge 1$, a constructive merged Strang spin DBM $|\Psi_K\rangle$ with $M + K(|E| + n) + |E|$ hidden and $M' + K n$ deep units, and a unit complex phase $e^{i\theta}$ such that
+  \[
+    \left\| \frac{|\Psi_K\rangle}{\| |\Psi_K\rangle \|} - e^{i\theta} |\psi_0\rangle \right\|_2 < \varepsilon.
+  \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), because consecutive diagonal half-steps satisfy $e^{-\frac{\delta_\tau}{2} H_Z} e^{-\frac{\delta_\tau}{2} H_Z} = e^{-\delta_\tau H_Z}$, iterating $K \ge 1$ symmetric Strang steps collapses to one initial half-step $e^{-\frac{\delta_\tau}{2} H_Z}$, one field step $e^{-\delta_\tau H_X}$, $K - 1$ merged first-order steps $(e^{-\delta_\tau H_X} e^{-\delta_\tau H_Z})^{K-1}$, and one final half-step $e^{-\frac{\delta_\tau}{2} H_Z}$, which Theorem~\ref{thm:cni-tfi} realizes with $M + K(|E| + n) + |E|$ hidden and $M' + K n$ deep units. For (2), lifting $H_Z$ and $H_X$ to $2^n \times 2^n$ Hermitian matrices identifies the diagonal and transverse-field DBM layers with $e^{-\delta_\tau H_Z}$ and $e^{-\delta_\tau H_X}$ identically, and the second-order Strang product-formula estimate yields $\|S_2(-\tau/K)^K - e^{-\tau H_{\mathrm{TFI}}}\| = O(\tau^3/K^2)$. For (3), pick $\tau > 0$ via Lemma~\ref{lem:spectral-cooling}(1) so that the normalized exact imaginary-time state $e^{-\tau H_{\mathrm{TFI}}}|\phi\rangle$ lies within $\varepsilon/2$ of $e^{i\theta}|\psi_0\rangle$, then choose $K \ge 1$ via (2) so that the normalized Strang state lies within $\varepsilon/2$ of the exact imaginary-time state.
 \end{proof}
 
 \begin{theorem}[Exact DBM bond propagator and Trotter scaling for the Heisenberg model]
@@ -62,9 +86,13 @@ Part (1) adds one hidden unit decoupling $-\delta_\tau V_{lm} \sigma_l^z \sigma_
 \lean{RigorousNN.ConstructiveDBM.bipartiteGauge_conjugation, RigorousNN.ConstructiveDBM.heisenbergBondMatrix_apply, RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm, RigorousNN.ConstructiveDBM.heisenbergTrotterStep, RigorousNN.ConstructiveDBM.heisenbergTrotterKSteps_dbm}
 \leanok
 \uses{def:dbm,lem:cni-two-body,lem:cni-multi-body}
-For every distinct pair of sites $l \neq m$, exchange couplings $J^{xy} > 0$, $J^z \in \R$, and step size $\delta_\tau > 0$, the bipartite-gauge antiferromagnetic Heisenberg bond propagator $e^{\delta_\tau (J^{xy}(\sigma_l^x\sigma_m^x + \sigma_l^y\sigma_m^y) - J^z \sigma_l^z \sigma_m^z)}$ (linked to QICLean's \texttt{SpinCover.pauli} and \texttt{Wolf.exp\_smul\_eq\_of\_cubic\_smul} via sublattice $\sigma^z$ gauge conjugation) acting on any spin DBM with $M$ hidden and $M'$ deep units is realized identically by a spin DBM with $M + 3$ hidden and $M' + 1$ deep units (the 1d-3h construction). Consequently, $K$ first-order Trotter steps on any finite interaction graph $G$ (\texttt{ManyBody.Edge G} in QICLean) yield an exact spin DBM with $M + 3K|E|$ hidden and $M' + K|E|$ deep units~\cite{Carleo2018}.
+For every distinct pair of sites $l \neq m$, exchange couplings $J^{xy} > 0$, $J^z \in \R$, and step size $\delta_\tau > 0$, the bipartite-gauge antiferromagnetic Heisenberg bond propagator
+\[
+  \exp\!\Bigl(\delta_\tau \bigl(J^{xy}(\sigma_l^x\sigma_m^x + \sigma_l^y\sigma_m^y) - J^z \sigma_l^z \sigma_m^z\bigr)\Bigr)
+\]
+acting on any spin DBM with $M$ hidden and $M'$ deep units is realized identically by a spin DBM with $M + 3$ hidden and $M' + 1$ deep units (the 1d-3h construction). Consequently, $K$ first-order Trotter steps on any finite interaction graph $G = (V, E)$ yield an exact spin DBM with $M + 3K|E|$ hidden and $M' + K|E|$ deep units~\cite{Carleo2018}.
 \end{theorem}
 \begin{proof}
 \leanok
-Introduce one deep unit $d_{[lm]}$ constrained to satisfy $d_{[lm]} = \sigma_l^z$ whenever $\sigma_l^z = \sigma_m^z$ via the $i\pi/6$ hidden unit of Lemma~\ref{lem:cni-multi-body}, transfer both visible couplings and visible biases via $W'_{j[lm]} = W_{lj} - W_{mj}$, $\bar W_{lj} = W_{mj}$, $b'_{[lm]} = a_l - a_m$, and $\bar a_l = a_m$, decouple the remaining $(\sigma_l^z, d_{[lm]})$ weight $W'' = -\frac{1}{2}\log\tanh(2 J^{xy}\delta_\tau)$ and $(\sigma_l^z, \sigma_m^z)$ weight $V = -J^z\delta_\tau - \frac{1}{2}\log\cosh(2 J^{xy}\delta_\tau)$ via two hidden units using Lemma~\ref{lem:cni-two-body}, and absorb $\log(\sqrt{\sinh(2 J^{xy}\delta_\tau)/3}\,C(W'')C(V))$ into the scale. Folding over the $|E|$ distinct-endpoint edges of $G$ for $K$ Trotter steps adds $3K|E|$ hidden and $K|E|$ deep units.
+Introduce one deep unit $d_{[lm]}$ constrained to satisfy $d_{[lm]} = \sigma_l^z$ whenever $\sigma_l^z = \sigma_m^z$ via the $i\pi/6$ hidden unit of Lemma~\ref{lem:cni-multi-body}, transfer both visible couplings and visible biases via $W'_{j[lm]} = W_{lj} - W_{mj}$, $\bar W_{lj} = W_{mj}$, $b'_{[lm]} = a_l - a_m$, and $\bar a_l = a_m$, decouple the remaining $(\sigma_l^z, d_{[lm]})$ weight $W'' = -\frac{1}{2}\log\tanh(2 J^{xy}\delta_\tau)$ and $(\sigma_l^z, \sigma_m^z)$ weight $V = -J^z\delta_\tau - \frac{1}{2}\log\cosh(2 J^{xy}\delta_\tau)$ via two hidden units using Lemma~\ref{lem:cni-two-body}, and absorb $\log(\sqrt{\sinh(2 J^{xy}\delta_\tau)/3}\,C(W'')C(V))$ into the scale. Folding over the $|E|$ edges of $G$ for $K$ Trotter steps adds $3K|E|$ hidden and $K|E|$ deep units.
 \end{proof}

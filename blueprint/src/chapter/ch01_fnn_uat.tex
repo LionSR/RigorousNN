@@ -1,6 +1,6 @@
 \chapter{Universal approximation of feedforward neural networks}
 
-Feedforward neural networks with a single hidden layer approximate arbitrary continuous functions on compact subsets of Euclidean space $\R^d$. Following~\cite{Cybenko1989,Hornik1991,Leshno1993,Pinkus1999}, we formalize the single-hidden-layer architecture, prove a dimension-lifting principle from one-dimensional networks to $d$-dimensional compact sets via the Stone--Weierstrass theorem on trigonometric ridge polynomials, and instantiate it to continuous sigmoidal activations, the rectified linear unit $\ReLU$, and complex-valued quantum wavefunctions on finite spin configurations.
+Feedforward neural networks approximate broad classes of functions on Euclidean space $\R^d$ as well as quantum wavefunctions on finite spin lattices. Following~\cite{Cybenko1989,Hornik1990,Hornik1991,Leshno1993,Barron1993,Pinkus1999}, we formalize the single-hidden-layer architecture, establish a dimension-lifting principle from one-dimensional networks to $d$-dimensional compact sets via trigonometric ridge polynomials, derive the Cybenko, $\ReLU$, and Leshno--Lin--Pinkus--Schocken characterizations, extend them to exact finite-width representations of $n$-qubit quantum states, and prove $L^p$, $C^1$-derivative, Barron--Maurey dimension-independent $L^2$, quantitative $\ReLU$, and arbitrary-depth compositional universal approximation theorems.
 
 \section{Single-hidden-layer feedforward networks}
 
@@ -119,17 +119,105 @@ Let $\sigma : \R \to \R$ be continuous~\cite{Leshno1993,Pinkus1999}. Then $\math
 \end{theorem}
 \begin{proof}
 \leanok
-If $\sigma$ is a polynomial of degree $k$, then every function in $\mathcal{N}_1(\sigma)$ restricts on $[0, 1]$ to the finite-dimensional (hence closed) subspace of polynomials of degree at most $k$, which cannot contain $t \mapsto t^{k+1}$ since $t^{k+1} - q(t)$ cannot vanish on $k+2$ distinct points in $[0,1]$. Conversely, if $\sigma$ is continuous and not a polynomial, smooth compactly supported mollifications $g_\varphi = \varphi_{\mathrm{normed}} \star \sigma$ lie in the uniform closure of $\mathcal{N}_1(\sigma)$ on compact intervals via Riemann sums. Inductively differentiating $x \mapsto g_\varphi(w x + b)$ with respect to the weight $w$ via the mean value inequality places $x \mapsto x^k g_\varphi^{(k)}(b)$ in the closure of $\mathcal{N}_1(\sigma)$. For every $k \in \N$, some mollification $g_\varphi$ has a nonvanishing $k$-th derivative (otherwise every $g_\varphi$ would be a polynomial of degree $< k$, and Lagrange interpolation on $\{0, \dots, k-1\}$ would force their pointwise limit $\sigma$ to be a polynomial). Dividing by that nonzero derivative yields every monomial $x^k$, hence all polynomials; Weierstrass approximation gives one-dimensional density, and Theorem~\ref{thm:fnn-lift} lifts it to every compact $K \subset \R^d$.
+If $\sigma$ is a polynomial of degree $k$, then every function in $\mathcal{N}_1(\sigma)$ restricts on $[0, 1]$ to the finite-dimensional (hence closed) subspace of polynomials of degree at most $k$, which cannot contain $t \mapsto t^{k+1}$ since $t^{k+1} - q(t)$ cannot vanish on $k+2$ distinct points in $[0,1]$. Conversely, if $\sigma$ is continuous and not a polynomial, smooth compactly supported mollifications $g_\varphi = \varphi \star \sigma$ lie in the uniform closure of $\mathcal{N}_1(\sigma)$ on compact intervals via Riemann sums. Inductively differentiating $x \mapsto g_\varphi(w x + b)$ with respect to the weight $w$ via the mean value inequality places $x \mapsto x^k g_\varphi^{(k)}(b)$ in the closure of $\mathcal{N}_1(\sigma)$. For every $k \in \N$, some mollification $g_\varphi$ has a nonvanishing $k$-th derivative (otherwise every $g_\varphi$ would be a polynomial of degree $< k$, and Lagrange interpolation on $\{0, \dots, k-1\}$ would force their pointwise limit $\sigma$ to be a polynomial). Dividing by that nonzero derivative yields every monomial $x^k$, hence all polynomials; Weierstrass approximation gives one-dimensional density, and Theorem~\ref{thm:fnn-lift} lifts it to every compact $K \subset \R^d$.
 \end{proof}
 
-\begin{corollary}[Universal approximation of $n$-qubit quantum states by FNNs]
-\label{cor:fnn-quantum-uat}
-\lean{RigorousNN.FNN.quantum_state_uat_of_universal, RigorousNN.FNN.relu_quantum_state_uat, RigorousNN.FNN.sigmoidal_quantum_state_uat, RigorousNN.FNN.llps_quantum_state_uat}
+\begin{theorem}[Exact FNN representation of $n$-qubit quantum states]
+\label{thm:fnn-quantum-exact}
+\lean{RigorousNN.FNN.quantum_state_uat_of_universal, RigorousNN.FNN.relu_quantum_state_uat, RigorousNN.FNN.sigmoidal_quantum_state_uat, RigorousNN.FNN.llps_quantum_state_uat, RigorousNN.FNN.relu_quantum_state_exact, RigorousNN.FNN.llps_quantum_state_exact, RigorousNN.FNN.llps_quantum_state_exact_iff}
 \leanok
 \uses{thm:cybenko-uat,thm:relu-uat,thm:llps-uat}
-Let $n \in \N$ and let $\psi : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \to \C$ be an $n$-qubit quantum state vector. For any continuous non-polynomial activation $\sigma$ (in particular any continuous sigmoidal activation or $\sigma = \ReLU$) and every $\varepsilon > 0$, there exist single-hidden-layer networks $u_{\mathrm{Re}}, u_{\mathrm{Im}} \in \mathcal{N}_n(\sigma)$ such that the complex realization $u(v) = u_{\mathrm{Re}}(\iota(v)) + i\,u_{\mathrm{Im}}(\iota(v))$ satisfies $\max_v |\psi(v) - u(v)| < \varepsilon$ and $\|\psi - u\|_{\ell^2} < \varepsilon$, where $\iota : (\mathrm{Fin}\, n \to \mathrm{Fin}\, 2) \hookrightarrow \R^n$ is the canonical binary embedding.
-\end{corollary}
+Let $n \in \N$, let $\iota : \{0,1\}^n \hookrightarrow \R^n$ be the canonical binary embedding, and let $\psi : \{0,1\}^n \to \C$ be an arbitrary $n$-qubit quantum state vector.
+\begin{enumerate}
+  \item \textbf{Exact $\ReLU$ representation with support-size width:} There exist single-hidden-layer $\ReLU$ networks $u_{\mathrm{Re}}, u_{\mathrm{Im}} \in \mathcal{N}_n(\ReLU)$, each of width at most $|\supp(\psi)| \le 2^n$, such that $u_{\mathrm{Re}}(\iota(v)) + i\,u_{\mathrm{Im}}(\iota(v)) = \psi(v)$ identically for all $v \in \{0,1\}^n$.
+  \item \textbf{Exact non-polynomial characterization:} For any continuous activation $\sigma : \R \to \R$, every $n$-qubit quantum state for every $n \in \N$ is realized \emph{identically} (zero error) by $u_{\mathrm{Re}} + i\,u_{\mathrm{Im}}$ with $u_{\mathrm{Re}}, u_{\mathrm{Im}} \in \mathcal{N}_n(\sigma)$ if and only if $\sigma$ is not a polynomial.
+\end{enumerate}
+\end{theorem}
 \begin{proof}
 \leanok
-The image $\iota(\{0,1\}^n) \subset \R^n$ is finite and hence compact, and every function on a finite discrete space extends continuously to $\R^n$. Applying Theorem~\ref{thm:cybenko-uat}, Theorem~\ref{thm:relu-uat}, or Theorem~\ref{thm:llps-uat} separately to the real and imaginary parts with accuracy $\varepsilon / (2 \cdot 2^n)$ via the generic lifting lemma \texttt{quantum\_state\_uat\_of\_universal} gives both uniform and $\ell^2$ approximation.
+For $\ReLU$, each single-point indicator $\mathbf{1}_{v = u}$ on $\{0,1\}^n$ is realized identically by one hidden neuron $\ReLU(1 - d_H(v, u))$, where the Hamming distance $d_H(v, u) = \sum_{i=1}^{n} (u_i + (1 - 2 u_i) v_i)$ is affine in $v$; summing over $u \in \supp(\psi)$ realizes both $\operatorname{Re}\psi$ and $\operatorname{Im}\psi$ identically with width $|\supp(\psi)|$. For general continuous non-polynomial $\sigma$, the evaluation image of $\mathcal{N}_n(\sigma)$ in the finite-dimensional space $\R^{\{0,1\}^n}$ is a linear subspace (Lemma~\ref{lem:fnn-subspace}) and therefore closed; since Theorem~\ref{thm:llps-uat} shows it is dense in $\R^{\{0,1\}^n}$, it equals all of $\R^{\{0,1\}^n}$. Conversely, if $\sigma$ is a polynomial of degree $k$, taking $n = k + 1$ and evaluating the hypercube alternating sum $\sum_{v \in \{0,1\}^n} (-1)^{\sum_i v_i} f(\iota(v))$ annihilates every polynomial of degree $\le k$ (hence every element of $\mathcal{N}_n(\sigma)$), whereas the parity function $v \mapsto (-1)^{\sum_i v_i}$ has alternating sum $2^n \neq 0$.
+\end{proof}
+
+\section{Vector-valued, $L^p$, $C^1$-derivative, Barron--Maurey, and deep UATs}
+
+\begin{theorem}[Vector-valued, complex, and Hornik $L^p$ universal approximation]
+\label{thm:hornik-lp-uat}
+\lean{RigorousNN.FNN.VectorSingleHiddenLayer, RigorousNN.FNN.VectorSingleHiddenLayer.eval, RigorousNN.FNN.vector_llps_uat, RigorousNN.FNN.complex_llps_uat, RigorousNN.FNN.hornik_lp_uat_continuous, RigorousNN.FNN.hornik_lp_uat}
+\leanok
+\uses{thm:llps-uat}
+Let $\sigma : \R \to \R$ be continuous and not a polynomial.
+\begin{enumerate}
+  \item Every continuous map $f : K \to \R^k$ (and every continuous complex function $f : K \to \C$) on a compact subset $K \subset \R^d$ is approximated uniformly to arbitrary precision $\varepsilon > 0$ by a single-hidden-layer vector-valued network with shared hidden layer.
+  \item \textbf{Hornik $L^p$ universal approximation~\cite{Hornik1991}:} For every finite Borel measure $\mu$ on $\R^d$, every compact subset $K \subset \R^d$, every exponent $p \in [1, \infty)$, every $f \in L^p(\mu|_K)$, and every $\varepsilon > 0$, there exists $u \in \mathcal{N}_d(\sigma)$ such that
+  \[
+    \left(\int_K |f(x) - u(x)|^p \, d\mu(x)\right)^{1/p} < \varepsilon.
+  \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For vector-valued outputs, applying Theorem~\ref{thm:llps-uat} coordinatewise and concatenating the $k$ hidden layers produces a shared hidden layer with zero-padded output weights. For $L^p(\mu|_K)$, Lusin-regularity and the density of compactly supported continuous functions in $L^p(\mu|_K)$ yield a continuous $g : \R^d \to \R$ within $\varepsilon/2$ of $f$ in $L^p(\mu|_K)$; approximating $g$ uniformly on $K$ within $\varepsilon / (2(\mu(K)^{1/p} + 1))$ via Theorem~\ref{thm:llps-uat} bounds the remaining $L^p$ error by $\varepsilon/2$.
+\end{proof}
+
+\begin{theorem}[Hornik--Stinchcombe--White $C^1$ derivative universal approximation]
+\label{thm:hsw-c1-uat}
+\lean{RigorousNN.FNN.deriv_not_polynomial_of_not_polynomial, RigorousNN.FNN.hsw_c1_oneDim_uat, RigorousNN.FNN.hsw_c1_ridge_sum_uat, RigorousNN.FNN.hsw_c1_ridge_uat}
+\leanok
+\uses{thm:llps-uat}
+Let $\sigma \in C^1(\R, \R)$ be continuously differentiable and not a polynomial~\cite{Hornik1990}.
+\begin{enumerate}
+  \item On every compact interval $[a, b] \subset \R$, for every $g \in C^1(\R, \R)$ and every $\varepsilon > 0$, there exists $h \in \mathcal{N}_1(\sigma)$ such that
+  \[
+    \sup_{t \in [a,b]} |g(t) - h(t)| < \varepsilon
+    \qquad\text{and}\qquad
+    \sup_{t \in [a,b]} |g'(t) - h'(t)| < \varepsilon.
+  \]
+  \item For every finite sum of $C^1$ ridge functions $f(x) = \sum_{j=1}^{r} g_j(\langle w_j, x \rangle)$ on a compact set $K \subset \R^d$ and every $\varepsilon > 0$, there exists $u \in \mathcal{N}_d(\sigma)$ simultaneously approximating both $f$ and its Fr\'echet derivative $Df$ within $\varepsilon$ uniformly on $K$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+If $\sigma'$ were a polynomial $p$, integrating termwise via the fundamental theorem of calculus would show that $\sigma$ itself is a polynomial, contradiction. Hence $\sigma'$ is continuous and non-polynomial. Given $g \in C^1(\R, \R)$, Theorem~\ref{thm:llps-uat} yields a network $q(t) = \sum_j c_j \sigma'(w_j t + b_j)$ approximating $g'$ uniformly on $[a, b]$ within $\eta$. Perturbing any zero weight $w_j$ to a tiny nonzero weight (by uniform continuity of $\sigma'$ on compact intervals), the antiderivative $\tilde h(t) = \sum_j (c_j / w_j)\sigma(w_j t + b_j)$ has derivative $\tilde h' = q$. Adding a constant matching $g(a) - \tilde h(a)$ (realized by a single zero-weight neuron $w = 0$ at a point $b_0$ where $\sigma(b_0) \neq 0$) preserves the derivative and controls $|g(t) - h(t)| \le |b - a|\eta$ by the mean value theorem. Composing with each linear functional $\langle w_j, x \rangle$ and applying the chain rule extends the simultaneous $C^1$ bound to finite sums of $C^1$ ridge functions on $K \subset \R^d$.
+\end{proof}
+
+\begin{theorem}[Barron--Maurey dimension-independent $O(B/\sqrt{m})$ $L^2$ rate]
+\label{thm:barron-rate}
+\lean{RigorousNN.FNN.maurey_empirical_bound, RigorousNN.FNN.barron_l2_rate}
+\leanok
+\uses{def:fnn}
+Let $H$ be a real inner-product space and let $f = \sum_{i=1}^{N} p_i g_i$ lie in the convex hull of a dictionary $\{g_1, \dots, g_N\} \subset H$ with $\|g_i\| \le B$ ($p_i \ge 0$, $\sum_i p_i = 1$). Then for every integer $m \ge 1$, there exist indices $i_1, \dots, i_m \in \{1, \dots, N\}$ such that
+\[
+  \left\| f - \frac{1}{m} \sum_{j=1}^{m} g_{i_j} \right\|^2 \le \frac{B^2 - \|f\|^2}{m} \le \frac{B^2}{m}.
+\]
+Consequently~\cite{Barron1993}, for every finite empirical distribution $\nu = \sum_{s=1}^{K} \alpha_s \delta_{x_s}$ on $\R^d$ ($\alpha_s \ge 0$, $\sum_s \alpha_s = 1$) and every function $f$ in the symmetric $B$-scaled convex hull of ridge atoms $\pm B\,\sigma(\langle w_i, \cdot \rangle + b_i)$ bounded by $B$ in $L^2(\nu)$, there exists a width-$m$ single-hidden-layer network $u \in \mathcal{N}_d(\sigma)$ satisfying
+\[
+  \|f - u\|_{L^2(\nu)} \le \frac{B}{\sqrt{m}},
+\]
+completely independent of both the ambient dimension $d$ and the dictionary size $N$.
+\end{theorem}
+\begin{proof}
+\leanok
+Consider independent draws $X_1, \dots, X_m$ taking value $g_i$ with probability $p_i$. Computing the exact finite expectation over the product probability space $\{1, \dots, N\}^m$ yields
+\[
+  \mathbb{E}\!\left[\left\| \frac{1}{m}\sum_{j=1}^{m} X_j - f \right\|^2\right]
+  = \frac{1}{m^2} \sum_{j=1}^{m} \mathbb{E}\bigl[\|X_j - f\|^2\bigr]
+  = \frac{1}{m}\left(\sum_{i=1}^{N} p_i \|g_i\|^2 - \|f\|^2\right)
+  \le \frac{B^2 - \|f\|^2}{m},
+\]
+since cross-terms vanish by independence and $\mathbb{E}[X_j] = f$. By the probabilistic averaging principle on a finite probability space, at least one tuple $(i_1, \dots, i_m)$ achieves error at most the expectation. Specializing $H$ to $L^2(\nu)$ yields a width-$m$ network in $\mathcal{N}_d(\sigma)$ with error at most $B/\sqrt{m}$.
+\end{proof}
+
+\begin{theorem}[Constructive 1D ReLU rate and arbitrary-depth compositional FNN UAT]
+\label{thm:relu-quant-deep-uat}
+\lean{RigorousNN.FNN.relu_oneDim_quantitative_rate, RigorousNN.FNN.AffineLayer, RigorousNN.FNN.DeepFNN, RigorousNN.FNN.DeepFNN.eval, RigorousNN.FNN.DeepFNN.eval_comp, RigorousNN.FNN.deepFNN_relu_depth_uat}
+\leanok
+\uses{thm:relu-uat}
+\begin{enumerate}
+  \item \textbf{Quantitative 1D $\ReLU$ rate:} Let $g : \R \to \R$ satisfy $|g(x) - g(y)| \le \eta$ whenever $x, y \in [a, b]$ satisfy $|x - y| \le (b - a)/N$ ($N \ge 1$). Then there exists an explicit single-hidden-layer $\ReLU$ network $u$ of width at most $N + 2$ such that $\sup_{x \in [a, b]} |g(x) - u(x)| \le \eta$.
+  \item \textbf{Arbitrary-depth compositional $\ReLU$ UAT:} Defining an $L$-hidden-layer deep feedforward network inductively by alternating affine maps $x \mapsto W x + b$ and coordinatewise $\ReLU$ activations, for every depth $L \ge 1$, every dimension $d \in \N$, every compact $K \subset \R^d$, every continuous $f : \R^d \to \R$, and every $\varepsilon > 0$, there exists an $L$-hidden-layer $\ReLU$ network approximating $f$ uniformly on $K$ within $\varepsilon$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), the exact piecewise-linear interpolant of $g$ on the uniform grid $t_k = a + k(b-a)/N$ ($0 \le k \le N$) is realized identically on $[a, b]$ by $N + 2$ $\ReLU$ neurons (one constant neuron, one initial slope neuron, and $N$ slope-change hinge neurons at $t_0, \dots, t_{N-1}$), and on each subinterval $[t_k, t_{k+1}]$ the interpolant is a convex combination of $g(t_k)$ and $g(t_{k+1})$, giving error at most $\eta$. For (2), the identity map $x \mapsto x$ on $\R$ is realized identically by a single $\ReLU$ hidden layer of width $2$ via $x = \ReLU(x) - \ReLU(-x)$; composing $L - 1$ copies of this exact identity layer onto the output of a single-hidden-layer $\ReLU$ approximant from Theorem~\ref{thm:relu-uat} preserves the realized function identically at every depth $L \ge 1$.
 \end{proof}

@@ -1,0 +1,53 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Shifted Power-Method Route for Gapped Local-Hamiltonian Ground-State DBMs in Gao and Duan (2017)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{clarification}{resolved}
+
+\section{The cited construction}
+
+In~\cite{Gao2017} (Theorem~4 and Supplementary Note~3), the unique ground state $|\psi_0\rangle$ of a gapped $k$-local Hermitian Hamiltonian $H = \sum_{r=1}^{m} H_r$ on $n$ qubits is approximated within $\varepsilon$ in $\ell^2$ norm by a polynomial-size two-hidden-layer deep Boltzmann machine (DBM). The paper approximates the imaginary-time filter $e^{-\tau H}$ on an initial product state by truncating its Taylor series and compiling each controlled local term into a pseudo-circuit of Boltzmann gadgets via a sum-of-operators construction.
+
+\section{The formal route}
+
+In our formalization,\footnote{Formal declarations: \leanid{RigorousNN.DBM.spectral_filter_groundState_bound}, \leanid{RigorousNN.DBM.powerMethod_groundState_approx}, \leanid{RigorousNN.DBM.FactorGraph.applyLocalSum}, \leanid{RigorousNN.DBM.localOpSumPower_to_dbm}, and \leanid{RigorousNN.DBM.gapped_localHamiltonian_groundState_dbm} in \doclink{RigorousNN/DBM/GroundState}.} we preserve the exact physical hypotheses ($H = \sum_{r=1}^{m} H_r$ Hermitian, each term supported on at most $k$ qubits, total operator norm $\|H\| \le \Lambda$, spectral gap $\Delta > 0$ above the unique ground eigenvalue $E_0$) and replace the Taylor truncation of $e^{-\tau H}$ by direct shifted power iteration:
+\begin{align}
+  A := \frac{1}{2} I - \frac{1}{4\Lambda} H
+  = \sum_{r=1}^{m} \left(\frac{1}{2m} I - \frac{1}{4\Lambda} H_r\right)
+  =: \sum_{r=1}^{m} B_r.
+\end{align}
+Because $\|H\| \le \Lambda$, every eigenvalue $E_i$ of $H$ satisfies $E_i \in [-\Lambda, \Lambda]$, so every eigenvalue $\mu_i = \frac{1}{2} - \frac{E_i}{4\Lambda}$ of $A$ lies in $[\frac{1}{4}, \frac{3}{4}]$, with strict separation $\mu_i / \mu_0 \le 1 - \frac{\Delta}{3\Lambda} \le e^{-\Delta/(3\Lambda)}$ for all $i \neq 0$.
+
+Starting from a computational basis state $|v^\star\rangle$ chosen by pigeonhole so that $|\langle \psi_0 | v^\star \rangle| \ge 2^{-n/2}$, $K$ applications of $A = \sum_{r=1}^{m} B_r$ suppress all excited components by $e^{-K\Delta/(3\Lambda)}$. Each application of a sum of $m$ local $k$-qubit operators to a factor-graph state is realized identically without approximation error by introducing one selector chain of $m$ binary bits coupled through a prefix one-hot counter tensor that selects exactly one index $r \in \{1,\dots,m\}$ and applies the controlled local operator $B_r$ on its $k$ target qubits, followed by exact Walsh--RBM factor-graph contraction into a two-hidden-layer DBM.
+
+\section{Comparison of hypotheses and bounds}
+
+Both routes require the same hypotheses on $H$: Hermitian $k$-local decomposition $H = \sum_{r=1}^{m} H_r$, norm bound $\|H\| \le \Lambda$, and positive spectral gap $\Delta > 0$. Setting
+\begin{align}
+  K = \left\lceil \frac{3\Lambda}{\Delta}\left(\frac{n}{2}\log 2 + \log\frac{1}{\varepsilon}\right) \right\rceil + 1,
+\end{align}
+the normalized DBM state approximates $|\psi_0\rangle$ (up to global phase) within $\varepsilon$ in $\ell^2$ norm with explicit neuron counts
+\begin{align}
+  m_1 &\le K\bigl(m(8 \cdot 4^k + 32) + 16\bigr) + 8n, &
+  m_2 &\le K\bigl(m(k + 4) + 3\bigr) + n,
+\end{align}
+polynomial in $n$, $m$, $\Lambda/\Delta$, and $\log(1/\varepsilon)$ for fixed locality $k$, without requiring any factorial Taylor-truncation error budget.
+
+\section{Conclusion}
+
+This is a proof-route clarification with no additional assumptions: shifted power iteration combined with exact one-hot factor-graph operator summation proves Gao and Duan's Theorem~4 with explicit polynomial DBM neuron bounds and a direct spectral-filtering convergence proof.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

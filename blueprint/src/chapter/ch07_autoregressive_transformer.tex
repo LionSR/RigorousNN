@@ -1,0 +1,188 @@
+\chapter{Autoregressive, tensorial RNN, and causal Transformer quantum states}
+
+Autoregressive neural-network quantum states~\cite{Sharir2020} guarantee exact $\ell^2$ normalization and independent direct sampling without Markov-chain Monte Carlo. Following Wu, Rossi, Vicentini, and Carleo~\cite{Wu2023} and standard multi-head causal self-attention~\cite{Vaswani2017}, we establish:
+\begin{enumerate}
+  \item exact universal autoregressive factorization of arbitrary normalized $n$-qubit states;
+  \item an exact zero-overhead bijection between open-boundary Matrix Product States of bond dimension $D$ and one-dimensional linear Tensorial RNNs of hidden dimension $D$, together with an exact unit-normalized Autoregressive Tensorial RNN of hidden dimension $D$ for every right-canonical MPS (proven information-theoretically tight via Schmidt-rank upper bounds) and a two-dimensional area-law Tensorial RNN extension;
+  \item sharp, finite-parameter exact representations of graph states ($2$ standard-softmax heads or $1$ linear-attention head), \emph{every} $n$-qubit Pauli stabilizer state ($1$ layer, $3$ standard-softmax heads via causal $\F_2$ reverse row-echelon form), and maximal volume-law entangled states ($1$ layer, $2$ standard-softmax heads, unconditionally separating $2$-head causal Transformers from periodic MPS of bond dimension $D < 2^{L/2}$ and one-dimensional linear Tensorial RNNs of hidden dimension $D < 2^L$).
+\end{enumerate}
+
+\section{Autoregressive neural-network quantum states}
+
+\begin{definition}[Autoregressive quantum state]
+\label{def:ar-state}
+\lean{RigorousNN.Autoregressive.ARState, RigorousNN.Autoregressive.ARState.prefixOf, RigorousNN.Autoregressive.ARState.eval}
+\leanok
+An \emph{autoregressive quantum state} on $n$ qubits specifies, for each site $k \in \{1, \dots, n\}$ and every prefix $v_{<k} \in \{0,1\}^{k-1}$, conditional amplitudes $\psi_k(\cdot \mid v_{<k}) : \{0, 1\} \to \C$ normalized according to
+\[
+  \sum_{s \in \{0,1\}} \bigl|\psi_k(s \mid v_{<k})\bigr|^2 = 1.
+\]
+Its full wavefunction amplitude on $v = (v_1, \dots, v_n) \in \{0,1\}^n$ is the causal product
+\[
+  \Psi_{\mathrm{AR}}(v) = \prod_{k=1}^{n} \psi_k(v_k \mid v_1, \dots, v_{k-1}).
+\]
+\end{definition}
+
+\begin{theorem}[Exact normalization and universal autoregressive factorization]
+\label{thm:ar-universal}
+\lean{RigorousNN.Autoregressive.ARState.norm_sq_eq_one, RigorousNN.Autoregressive.exists_exact_ar_representation, RigorousNN.Autoregressive.exists_exact_ar_representation_up_to_phase}
+\leanok
+\uses{def:ar-state}
+\begin{enumerate}
+  \item Every autoregressive quantum state on $n$ qubits is automatically unit-normalized~\cite{Sharir2020}:
+  \[
+    \sum_{v \in \{0,1\}^n} |\Psi_{\mathrm{AR}}(v)|^2 = 1.
+  \]
+  \item Conversely, for every $n \ge 1$ and every unit-normalized quantum state $\psi : \{0,1\}^n \to \C$ ($\sum_v |\psi(v)|^2 = 1$), there exists an autoregressive quantum state realizing $\psi$ \emph{identically} on $\{0,1\}^n$ (and up to a unit global phase for $n = 0$).
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Part~(1) follows by induction on $n$, splitting the sum over $\{0,1\}^n$ into prefixes $v_{<n} \in \{0,1\}^{n-1}$ and the final spin $v_n \in \{0,1\}$ so that $\sum_{v_n} |\psi_n(v_n \mid v_{<n})|^2 = 1$ collapses at each step. For part~(2), define the marginal probabilities $P(v_{\le k}) = \sum_{w \in \{0,1\}^{n-k}} |\psi(v_{\le k}, w)|^2$. For $k < n$, set $\psi_k(s \mid v_{<k}) = \sqrt{P(v_{<k}, s) / P(v_{<k})}$ whenever $P(v_{<k}) > 0$ (and $\delta_{s,0}$ on zero-probability prefixes); at the final site $k = n$, set $\psi_n(s \mid v_{<n}) = \psi(v_{<n}, s) / \sqrt{P(v_{<n})}$ when $P(v_{<n}) > 0$ (and $\delta_{s,0}$ otherwise). The conditional norms sum identically to $1$, and the product telescopes to $\psi(v)$ on every configuration $v \in \{0,1\}^n$.
+\end{proof}
+
+\section{Tight tensorial RNN representations of 1D MPS and 2D area-law states}
+
+\begin{definition}[Open-boundary MPS and 1D linear tensorial RNN]
+\label{def:open-mps-trnn}
+\lean{RigorousNN.Autoregressive.OpenMPS, RigorousNN.Autoregressive.OpenMPS.eval, RigorousNN.Autoregressive.LinearTensorialRNN, RigorousNN.Autoregressive.LinearTensorialRNN.eval, RigorousNN.Autoregressive.openMPSLinearRNNEquiv}
+\leanok
+An \emph{open-boundary Matrix Product State} of bond dimension $D$ on $n$ qubits consists of boundary vectors $\ell, r \in \C^D$ and $D \times D$ site matrices $\{A_k^{s}\}_{s \in \{0,1\}}$ ($1 \le k \le n$), with amplitude $\Psi_{\mathrm{MPS}}(v) = \ell^\top A_1^{v_1} \cdots A_n^{v_n} r$. A \emph{one-dimensional linear tensorial RNN} of hidden dimension $D$ propagates a memory vector $h_k \in \C^D$ from $h_0 \in \C^D$ by the bilinear recurrent update $h_k = h_{k-1} W_k^{(v_k)}$ and outputs $\Psi_{\mathrm{RNN}}(v) = h_n^\top u$ via a linear readout $u \in \C^D$~\cite{Wu2023}.
+\end{definition}
+
+\begin{theorem}[Tight MPS--tensorial RNN equivalence and periodic MPS embedding]
+\label{thm:mps-trnn-exact}
+\lean{RigorousNN.Autoregressive.openMPS_iff_linearTensorialRNN, RigorousNN.Autoregressive.periodicMPS_to_linearTensorialRNN}
+\leanok
+\uses{def:open-mps-trnn}
+\begin{enumerate}
+  \item For every $n, D \in \N$, an $n$-qubit state is realized identically by an open-boundary MPS of bond dimension $D$ if and only if it is realized identically by a one-dimensional linear tensorial RNN of hidden dimension \emph{exactly} $D$ (zero parameter overhead)~\cite{Wu2023}.
+  \item Every translation-invariant periodic Matrix Product State of bond dimension $D$ on $L$ qubits is realized identically by a site-homogeneous (translation-invariant) one-dimensional linear tensorial RNN of hidden dimension $D^2$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Part~(1) is an immediate canonical equivalence identifying $\ell = h_0$, $A_k^s = W_k^{(s)}$, and $r = u$, since the recurrent state $h_k$ coincides identically with the left MPS contraction $\ell^\top A_1^{v_1} \cdots A_k^{v_k}$. For part~(2), vectorize the running $D \times D$ matrix product $M_k = A^{v_1} \cdots A^{v_k}$ into $\C^{D^2}$ starting from $h_0 = \operatorname{vec}(I_D)$; right multiplication by $A^{v_k}$ is a fixed linear map on $\C^{D^2}$ independent of site index $k$, and contracting with $\operatorname{vec}(I_D)$ reads out $\Tr(M_L)$.
+\end{proof}
+
+\begin{theorem}[Exact autoregressive tensorial RNN for right-canonical MPS]
+\label{thm:canonical-mps-ar-trnn}
+\lean{RigorousNN.Autoregressive.OpenMPS.IsRightCanonical, RigorousNN.Autoregressive.ARTensorialRNN, RigorousNN.Autoregressive.ARTensorialRNN.toARState, RigorousNN.Autoregressive.ARTensorialRNN.eval, RigorousNN.Autoregressive.canonicalMPS_to_arTensorialRNN}
+\leanok
+\uses{def:ar-state,def:open-mps-trnn,thm:ar-universal}
+Let $n \ge 1$ and let $\Psi_{\mathrm{MPS}}$ be an open-boundary MPS of bond dimension $D$ in right-canonical form: $\|\ell\|_2 = 1$, $\sum_{s \in \{0,1\}} A_k^s (A_k^s)^\dagger = I_D$ for all $1 \le k < n$, and $\sum_{s \in \{0,1\}} (A_n^s r)(A_n^s r)^\dagger = I_D$~\cite{Wu2023}. Then $\Psi_{\mathrm{MPS}}$ is realized \emph{identically} by a unit-normalized autoregressive tensorial RNN of hidden dimension \emph{exactly} $D$ with renormalized hidden-state updates
+\[
+  u_k(s) = h_{k-1} A_k^s, \qquad
+  h_k = \frac{u_k(v_k)}{\|u_k(v_k)\|_2},
+\]
+conditional amplitudes $\psi_k(s \mid v_{<k}) = \|u_k(s)\|_2$ for $k < n$, and final conditional amplitude $\psi_n(s \mid v_{<n}) = u_n(s)^\top r$ carrying the exact complex phase.
+\end{theorem}
+\begin{proof}
+\leanok
+Whenever $\|h_{k-1}\|_2 = 1$, the right-isometry condition gives $\sum_{s \in \{0,1\}} \|h_{k-1} A_k^s\|_2^2 = h_{k-1}(\sum_s A_k^s (A_k^s)^\dagger) h_{k-1}^\dagger = \|h_{k-1}\|_2^2 = 1$ for $k < n$, and similarly $\sum_s |h_{n-1} A_n^s r|^2 = 1$ at $k = n$ (falling back to $\delta_{s,0}$ if an intermediate vector vanishes). Thus every site defines a unit-normalized conditional amplitude, guaranteeing $\sum_v |\Psi(v)|^2 = 1$ by Theorem~\ref{thm:ar-universal}. On any configuration where all intermediate norms $\|u_k(v_k)\|_2$ are nonzero, the renormalizing denominators telescope against $\prod_{k=1}^{n-1} \|u_k(v_k)\|_2$ to recover $\ell^\top A_1^{v_1}\cdots A_n^{v_n} r$ identically; if some first step has $u_{k_0}(v_{k_0}) = 0$, both the autoregressive product and the MPS contraction vanish identically.
+\end{proof}
+
+\begin{theorem}[Information-theoretic tightness and 2D area-law tensorial RNNs]
+\label{thm:trnn-tightness-2d}
+\lean{RigorousNN.Autoregressive.prefixCut, RigorousNN.Autoregressive.linearTensorialRNN_schmidtRank_le, RigorousNN.Autoregressive.openMPS_schmidtRank_le, RigorousNN.Autoregressive.linearTensorialRNN_hiddenDim_ge_schmidtRank, RigorousNN.Autoregressive.rbm_volumeLaw_exceeds_linearRNN, RigorousNN.Autoregressive.TensorialRNN2D, RigorousNN.Autoregressive.TensorialRNN2D.eval, RigorousNN.Autoregressive.bipartitionMatrix2D, RigorousNN.Autoregressive.tensorialRNN2D_areaLaw_schmidtRank_le, RigorousNN.Autoregressive.tensorialRNN2D_achieves_areaLaw}
+\leanok
+\uses{thm:mps-trnn-exact,thm:rbm-volume-law-mps}
+\begin{enumerate}
+  \item \textbf{Tightness of hidden dimension $D$:} Across every contiguous prefix cut $\{1, \dots, k\}$, every one-dimensional linear tensorial RNN (and every open-boundary MPS) of hidden dimension $D$ has bipartition Schmidt rank at most $D$. Consequently, any state of Schmidt rank $r$ requires hidden dimension $D \ge r$ (even up to a nonzero scalar); in particular, the $L$-hidden-unit volume-law RBM on $2L$ qubits cannot be represented by any one-dimensional linear tensorial RNN with $D < 2^L$.
+  \item \textbf{2D tensorial RNN area law~\cite{Wu2023}:} On an $L_x \times L_y$ lattice, every two-dimensional multilinear tensorial RNN of bond/hidden dimension $D$ has Schmidt rank at most $D^{L_y}$ across every vertical cut $\{x < c_x\}$ (exact area law). Conversely, on a $2L \times L$ lattice there exists an explicit two-dimensional tensorial RNN of constant hidden dimension $D = 2$ achieving Schmidt rank $2^L$ across the vertical cut, saturating the area-law bound.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), splitting the linear tensorial RNN contraction at index $k$ yields
+\[
+  \Psi_{\mathrm{RNN}}(v_A, v_B) = \sum_{\alpha=1}^{D} \bigl(h_k(v_A)\bigr)_\alpha \,\bigl(\mathrm{tail}_k(v_B)\bigr)_\alpha,
+\]
+a sum of $D$ rank-$1$ outer products, bounding the Schmidt rank by $D$; combining this with Theorem~\ref{thm:rbm-volume-law-mps} separates volume-law RBMs from linear tensorial RNNs with $D < 2^L$. For (2), cutting the $L_x \times L_y$ bond network along column $c_x$ severs $L_y$ horizontal indices taking $D^{L_y}$ joint configurations, expressing the bipartition matrix as a sum of $D^{L_y}$ outer products. Copying each spin along $L$ decoupled horizontal rows with $D = 2$ produces $L$ parallel GHZ chains whose vertical-cut bipartition matrix is diagonal of full rank $2^L$.
+\end{proof}
+
+\section{Razor-tight exact causal Transformer quantum states}
+
+\begin{definition}[BOS-prepended causal Transformer quantum state]
+\label{def:causal-transformer-qs}
+\lean{RigorousNN.Autoregressive.CausalSoftmaxHead, RigorousNN.Autoregressive.CausalSoftmaxHead.eval, RigorousNN.Autoregressive.CausalTransformerQS, RigorousNN.Autoregressive.CausalTransformerQS.eval, RigorousNN.Autoregressive.CausalTransformerQS.toARState, RigorousNN.Autoregressive.CausalTransformerQS.norm_sq_eq_one, RigorousNN.Autoregressive.CausalLinearHead, RigorousNN.Autoregressive.CausalLinearTransformerQS, RigorousNN.Autoregressive.CausalLinearTransformerQS.norm_sq_eq_one}
+\leanok
+\uses{def:ar-state,thm:ar-universal}
+A \emph{one-layer $H$-head standard-softmax causal Transformer quantum state} on $n$ qubits with key dimension $d_k$ and feature dimension $m$ prepends a beginning-of-sequence token $\mathrm{BOS}$ at position $0$ before qubit tokens $v_1, \dots, v_n$~\cite{Vaswani2017}. At step $i \in \{1, \dots, n\}$, each head $h \in \{1, \dots, H\}$ computes finite real query/key dot-product scores $\ell^{(h)}_{i,0} = \langle q^{(h)}_i, k^{(h)}_{\mathrm{BOS}} \rangle$ and $\ell^{(h)}_{i,j} = \langle q^{(h)}_i, k^{(h)}_{j}(v_j) \rangle$ ($j < i$) and evaluates standard causal softmax attention over $\{0, 1, \dots, i - 1\}$:
+\[
+  \mathrm{Attn}^{(h)}_i(v_{<i})
+  = \frac{e^{\ell^{(h)}_{i,0}} u^{(h)}_{\mathrm{BOS}} + \sum_{j < i} e^{\ell^{(h)}_{i,j}} u^{(h)}_j(v_j)}
+         {e^{\ell^{(h)}_{i,0}} + \sum_{j < i} e^{\ell^{(h)}_{i,j}}}.
+\]
+A position-independent linear output projection $W_O \in \R^{m \times H}$ forms the context vector $y_i = W_O\,\mathrm{Attn}_i \in \R^m$, and a pointwise normalized conditional readout $\psi_i(s \mid y_i)$ ($\sum_{s \in \{0,1\}} |\psi_i(s \mid y_i)|^2 = 1$) defines the exact unit-normalized autoregressive wavefunction $\Psi_{\mathrm{Tr}}(v) = \prod_{i=1}^{n} \psi_i(v_i \mid y_i(v_{<i}))$. Replacing softmax weights by unnormalized dot-product weights $\langle q^{(h)}_i, k^{(h)}_j(v_j) \rangle$ defines the \emph{causal linear-attention Transformer} counterpart.
+\end{definition}
+
+\begin{lemma}[Exact two-head standard-softmax causal linear functional]
+\label{lem:softmax-two-head}
+\lean{RigorousNN.Autoregressive.baselineHead, RigorousNN.Autoregressive.shiftedDataHead, RigorousNN.Autoregressive.softmax_twoHead_exact_causal_linear, RigorousNN.Autoregressive.softmax_twoHead_exact_causal_linear_nonneg}
+\leanok
+\uses{def:causal-transformer-qs}
+For every strictly causal real matrix $M = (M_{ij})_{1 \le j < i \le n}$, there exist two standard-softmax causal attention heads $\mathrm{Attn}^{(0)}, \mathrm{Attn}^{(1)}$ with finite real queries, keys, and scalar values ($d_k = n + 1$) and position-independent real projection weights $w_0, w_1 \in \R$ such that for every position $i \in \{1, \dots, n\}$ and every prefix $v_{<i} \in \{0,1\}^{i-1}$,
+\[
+  w_0\,\mathrm{Attn}^{(0)}_i(v_{<i}) + w_1\,\mathrm{Attn}^{(1)}_i(v_{<i})
+  = \sum_{j < i} M_{ij} v_j
+\]
+holds \emph{identically} (zero approximation error and no infinite-temperature limit).
+\end{lemma}
+\begin{proof}
+\leanok
+Choose a uniform positive shift $c > \max_{j < i} (-M_{ij})$ (taking $c = 1$ whenever $M_{ij} \ge 0$) and a uniform normalization constant $Z > \max\{n, \max_i \sum_{j < i}(M_{ij} + c)\}$. Assign scalar values $u_{\mathrm{BOS}} = 0$ and $u_j(v_j) = v_j \in \{0, 1\}$ to both heads. In the baseline head $\mathrm{Attn}^{(0)}$, set $\ell^{(0)}_{i,j} = 0$ for $j < i$ and $\ell^{(0)}_{i,0} = \log(Z - (i - 1))$; the $\mathrm{BOS}$ token absorbs the exact denominator deficit while contributing $0$ to the numerator, yielding $\mathrm{Attn}^{(0)}_i(v_{<i}) = Z^{-1} \sum_{j < i} v_j$. In the data head $\mathrm{Attn}^{(1)}$, set $\ell^{(1)}_{i,j} = \log(M_{ij} + c)$ for $j < i$ and $\ell^{(1)}_{i,0} = \log(Z - \sum_{j < i} (M_{ij} + c))$, yielding $\mathrm{Attn}^{(1)}_i(v_{<i}) = Z^{-1} \sum_{j < i} (M_{ij} + c) v_j$. Taking the fixed linear combination $Z\,\mathrm{Attn}^{(1)}_i - Z c\,\mathrm{Attn}^{(0)}_i$ cancels the uniform shift identically.
+\end{proof}
+
+\begin{theorem}[Exact causal Transformer representation of graph states]
+\label{thm:graph-state-transformer}
+\lean{RigorousNN.Autoregressive.quadraticPhaseTransformer, RigorousNN.Autoregressive.quadraticPhase_exact_twoHead_transformer, RigorousNN.Autoregressive.graphState_exact_twoHead_transformer, RigorousNN.Autoregressive.quadraticPhaseLinearTransformer, RigorousNN.Autoregressive.quadraticPhase_exact_oneHead_linear_transformer, RigorousNN.Autoregressive.graphState_exact_oneHead_linear_transformer}
+\leanok
+\uses{def:causal-transformer-qs,lem:softmax-two-head,thm:graph-state-rbm}
+For every $n \in \N$ and every loopless graph $G = (\{1, \dots, n\}, E)$, the normalized $n$-qubit graph state $\Psi_G(v) = 2^{-n/2} \prod_{\{a,b\} \in E} (-1)^{v_a v_b}$ is realized \emph{identically} (unit norm, finite real weights, zero error) by:
+\begin{enumerate}
+  \item a one-layer, \textbf{2-head} standard-softmax causal Transformer quantum state; and
+  \item a one-layer, \textbf{1-head} causal linear-attention Transformer quantum state.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Let $Q_{ji} \in \{0, 1\}$ ($j < i$) record the parity of edges between $j$ and $i$. By Lemma~\ref{lem:softmax-two-head}, two standard-softmax heads compute $y_i(v_{<i}) = \sum_{j < i} Q_{ji} v_j$ identically at every site $i$ (and one linear-attention head with one-hot positional keys computes the same sum directly). Choosing the normalized conditional readout $\psi_i(s \mid y_i) = 2^{-1/2} e^{i\pi s y_i}$ yields $|\psi_i(0)|^2 + |\psi_i(1)|^2 = 1$ and $\prod_{i=1}^{n} \psi_i(v_i \mid y_i) = 2^{-n/2} (-1)^{\sum_{j < i} Q_{ji} v_j v_i} = \Psi_G(v)$.
+\end{proof}
+
+\begin{theorem}[Exact 1-layer, 3-head standard-softmax Transformer for every stabilizer state]
+\label{thm:stabilizer-transformer}
+\lean{RigorousNN.Autoregressive.causal_rref_zmod2, RigorousNN.Autoregressive.cliffordCircuit_norm_sq_eq_one, RigorousNN.Autoregressive.stabilizer_exact_threeHead_transformer}
+\leanok
+\uses{def:causal-transformer-qs,lem:softmax-two-head,thm:stabilizer-rbm}
+For every $n \in \N$ and every $n$-qubit Pauli stabilizer state $|\psi\rangle = U |+\rangle^{\otimes n}$ generated by an arbitrary Clifford circuit $U$ of $H$, $S$, and $CZ$ gates, there exists a \textbf{one-layer, 3-head} standard-softmax causal Transformer quantum state (with finite real attention parameters and exact unit normalization) realizing $|\psi\rangle$ \emph{identically} on every basis configuration $v \in \{0,1\}^n$.
+\end{theorem}
+\begin{proof}
+\leanok
+By Theorem~\ref{thm:stabilizer-rbm}, $\psi$ admits a nonzero Dehaene--De Moor quadratic normal form $\psi(v) = C \, i^{\sum_i l_i v_i} (-1)^{\sum_{j < i} Q_{ji} v_j v_i} \mathbf{1}_{v \in S}$, where $S \subseteq \{0,1\}^n$ is a nonempty affine subspace over $\F_2$ containing a witness $v_0$. Let $U \subseteq \F_2^n$ be the $\F_2$-subspace spanned by the constraint normals, and call index $i$ a \emph{pivot} if there exists $a^{(i)} \in U$ with $a^{(i)}_i = 1$ and $a^{(i)}_j = 0$ for all $j > i$. Strong induction on the largest nonzero coordinate shows that $v \in S$ if and only if every pivot coordinate satisfies the strictly causal parity equation
+\[
+  v_i \equiv c_i + \sum_{j < i} R_{ij} v_j \pmod{2},
+\]
+and recursive assignment over free coordinates gives $|S| = 2^{n - |P|}$. Since $\sum_v |\psi(v)|^2 = 1$, we have $|C| = 2^{-(n - |P|)/2}$, so $C = e^{i\phi_0} 2^{-(n-|P|)/2}$. Now build a single-layer, $3$-head standard-softmax Transformer sharing one baseline head $\mathrm{Attn}^{(0)}_i = Z^{-1}\sum_{j < i} v_j$:
+\begin{itemize}
+  \item Head~1 computes $Z^{-1}\sum_{j < i} (Q_{ji} + 1) v_j$, giving $y^{(1)}_i = \sum_{j < i} Q_{ji} v_j$;
+  \item Head~2 computes $Z^{-1}\sum_{j < i} (R_{ij} + 1) v_j$, giving $y^{(2)}_i = \sum_{j < i} R_{ij} v_j$.
+\end{itemize}
+At each free site $i \notin P$, the conditional readout outputs $2^{-1/2} i^{l_i s} e^{i\pi s y^{(1)}_i}$ (multiplied by $e^{i\phi_0}$ at the first site); at each pivot site $i \in P$, it outputs $\delta(s \equiv c_i + y^{(2)}_i \pmod 2) \, i^{l_i s} e^{i\pi s y^{(1)}_i}$. Every conditional readout has unit $\ell^2$ norm for all real context inputs, and their product over $i = 1, \dots, n$ equals $\psi(v)$ identically on $\{0,1\}^n$.
+\end{proof}
+
+\begin{theorem}[Unconditional volume-law separation of 2-head Transformers from MPS and 1D RNNs]
+\label{thm:transformer-volume-law}
+\lean{RigorousNN.Autoregressive.volumeLawTransformer, RigorousNN.Autoregressive.volumeLawTransformer_eval, RigorousNN.Autoregressive.transformer_volumeLaw_schmidtRank, RigorousNN.Autoregressive.transformer_volumeLaw_exceeds_mps, RigorousNN.Autoregressive.transformer_volumeLaw_exceeds_linearRNN}
+\leanok
+\uses{thm:graph-state-transformer,thm:rbm-volume-law-mps,thm:trnn-tightness-2d}
+For every $L \in \N$, there exists an explicit one-layer, \textbf{2-head} standard-softmax causal Transformer quantum state on $2L$ qubits realizing the normalized volume-law state $2^{-L} (-1)^{\sum_{r=1}^{L} v_r v_{L+r}}$ of maximal half-chain Schmidt rank $2^L$. Consequently:
+\begin{enumerate}
+  \item whenever $D^2 < 2^L$, no periodic Matrix Product State of bond dimension $D$ can represent this $2$-head Transformer state even up to an arbitrary global scalar;
+  \item whenever $D < 2^L$, no one-dimensional linear tensorial RNN (equivalently, no open-boundary MPS) of hidden dimension $D$ can represent this $2$-head Transformer state even up to an arbitrary global scalar.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Apply Theorem~\ref{thm:graph-state-transformer} to the $L$-edge pairing graph connecting site $r$ to site $L + r$ ($1 \le r \le L$). The resulting $1$-layer, $2$-head standard-softmax Transformer evaluates to $2^{-L} \Psi_{\mathrm{vol},L}(v)$, whose half-chain bipartition matrix is a nonzero scalar multiple of the $2^L \times 2^L$ Walsh--Hadamard matrix from Theorem~\ref{thm:rbm-volume-law-mps} and therefore has Schmidt rank $2^L$. Combining this rank equality with the periodic MPS upper bound $D^2$ (Theorem~\ref{thm:rbm-volume-law-mps}) and the one-dimensional linear tensorial RNN upper bound $D$ (Theorem~\ref{thm:trnn-tightness-2d}) yields both unconditional separations.
+\end{proof}

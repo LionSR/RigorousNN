@@ -1,6 +1,6 @@
-\chapter{Deep Boltzmann machines for quantum circuits and tensor networks}
+\chapter{Deep Boltzmann machines for quantum circuits, tensor networks, and ground states}
 
-Following Gao and Duan~\cite{Gao2017}, we formalize two-hidden-layer deep Boltzmann machines (DBMs), their algebraic gadget calculus (Fusion Rules I and II), and exact polynomial-size representations of quantum circuits (connected to \texttt{QICLean.Circuit.Core.Qudit}) and tensor network states (connected to \texttt{TNLean.MPS.Tensor.Defs} and \texttt{TNLean.PEPS.Tensor.Network.Defs}).
+Following Gao and Duan~\cite{Gao2017}, we formalize two-hidden-layer deep Boltzmann machines (DBMs), their algebraic gadget calculus (Fusion Rules I and II), exact polynomial-size representations of universal quantum circuits and tensor network states (MPS and general-graph PEPS), and polynomial-size DBM approximation of unique ground states of gapped $k$-local Hermitian Hamiltonians.
 
 \section{Two-hidden-layer DBMs and gadget fusion rules}
 
@@ -17,7 +17,7 @@ A \emph{two-hidden-layer DBM} on $n$ visible qubits, $m_1$ hidden units $h \in \
       + \sum_{j,i} W_{ji} h_j v_i + \sum_{k,j} W'_{kj} d_k h_j
     \Bigr).
 \]
-We also define the spin-basis counterpart $\mathrm{SpinDeepBM}$ with $v_i, h_j, d_k \in \{-1,+1\}$.
+Its spin-basis counterpart replaces binary variables by Ising spins $v_i, h_j, d_k \in \{-1,+1\}$.
 \end{definition}
 
 \begin{lemma}[Fully connected Boltzmann machines reduce to DBMs]
@@ -51,7 +51,7 @@ Direct evaluation on $x_1, x_2 \in \{0,1\}$ verifies the phase gadget. Fusion Ru
 \lean{RigorousNN.DBM.UniversalGate.Z_eq_phaseShift, RigorousNN.DBM.UniversalCircuit.toGeneralBM, RigorousNN.DBM.quantumCircuit_to_dbm}
 \leanok
 \uses{lem:rbm-cz-gadget,lem:dbm-fusion,lem:fbm-to-dbm}
-Every $n$-qubit quantum state generated from $|+\rangle^{\otimes n}$ by a circuit of $G$ elementary gates from $\{H, Z(\theta), CZ\}$ (matching QICLean's \texttt{Qubit.hadamard} and \texttt{phaseShift}) is realized identically by a two-hidden-layer DBM with at most $G$ hidden units and at most $G$ deep units~\cite{Gao2017}.
+Every $n$-qubit quantum state generated from $|+\rangle^{\otimes n}$ by a circuit of $G$ elementary gates from $\{H, Z(\theta), CZ\}$ is realized identically by a two-hidden-layer DBM with at most $G$ hidden units and at most $G$ deep units~\cite{Gao2017}.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -63,9 +63,60 @@ Initialize the uniform state $|+\rangle^{\otimes n}$ as a general Boltzmann mach
 \lean{RigorousNN.DBM.nBodySpinRBM, RigorousNN.DBM.walsh_inversion, RigorousNN.DBM.exactNonvanishing_rbm, RigorousNN.DBM.exactFunction_to_dbm, RigorousNN.DBM.factorGraph_to_dbm, RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm}
 \leanok
 \uses{thm:gd-circuit-dbm,lem:dbm-fusion}
-Every translation-invariant Matrix Product State (\texttt{TNLean.MPS.Tensor.Defs}, \texttt{MPTensor.mpv}) on $n \ge 1$ qubits with bond dimension $D \le 2^k$ is realized identically by a two-hidden-layer DBM with $8 n (2^k)^2$ hidden units and $n(k+1)$ deep units. More generally, every finite-graph PEPS (\texttt{TNLean.PEPS.Tensor.Network.Defs}, \texttt{TNLean.PEPS.stateCoeff}) on $n$ vertices with $|E|$ edges, bond dimensions $D_e \le 2^k$, and maximum vertex degree at most $d$ is realized identically by a two-hidden-layer DBM with at most $8 n (2^k)^d$ hidden units and $|E| k + n$ deep units~\cite{Gao2017}.
+Every translation-invariant periodic Matrix Product State on $n \ge 1$ qubits with bond dimension $D \le 2^k$ is realized identically by a two-hidden-layer DBM with $8 n (2^k)^2$ hidden units and $n(k+1)$ deep units. More generally, every finite-graph Projected Entangled Pair State (PEPS) on $n$ vertices with $|E|$ edges, bond dimensions $D_e \le 2^k$, and maximum vertex degree at most $d$ is realized identically by a two-hidden-layer DBM with at most $8 n (2^k)^d$ hidden units and $|E| k + n$ deep units~\cite{Gao2017}.
 \end{theorem}
 \begin{proof}
 \leanok
-Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units. Wiring all vertex gadgets onto the shared visible and virtual deep spins yields a general factor-graph-to-DBM contraction that specializes directly to both \texttt{MPTensor.mpv} and \texttt{TNLean.PEPS.stateCoeff}.
+Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units (see the companion paper-gap note on the direct Walsh--RBM route). Wiring all vertex gadgets onto the shared visible and virtual deep spins yields a general factor-graph-to-DBM contraction that specializes directly to both periodic MPS and finite-graph PEPS.
+\end{proof}
+
+\section{Gapped local Hamiltonians and ground-state DBM approximation}
+
+\begin{lemma}[Spectral filtering for imaginary-time cooling and shifted power iteration]
+\label{lem:spectral-cooling}
+\lean{RigorousNN.DBM.spectral_filter_groundState_bound, RigorousNN.DBM.imaginaryTime_groundState_approx, RigorousNN.DBM.powerMethod_groundState_approx, RigorousNN.DBM.exists_basis_overlap_ge}
+\leanok
+Let $H$ be a Hermitian operator on a finite-dimensional complex Hilbert space with unique ground eigenstate $|\psi_0\rangle$ of eigenvalue $E_0$ and spectral gap $\Delta > 0$ ($E_i \ge E_0 + \Delta$ for all $i \neq 0$), and let $|\phi\rangle$ have overlap $\gamma = |\langle \psi_0 | \phi \rangle| > 0$.
+\begin{enumerate}
+  \item \textbf{Imaginary-time cooling:} For every $\tau \ge 0$, letting $|\psi_\tau\rangle = e^{-\tau H}|\phi\rangle$ and $e^{i\theta} = \langle \psi_0|\phi\rangle/\gamma$, we have $\| |\psi_\tau\rangle \| \ge e^{-\tau E_0}\gamma$ and
+  \[
+    \left\| \frac{|\psi_\tau\rangle}{\| |\psi_\tau\rangle \|} - e^{i\theta} |\psi_0\rangle \right\|_2
+    \le e^{-\Delta \tau} \frac{\| |\phi\rangle \|}{\gamma}.
+  \]
+  \item \textbf{Shifted power iteration:} If $\|H\| \le \Lambda$ ($\Lambda > 0$) and $A = \frac{1}{2} I - \frac{1}{4\Lambda} H$, then for every $K \in \N$, letting $|\psi_K\rangle = A^K |\phi\rangle$,
+  \[
+    \left\| \frac{|\psi_K\rangle}{\| |\psi_K\rangle \|} - e^{i\theta} |\psi_0\rangle \right\|_2
+    \le e^{-K\Delta/(3\Lambda)} \frac{\| |\phi\rangle \|}{\gamma}.
+  \]
+  \item \textbf{Basis overlap pigeonhole:} Every unit $n$-qubit state $|\psi_0\rangle$ admits a computational basis state $|v^\star\rangle$ with $|\langle \psi_0 | v^\star \rangle| \ge 2^{-n/2}$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+\leanok
+Expand $|\phi\rangle$ in an orthonormal eigenbasis $\{|\psi_i\rangle\}$ of $H$. Any spectral filter $f(H)$ with $f(E_0) > 0$ and $|f(E_i)| \le \rho f(E_0)$ for all $i \neq 0$ leaves the excited component with norm at most $\rho f(E_0)\|\phi\|$ while preserving the ground component of norm $f(E_0)\gamma$; normalizing and using the elementary bound $1 - \frac{1}{\sqrt{1 + t^2}} \le \frac{t^2}{2}$ gives $\ell^2$ error at most $\rho \|\phi\|/\gamma$. Taking $f(E) = e^{-\tau E}$ yields $\rho = e^{-\Delta\tau}$, while taking $f(E) = (\frac{1}{2} - \frac{E}{4\Lambda})^K$ gives $f(E_0) \in [\frac{1}{4}, \frac{3}{4}]^K$ and $\frac{1/2 - E_i/(4\Lambda)}{1/2 - E_0/(4\Lambda)} \le 1 - \frac{\Delta}{3\Lambda} \le e^{-\Delta/(3\Lambda)}$. Finally, $\sum_{v \in \{0,1\}^n} |\langle \psi_0 | v \rangle|^2 = 1$ implies $\max_v |\langle \psi_0 | v \rangle|^2 \ge 2^{-n}$.
+\end{proof}
+
+\begin{theorem}[Gao--Duan ground-state DBM theorem for gapped local Hamiltonians]
+\label{thm:gd-ground-state-dbm}
+\lean{RigorousNN.DBM.LocalTerm, RigorousNN.DBM.LocalHamiltonian, RigorousNN.DBM.FactorGraph, RigorousNN.DBM.FactorGraph.applyLocalSum, RigorousNN.DBM.localOpSumPower_to_dbm, RigorousNN.DBM.gapped_localHamiltonian_groundState_dbm}
+\leanok
+\uses{thm:gd-tns-dbm,lem:spectral-cooling}
+Let $H = \sum_{r=1}^{m} H_r$ ($m \ge 1$) be a Hermitian $k$-local Hamiltonian on $n$ qubits with $\|H\| \le \Lambda$ ($\Lambda > 0$), unique ground state $|\psi_0\rangle$, and spectral gap $\Delta > 0$~\cite{Gao2017}. For every $\varepsilon > 0$, setting
+\[
+  K = \left\lceil \frac{3\Lambda}{\Delta}\left(\frac{n}{2}\log 2 + \log\frac{1}{\varepsilon}\right) \right\rceil + 1,
+\]
+there exist a two-hidden-layer DBM state $|\Psi_{\mathrm{DBM}}\rangle$ with
+\[
+  m_1 \le K\bigl(m(8 \cdot 4^k + 32) + 16\bigr) + 8n,
+  \qquad
+  m_2 \le K\bigl(m(k + 4) + 3\bigr) + n
+\]
+and a unit complex phase $e^{i\theta}$ such that $|\Psi_{\mathrm{DBM}}\rangle \neq 0$ and
+\[
+  \left\| \frac{|\Psi_{\mathrm{DBM}}\rangle}{\| |\Psi_{\mathrm{DBM}}\rangle \|} - e^{i\theta} |\psi_0\rangle \right\|_2 < \varepsilon.
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+Choose a computational basis state $|v^\star\rangle$ with $|\langle \psi_0 | v^\star \rangle| \ge 2^{-n/2}$ by Lemma~\ref{lem:spectral-cooling}(3), and write $A = \frac{1}{2} I - \frac{1}{4\Lambda} H = \sum_{r=1}^{m} B_r$ where each $B_r = \frac{1}{2m} I - \frac{1}{4\Lambda} H_r$ acts nontrivially on at most $k$ qubits. By Lemma~\ref{lem:spectral-cooling}(2), the chosen $K$ ensures that normalizing $A^K |v^\star\rangle$ approximates $|\psi_0\rangle$ within $\varepsilon$ in $\ell^2$ norm. To realize $A^K |v^\star\rangle$ identically as a factor graph, start from the product factor graph for $|v^\star\rangle$ and apply $A = \sum_{r=1}^{m} B_r$ inductively $K$ times: each step introduces $m$ selector bits coupled by a one-hot prefix counter chain (forcing exactly one bit $s_r = 1$) and applies each controlled $k$-qubit gate $B_r$ conditioned on $s_r$ (promoting the $k$ old target qubits to latent spins and introducing fresh output qubits). Contracting the resulting factor graph via Theorem~\ref{thm:gd-tns-dbm} yields a two-hidden-layer DBM with the stated polynomial neuron counts (see the companion paper-gap note on the shifted power-method route).
 \end{proof}

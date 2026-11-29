@@ -1,13 +1,41 @@
 % Macros used only by the printed version; the web-only preamble is
 % macros/preamble.tex. Keep this file short.
 
-% Dummy macros so the pdf compiler ignores the plasTeX-provided macros that
-% make sense only for the web version, such as dependency-graph macros.
+% Visual status badges in the printed PDF mirroring the web blueprint's
+% green verification markers.
+\definecolor{leanokborder}{HTML}{1CAC78}
+\definecolor{leanokbg}{HTML}{E8F8F0}
+\definecolor{leanoktext}{HTML}{0E6B47}
+\definecolor{notreadyborder}{HTML}{D97706}
+\definecolor{notreadybg}{HTML}{FEF3C7}
+\definecolor{notreadytext}{HTML}{92400E}
+
 \newcommand{\lean}[1]{}
 \newcommand{\discussion}[1]{}
-\newcommand{\leanok}{}
-\newcommand{\mathlibok}{}
-\newcommand{\notready}{}
+\newcommand{\leanok}{%
+  \begingroup
+  \setlength{\fboxsep}{1.5pt}%
+  \setlength{\fboxrule}{0.6pt}%
+  \raisebox{0.1ex}{\fcolorbox{leanokborder}{leanokbg}{\normalfont\scriptsize\sffamily\bfseries\textcolor{leanoktext}{Lean~$\checkmark$}}}%
+  \endgroup
+  \hspace{0.45em}\ignorespaces
+}
+\newcommand{\mathlibok}{%
+  \begingroup
+  \setlength{\fboxsep}{1.5pt}%
+  \setlength{\fboxrule}{0.6pt}%
+  \raisebox{0.1ex}{\fcolorbox{leanokborder}{leanokbg}{\normalfont\scriptsize\sffamily\bfseries\textcolor{leanoktext}{Mathlib~$\checkmark$}}}%
+  \endgroup
+  \hspace{0.45em}\ignorespaces
+}
+\newcommand{\notready}{%
+  \begingroup
+  \setlength{\fboxsep}{1.5pt}%
+  \setlength{\fboxrule}{0.6pt}%
+  \raisebox{0.1ex}{\fcolorbox{notreadyborder}{notreadybg}{\normalfont\scriptsize\sffamily\bfseries\textcolor{notreadytext}{Not~ready}}}%
+  \endgroup
+  \hspace{0.45em}\ignorespaces
+}
 % Make sure that arguments of \uses and \proves are real labels, by using invisible refs:
 % latex prints a warning if the label is not defined, but nothing is shown in the pdf file.
 % It uses LaTeX3 programming, this is why we use the expl3 package.
