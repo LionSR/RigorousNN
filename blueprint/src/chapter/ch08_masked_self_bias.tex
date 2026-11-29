@@ -9,11 +9,11 @@ Head width means the query and key dimension of a single dot-product head.
 
 \begin{theorem}[Exact causal width and approximation with one coordinate]
 \label{thm:masked-self-bias-width}
-\lean{RigorousNN.Autoregressive.CausalDiagonal.learnedRows_eq, RigorousNN.Autoregressive.CausalDiagonal.causalRows_eq_iff, RigorousNN.Autoregressive.CausalDiagonal.exact_causal_width, RigorousNN.Autoregressive.CausalDiagonal.window_width_iff, RigorousNN.Autoregressive.CausalDiagonal.exact_vs_approximate}
+\lean{RigorousNN.Autoregressive.CausalDiagonal.learnedRows_eq, RigorousNN.Autoregressive.CausalDiagonal.causalRows_eq_iff, RigorousNN.Autoregressive.CausalDiagonal.exact_causal_width, RigorousNN.Autoregressive.CausalDiagonal.exact_window_self_bias_width, RigorousNN.Autoregressive.CausalDiagonal.exact_vs_approximate}
 The exact minimum width for these probabilities is $n$. For a window
 retaining the reference, the current site and up to $W$ previous sites,
 the exact minimum is $\min(n,W+1)$. In the full causal mask, width one
-can approximate every bounded scalar value read to arbitrary accuracy.
+can approximate every scalar read with values in $[-1,1]$ to arbitrary accuracy.
 \end{theorem}
 \begin{proof}
 Divide the visible probabilities by the reference probability and take
@@ -76,4 +76,32 @@ the output bands forces diagonal scores at least $a$ and earlier scores
 of magnitude at most $b$. The same geometric construction attains the
 resulting product bound. For overlapping bands use the constant output
 $\max(1/2,p-\varepsilon)$, the closest feasible probability to $1/2$.
+\end{proof}
+
+\begin{theorem}[Precision cost of a scalar head on full prefixes]
+\label{thm:masked-self-bias-precision}
+\lean{RigorousNN.Autoregressive.CausalDiagonal.binomialKey_sum_ratio, RigorousNN.Autoregressive.CausalDiagonal.causal_surplus_l1, RigorousNN.Autoregressive.CausalDiagonal.binomial_precision_upper, RigorousNN.Autoregressive.CausalDiagonal.full_row_precision, RigorousNN.Autoregressive.CausalDiagonal.uniform_full_row_precision}
+\uses{thm:masked-self-bias-budget}
+Fix $A>0$. At full-prefix row error $\varepsilon>0$ in $\ell^1$, a scalar
+head with $QR\le A4^M$ suffices at every length, where
+$M=\lceil 2(e^A-1)/\varepsilon\rceil$. Conversely, write
+$c_A=2(e^{A/4}-1)/(e^{A/4}+1)$. If $m\ge1$ and
+$\varepsilon(m+e^A)\le c_A$, fitting all $m$ full prefixes requires
+$QR\ge (3A/4)3^{m-1}$. Thus, at fixed $A$, the logarithm of the infimum
+of feasible magnitude budgets has order $1/\varepsilon$ as
+$\varepsilon\downarrow0$.
+\end{theorem}
+\begin{proof}
+For $i\le M$ use $k_i=\binom{i+M}{M}$ and $q_i=A/k_i$. The binomial
+summation identity gives $\sum_{j<i}k_j/k_i=i/(M+1)$.
+The diagonal is exact. For an earlier score $z$ in $[0,A]$, convexity
+gives $e^z-1\le (e^A-1)z/A$. The row error is at most twice the total
+extra mass divided by the target normalizer, which is at least $i+2$.
+For $i>M$ the zero query already suffices by full-prefix dilution.
+For necessity, each target probability at the first $m$ sites is at
+least $1/(m+e^A)$. The positive and negative row discrepancies have equal total mass, so
+every coordinate error is at most $\varepsilon/2$. This controls each
+relative error by $c_A/2$ and each reference log odds by
+$\log((1+c_A/2)/(1-c_A/2))=A/4$.
+The sharp scalar score bound now applies with growth factor three.
 \end{proof}
