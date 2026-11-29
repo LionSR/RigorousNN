@@ -40,6 +40,8 @@ to the operation count of attention of `RigorousNN.NN.AttentionCost`.
   forward pass), per sequence.
 * `Arch.trainFlopsPerToken_eq_kaplan` — it is twice the attention term of Kaplan et al., who
   count one of the two matrix products of attention.
+* `Arch.trainFlopsPerToken_bodyParams_of_isStandard` — for the standard shape the cost per
+  token is `72 · L · d ^ 2 + 12 · L · d · T`, the model scale `M` of *DeepSeek LLM*.
 * `Arch.attn_div_body_of_isStandard` — for the standard shape the attention term is the
   fraction `T / (6 · d)` of `6 · N`: it is large for narrow models and long contexts.
 -/
@@ -130,6 +132,17 @@ theorem trainFlopsPerToken_eq_kaplan (N : ℕ) :
     a.trainFlopsPerToken N =
       3 * a.kaplanForwardFlopsPerToken N + 6 * a.layers * a.ctx * a.dAttn := by
   unfold trainFlopsPerToken attnTrainFlopsPerToken kaplanForwardFlopsPerToken dAttn
+  ring
+
+/-- For the standard shape, the training cost per token with the non-embedding parameters is
+`72 · L · d ^ 2 + 12 · L · d · T`. This is the model scale `M` of *DeepSeek LLM*
+(arXiv:2401.02954). -/
+theorem trainFlopsPerToken_bodyParams_of_isStandard (h : a.IsStandard) :
+    a.trainFlopsPerToken a.bodyParams =
+      72 * a.layers * a.dModel ^ 2 + 12 * a.layers * a.dModel * a.ctx := by
+  unfold trainFlopsPerToken attnTrainFlopsPerToken
+  rw [bodyParams_of_isStandard a h, ← h.dAttn_eq]
+  unfold dAttn
   ring
 
 /-- **Size of the attention term.** For the standard shape, the attention term is the

@@ -161,7 +161,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      `6·N + 12·L·H·Q·T` per token (Kaplan et al.; Chowdhery et al. 2022,
      `arXiv:2204.02311`), with the attention term derived from the
      matrix-product count of Chapter 8; model FLOPs utilization.
-   - `Scaling.Data`, `Scaling.Comparison`, `Scaling.ComputeComparison`:
+   - `Scaling.Data`, `Scaling.Comparison`, `Scaling.ComputeComparison`,
+     `Scaling.DeepSeekComparison`:
      published constants, tables, architectures and cluster reports as data,
      and theorems comparing them with the models.
    - Not yet covered: a derivation of the formula of Kaplan et al. for the

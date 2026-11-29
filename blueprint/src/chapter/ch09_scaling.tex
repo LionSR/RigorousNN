@@ -123,7 +123,7 @@ matrix-product operations per token, and the \emph{model FLOPs utilization} of a
 
 \section{Comparison with published numbers}
 
-The constants, tables and cluster reports of~\cite{Kaplan2020, Hoffmann2022, Besiroglu2024, Brown2020, Touvron2023, Chowdhery2022} are recorded as rational data; each entry names the place in the arXiv source it was read from. The statements below are theorems about these numbers, with no fitted constant.
+The constants, tables and cluster reports of~\cite{Kaplan2020, Hoffmann2022, Besiroglu2024, Brown2020, Touvron2023, Chowdhery2022, DeepSeekLLM2024, DeepSeekV2, DeepSeekV3, DeepSeekR1} are recorded as rational data; each entry names the place in the arXiv source it was read from. The statements below are theorems about these numbers, with no fitted constant.
 
 \begin{theorem}[Compute accounting]
 \label{thm:scaling-accounting}
@@ -212,6 +212,30 @@ Computations with the recorded rational numbers.
 \leanok
 Computations with the recorded rational numbers; the bound $1.1^{119/775} \le 1.015$ in (4) is $1.1^{119} \le 1.015^{775}$.
 \end{proof}
+
+\begin{theorem}[The DeepSeek papers]
+\label{thm:scaling-deepseek}
+\lean{RigorousNN.Scaling.Arch.trainFlopsPerToken_bodyParams_of_isStandard, RigorousNN.Scaling.Data.DeepSeek.scaleTable, RigorousNN.Scaling.Data.DeepSeek.allocationTable, RigorousNN.Scaling.Data.DeepSeek.llm7B, RigorousNN.Scaling.Data.DeepSeek.llm67B, RigorousNN.Scaling.Data.DeepSeek.v3Costs, RigorousNN.Scaling.Data.DeepSeek.r1Costs, RigorousNN.Scaling.Comparison.deepseekM, RigorousNN.Scaling.Comparison.deepseek_scaleTable, RigorousNN.Scaling.Comparison.deepseek_scaleTable_ratios, RigorousNN.Scaling.Comparison.deepseek_ratio_formula, RigorousNN.Scaling.Comparison.deepseek_allocation, RigorousNN.Scaling.Comparison.deepseekCompute, RigorousNN.Scaling.Comparison.deepseekCompute_7B, RigorousNN.Scaling.Comparison.deepseekCompute_67B, RigorousNN.Scaling.Comparison.deepseekLr, RigorousNN.Scaling.Comparison.deepseekLr_eq, RigorousNN.Scaling.Comparison.deepseek_lr_7B, RigorousNN.Scaling.Comparison.deepseek_lr_67B, RigorousNN.Scaling.Comparison.deepseekBatch, RigorousNN.Scaling.Comparison.deepseekBatch_bounds, RigorousNN.Scaling.Comparison.deepseekBatchTokens, RigorousNN.Scaling.Comparison.deepseek_batch_7B, RigorousNN.Scaling.Comparison.deepseek_batch_67B, RigorousNN.Scaling.Comparison.deepseekOptTokens, RigorousNN.Scaling.Comparison.deepseekOptTokens_bounds, RigorousNN.Scaling.Comparison.deepseek_tokens_7B, RigorousNN.Scaling.Comparison.deepseek_tokens_67B, RigorousNN.Scaling.Comparison.CostTable.Consistent, RigorousNN.Scaling.Comparison.deepseekV3_gpuHours, RigorousNN.Scaling.Comparison.deepseekV3_costs, RigorousNN.Scaling.Comparison.deepseekV3_duration, RigorousNN.Scaling.Comparison.deepseekV3Throughput, RigorousNN.Scaling.Comparison.deepseekV3_throughput, RigorousNN.Scaling.Comparison.h100Peak, RigorousNN.Scaling.Comparison.deepseekV3_utilization, RigorousNN.Scaling.Comparison.deepseekV3_vs_llama, RigorousNN.Scaling.Comparison.deepseek_tokensPerParam, RigorousNN.Scaling.Comparison.deepseekR1_costs}
+\leanok
+\uses{thm:scaling-arch, thm:scaling-arch-data}
+\begin{enumerate}
+  \item \emph{The same operation count.} \cite{DeepSeekLLM2024} measures the model scale by the operations per token $M = 72 L d^2 + 12 L d\, T$. This is $6N + 12 LHQT$ for the standard shape with $N = 12 L d^2$. The formulas $N_1 = 12 L d^2$, $N_2 = N_1 + V d$ and $M$ reproduce the seven rows of the printed table within $0.5\%$; the ratios $6N_1/M$ and $6N_2/M$ computed from them are within $0.01$ of the printed ones; and $6N_1/M = 1/(1 + T/(6d))$.
+  \item \emph{The allocation law.} The exponents $a = 0.5243$ and $b = 0.4757$ of $M_{\mathrm{opt}} = M_{\mathrm{base}} C^{a}$, $D_{\mathrm{opt}} = D_{\mathrm{base}} C^{b}$ sum to $1$ and $M_{\mathrm{base}} D_{\mathrm{base}}$ is within $0.001$ of $1$, as $M_{\mathrm{opt}} D_{\mathrm{opt}} = C$ requires.
+  \item \emph{The hyperparameter laws against the two models.} With $C = M D$, the learning-rate law $0.3118\, C^{-0.125}$ gives a value in $[4.2, 4.3] \times 10^{-4}$ for the 7B model, which uses $4.2 \times 10^{-4}$, and in $[3.1, 3.15] \times 10^{-4}$ for the 67B model, which uses $3.2 \times 10^{-4}$. The batch-size law $0.292\, C^{0.3271}$ gives between $96\%$ and $100\%$ of the batch of the 7B model and between $108\%$ and $113\%$ of the batch of the 67B model.
+  \item \emph{The allocation law against the two models.} The 7B model is trained on at least $4$ times, and the 67B model on between $1.25$ and $1.4$ times, the number of tokens $D_{\mathrm{opt}}(C)$ that the law assigns to its compute.
+  \item \emph{DeepSeek-V3}~\cite{DeepSeekV3}. The $2048$ GPUs for $3.7$ days give the stated $180$ thousand GPU-hours per trillion tokens within $2\%$; times $14.8$ trillion tokens this is exactly the tabulated $2664$ thousand; the stages sum to the tabulated total and the dollar amounts are the GPU-hours at two dollars; pre-training takes less than $61$ days. The throughput is between $1543$ and $1544$ tokens per second and GPU. With six operations per activated parameter, and the peak rate $989$~TFLOPs/s quoted for the H100 in place of the unstated rate of the H800, the model FLOPs utilization is between $34\%$ and $35\%$. Per GPU the run performs between $2.30$ and $2.31$ times the $6ND$ operations of the LLaMA-65B run.
+  \item \emph{Tokens per parameter.} DeepSeek-V3 is trained on $400$ tokens per activated parameter and between $20$ and $22.5$ tokens per parameter in total; DeepSeek-V2~\cite{DeepSeekV2} on more than $385$ and more than $34$.
+  \item \emph{DeepSeek-R1}~\cite{DeepSeekR1}. The $512$ GPUs for $198$ and $80$ hours give the tabulated GPU-hours within $1\%$, and the cost table is consistent.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Computations with the recorded numbers. For (3) and (4) the exponents $0.3271$ and $0.4757$ are bracketed by $327/1000 \le 0.3271 \le 131/400$ and $19/40 \le 0.4757 \le 119/250$, powers of $C \ge 1$ are monotone in the exponent, and bounds on rational powers reduce to inequalities between integer powers.
+\end{proof}
+
+\begin{remark}
+Item (1) is an independent confirmation of the operation count of Theorem~\ref{thm:scaling-arch}: \cite{Chowdhery2022} and \cite{DeepSeekLLM2024} use the same attention term. Items (3) and (4) compare a paper's laws with its own models: the hyperparameter laws describe the chosen learning rates and batch sizes to within a few per cent, while the token counts exceed the allocation law, strongly for the 7B model. The paper does not claim that the two models lie on the allocation frontier. In item (5) the utilization depends on two assumptions that the paper does not supply: six operations per activated parameter, which ignores routing and attention in a mixture-of-experts model, and the H100 rate for the H800.
+\end{remark}
 
 \begin{remark}
 What is established and what is not. The count $6N + 12LHQT$ is the published definition of~\cite{Chowdhery2022}; item (3) shows that it is the count used for the numbers of that paper, and Theorem~\ref{thm:scaling-arch}(2) derives its attention term from the matrix products of Chapter~\ref{chap:layers}. The parameter formula $12 L d^2$ is that of~\cite{Kaplan2020}; item (1) tests it on two families of models. The vocabulary size used for GPT-3 is the one stated in~\cite{Kaplan2020}, not in~\cite{Brown2020}. The context length of LLaMA is not stated in~\cite{Touvron2023}, so its utilization is given without the attention term. The list of operations of~\cite{Hoffmann2022} is not formalized: only the printed ratios are recorded. Item (7) is conditional: it assumes that operations outside matrix products are the only loss, which is not established; communication, input pipelines and parallelization overheads are not modelled, and the utilization remains a measured quantity.
