@@ -1,0 +1,59 @@
+\begin{theorem}[A finite rotary position dictionary with a sharp noise radius]
+\label{thm:rotary-radix-dictionary}
+\lean{RigorousNN.Autoregressive.Rotary.coordinate_norms, RigorousNN.Autoregressive.Rotary.radix_chord_separation, RigorousNN.Autoregressive.Rotary.radix_modular_decoder_trig, RigorousNN.Autoregressive.Rotary.radix_finite_dictionary, RigorousNN.Autoregressive.Rotary.radix_finite_noise_necessary, RigorousNN.Autoregressive.Rotary.even_radix_dictionary_iff}
+\uses{thm:rotary-position-return,thm:rotary-noisy-decoder}
+Let $K\ge2$. At each of the $d$ frequencies $K^{-1},\ldots,K^{-d}$
+turns per token, read the cosine and sine of the relative position
+using two unit dot products supported on that rotary pair.
+A classifier of the resulting $2d$ scores recovers the offset modulo
+$N=K^d$ if each score has independent additive error of magnitude
+at most $\eta<\sin(\pi/K)/\sqrt2$. In particular it identifies
+each of the first $N$ positions. The simpler condition
+$\eta<\sqrt2/K$ also suffices.
+
+For every even $K$ and $d\ge3$, the strict threshold
+$\sin(\pi/K)/\sqrt2$ is exact for these probes. For $K=2$, the
+same absolute score tolerance $\eta<1/\sqrt2$ works on all $2^d$
+positions as $d$ grows. For general $K\ge2$ and $d\ge1$, any
+classifier for all $N$ positions requires $\eta<\sin(\pi/K)$.
+\end{theorem}
+\begin{proof}
+If two offsets have different residues, the radix divisibility
+criterion gives a frequency where their turn difference is at least
+$1/K$ from the nearest integer. Their Euclidean chord at that
+frequency has length at least $2\sin(\pi/K)$. Either its real or
+its imaginary component has magnitude at least the length divided by
+$\sqrt2$. The resulting error boxes are disjoint at the claimed noise
+level. The inequality $\sin(\pi/K)\ge2/K$ gives the simpler bound.
+
+For the converse, separation by $P=N/K$ tokens makes the first $d-1$
+pairs identical and moves the last pair by $1/K$ turns. The chord has length $2\sin(\pi/K)$. When $K$ is even
+and $d\ge3$, the integer offsets $3N/8-P/2$ and $3N/8+P/2$ have
+angular midpoint $3\pi/4$ in the last pair. Both chord components
+have magnitude $\sqrt2\sin(\pi/K)$. Their midpoint lies in
+both closed error boxes exactly at half that separation.
+\end{proof}
+
+
+\begin{theorem}[Frequency precision for distinct noiseless positions]
+\label{thm:rotary-calibration}
+\lean{RigorousNN.Autoregressive.Rotary.calibrated_frequency_radius}
+\uses{thm:rotary-position-return,thm:rotary-radix-dictionary}
+Fix $K\ge2$, $d\ge1$ and $N=K^d$. Suppose each realized frequency
+differs from its radix value by at most $\delta$ turns per token.
+Every such frequency bank gives distinct exact score vectors for all
+$N$ positions if and only if
+\[
+  \delta < \frac{1}{K(N-1)}.
+\]
+This statement allows the decoder to use the realized frequencies.
+\end{theorem}
+\begin{proof}
+A collision separated by $p$ tokens makes all realized phase differences
+integers. For $p\le N-1$ this would put every nominal turn difference
+within $p\delta<1/K$ of an integer. The radix criterion would give
+$N\mid p$, excluding positive $p<N$.
+Conversely, multiplying every frequency by $N/(N-1)$ makes
+positions $0$ and $N-1$ exactly coincide. The largest frequency change
+is $1/[K(N-1)]$, attained by the first frequency.
+\end{proof}

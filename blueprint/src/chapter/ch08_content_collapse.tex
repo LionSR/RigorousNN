@@ -1,0 +1,53 @@
+\section{Token contraction in pure attention}
+
+\begin{theorem}[Sharp contraction in an unmasked content head]
+\label{thm:pure-head-contraction}
+\lean{RigorousNN.Autoregressive.Collapse.row_contrast, RigorousNN.Autoregressive.Collapse.content_head_contrast, RigorousNN.Autoregressive.Collapse.content_head_cubic, RigorousNN.Autoregressive.Collapse.projected_head_cubic, RigorousNN.Autoregressive.Collapse.tied_content_collapse}
+\uses{thm:streaming-softmax-sharp}
+Write $g(x)=(e^{x/2}-1)/(e^{x/2}+1)=\tanh(x/4)$. If the queries and keys
+of an unmasked dot-product head have Euclidean diameters $Q,K$, and a
+scalar value coordinate has range $V$, the range of that output coordinate
+is at most $Vg(QK)\le VQK/4$, regardless of the number of tokens.
+For several heads with shared tokenwise query, key and value maps of
+Lipschitz constants $L_{Q,h},L_{K,h},L_{V,h}$ in the token sup norm,
+take $C$ satisfying
+\[
+  \max_c\sum_h |W_{ch}| L_{V,h}L_{Q,h}L_{K,h}\le 4C
+\]
+for the output projection $W$. A token diameter of $D$ gives output
+diameter at most $CD^3$. For $Cs^2\le1$, initial diameter at most $sz$,
+and $0\le z<1$, the diameter after $t$ tied rounds is at most $sz^{3^t}$.
+\end{theorem}
+\begin{proof}
+For rows $i,j$ and columns $k,l$, the contrast of score differences is
+$\langle q_i-q_j,k_k-k_l\rangle$, with magnitude at most $QK$. Subtract
+the midpoint of the row difference range before applying the sharp
+softmax perturbation inequality. Rescale the values to $[-1,1]$ and use
+$g(x)\le x/4$ for $x\ge0$. Project the scalar value coordinates, bound
+each query, key and value diameter by its Lipschitz constant times $D$,
+and iterate. This is a diameter formulation of pure-attention collapse
+\cite{DongCordonnierLoukas2021}. The layer has no residual bypass,
+token-dependent mask, or additional positional score.
+\end{proof}
+
+\begin{theorem}[Equality on two tokens, with a residual comparison]
+\label{thm:pure-head-two-token}
+\lean{RigorousNN.Autoregressive.Collapse.twoTokenStep_eq_contentHead, RigorousNN.Autoregressive.Collapse.twoToken_iterate_antipodal, RigorousNN.Autoregressive.Collapse.twoTokenDiameter_succ, RigorousNN.Autoregressive.Collapse.twoToken_pure_cubic_bounds, RigorousNN.Autoregressive.Collapse.twoToken_skip_lower}
+\uses{thm:pure-head-contraction}
+Use the actual scalar tokens as queries, keys and values. Initialize at
+$(a,-a)$ and mix each attention output with its own previous token,
+using attention weight $0\le\gamma\le1$. Writing $D_t$ for their
+absolute difference gives the equality
+\[
+ D_{t+1}=D_t\bigl(1-\gamma+\gamma g(D_t^2)\bigr).
+\]
+At $\gamma=1$ the head attains the single-head bound at every depth.
+In particular $D_t^3/(4+D_t^2)\le D_{t+1}\le D_t^3/4$.
+With a skip, $D_t\ge(1-\gamma)^tD_0$.
+\end{theorem}
+\begin{proof}
+The two logit rows are $(a^2,-a^2)$ and its reverse. Their normalized
+outputs are equal and opposite, and adding the skip preserves this
+symmetry. Dividing the two-exponential expressions gives the recurrence
+with $D_0=2|a|$; the lower cubic inequality uses $1+x\le e^x$.
+\end{proof}

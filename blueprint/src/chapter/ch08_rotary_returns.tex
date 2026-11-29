@@ -1,0 +1,45 @@
+\section{Position resolution of rotary dot products}
+
+\begin{theorem}[Uniform return of rotary scores]
+\label{thm:rotary-position-return}
+\lean{RigorousNN.Autoregressive.Rotary.simultaneous_turn_return, RigorousNN.Autoregressive.Rotary.separated_turn_return, RigorousNN.Autoregressive.Rotary.radix_return_iff, RigorousNN.Autoregressive.Rotary.score_return, RigorousNN.Autoregressive.Rotary.two_key_retrieval_obstruction}
+Fix $d$ rotary frequencies $f_j$ in turns per token, a resolution
+$K\ge1$, and a desired separation $L\ge1$. Some integer $p$ with
+$L\le p\le LK^d$ returns every phase within $1/K$ turns of an integer.
+For every offset $a$ and fixed query and key $q,k$, the change in the
+rotary score from $a$ to $a+p$ has magnitude at most
+$\delta=(2\pi/K)\|q\|_2\|k\|_2$. A two-key softmax using those offsets,
+identical base keys and values $+1,-1$ therefore differs from the
+desired $+1$ by at least $2/(1+e^\delta)$.
+For the frequencies $K^{-1},\ldots,K^{-d}$ a strict simultaneous
+phase return occurs exactly at multiples of $K^d$.
+\end{theorem}
+\begin{proof}
+Partition the $d$-torus into $K^d$ equal boxes and place the phases
+of $0,L,\ldots,K^dL$ inside. Two points land in the same box. For
+the radix construction, successive coordinates force divisibility by
+$K,K^2,\ldots,K^d$. For the score, write a real rotary pair as one
+complex coordinate and use $|e^{ix}-1|\le |x|$ followed by
+Cauchy--Schwarz. The two-key error follows by direct softmax normalization.
+This applies to the rotary position factors \cite{SuEtAl2024};
+the base query and keys are held fixed across the comparison.
+\end{proof}
+
+\begin{theorem}[Decoding from independently perturbed position scores]
+\label{thm:rotary-noisy-decoder}
+\lean{RigorousNN.Autoregressive.Rotary.robust_decoder_iff, RigorousNN.Autoregressive.Rotary.noisy_position_collision}
+\uses{thm:rotary-position-return}
+Let $F(s)$ be a vector of observed scores for position $s$. Uniform
+classification with arbitrary errors of magnitude at most $\eta$ per
+coordinate is possible exactly when each differently labeled pair has
+some score difference strictly larger than $2\eta$. In particular the
+same rotary return $p$ obstructs every classifier on two differently
+labeled offsets $a,a+p$ when each probe with the common frequencies
+satisfies $(2\pi/K)\|q\|_2\|k\|_2\le2\eta$.
+\end{theorem}
+\begin{proof}
+A common midpoint is a legal corrupted observation whenever all the
+coordinate gaps are at most $2\eta$. Conversely, disjoint uncertainty
+boxes for different labels assign a unique label to every possible
+observation.
+\end{proof}
