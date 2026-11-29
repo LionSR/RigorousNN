@@ -632,5 +632,91 @@
         0
       ]
     }
+  },
+  "joint_threshold_inversion": {
+    "families": 14,
+    "alpha": 0.05,
+    "target": 0.95,
+    "per_tail": 0.0017857142857142859,
+    "by_sample": {
+      "fullkey_matched": {
+        "logical_lookups_direct_singleton": {
+          "lower": 32,
+          "upper_on_grid": 32,
+          "upper_censored": true
+        },
+        "logical_lookups_score_singleton": {
+          "lower": 32,
+          "upper_on_grid": 32,
+          "upper_censored": true
+        },
+        "slots_50pct_direct_singleton": {
+          "lower": 25,
+          "upper_on_grid": 26,
+          "upper_censored": false
+        },
+        "slots_50pct_score_singleton": {
+          "lower": 25,
+          "upper_on_grid": 26,
+          "upper_censored": false
+        },
+        "slots_25pct_direct_singleton": {
+          "lower": 32,
+          "upper_on_grid": 32,
+          "upper_censored": true
+        },
+        "slots_25pct_score_singleton": {
+          "lower": 32,
+          "upper_on_grid": 32,
+          "upper_censored": true
+        }
+      },
+      "fullkey_independent": {
+        "logical_lookups_direct_singleton": {
+          "lower": 66,
+          "upper_on_grid": 66,
+          "upper_censored": false
+        },
+        "logical_lookups_score_singleton": {
+          "lower": 64,
+          "upper_on_grid": 64,
+          "upper_censored": false
+        },
+        "slots_50pct_direct_singleton": {
+          "lower": 25,
+          "upper_on_grid": 26,
+          "upper_censored": false
+        },
+        "slots_50pct_score_singleton": {
+          "lower": 25,
+          "upper_on_grid": 26,
+          "upper_censored": false
+        },
+        "slots_25pct_direct_singleton": {
+          "lower": 47,
+          "upper_on_grid": 47,
+          "upper_censored": false
+        },
+        "slots_25pct_score_singleton": {
+          "lower": 46,
+          "upper_on_grid": 46,
+          "upper_censored": false
+        }
+      },
+      "multi_index_matched": {
+        "two_subkeys": {
+          "lower": 32,
+          "upper_on_grid": 32,
+          "upper_censored": true
+        }
+      },
+      "multi_index_independent": {
+        "two_subkeys": {
+          "lower": 70,
+          "upper_on_grid": 71,
+          "upper_censored": false
+        }
+      }
+    }
   }
 }

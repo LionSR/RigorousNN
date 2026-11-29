@@ -80,6 +80,18 @@ requires an initial exact hit because the ordinary miss path costs 2412.
 The same singleton-word union bound applies to all larger workloads.
 \end{proof}
 
+\begin{theorem}[Coverage by disjoint address blocks]
+\label{thm:post-query-clean-subkey}
+\lean{RigorousNN.Autoregressive.DictionaryRadius.exists_clean_subkey}
+\leanok
+When fewer coordinates are damaged than there are disjoint indexed blocks,
+at least one block of the requested key matches in full.
+\end{theorem}
+\begin{proof}\leanok
+The image of the damaged coordinates under the block assignment has at most
+as many elements as the damaged set. Choose a block outside that image.
+\end{proof}
+
 \begin{theorem}[Late parity and adaptive point reads]
 \label{thm:post-query-parity}
 \lean{RigorousNN.Autoregressive.Evidence.summary_probe_rank_le, RigorousNN.Autoregressive.Evidence.adaptive_parity_bound, RigorousNN.Autoregressive.Evidence.exact_parity_states, RigorousNN.Autoregressive.HammingRead.oneRead}
@@ -176,6 +188,31 @@ linear combination. For a router estimating the row by $\hat p$ and
 selecting a span $W$, orthogonality gives
 $\lVert p-P_W\hat p\rVert^2=\lVert p-P_Wp\rVert^2+
 \lVert P_W(p-\hat p)\rVert^2$, separating address and coefficient errors.
+\end{proof}
+
+\begin{theorem}[Adding omitted attention mass to selected values]
+\label{thm:uniform-value-residual}
+\lean{RigorousNN.Autoregressive.UniformValueResidual.error_eq, RigorousNN.Autoregressive.UniformValueResidual.error_le, RigorousNN.Autoregressive.UniformValueResidual.projected_error_le, RigorousNN.Autoregressive.UniformValueResidual.oracle_improves_iff}
+\leanok
+Let $p_i\geq0$ be attention weights and $V_i$ their value vectors. A reader
+retains the original contributions on selected positions $S$. Write $b$
+for their arithmetic mean, $m$ for the omitted mass, and $a$ for the
+weighted mean of the omitted values, taking $a=0$ at $m=0$. Adding
+$\hat m b$ to the retained contribution gives the exact error
+\[
+  y-\hat y=m(a-b)+(m-\hat m)b.
+\]
+For any linear output map $L$, the projected error norm is at most
+$m\lVert La-Lb\rVert+|m-\hat m|\lVert Lb\rVert$. When $\hat m=m>0$,
+the correction improves on the original selected contribution exactly when
+$\lVert La-Lb\rVert<\lVert La\rVert$.
+\end{theorem}
+\begin{proof}
+Partition the weighted sum into selected and omitted terms. The omitted
+terms sum to $ma$, also at zero mass because their weights are nonnegative.
+Subtract the readout, collect coefficients, apply $L$, and use the
+triangle inequality. At exact positive mass the two errors have norms
+$m\lVert La-Lb\rVert$ and $m\lVert La\rVert$, respectively.
 \end{proof}
 
 \begin{theorem}[One raw reread for interval queries]

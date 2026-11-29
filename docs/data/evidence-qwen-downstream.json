@@ -1,0 +1,226 @@
+{
+  "stories": [
+    {
+      "story": "adventures_a-scandal-in-bohemia",
+      "prefix": 4096,
+      "distributions": 8,
+      "scored_continuations": 7,
+      "vocabulary": 151936,
+      "zero_replay_bitwise_equal": true,
+      "methods": {
+        "group_pca": {
+          "mean_next_token_nll": 4.578589858328164,
+          "mean_kl_from_dense": 0.012542321264114937,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 1
+        },
+        "dense": {
+          "mean_next_token_nll": 4.701583801566587,
+          "mean_kl_from_dense": 0.0,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 1
+        },
+        "group_raw": {
+          "mean_next_token_nll": 4.488585458369408,
+          "mean_kl_from_dense": 0.05541086525242735,
+          "top1_agreements_with_dense": 7,
+          "correct_next_token_argmax": 1
+        },
+        "group_halves": {
+          "mean_next_token_nll": 4.658523417762912,
+          "mean_kl_from_dense": 0.013616895434549473,
+          "top1_agreements_with_dense": 7,
+          "correct_next_token_argmax": 1
+        },
+        "hybrid2plus2": {
+          "mean_next_token_nll": 4.460976172732444,
+          "mean_kl_from_dense": 0.021087305686651417,
+          "top1_agreements_with_dense": 7,
+          "correct_next_token_argmax": 1
+        },
+        "raw4": {
+          "mean_next_token_nll": 4.534576536431188,
+          "mean_kl_from_dense": 0.05253818463799535,
+          "top1_agreements_with_dense": 7,
+          "correct_next_token_argmax": 1
+        },
+        "raw_uniform_residual": {
+          "mean_next_token_nll": 4.605972374103971,
+          "mean_kl_from_dense": 0.007261958684574892,
+          "top1_agreements_with_dense": 7,
+          "correct_next_token_argmax": 1
+        },
+        "raw_mass_rescale": {
+          "mean_next_token_nll": 4.72226023574066,
+          "mean_kl_from_dense": 0.011383532093419808,
+          "top1_agreements_with_dense": 7,
+          "correct_next_token_argmax": 1
+        },
+        "raw_sparse_softmax": {
+          "mean_next_token_nll": 4.618096221431783,
+          "mean_kl_from_dense": 0.01773218695846477,
+          "top1_agreements_with_dense": 6,
+          "correct_next_token_argmax": 1
+        },
+        "sample_128": {
+          "mean_next_token_nll": 4.574952885483081,
+          "mean_kl_from_dense": 0.00903870537692657,
+          "top1_agreements_with_dense": 7,
+          "correct_next_token_argmax": 1
+        },
+        "sample_32": {
+          "mean_next_token_nll": 4.656651880546717,
+          "mean_kl_from_dense": 0.01132471604461968,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 1
+        }
+      }
+    },
+    {
+      "story": "memoirs_the-greek-interpreter",
+      "prefix": 4096,
+      "distributions": 8,
+      "scored_continuations": 7,
+      "vocabulary": 151936,
+      "zero_replay_bitwise_equal": true,
+      "methods": {
+        "group_pca": {
+          "mean_next_token_nll": 2.6804075338613593,
+          "mean_kl_from_dense": 0.019788673143489175,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "dense": {
+          "mean_next_token_nll": 2.7085651723688215,
+          "mean_kl_from_dense": 0.0,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "group_raw": {
+          "mean_next_token_nll": 2.632744155181687,
+          "mean_kl_from_dense": 0.02232239390825904,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "group_halves": {
+          "mean_next_token_nll": 2.7071814987671594,
+          "mean_kl_from_dense": 0.015443517791865471,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "hybrid2plus2": {
+          "mean_next_token_nll": 2.6867961985348634,
+          "mean_kl_from_dense": 0.01913641854692607,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "raw4": {
+          "mean_next_token_nll": 2.69762511906309,
+          "mean_kl_from_dense": 0.024891572153857768,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "raw_uniform_residual": {
+          "mean_next_token_nll": 2.756969850401425,
+          "mean_kl_from_dense": 0.009667815232924148,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "raw_mass_rescale": {
+          "mean_next_token_nll": 2.7717094420973445,
+          "mean_kl_from_dense": 0.00836960350419393,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "raw_sparse_softmax": {
+          "mean_next_token_nll": 2.720650873453806,
+          "mean_kl_from_dense": 0.014060100352520649,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "sample_128": {
+          "mean_next_token_nll": 2.624179050518613,
+          "mean_kl_from_dense": 0.011334553650284622,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        },
+        "sample_32": {
+          "mean_next_token_nll": 2.730888543017391,
+          "mean_kl_from_dense": 0.013162842820405413,
+          "top1_agreements_with_dense": 8,
+          "correct_next_token_argmax": 2
+        }
+      }
+    }
+  ],
+  "summary": {
+    "group_pca": {
+      "mean_next_token_nll": 3.6294986960947617,
+      "mean_kl_from_dense": 0.016165497203802056,
+      "top1_agreements_with_dense": 16,
+      "correct_next_token_argmax": 3
+    },
+    "dense": {
+      "mean_next_token_nll": 3.705074486967704,
+      "mean_kl_from_dense": 0.0,
+      "top1_agreements_with_dense": 16,
+      "correct_next_token_argmax": 3
+    },
+    "group_raw": {
+      "mean_next_token_nll": 3.5606648067755473,
+      "mean_kl_from_dense": 0.0388666295803432,
+      "top1_agreements_with_dense": 15,
+      "correct_next_token_argmax": 3
+    },
+    "group_halves": {
+      "mean_next_token_nll": 3.6828524582650357,
+      "mean_kl_from_dense": 0.014530206613207471,
+      "top1_agreements_with_dense": 15,
+      "correct_next_token_argmax": 3
+    },
+    "hybrid2plus2": {
+      "mean_next_token_nll": 3.5738861856336537,
+      "mean_kl_from_dense": 0.020111862116788743,
+      "top1_agreements_with_dense": 15,
+      "correct_next_token_argmax": 3
+    },
+    "raw4": {
+      "mean_next_token_nll": 3.6161008277471387,
+      "mean_kl_from_dense": 0.038714878395926564,
+      "top1_agreements_with_dense": 15,
+      "correct_next_token_argmax": 3
+    },
+    "raw_uniform_residual": {
+      "mean_next_token_nll": 3.681471112252698,
+      "mean_kl_from_dense": 0.00846488695874952,
+      "top1_agreements_with_dense": 15,
+      "correct_next_token_argmax": 3
+    },
+    "raw_mass_rescale": {
+      "mean_next_token_nll": 3.746984838919002,
+      "mean_kl_from_dense": 0.009876567798806869,
+      "top1_agreements_with_dense": 15,
+      "correct_next_token_argmax": 3
+    },
+    "raw_sparse_softmax": {
+      "mean_next_token_nll": 3.6693735474427944,
+      "mean_kl_from_dense": 0.01589614365549271,
+      "top1_agreements_with_dense": 14,
+      "correct_next_token_argmax": 3
+    },
+    "sample_128": {
+      "mean_next_token_nll": 3.599565968000847,
+      "mean_kl_from_dense": 0.010186629513605596,
+      "top1_agreements_with_dense": 15,
+      "correct_next_token_argmax": 3
+    },
+    "sample_32": {
+      "mean_next_token_nll": 3.693770211782054,
+      "mean_kl_from_dense": 0.012243779432512546,
+      "top1_agreements_with_dense": 16,
+      "correct_next_token_argmax": 3
+    }
+  },
+  "distributions": 16,
+  "scored_continuations": 14
+}
