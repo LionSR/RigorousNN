@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 398" width="920" height="398" role="img" aria-label="Quantum many-body states, tensor networks, and neural ansatzes in RigorousNN">
+  <defs>
+    <style>
+      .serif { font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif; }
+    </style>
+    <marker id="blue-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2c557d"/>
+    </marker>
+    <marker id="red-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#a63a2b"/>
+    </marker>
+  </defs>
+
+  <!-- Open white paper: pure Edward Tufte layout -->
+  <rect x="0" y="0" width="920" height="398" fill="#ffffff"/>
+
+  <!-- Subtle header rule -->
+  <text x="20" y="24" class="serif" font-size="13.5" font-style="italic" fill="#141413">
+    Quantum many-body states: tensor networks, Boltzmann machines, and neural ansatzes
+  </text>
+  <line x1="20" y1="34" x2="900" y2="34" stroke="#e2dfd5" stroke-width="0.9"/>
+
+  <!-- ==================== ROW 1: BOLTZMANN & PLAQUETTE HIERARCHY ==================== -->
+  <text x="24" y="70" class="serif" font-size="13" fill="#141413">Short-Range RBM</text>
+  <line x1="142" y1="66" x2="218" y2="66" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="230" y="70" class="serif" font-size="13" fill="#141413">EPS</text>
+
+  <text x="24" y="130" class="serif" font-size="13" font-weight="700" fill="#141413">Complex RBM</text>
+  <text x="24" y="144" class="serif" font-size="10.5" font-style="italic" fill="#64645e">exact ≤ 3·2ⁿ · area law 2^|B|</text>
+  <line x1="128" y1="126" x2="218" y2="126" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="173" y="119" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">D = 2</text>
+  <text x="230" y="130" class="serif" font-size="13" fill="#141413">SBS</text>
+
+  <!-- EPS & SBS -> 2-Layer DBM -->
+  <path d="M 266 66 C 312 66, 326 90, 366 94" fill="none" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <path d="M 266 126 C 312 126, 326 102, 366 98" fill="none" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+
+  <!-- 2-Layer DBM hub -->
+  <text x="424" y="99" text-anchor="middle" class="serif" font-size="14.5" font-weight="700" fill="#1e3c5a">2-Layer DBM</text>
+  <line x1="376" y1="103" x2="472" y2="103" stroke="#2c557d" stroke-width="0.7" opacity="0.45"/>
+  <text x="424" y="116" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">Strang TFI · 1d-3h Heisenberg</text>
+
+  <!-- Right inputs -> 2-Layer DBM -->
+  <text x="646" y="70" class="serif" font-size="13" fill="#141413">Quantum Circuits</text>
+  <text x="646" y="84" class="serif" font-size="10.5" font-style="italic" fill="#64645e">H, Z(θ), CZ gates</text>
+  <path d="M 636 66 C 574 66, 540 88, 482 94" fill="none" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="564" y="64" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">≤ G units</text>
+
+  <text x="646" y="130" class="serif" font-size="13" fill="#141413">PEPS &amp; Gapped Ground States</text>
+  <text x="646" y="144" class="serif" font-size="10.5" font-style="italic" fill="#64645e">k-local Hermitian, gap Δ &gt; 0</text>
+  <path d="M 636 126 C 574 126, 540 104, 482 98" fill="none" stroke="#2c557d" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="568" y="138" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">exact PEPS · poly(n, 1/Δ)</text>
+
+  <!-- ==================== ROW 2: TENSOR NETWORKS & COMPILERS ==================== -->
+  <text x="86" y="234" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#141413">MPS</text>
+  <text x="86" y="249" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">bond D</text>
+
+  <!-- MPS <-> 1D Tensorial RNN -->
+  <line x1="118" y1="230" x2="252" y2="230" stroke="#2c557d" stroke-width="1.35" marker-start="url(#blue-arr)" marker-end="url(#blue-arr)"/>
+  <text x="186" y="221" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">exact bijection</text>
+  <text x="186" y="246" text-anchor="middle" class="serif" font-size="10" font-style="italic" fill="#64645e">canonical → AR RNN (D)</text>
+
+  <text x="336" y="234" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#141413">1D Tensorial RNN</text>
+  <text x="336" y="249" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">hidden dim D · 2D area law Dᴸ</text>
+
+  <!-- 1D TRNN -> Deep ReLU -->
+  <line x1="416" y1="230" x2="510" y2="230" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="463" y="221" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">width 4D + 3</text>
+
+  <!-- Deep ReLU (as NQS) -->
+  <text x="580" y="234" text-anchor="middle" class="serif" font-size="14.5" font-weight="700" fill="#1e3c5a">Deep ReLU NQS</text>
+  <line x1="522" y1="238" x2="638" y2="238" stroke="#2c557d" stroke-width="0.7" opacity="0.45"/>
+  <text x="580" y="251" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">sparse graph-state amplitudes</text>
+
+  <!-- Binary TTN -> Deep ReLU -->
+  <line x1="748" y1="230" x2="650" y2="230" stroke="#2c557d" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="703" y="246" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">O(log 1/ε) depth</text>
+
+  <text x="814" y="234" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#141413">Binary TTN</text>
+  <text x="814" y="249" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">opt. bond = 2^rw(G)</text>
+
+  <!-- ==================== ROW 3: STABILIZERS & TRANSFORMER NQS ==================== -->
+  <text x="86" y="332" text-anchor="middle" class="serif" font-size="13" fill="#141413">Graph &amp; Pauli</text>
+  <text x="86" y="347" text-anchor="middle" class="serif" font-size="13" fill="#141413">Stabilizers</text>
+
+  <line x1="146" y1="336" x2="254" y2="336" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="200" y="328" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">1 softmax head</text>
+
+  <text x="336" y="340" text-anchor="middle" class="serif" font-size="14.5" font-weight="700" fill="#1e3c5a">Causal Transformer</text>
+  <line x1="264" y1="344" x2="408" y2="344" stroke="#2c557d" stroke-width="0.7" opacity="0.45"/>
+  <text x="336" y="357" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">exact unit norm · optimal 1-head NQS</text>
+
+  <!-- Causal Transformer -> MPS (ALiBi / bounded) -->
+  <path d="M 272 322 C 218 298, 166 278, 118 258" fill="none" stroke="#2c557d" stroke-width="1.15" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="176" y="302" text-anchor="end" class="serif" font-size="10" font-style="italic" fill="#2c557d">ALiBi / bounded</text>
+
+  <!-- Quiet right-hand topological note (exact RBM counts) -->
+  <text x="580" y="330" class="serif" font-size="11.5" font-style="italic" fill="#64645e">Exact topological &amp; stabilizer RBMs</text>
+  <text x="580" y="347" class="serif" font-size="11" fill="#141413">Pauli ≤ C(n,2)+n · XS ≤ 2C(n,3)+C(n,2)+n</text>
+  <text x="580" y="362" class="serif" font-size="10.5" font-style="italic" fill="#64645e">Toric code · 2D CZX · 1D AKLT · Majumdar–Ghosh · Laughlin</text>
+
+  <!-- ==================== SEPARATION ARCS (TUFTE VERMILION) ==================== -->
+
+  <!-- 1. Complex RBM >> MPS -->
+  <line x1="86" y1="154" x2="86" y2="212" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="95" y="186" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">L units beat D² &lt; 2ᴸ</tspan>
+  </text>
+
+  <!-- 2. Causal Transformer >> 1D Tensorial RNN & MPS -->
+  <line x1="336" y1="318" x2="336" y2="262" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="345" y="288" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">1 head beats D &lt; 2ᴸ</tspan>
+  </text>
+  <text x="357" y="301" class="serif" font-size="10" font-style="italic" fill="#a63a2b">(periodic MPS D² &lt; 2ᴸ)</text>
+
+  <!-- 3. Deep ReLU >> Binary TTN -->
+  <path d="M 602 214 C 646 174, 744 174, 796 214" fill="none" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="700" y="178" text-anchor="middle" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">20n sparse ReLU beats D ≤ 2²²⁷ (n = 65,536)</tspan>
+  </text>
+
+  <!-- ==================== QUIET TUFTE LEGEND ==================== -->
+  <line x1="20" y1="374" x2="900" y2="374" stroke="#e2dfd5" stroke-width="0.9"/>
+
+  <line x1="24" y1="388" x2="54" y2="388" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="62" y="392" class="serif" font-size="10.5" fill="#5c5b55">exact embedding</text>
+
+  <line x1="176" y1="388" x2="206" y2="388" stroke="#2c557d" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="214" y="392" class="serif" font-size="10.5" fill="#5c5b55">quantitative approximation</text>
+
+  <line x1="376" y1="388" x2="406" y2="388" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="414" y="392" class="serif" font-size="10.5" fill="#a63a2b"><tspan font-weight="700">≫</tspan> unconditional separation</text>
+
+  <text x="900" y="392" text-anchor="end" class="serif" font-size="10.5" font-style="italic" fill="#64645e">
+    Chapters 2–7 · RBM, Stabilizer, SBS, DBM &amp; Autoregressive
+  </text>
+</svg>

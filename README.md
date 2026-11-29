@@ -7,26 +7,29 @@
 [![axioms](https://img.shields.io/endpoint?url=https://sirui-lu.com/RigorousNN/badges/axioms.json)](scripts/check_axioms.py)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-[**Overview**](#overview)
+[**Neural networks**](#neural-networks)
+| [**Quantum states & tensor networks**](#quantum-states-and-tensor-networks)
 | [**What does it look like?**](#what-does-rigorousnn-look-like)
 | [**Quick start**](#quick-start)
 | [**Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/)
-| [**PDF**](https://sirui-lu.com/RigorousNN/blueprint.pdf)
 
-RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum many-body state representations, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Every theorem is verified with **zero `sorry`** and **only standard foundational axioms** (`propext`, `Classical.choice`, `Quot.sound`).
+RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum many-body state representations, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Across 297 files (~2,000 theorems), every proof is verified with **zero `sorry`** and **only standard foundational axioms** (`propext`, `Classical.choice`, `Quot.sound`).
 
-![Exact embeddings and unconditional separations proved in Lean 4](docs/assets/expressivity-map.svg)
+## Neural networks
 
-## Overview
-
-The library spans 297 Lean files (~2,000 theorems) across four areas:
+![Neural networks: universal approximation, depth, attention, and computation](docs/assets/nn-theory.svg)
 
 * **Approximation, depth, and sample complexity** ([`RigorousNN/FNN`](RigorousNN/FNN/LLPS.lean)) — Cybenko, ReLU, Leshno–Lin–Pinkus–Schocken (iff non-polynomial), $L^p(\mu)$, $C^1$ derivatives, Barron $O(B/\sqrt{m})$ $L^2$ rates, Telgarsky and Yarotsky depth separations, finite-sample interpolation thresholds, and minimax Lipschitz recovery.
-* **Boltzmann machines and quantum states** ([`RBM`](RigorousNN/RBM/Entanglement.lean), [`Stabilizer`](RigorousNN/Stabilizer/Clifford.lean), [`SBS`](RigorousNN/SBS/Hierarchy.lean), [`DBM`](RigorousNN/DBM/GroundState.lean), [`ConstructiveDBM`](RigorousNN/ConstructiveDBM/Strang.lean)) — exact complex RBM universality, area and volume laws, Pauli and XS-stabilizers, EPS/SBS/DBM inclusions, quantum circuits, PEPS, gapped ground states, and constructive Strang TFI / Heisenberg DBMs.
-* **Tensor networks and tensorial RNNs** ([`TensorialRNN`](RigorousNN/Autoregressive/TensorialRNN.lean), [`TreeRankWidth`](RigorousNN/Autoregressive/TreeRankWidth.lean), [`ReLUCompiler`](RigorousNN/Autoregressive/ReLUCompiler.lean)) — exact bijection between open MPS and 1D linear tensorial RNNs at hidden dimension $D$, right-canonical MPS to unit-normalized autoregressive RNNs, rank-width optimal bonds, ReLU compilers for MPS and binary TTN, and a 3-layer sparse ReLU state separating all binary TTNs up to bond $2^{227}$.
-* **Transformers, attention, and computation** ([`TransformerOneHead`](RigorousNN/Autoregressive/TransformerOneHead.lean), [`FrozenAttentionAdapter`](RigorousNN/Autoregressive/FrozenAttentionAdapter.lean), [`UniversalGrid`](RigorousNN/Autoregressive/UniversalGrid.lean)) — exact 1-head softmax representations of graph, stabilizer, and volume-law states, exact frozen-head LoRA rank and KL bounds, ALiBi streaming caches, in-context Chebyshev ridge regression, softmax-vs-linear cache separations, and Turing-complete looped and autoregressive decoders.
+* **Attention, memory, and computation** ([`RigorousNN/NN`](RigorousNN/NN/Layer.lean), [`FrozenAttentionAdapter`](RigorousNN/Autoregressive/FrozenAttentionAdapter.lean), [`UniversalGrid`](RigorousNN/Autoregressive/UniversalGrid.lean)) — exact frozen-head LoRA rank and KL bounds, ALiBi streaming caches, in-context Chebyshev ridge regression, pure-softmax collapse, softmax-vs-linear cache separations, and Turing-complete looped and autoregressive decoders.
 
-For readable proofs, citations, and model assumptions, see the [Web Blueprint](https://sirui-lu.com/RigorousNN/blueprint/), [Dependency Graph](https://sirui-lu.com/RigorousNN/blueprint/dep_graph_document.html), [Paper-Gap Notes](https://sirui-lu.com/RigorousNN/paper-gaps/), and the literature guides ([representation](docs/representation-literature.md) · [practical](docs/practical-representation-literature.md)).
+## Quantum states and tensor networks
+
+![Quantum many-body states: tensor networks, Boltzmann machines, and neural ansatzes](docs/assets/quantum-tn-map.svg)
+
+* **Boltzmann machines and quantum states** ([`RBM`](RigorousNN/RBM/Entanglement.lean), [`Stabilizer`](RigorousNN/Stabilizer/Clifford.lean), [`SBS`](RigorousNN/SBS/Hierarchy.lean), [`DBM`](RigorousNN/DBM/GroundState.lean), [`ConstructiveDBM`](RigorousNN/ConstructiveDBM/Strang.lean)) — exact complex RBM universality, area and volume laws, Pauli and XS-stabilizers, EPS/SBS/DBM inclusions, quantum circuits, PEPS, gapped ground states, and constructive Strang TFI / Heisenberg DBMs.
+* **Tensor networks, tensorial RNNs, and Transformer NQS** ([`TensorialRNN`](RigorousNN/Autoregressive/TensorialRNN.lean), [`TransformerOneHead`](RigorousNN/Autoregressive/TransformerOneHead.lean), [`TreeRankWidth`](RigorousNN/Autoregressive/TreeRankWidth.lean), [`ReLUCompiler`](RigorousNN/Autoregressive/ReLUCompiler.lean)) — exact open-MPS $\cong$ 1D linear tensorial RNN bijection, canonical MPS to autoregressive RNNs, exact 1-head softmax graph and stabilizer states, rank-width optimal bonds, ReLU compilers for MPS and binary TTN, and exponential ReLU/Transformer separations against MPS and TTN.
+
+For full proofs, citations, and model assumptions, see the [Web Blueprint](https://sirui-lu.com/RigorousNN/blueprint/), [PDF Monograph](https://sirui-lu.com/RigorousNN/blueprint.pdf), [Dependency Graph](https://sirui-lu.com/RigorousNN/blueprint/dep_graph_document.html), [Paper-Gap Notes](https://sirui-lu.com/RigorousNN/paper-gaps/), and the literature guides ([representation](docs/representation-literature.md) · [practical](docs/practical-representation-literature.md)).
 
 ## What does RigorousNN look like?
 
