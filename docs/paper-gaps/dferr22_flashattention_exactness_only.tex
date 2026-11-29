@@ -32,7 +32,7 @@ where $\tilde m$, $\tilde\ell$ and $\tilde P$ are the row maximum, the row sum a
 
 \section{The formal results}
 
-The formal development\footnote{Formal declarations: \leanid{RigorousNN.NN.FlashState.Represents.step}, \leanid{RigorousNN.NN.flashFold_represents}, \leanid{RigorousNN.NN.AttentionHead.flashAttend_eq_attend}, \leanid{RigorousNN.NN.FlashState.exp_le_one_of_ref_ge}, \leanid{RigorousNN.NN.FlashState.Represents.norm_le_card} and \leanid{RigorousNN.NN.FlashState.Represents.one_le_norm} in \doclink{RigorousNN/NN/FlashAttention}.} treats one query with scores $s_j$ and values $v_j$ and the state $(m, \ell, a)$ with update
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.NN.FlashState.Represents.step}, \leanid{RigorousNN.NN.flashFold_represents}, \leanid{RigorousNN.NN.AttentionHead.flashAttend_eq_attend}, \leanid{RigorousNN.NN.FlashState.exp_le_one_of_ref_ge}, \leanid{RigorousNN.NN.FlashState.Represents.norm_le_card}, \leanid{RigorousNN.NN.FlashState.Represents.one_le_norm}, \leanid{RigorousNN.NN.softAvg_biUnion} and \leanid{RigorousNN.NN.AttentionHead.attend_eq_split} in \doclink{RigorousNN/NN/FlashAttention}.} treats one query with scores $s_j$ and values $v_j$ and the state $(m, \ell, a)$ with update
 \begin{align}
   (m, \ell, a) \;\mapsto\; \Bigl(m',\; e^{m - m'} \ell + \sum_{j \in B} e^{s_j - m'},\; e^{m - m'} a + \sum_{j \in B} e^{s_j - m'} v_j\Bigr)
   \tag{\path{formal}}
@@ -54,9 +54,26 @@ hence that the blockwise pass equals masked softmax attention for every attentio
   \item \emph{Not formalized.} The operation and memory counts of Theorem~1, the two-level memory model and the bounds of Theorem~2 and Proposition~3, block sparsity, and the backward pass. The formal state has $d_v + 2$ real entries per query, which reflects but does not prove the memory claim.
 \end{itemize}
 
+\section{The reference implementation}
+
+The authors' implementation\footnote{\url{https://github.com/Dao-AILab/flash-attention}, commit \path{6de69f3}, files \path{csrc/flash_attn/src/softmax.h} and \path{csrc/flash_attn/src/flash_fwd_kernel.h}.} was read for comparison. It agrees with the formal update in the following respects.
+\begin{itemize}
+  \item \path{softmax_rescale_o} keeps \path{row_max}, \path{row_sum} and an \emph{unnormalized} output accumulator, rescales the last two by $\exp$ of the change of \path{row_max}, and exponentiates the new block relative to the new \path{row_max}; the first block initializes \path{row_max} to the block maximum. This is the formal update with $m' = \max(m, \tilde m)$ and accumulator $a$, rather than the normalized $O$ of Algorithm~1 of the paper.
+  \item \path{normalize_softmax_lse} divides the accumulator by \path{row_sum} once at the end and returns \path{row_max} plus the logarithm of \path{row_sum}; the formal development proves that this is the log-sum-exp of the scores.\footnote{\leanid{RigorousNN.NN.FlashState.Represents.ref_add_log_norm}.}
+  \item The key blocks are visited in decreasing order. The formal theorem covers every order.
+  \item \path{combine_attn_seqk_parallel} recombines independent passes over a split key sequence with the weights $\exp(\mathrm{lse}_i - \mathrm{lse})$, where $\mathrm{lse}$ is the log-sum-exp of the partial values; the formal development proves that this is exact.\footnote{\leanid{RigorousNN.NN.softAvg_biUnion} and \leanid{RigorousNN.NN.AttentionHead.attend_eq_split}.}
+\end{itemize}
+The following aspects of the implementation are not modelled.
+\begin{itemize}
+  \item Masked scores are set to $-\infty$ and guarded against $(-\infty) - (-\infty)$ and against a zero or undefined \path{row_sum}; the formal development represents a mask by the set of visible keys, and the split-key theorem assumes every split is nonempty.
+  \item The scale $1/\sqrt{d}$, which the formal development absorbs into the scores, and the evaluation of the exponential as a base-two exponential.
+  \item The block of attention probabilities is converted from single precision to half precision before it is multiplied by the values. This rounding, like all floating-point rounding, is outside the real-number statement.
+  \item Dropout, rotary embeddings, key--value caches, and the kernels in other directories of the repository.
+\end{itemize}
+
 \section{Conclusion}
 
-The formal theorem is the correctness half of Theorem~1 of the source, in exact real arithmetic and for arbitrary reference logits and tilings. The cost statements of the source, which are the reason the algorithm is fast in practice, are not formalized.
+The formal theorems are the correctness half of Theorem~1 of the source, in exact real arithmetic and for arbitrary reference logits and tilings, together with the log-sum-exp and split-key identities used by the reference implementation. The cost statements of the source, which are the reason the algorithm is fast in practice, are not formalized.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}
