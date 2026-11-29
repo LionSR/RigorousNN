@@ -242,4 +242,22 @@ theorem radius_one_fraction {n d k : ℕ} (target : Fin k → Fin n) (bit : Fin 
     (k * (n - 1) * d) * Fintype.card (Database n d) by ring] at b
   exact_mod_cast b
 
+/-- More indexed blocks than damaged coordinates guarantees an exact subkey match. -/
+theorem exists_clean_subkey {ι B A : Type*} [Fintype B] (block : ι → B)
+    (damaged : Finset ι) (x query : ι → A) (hcopy : ∀ i ∉ damaged, x i = query i)
+    (hsize : damaged.card < Fintype.card B) :
+    ∃ b : B, ∀ i, block i = b → x i = query i := by
+  classical
+  have hproper : damaged.image block ≠ Finset.univ := by
+    intro heq
+    have hle := Finset.card_image_le (s := damaged) (f := block)
+    rw [heq, Finset.card_univ] at hle
+    exact (not_lt_of_ge hle) hsize
+  have hex : ¬ ∀ b, b ∈ damaged.image block :=
+    fun hall => hproper (Finset.eq_univ_iff_forall.mpr hall)
+  push Not at hex
+  obtain ⟨b, hb⟩ := hex
+  refine ⟨b, fun i hi => hcopy i fun hd => hb ?_⟩
+  exact Finset.mem_image.mpr ⟨i, hd, hi⟩
+
 end RigorousNN.Autoregressive.DictionaryRadius
