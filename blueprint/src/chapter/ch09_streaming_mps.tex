@@ -1,0 +1,102 @@
+\section{Matrix product states compiled from streaming attention}
+
+An $N$-qubit positive autoregressive state specifies an angle
+$\theta(p)\in[0,\pi/2]$ after each binary prefix $p$. Its conditional
+amplitudes are $\cos\theta(p)$ and $\sin\theta(p)$. Multiplying them along a
+word gives its global amplitude. The full conditional distribution may vary
+with every previously generated bit.
+
+\begin{theorem}[Finite cache to open-boundary MPS]
+\label{thm:streaming-cache-mps}
+\lean{RigorousNN.Autoregressive.Streaming.anglePath_normalized, RigorousNN.Autoregressive.Streaming.anglePath_affinity, RigorousNN.Autoregressive.Streaming.angleState_error, RigorousNN.Autoregressive.Streaming.machineMPS_eval, RigorousNN.Autoregressive.Streaming.finite_cache_angle_mps_normalized, RigorousNN.Autoregressive.Streaming.finite_cache_phased_mps}
+A deterministic site-dependent cache with $D$ states and conditional angle
+$\phi(p)$ has an exact open-boundary MPS of bond $D$. If
+$|\theta(p)-\phi(p)|\le\epsilon$ for every prefix of length less than $N$
+and both angles lie in $[0,\pi/2]$, the resulting normalized MPS obeys
+\[
+ \sum_{v\in\{0,1\}^N}|\psi_\theta(v)-\psi_\phi(v)|^2\le N\epsilon^2 .
+\]
+\end{theorem}
+\begin{proof}
+For each cache transition $u_i$ with conditional amplitude $a_i$, set
+\[
+ A_i^b(s,s')=a_i(s,b)\mathbf{1}_{s'=u_i(s,b)} .
+\]
+At each prefix at most one coordinate carries a nonzero amplitude along
+the unique cache path. The conditional affinity is $\cos(\theta-\phi)$.
+First-quadrant angles make the products of corresponding child amplitudes
+nonnegative. Induction over the binary tree lower-bounds the global
+affinity by $\max(0,1-\epsilon^2/2)^N$. Bernoulli's inequality and unit
+normalization yield the squared error.
+\end{proof}
+
+\begin{theorem}[Quasi-polynomial bond for bounded ordinary causal attention]
+\label{thm:streaming-ordinary-mps}
+\lean{RigorousNN.Autoregressive.Streaming.ordinary_attention_mps, RigorousNN.Autoregressive.Streaming.dyadic_ordinary_attention_mps, RigorousNN.Autoregressive.Streaming.ordinary_attention_phased_mps}
+\uses{thm:streaming-positive-moments,thm:streaming-cache-mps}
+Let a finite controller have $P$ states. Each generated bit writes a rational
+key and scalar value depending on its site, value and controller state. A
+site-dependent query can use the current controller state. Include one BOS
+record, assume $\|k\|_\infty\le1$, $|v|\le1$, $\|q\|_1\le R$, and form
+the ordinary full-prefix softmax value $x$. Use the conditional angle
+$\pi(1+x)/4$. For an integer $m\ge\max(1,8R^2)$ put
+\[
+ F=\lceil e^{2R}2^m\rceil,\qquad
+ C=\sum_{\ell<2m}\binom{2d+\ell-1}{\ell}\le(2m)^{2d}.
+\]
+There is an open-boundary MPS with squared wavefunction error at most
+$N(5\pi/(8\cdot2^m))^2$ and bond
+\[
+ P\,[F(N+1)+1]^C\,[2F2^m(N+1)+1]^C .
+\]
+At fixed $d,R,P$, take the least admissible $m$ satisfying
+$2^m\ge 5\pi\sqrt N/(8\epsilon)$. The resulting $\ell^2$ error is at
+most $\epsilon$ with quasi-polynomial bond in $N$ and $1/\epsilon$.
+The theorem permits different key and value embeddings at every site.
+
+The same bond also supports complex conditional amplitudes with a phase
+$\gamma(t,s,b,\theta)$ that is $\Lambda$-Lipschitz in the attention angle.
+For a uniform local angle error $E$, the squared wavefunction error is at
+most $2[NE^2+(N\Lambda E)^2]$. Taking
+$m=O(\log(N/\epsilon))$ gives the same quasi-polynomial complexity class
+at fixed $d,R,P,\Lambda$. The complex approximant is normalized.
+\end{theorem}
+\begin{proof}
+Store the controller and the integer features of
+Theorem~\ref{thm:streaming-positive-moments}, including the BOS contribution.
+The finite packing agrees exactly with every reachable moment state.
+The scalar-to-angle map clips its input to $[-1,1]$ and has Lipschitz constant
+$\pi/4$. The full attention value already lies in this interval as a convex
+combination of bounded values. Apply Theorem~\ref{thm:streaming-cache-mps}
+with the dyadic approximation error. Complex core entries can carry a
+conditional phase along the very same transition. Total phase error is at
+most $N\Lambda E$ on each path, and the chord distance on the unit circle is
+bounded by its angle difference.
+\end{proof}
+
+\begin{theorem}[Polynomial bond for attention with a linear recency bias]
+\label{thm:streaming-alibi-mps}
+\lean{RigorousNN.Autoregressive.Streaming.recency_window_mps, RigorousNN.Autoregressive.Streaming.recency_mps_tolerance, RigorousNN.Autoregressive.Streaming.sufficientWindow_bond}
+\uses{thm:streaming-cache-mps}
+Let the content logit at site $t$ and age $i$ depend on $t,i$ and the
+corresponding prefix bit. Assume a uniform content range $[a,b]$, signed
+values in $[-1,1]$, and subtract $si$ from each logit for fixed $s>0$.
+Use the same positive binary angle readout. For any window width $W\ge1$
+there is an open-boundary MPS with bond $2^W$ and squared error at most
+$N[(\pi/2)\tau_W]^2$, where
+\[
+ \tau_W=\frac{e^b e^{-sW}}{e^a(1-e^{-sW})+e^b e^{-sW}} .
+\]
+Put $C_0=\sqrt{N+1}(\pi/2)e^{b-a}$. For $0<\epsilon\le C_0$,
+$W=\max(1,\lceil\log(C_0/\epsilon)/s\rceil)$ gives $\ell^2$ error
+at most $\epsilon$ with bond at most
+$2(C_0/\epsilon)^{(\log 2)/s}$.
+\end{theorem}
+\begin{proof}
+A $W$-bit shift register preserves the whole prefix until it first fills.
+Afterward it retains exactly the most recent $W$ bits, whose site and ages
+determine the restricted logits and values. Discarded softmax mass is at
+most $\tau_W$. The signed output changes by at most $2\tau_W$ and the
+angle by at most $(\pi/2)\tau_W$. The site-dependent MPS cores implement
+the register update.
+\end{proof}
