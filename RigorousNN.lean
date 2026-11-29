@@ -3,6 +3,8 @@ import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
 import RigorousNN.FNN.UATVariants
+import RigorousNN.FNN.DepthSeparation
+import RigorousNN.FNN.DeepSquare
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
 import RigorousNN.RBM.Entanglement
