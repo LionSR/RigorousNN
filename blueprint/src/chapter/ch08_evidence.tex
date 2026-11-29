@@ -1,0 +1,99 @@
+\section{Questions revealed after prefill}
+
+Let the context contain independent fair bits. A query specifies either a
+set of payloads to copy or the parity of a set of payloads. Public metadata
+can include fixed routing tables. A point read reveals one addressed value.
+Subsequent addresses may depend on earlier replies.
+
+\begin{theorem}[Evidence coverage and hidden state]
+\label{thm:evidence-coverage}
+\lean{RigorousNN.Autoregressive.ReadCoverage.twice_correct_incomplete_eq_incomplete, RigorousNN.Autoregressive.ReadCoverage.joint_copy_inverse_weight_le, RigorousNN.Autoregressive.ReadCoverage.joint_copy_moment_le_cache}
+\leanok
+Fix a set of required coordinates. Without a payload-dependent prefill
+state, an adaptive parity decoder is correct on exactly half the inputs on
+which some required coordinate is unread. For exact copying, if $U$ counts
+unread required bits and $C$ denotes the event that every output is correct,
+then $\Pr(C)\leq\mathbb E[2^{-U}]$. With $S$ possible prefill states,
+$\mathbb E[\mathbf 1_C 2^U]\leq S$.
+\end{theorem}
+\begin{proof}
+On an incomplete parity path, flip the first unread required bit. This
+involution preserves both the trace and the answer produced by the algorithm
+and reverses the target. For copying, every assignment of the unobserved
+coordinates extends the same trace. At most one assignment to the $U$
+unobserved required bits agrees with all the predictions. For a prefill
+state, count successful inputs against the fixed tree for that state, then
+sum the resulting upper bounds over all states.
+\end{proof}
+
+\begin{theorem}[Late parity and adaptive point reads]
+\label{thm:post-query-parity}
+\lean{RigorousNN.Autoregressive.Evidence.summary_probe_rank_le, RigorousNN.Autoregressive.Evidence.adaptive_parity_bound, RigorousNN.Autoregressive.Evidence.exact_parity_states, RigorousNN.Autoregressive.HammingRead.oneRead}
+\leanok
+Let $n$ be the number of context bits, $S$ the number of possible free
+summaries, and $L$ the number of question-independent binary cells.
+The cells may hold arbitrary functions of the context.
+For an independent uniform mask and at most $r$ adaptive point reads, the
+uniform probability of a correct parity answer satisfies
+\[
+ p \leq \frac12+\frac12\sqrt{S\sum_{j=0}^r {L\choose j}/2^n}.
+\]
+With $L=n$ original bits and one read, the exact minimum number of binary
+summary slots for correctness on every input is
+$n-\lfloor\log_2(n+1)\rfloor$.
+\end{theorem}
+\begin{proof}
+For each fixed state and query the decision tree is a linear combination of
+square-free bit monomials of degree at most $r$. Multiplying the dictionary
+by the indicators of the summary states bounds the rank of the signed
+prediction table by $S\sum_{j\leq r}{L\choose j}$. The Walsh target has
+orthogonal rows. The trace overlap with a matrix of rank $d$ bounds the
+mean signed correlation by $\sqrt{d/2^n}$. At one read, exactness requires
+$2^n\leq S(n+1)$. On a block of length $2^s-1$, a Hamming parity-check
+matrix contains every nonzero $s$-bit syndrome as a column. Correct the
+requested mask by at most one unit vector and answer its codeword part
+from a basis of cached parities. Store the remaining coordinates verbatim.
+\end{proof}
+
+\begin{theorem}[Exact prefix queries]
+\label{thm:prefix-evidence}
+\lean{RigorousNN.Autoregressive.LocalReread.prefix_state_lower_bound, RigorousNN.Autoregressive.LocalReread.exists_prefix_protocol}
+\leanok
+For all prefix parities on $n$ ordered input bits, the minimum binary
+cache size with $r$ raw rereads is $\lfloor(n+r)/(2r+1)\rfloor$.
+\end{theorem}
+\begin{proof}
+Cache prefix parities at evenly spaced checkpoints. A request can move from
+a nearest checkpoint using at most $r$ extra bits, including at the two
+ends. For the converse choose separated prefix endpoints. The symmetric
+difference of every $j$ of the chosen query masks contains more than $rj$
+positions. For a fixed cache state, flipping a coordinate outside the
+combined traces shows that every nonempty parity of the joint prediction
+errors is balanced. Thus all error patterns are equally frequent, and a
+state can answer all chosen prefixes on at most a $2^{-k}$ fraction of
+inputs for $k$ separated endpoints.
+\end{proof}
+
+\begin{theorem}[Hybrid real-valued attention memory]
+\label{thm:hybrid-evidence-values}
+\lean{RigorousNN.Autoregressive.HybridValueMinimax.matrix_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.frozen_attention_minimax_iff}
+\leanok
+Let $P$ be a fixed attention weight matrix and let the real-valued payload
+vector range over the Euclidean unit ball. Given a linear summary $Ax$ and
+at most $r$ additional adaptive coordinate reads per row, error at most
+$\varepsilon$ for each output is possible precisely when there are matrices
+$L,B$ with at most $r$ nonzero entries per row of $B$ and
+\[
+   \max_j \lVert P_j-(LA+B)_j\rVert_2\leq\varepsilon
+\]
+for a nonempty finite row set. The result applies to the repository's
+masked attention head with its queries, keys, and mask fixed.
+\end{theorem}
+\begin{proof}
+Follow the transcript for zero input. A residual orthogonal to the cache
+row space and the probed coordinate axes, and its negative, give the same
+observations. Evaluating on these two unit-ball inputs bounds the norm of
+the unrepresented component. Conversely project each target row onto the
+span of the cached rows and its chosen coordinates and evaluate the resulting
+linear combination.
+\end{proof}
