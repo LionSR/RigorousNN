@@ -109,6 +109,7 @@ import RigorousNN.Autoregressive.Evidence.BornCopy
 import RigorousNN.Autoregressive.Evidence.CollisionStack
 import RigorousNN.Autoregressive.Evidence.CounterfactualPairs
 import RigorousNN.Autoregressive.Evidence.Dense
+import RigorousNN.Autoregressive.Evidence.DictionaryCost
 import RigorousNN.Autoregressive.Evidence.ExactOneRead
 import RigorousNN.Autoregressive.Evidence.FourierBound
 import RigorousNN.Autoregressive.Evidence.HybridValueMinimax

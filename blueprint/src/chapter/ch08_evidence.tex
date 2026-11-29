@@ -26,6 +26,60 @@ state, count successful inputs against the fixed tree for that state, then
 sum the resulting upper bounds over all states.
 \end{proof}
 
+\begin{theorem}[A public dictionary with one noisy address]
+\label{thm:public-dictionary-radius}
+\lean{RigorousNN.Autoregressive.DictionaryAlignment.sign_recovery, RigorousNN.Autoregressive.DictionaryCounting.conditional_count, RigorousNN.Autoregressive.DictionaryBall.collision_card, RigorousNN.Autoregressive.DictionaryRadius.independent_plan_count, RigorousNN.Autoregressive.DictionaryRadius.radius_one_fraction, RigorousNN.Autoregressive.DictionaryRadius.recover_all_hops}
+\leanok
+Sample an ordered dictionary of $n$ distinct $d$-bit keys uniformly, with
+$d\geq 1$ and $n\leq 2^d$. For $k$ requested rows, independently of the
+dictionary fix each row index and the coordinate of its one-bit address
+error. Exact lookup followed on a miss by a radius-one search recovers all
+requested rows and their subsequent clean pointer hops with probability at least
+\[
+  1-\frac{k(n-1)d}{2^d-1}.
+\]
+The request indices may repeat. A learned map that produces the required
+signed coordinates can be certified separately.
+\end{theorem}
+\begin{proof}
+The received word and its $d$ single-bit neighbors include the target.
+Removing the target leaves $d$ possible competitors. Conditional on the
+target key, any other specified row is uniform on the $2^d-1$ remaining
+words, by swapping those words in the dictionary. Sum the resulting collision
+bound over rows and requests. When no competitor is present the noisy lookup
+recovers its unique target, and injectivity resolves every later clean key.
+\end{proof}
+
+\begin{theorem}[Logical lookup capacity of the full-key decoder]
+\label{thm:public-dictionary-logical-capacity}
+\lean{RigorousNN.Autoregressive.DictionaryRadius.initial_hit_count, RigorousNN.Autoregressive.DictionaryRadius.logical_64_rejected, RigorousNN.Autoregressive.DictionaryRadius.logical_65_accepted, RigorousNN.Autoregressive.DictionaryRadius.logical_above_64, RigorousNN.Autoregressive.DictionaryRadius.singletonOps_66, RigorousNN.Autoregressive.DictionaryRadius.initialHit_of_singletonOps_67}
+\leanok
+Take $8192$ distinct $32$-bit keys, one initial flipped bit per request,
+three clean pointer hops, at most $2400$ logical key operations and $1500$
+value visits. Charge one key operation for each exact dictionary lookup,
+including misses, and one for each candidate score. The largest workload
+with joint exact recovery probability at least $95\%$ under both caps is
+$\lfloor 2400/(32+3+2)\rfloor=64$. If a unique neighbor is accepted directly,
+the corresponding cutoff is $\lfloor 2400/(32+3+1)\rfloor=66$. Physical
+hash-table slot inspections depend on the table layout and load.
+\end{theorem}
+\begin{proof}
+With no competitor, a request uses one initial miss, $32$ neighbor
+lookups, one score, three later lookups and four value visits. At 64
+requests this costs 2368 logical key operations and 256 value visits.
+The failure probability is at most $16{,}775{,}168/(2^{32}-1)$.
+At 65 requests the ordinary miss path costs at least 2405 operations.
+Meeting the cap therefore requires that a corrupted address be the exact
+key of some other row, an event of probability at most
+$532{,}415/(2^{32}-1)$. Up through 375 requests this same bound with
+$k(n-1)$ in the numerator is below one in a thousand. Further requests
+exceed the value-visit cap. If the decoder directly accepts a singleton
+candidate after a miss, it saves one score per collision-free request.
+With this rule 66 requests take 2376 logical operations and 264 value visits. At 67, reaching the cap again
+requires an initial exact hit because the ordinary miss path costs 2412.
+The same singleton-word union bound applies to all larger workloads.
+\end{proof}
+
 \begin{theorem}[Late parity and adaptive point reads]
 \label{thm:post-query-parity}
 \lean{RigorousNN.Autoregressive.Evidence.summary_probe_rank_le, RigorousNN.Autoregressive.Evidence.adaptive_parity_bound, RigorousNN.Autoregressive.Evidence.exact_parity_states, RigorousNN.Autoregressive.HammingRead.oneRead}
