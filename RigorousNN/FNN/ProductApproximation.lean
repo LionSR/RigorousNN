@@ -29,7 +29,8 @@ theorem AffineParams.eval_fromLinear {a b : ℕ} (f : (Fin a → ℝ) →ₗ[ℝ
 
 /-- Apply the same scalar single-hidden-layer network independently to each
 coordinate, with no connections between coordinates. -/
-private def scalarBank {h : ℕ} (w : Fin h → Fin 1 → ℝ) (b c : Fin h → ℝ) (K : ℕ) : IndexedMLP K K 1 :=
+private def scalarBank {h : ℕ} (w : Fin h → Fin 1 → ℝ) (b c : Fin h → ℝ) (K : ℕ) :
+    IndexedMLP K K 1 :=
   let input : AffineParams K (K * h) :=
     ⟨fun j k => if k = (finProdFinEquiv.symm j).1 then
       w (finProdFinEquiv.symm j).2 0 else 0,
@@ -133,7 +134,8 @@ theorem IndexedMLP.exists_readout {a b c L : ℕ} (P : IndexedMLP a b L) (A : Af
       ∀ x, Q.eval relu x = A.eval (P.eval relu x) := by
   suffices ∃ Q : IndexedMLP a c (0 + L), Q.hiddenUnits = P.hiddenUnits ∧
       ∀ x, Q.eval relu x = A.eval (P.eval relu x) by rwa [Nat.zero_add] at this
-  exact ⟨(IndexedMLP.affine A).comp P, by simp [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits],
+  exact ⟨(IndexedMLP.affine A).comp P,
+    by simp [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits],
     fun x => IndexedMLP.eval_comp ..⟩
 
 

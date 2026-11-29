@@ -94,11 +94,13 @@ def IndexedMLP.fork {a b c L : ℕ} (p : IndexedMLP a b L) (q : IndexedMLP a c L
 
 theorem IndexedMLP.eval_fork {a b c L : ℕ} (p : IndexedMLP a b L) (q : IndexedMLP a c L)
     (x : Fin a → ℝ) : (p.fork q).eval relu x = Fin.append (p.eval relu x) (q.eval relu x) := by
-  rw [IndexedMLP.fork, IndexedMLP.eval_comp, IndexedMLP.eval_affine, eval_duplicate, IndexedMLP.eval_block]
+  rw [IndexedMLP.fork, IndexedMLP.eval_comp, IndexedMLP.eval_affine,
+    eval_duplicate, IndexedMLP.eval_block]
 
 theorem IndexedMLP.hiddenUnits_fork {a b c L : ℕ} (p : IndexedMLP a b L) (q : IndexedMLP a c L) :
     (p.fork q).hiddenUnits = p.hiddenUnits + q.hiddenUnits := by
-  simp [IndexedMLP.fork, IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits_block, IndexedMLP.hiddenUnits]
+  simp [IndexedMLP.fork, IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits_block,
+    IndexedMLP.hiddenUnits]
 
 /-- Exact scalar realization at a specified depth with a hidden-unit budget. -/
 def ReLUWithBudget (d L B : ℕ) (f : (Fin d → ℝ) → ℝ) : Prop :=
@@ -135,7 +137,8 @@ theorem affine₂ (hf : ReLUWithBudget d L B f) (hg : ReLUWithBudget d L C g) (a
   let out : AffineParams (1+1) 1 := ⟨fun _ => Fin.append (fun _ => a) (fun _ => b), fun _ => c⟩
   suffices ReLUWithBudget d (0 + L) (B + C) (fun x => a * f x + b * g x + c) by simpa using this
   refine ⟨(IndexedMLP.affine out).comp (p.fork q), ?_, fun x => ?_⟩
-  · simpa only [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, IndexedMLP.hiddenUnits_fork, zero_add]
+  · simpa only [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, IndexedMLP.hiddenUnits_fork,
+      zero_add]
       using Nat.add_le_add hsp hsq
   · rw [IndexedMLP.eval_comp, IndexedMLP.eval_affine, IndexedMLP.eval_fork]
     simp only [out, AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
@@ -275,7 +278,8 @@ theorem distPoint (a : Fin d → ℝ) :
       (.affine ⟨fun _ => Fin.elim0, fun _ => 0⟩)
     have h : ReLUWithBudget 0 1 3 (fun x => dist x a) := by
       refine ⟨z, by decide, fun x => ?_⟩
-      simp [z, IndexedMLP.eval_affine, IndexedMLP.eval_cons, AffineParams.eval_eq, Subsingleton.elim x a]
+      simp [z, IndexedMLP.eval_affine, IndexedMLP.eval_cons, AffineParams.eval_eq,
+        Subsingleton.elim x a]
     simpa [treeUnits] using h
   | succ n =>
     have hcoord (i : Fin (n + 1)) :
@@ -287,7 +291,8 @@ theorem distPoint (a : Fin d → ℝ) :
          by simp [pos, IndexedMLP.eval_affine, AffineParams.eval_eq, ite_mul, sub_eq_add_neg]⟩
       have hn : ReLUWithBudget (n+1) 0 0 (fun x => -(x i - a i)) :=
         ⟨.affine neg, le_rfl,
-         by simp [neg, IndexedMLP.eval_affine, AffineParams.eval_eq, ite_mul, sub_eq_add_neg, add_comm]⟩
+         by simp [neg, IndexedMLP.eval_affine, AffineParams.eval_eq, ite_mul,
+             sub_eq_add_neg, add_comm]⟩
       simpa [abs_eq_max_neg] using hp.max hn
     have h := finiteSup Finset.univ_nonempty (fun i x => |x i - a i|)
       (fun i _ => hcoord i)

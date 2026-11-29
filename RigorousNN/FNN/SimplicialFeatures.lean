@@ -27,7 +27,8 @@ def node {k : ℕ} {m : Fin k → ℕ} (z : Nodes k m) (i : Fin k) : ℝ := (z i
 private theorem affine_coord {k : ℕ} (i : Fin k) (a b : ℝ) :
     ReLUWithBudget k 0 0 (fun x => a*x i + b) := by
   let A : AffineParams k 1 := ⟨fun _ j => if j = i then a else 0, fun _ => b⟩
-  exact ⟨.affine A, le_rfl, fun x => by simp [IndexedMLP.eval_affine, A, AffineParams.eval_eq, ite_mul]⟩
+  exact ⟨.affine A, le_rfl, fun x => by
+    simp [IndexedMLP.eval_affine, A, AffineParams.eval_eq, ite_mul]⟩
 
 private theorem affine_const {k : ℕ} (b : ℝ) : ReLUWithBudget k 0 0 (fun _ => b) := by
   let A : AffineParams k 1 := ⟨0, fun _ => b⟩

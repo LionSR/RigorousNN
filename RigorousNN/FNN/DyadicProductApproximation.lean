@@ -25,7 +25,8 @@ private lemma eval_diag {K : ℕ} (a b : ℝ) (x : Fin K → ℝ) :
     (diagAffine K a b).eval x = fun i => a * x i + b := by
   ext i; simp [diagAffine, AffineParams.eval_eq, ite_mul]
 
-private def pile {a b c : ℕ} (P : AffineParams a b) (Q : AffineParams a c) : AffineParams a (b + c) :=
+private def pile {a b c : ℕ} (P : AffineParams a b) (Q : AffineParams a c) :
+    AffineParams a (b + c) :=
   ⟨Fin.append P.weights Q.weights, Fin.append P.biases Q.biases⟩
 
 private lemma eval_pile {a b c : ℕ} (P : AffineParams a b) (Q : AffineParams a c) (x : Fin a → ℝ) :

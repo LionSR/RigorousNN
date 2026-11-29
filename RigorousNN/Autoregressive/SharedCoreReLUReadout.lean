@@ -113,8 +113,8 @@ private theorem counterReadout_eval (x : Fin 5 → ℝ) :
     rcases le_total 0 (x 0) with ha | ha
     · simp [relu, max_eq_left ha, max_eq_right (neg_nonpos.mpr ha), abs_of_nonneg ha]
     · simp [relu, max_eq_right ha, max_eq_left (neg_nonneg.mpr ha), abs_of_nonpos ha]
-  conv_lhs => simp [counterReadout, IndexedMLP.eval_cons, IndexedMLP.eval_affine, AffineParams.eval_eq,
-    counterFirst, counterSecond, Fin.sum_univ_succ]
+  conv_lhs => simp [counterReadout, IndexedMLP.eval_cons, IndexedMLP.eval_affine,
+    AffineParams.eval_eq, counterFirst, counterSecond, Fin.sum_univ_succ]
   rw [show x 1 + (x 3 + -x 4) = x 1 + x 3 - x 4 by ring, ← h]
   congr 2
   ring

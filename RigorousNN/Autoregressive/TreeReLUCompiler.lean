@@ -298,8 +298,8 @@ private def leafLayer {n D : ℕ} (i : Fin n) (A : Fin 2 → Fin D → ℂ) : Af
 private lemma leafLayer_eval {n D : ℕ} (i : Fin n) (A : Fin 2 → Fin D → ℂ) (v : Fin n → Fin 2) :
     (leafLayer i A).eval (bitEmbed v) = reals (A (v i)) := by
   ext j
-  simp only [leafLayer, AffineParams.eval_eq, ite_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ,
-    ite_true, bitEmbed]
+  simp only [leafLayer, AffineParams.eval_eq, ite_mul, zero_mul, Finset.sum_ite_eq',
+    Finset.mem_univ, ite_true, bitEmbed]
   rcases show v i = 0 ∨ v i = 1 by omega with h | h <;> simp [h]
 
 private lemma sizeMerge (l r D H d u v : ℕ) (h : u + v ≤ (l + r) * d) :
@@ -316,8 +316,8 @@ private lemma sizeMerge (l r D H d u v : ℕ) (h : u + v ≤ (l + r) * d) :
 /-- Intermediate feature vectors can be approximated while preserving their
 unit-ball invariant. -/
 private theorem featureNetwork {n D d : ℕ} {S : Finset (Fin n)}
-    (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η) (hu : Pairwise U η)
-    (t : TreeTensor n D S) (ht : t.Contractive) :
+    (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η)
+    (hu : Pairwise U η) (t : TreeTensor n D S) (ht : t.Contractive) :
     ∃ F : IndexedMLP n (D + D) (t.height * d),
       F.hiddenUnits ≤ t.branchCount * U.hiddenUnits + 4 * D * d * t.branchCount ^ 2 ∧
       ∀ v, let z := decode (F.eval relu (bitEmbed v))
@@ -327,8 +327,8 @@ private theorem featureNetwork {n D d : ℕ} {S : Finset (Fin n)}
   | leaf i A =>
     rw [height, Nat.zero_mul]
     refine ⟨.affine (leafLayer i A), by simp [IndexedMLP.hiddenUnits, branchCount], fun v => ?_⟩
-    simp only [IndexedMLP.eval_affine, leafLayer_eval, decode_reals, features, sub_self, branchCount,
-      Nat.cast_zero, zero_mul]
+    simp only [IndexedMLP.eval_affine, leafLayer_eval, decode_reals, features, sub_self,
+      branchCount, Nat.cast_zero, zero_mul]
     exact ⟨ht (v i), by simp [bondNorm]⟩
   | @branch L R hd l r A il ir =>
     obtain ⟨hl, hr, hA⟩ := ht
@@ -398,8 +398,8 @@ private def boundaryMap {D : ℕ} (b : Fin D → ℂ) :
 /-- Compile a contractive tree with any ReLU approximation to real outer products.
 Depth and hidden-unit costs account for running child branches in parallel. -/
 theorem exists_relu_from_outer_product {n D d : ℕ} {S : Finset (Fin n)}
-    (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η) (hu : Pairwise U η)
-    (t : TreeTensor n D S) (ht : t.Contractive) (b : Fin D → ℂ) :
+    (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η)
+    (hu : Pairwise U η) (t : TreeTensor n D S) (ht : t.Contractive) (b : Fin D → ℂ) :
     ∃ F : IndexedMLP n 2 (t.height * d),
       F.hiddenUnits ≤ t.branchCount * U.hiddenUnits + 4 * D * d * t.branchCount ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)

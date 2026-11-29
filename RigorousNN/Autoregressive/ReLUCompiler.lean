@@ -58,10 +58,12 @@ private theorem eval_realLayer {p q : ℕ} (A : Matrix (Fin p) (Fin q) ℂ) (z :
       mul_neg, Finset.sum_neg_distrib, sub_eq_add_neg, mul_comm, add_comm]
 
 /-- Stack output rows of two affine layers with a common input. -/
-private def rows {d a b : ℕ} (P : AffineParams d a) (Q : AffineParams d b) : AffineParams d (a + b) :=
+private def rows {d a b : ℕ} (P : AffineParams d a) (Q : AffineParams d b) :
+    AffineParams d (a + b) :=
   ⟨Fin.append P.weights Q.weights, Fin.append P.biases Q.biases⟩
 
-private theorem eval_rows {d a b : ℕ} (P : AffineParams d a) (Q : AffineParams d b) (x : Fin d → ℝ) :
+private theorem eval_rows {d a b : ℕ} (P : AffineParams d a) (Q : AffineParams d b)
+    (x : Fin d → ℝ) :
     (rows P Q).eval x = Fin.append (P.eval x) (Q.eval x) := by
   ext i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;> simp [rows, AffineParams.eval_eq]
@@ -273,8 +275,8 @@ private theorem assemble_spec {α : Type*} {n m o w : ℕ}
       · rw [prefixChain, eval_castDepth, IndexedMLP.eval_comp, he, hstage]
   obtain ⟨hw, hs, he⟩ := h n le_rfl
   refine ⟨?_, ?_, fun v => ?_⟩
-  · simpa only [assemble, width_castDepth, IndexedMLP.maxHiddenWidth_comp, IndexedMLP.maxHiddenWidth,
-      Nat.zero_max] using hw
+  · simpa only [assemble, width_castDepth, IndexedMLP.maxHiddenWidth_comp,
+      IndexedMLP.maxHiddenWidth, Nat.zero_max] using hw
   · simpa only [assemble, units_castDepth, IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits,
       Nat.zero_add] using hs
   · rw [assemble, eval_castDepth, IndexedMLP.eval_comp, he]
@@ -470,8 +472,8 @@ private theorem eval_packedSelector {a b : ℕ} (U V : AffineParams a b) (B c r 
     (hu : ∀ j, |U.eval z j| ≤ B) (hv : ∀ j, |V.eval z j| ≤ B) :
     (packedSelector U V B).eval relu (Fin.append (fun _ => c) z) =
       Fin.append (fun _ => r + 3 * e) (if d = 0 then U.eval z else V.eval z) := by
-  simp only [packedSelector, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows, eval_digitFeatures,
-    map_append, eval_packedRead]
+  simp only [packedSelector, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows,
+    eval_digitFeatures, map_append, eval_packedRead]
   congr 1
   · ext j
     exact (packed_gates 0 0 B c r e d (by simpa using hB) (by simpa using hB) hr he hc).1
@@ -585,8 +587,8 @@ theorem roundBits_eval {n : ℕ} (v : Fin n → Fin 2) (x : Fin n → ℝ)
     (hx : ∀ i, |x i - bitEmbed v i| ≤ 1 / 4) : (roundBits n).eval relu x = bitEmbed v := by
   ext i
   obtain ⟨ha, hb⟩ := abs_le.mp (hx i)
-  simp only [roundBits, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows, eval_scaledIdentity,
-    map_append]
+  simp only [roundBits, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows,
+    eval_scaledIdentity, map_append]
   simp only [AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right, ite_mul,
     one_mul, zero_mul, neg_one_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, add_zero]
   rcases show v i = 0 ∨ v i = 1 by omega with hi | hi

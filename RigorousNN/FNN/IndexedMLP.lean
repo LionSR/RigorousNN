@@ -133,7 +133,8 @@ def IndexedMLP.reluId (d : ℕ) : IndexedMLP d d 1 :=
        fun _ => 0⟩)
 
 /-- The identity certificate compiles to the existing native one-stage identity layer. -/
-theorem IndexedMLP.toLayer_reluId (d : ℕ) : (IndexedMLP.reluId d).toLayer NN.relu = FNN.reluId d := rfl
+theorem IndexedMLP.toLayer_reluId (d : ℕ) :
+    (IndexedMLP.reluId d).toLayer NN.relu = FNN.reluId d := rfl
 
 theorem IndexedMLP.eval_reluId {d : ℕ} (x : Fin d → ℝ) : (IndexedMLP.reluId d).eval NN.relu x = x :=
   FNN.eval_reluId x
