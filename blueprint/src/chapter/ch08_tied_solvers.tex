@@ -1,0 +1,83 @@
+\section{Solving a regression problem with tied attention}
+
+We use the signed, unnormalized dot-product head $H(Q,K,V)=QK^{\mathsf T}V$.
+The examples are matrix rows, so a square $d$-dimensional work matrix
+uses $d^2$ real coordinates. A round includes a dense matrix product.
+The results count shared rounds and give approximation errors in exact
+arithmetic, with a separate normwise model for arithmetic perturbations.
+Linear attention implementations of in-context gradient descent and matrix
+inversion appear in \cite{VonOswaldEtAl2023,FuEtAl2024}.
+
+\begin{theorem}[Sufficient statistics and affine iteration]
+\label{thm:direct-ridge-head}
+\lean{RigorousNN.Autoregressive.ParallelIteration.rawHead_eq_linearMixer, RigorousNN.Autoregressive.ParallelIteration.tied_head_affine_power, RigorousNN.Autoregressive.ParallelIteration.gradient_read, RigorousNN.Autoregressive.ParallelIteration.sufficient_statistics_read, RigorousNN.Autoregressive.ParallelIteration.ridgeLoss_excess, RigorousNN.Autoregressive.ParallelIteration.tied_ridge_power}
+For data $X,y$, a raw head with query $(w,-1)$, keys $(x_i,y_i)$ and
+values $x_i$ returns $X^{\mathsf T}(Xw-y)$. A bank of basis queries
+reads the normal equations in one pass. Fix a penalty $\lambda>0$ and
+write $A=X^{\mathsf T}X+\lambda I,\ b=X^{\mathsf T}y$.
+The solution of $Az=b$ is the unique minimizer of
+$\|Xw-y\|_2^2+\lambda\|w\|_2^2$. After forming the affine update
+$w\mapsto (I-\gamma A)w+\gamma b$, one fixed head acting on its
+homogeneous matrix gives exactly $2^t$ serial updates in $t$ rounds.
+\end{theorem}
+\begin{proof}
+Expand the dot products and complete the square about $z$.
+With one-hot keys the tied head reads $H(M,I,M)=M^2$, so induction
+gives the $2^t$-th power of the augmented update matrix.
+\end{proof}
+
+\begin{theorem}[Inverse iteration and arithmetic errors]
+\label{thm:newton-attention-solve}
+\lean{RigorousNN.Autoregressive.ParallelIteration.tied_inverse_residual, RigorousNN.Autoregressive.ParallelIteration.balanced_residual_le, RigorousNN.Autoregressive.ParallelIteration.perturbed_residual_le, RigorousNN.Autoregressive.ParallelIteration.errorOrbit_floor_bound, RigorousNN.Autoregressive.ParallelIteration.inverse_error_fixed_points, RigorousNN.Autoregressive.ParallelIteration.scalar_errorOrbit_attained, RigorousNN.Autoregressive.ParallelIteration.ridge_inverse_guarantee}
+\uses{thm:direct-ridge-head}
+One tied head with linear skip implements $B\mapsto 2B-BAB$.
+After $t$ exact rounds the residual is $(I-B_0A)^{2^t}$.
+For symmetric $A$ with spectrum in $[\mu,L]$, $\mu>0$, the choice
+$B_0=2I/(L+\mu)$ gives
+\[
+  \|B_tb-z\|_2\le
+  \left(\frac{L-\mu}{L+\mu}\right)^{2^t}\|z\|_2,\qquad Az=b.
+\]
+If round $t$ adds $E_t$ with $\|E_t\|_2\|A\|_2\le u$, then residual
+norms are bounded by $x_{t+1}=x_t^2+u$ started above the initial residual.
+An instance in dimension one attains the scalar recurrence.
+\end{theorem}
+\begin{proof}
+The head is $H(B,A^{\mathsf T},B)=BAB$. Direct multiplication gives
+$R_{t+1}=R_t^2-E_tA$ for $R_t=I-B_t A$. Diagonalize the initial residual
+to obtain the exact-arithmetic bound. For $0\le u\le1/4$, the smaller
+fixed point of the comparison recurrence is
+$a=(1-\sqrt{1-4u})/2$. If $x_0\le s$, $s^2+u\le s$ and $a+s<1$, its
+excess over $a$ is bounded by $(s+a)^t\max(0,x_0-a)$ by factoring
+$x^2-a^2$. See \cite{PanSchreiber1991} for the classical inverse iteration.
+\end{proof}
+
+\begin{theorem}[Two tied heads attain the minimax polynomial factor]
+\label{thm:chebyshev-ridge-solve}
+\lean{RigorousNN.Autoregressive.ParallelIteration.chebMode_polynomial, RigorousNN.Autoregressive.ParallelIteration.tied_chebyshev_solve, RigorousNN.Autoregressive.ParallelIteration.exists_residual_iff, RigorousNN.Autoregressive.ParallelIteration.ridge_spectral_interval, RigorousNN.Autoregressive.ParallelIteration.ridge_chebyshev_guarantee}
+\uses{thm:direct-ridge-head}
+Let $A$ be real symmetric with spectrum in $[\mu,L]$, $0<\mu\le L$,
+and set $q=(\sqrt L-\sqrt\mu)/(\sqrt L+\sqrt\mu)$. Two shared heads
+acting on a pair of augmented square matrices return $w_t$ satisfying
+\[
+ \|w_t-z\|_2\le \frac{2q^k}{1+q^{2k}}\|w_0-z\|_2,\qquad k=2^t,\quad Az=b .
+\]
+The homogeneous readout divides by a scalar in $[1,2]$. When $\mu<L$
+no residual polynomial $P$ of degree at most $k$ with $P(0)=1$ has
+a smaller uniform bound on $[\mu,L]$. In ridge regression the bounds
+$\mu=\lambda$ and $L=\lambda+\|X\|_2^2$ work on every feature design.
+\end{theorem}
+\begin{proof}
+Set $h=4/(\sqrt L+\sqrt\mu)^2$ and initialize the augmented matrix
+with upper blocks $(1+q^2)I-hA,hb$ and last row $(0,1+q^2)$.
+Starting the second matrix at $qI$, the update on the pair is
+$(D,S)\mapsto(D^2-2S^2,S^2)$.
+On each eigenmode this is the scaled Chebyshev doubling identity.
+The solution mode has multiplier $1+q^{2k}$, while on the error
+modes the multiplier has magnitude at most $2q^k$.
+Chebyshev extremality after an affine change of variables bounds
+every competing residual polynomial of degree $k$. The normal
+equations of ridge regression add $\lambda I$ to a positive semidefinite
+Gram matrix of norm $\|X\|_2^2$. For the classical semi-iteration see
+\cite{GolubVarga1961}.
+\end{proof}

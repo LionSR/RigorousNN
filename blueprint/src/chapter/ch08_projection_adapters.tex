@@ -1,0 +1,133 @@
+\section{Low-rank updates on fixed observations}
+
+\begin{theorem}[Minimum query-adapter width on a calibration set]
+\label{thm:query-adapter-width}
+\lean{RigorousNN.Autoregressive.Attention.matrix_lift_min_rank, RigorousNN.Autoregressive.Attention.frozen_query_adapter_iff, RigorousNN.Autoregressive.Attention.frozen_query_lora_min_width}
+Fix input rows $X$, a query projection $W$, key rows $K$, and a strictly
+positive target probability matrix $P$ with row sums one. Choose a reference
+key $j_0$, let the columns of $Y$ be $k_j-k_{j_0}$, and set
+\[
+  R_{ij}=\log(P_{ij}/P_{ij_0})-(XWY)_{ij}.
+\]
+There is a query update $UV^{\mathsf T}$ that fits $P$ exactly if and only
+if $\operatorname{im}R\subseteq\operatorname{im}X$ and
+$\ker Y\subseteq\ker R$. When both conditions hold, the minimum number
+of columns of each factor is $\operatorname{rank}R$.
+\end{theorem}
+\begin{proof}
+Subtracting the reference score removes the rowwise softmax normalization.
+The resulting equation for the update is $XBY=R$. Choose inner inverses
+$G,H$ of $X,Y$. Under the two compatibility conditions $B=GRH$ solves
+the equation and has rank at most $\operatorname{rank}R$. Any solution has
+rank at least $\operatorname{rank}R$ by rank monotonicity under multiplication.
+A rank factorization realizes the optimal update. This specializes the
+two-sided matrix approximation problem of \cite{FriedlandTorokhti2007}
+to a frozen-head calibration problem. For network-level LoRA expressivity
+see \cite{ZengLee2024}.
+\end{proof}
+
+\input{chapter/ch07_adapter_spectrum}
+
+\begin{theorem}[Cross-entropy cost of a log-odds fit]
+\label{thm:frozen-adapter-kl}
+\lean{RigorousNN.Autoregressive.Attention.rowKL_of_logRatio_interval, RigorousNN.Autoregressive.Attention.rowKL_le_logOdds_fitLoss, RigorousNN.Autoregressive.Attention.frozen_adapter_KL}
+\uses{thm:query-adapter-width, thm:adapter-spectral-error-practical}
+For the updated head $Q$ with query matrix $W+B$,
+\[
+ \sum_i D_{\mathrm{KL}}(P_i\Vert Q_i)
+ \ \le\ \tfrac14\|XBY-R\|_F^2 .
+\]
+In particular the optimal squared log-odds fit of the preceding theorem
+gives an upper bound on attainable excess cross-entropy. The bound holds
+for any positive target rows, including those with very small entries.
+\end{theorem}
+\begin{proof}
+Under $P_i$, apply Hoeffding's lemma to the centered log density ratio.
+Normalization gives a KL bound of one eighth the squared range of that
+ratio. Subtracting the reference coordinate preserves the range.
+For any finite vector $v$, $(v_a-v_b)^2\le 2\sum_jv_j^2$.
+Sum over the rows.
+\end{proof}
+
+
+\begin{theorem}[A spectral lower bound on attainable cross-entropy]
+\label{thm:adapter-cross-entropy-lower}
+\lean{RigorousNN.Autoregressive.Attention.centered_pythagoras, RigorousNN.Autoregressive.Attention.centered_KL_bounds, RigorousNN.Autoregressive.Attention.centered_adapter_loss, RigorousNN.Autoregressive.Attention.frozen_rank_crossEntropy, RigorousNN.Autoregressive.Attention.opposite_calibration, RigorousNN.Autoregressive.Attention.sharp_KL_upper, RigorousNN.Autoregressive.Attention.no_global_quadratic_KL_lower}
+\uses{thm:adapter-spectral-error-practical, thm:frozen-adapter-kl}
+Subtract the mean of each score row and each log-probability row.
+Let $E_r$ be the optimal squared Frobenius error of the centered fit at
+rank $r$, computed by the spectral formula above using mean-centered keys.
+If all target probabilities are at least $a>0$, every rank-$r$ fit has
+row-summed excess cross-entropy at least
+\[
+ \frac{a}{2}\,\frac{E_r}{1+\sqrt{E_r}} .
+\]
+Some rank-$r$ update achieves excess cross-entropy at most $E_r/4$.
+Only the target needs the stated probability floor. If both target and
+prediction have entries at least $a$, the lower bound improves to $aE_r/2$. For a uniform binary target and
+logits $(t,-t)$, the centered squared error is $2t^2$ and the KL is
+$\log\cosh t$. The upper coefficient $1/4$ is sharp. No positive lower
+coefficient times squared logit error holds for every prediction on
+this fixed target.
+\end{theorem}
+\begin{proof}
+Centering minimizes squared row error over all additive logit shifts.
+For $p,q>0$, the scalar discrepancy
+$h(p,q)=p\log(p/q)-p+q$ satisfies
+$p\log^2(p/q)\le2(1+|\log(p/q)|)h(p,q)$.
+For $t=\log(p/q)\ge0$ this follows by differentiating
+$t^2-2+2(1+t)e^{-t}$. For $q\ge p$ use
+$e^t\ge1+t+t^2/2$ with $t=\log(q/p)$.
+Each coordinate discrepancy is bounded by the full log-ratio norm.
+Summing the scalar inequalities cancels the linear probability terms,
+and $u/(1+\sqrt u)$ is increasing for $u\ge0$. Orthogonal projection
+and the singular-value tail give $E_r$. If both endpoints exceed $a$,
+the scalar lower bound $h(p,q)\ge\frac12\min(p,q)\log^2(p/q)$ gives
+the stronger conclusion.
+\end{proof}
+
+
+\begin{corollary}[The irreducible loss of tied query rows]
+\label{cor:tied-row-calibration}
+\lean{RigorousNN.Autoregressive.Attention.tied_row_KL, RigorousNN.Autoregressive.Attention.groupMean_unique, RigorousNN.Autoregressive.Attention.projectedHead_same_input}
+Equal input rows give identical softmax predictions after every query
+update. If $m>0$ target distributions $p_i$ must share a single output
+distribution $q$, write $\bar p=m^{-1}\sum_i p_i$. Then
+\[
+ \sum_i D_{\mathrm{KL}}(p_i\Vert q)
+   = \sum_i D_{\mathrm{KL}}(p_i\Vert\bar p)
+     +mD_{\mathrm{KL}}(\bar p\Vert q).
+\]
+Thus the arithmetic mean is the unique optimal unrestricted shared row
+for strictly positive targets. A particular frozen design may further
+restrict which shared rows are achievable.
+\end{corollary}
+\begin{proof}
+Collect the coefficients of $\log q_j$ for each token $j$. Strict
+positivity of KL for unequal probability rows gives uniqueness.
+\end{proof}
+
+\begin{theorem}[One adapter for an entire linear rollout]
+\label{thm:tied-rollout-rank}
+\lean{RigorousNN.Autoregressive.TiedAdapter.shared_rollout_adapter_iff, RigorousNN.Autoregressive.TiedAdapter.power_difference_rank, RigorousNN.Autoregressive.TiedAdapter.power_difference_range, RigorousNN.Autoregressive.TiedAdapter.identity_skip_rank, RigorousNN.Autoregressive.TiedAdapter.exists_sharp_tied_rank}
+\uses{thm:query-adapter-width}
+Fix a linear transition $A$ over a field. Stack the starting states of all
+observed steps as columns of $S$, their desired successors as columns of $T$,
+and write $E=T-AS$. One correction of rank at most $r$ reproduces all
+trajectories, with its own outputs fed back at each step, exactly when
+$\ker S\subseteq\ker E$ and $\operatorname{rank}E\le r$.
+
+For two transitions $A,B$, the rank of $B^t-A^t$ is at most
+$t\operatorname{rank}(B-A)$. On $r$ parallel chains of length $n+1$
+a rank-$r$ update attains $r\min(t,n+1)$ at every depth simultaneously.
+For an identity base transition the rank never exceeds that of the update.
+\end{theorem}
+\begin{proof}
+The fit equation is $CS=E$. Compatibility gives a rank-preserving
+lift, and induction on time identifies fitting each observed step with
+reproducing the full rollout. The rank bound follows by adding
+$A(B^t-A^t)$ and $(B-A)B^t$ in the next step. Closing the missing edge
+of each chain changes one additional independent output per round
+until that chain is full. In general the changes stay inside any
+$A$-invariant subspace containing the update range.
+\end{proof}

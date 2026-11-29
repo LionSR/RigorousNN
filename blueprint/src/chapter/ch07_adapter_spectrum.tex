@@ -1,0 +1,25 @@
+\begin{theorem}[Exact spectral error of a frozen-feature adapter]
+\label{thm:adapter-spectral-error-practical}
+\lean{RigorousNN.Autoregressive.Attention.singularTail, RigorousNN.Autoregressive.Attention.singularTail_le_fitLoss, RigorousNN.Autoregressive.Attention.exists_fitLoss_eq_singularTail, RigorousNN.Autoregressive.Attention.fitLoss_rank_iff_tail, RigorousNN.Autoregressive.Attention.adapter_spectral_error, RigorousNN.Autoregressive.Attention.exists_optimal_spectral_adapter}
+Fix real design matrices $X,Y$ and let $C$ be the orthogonal projection
+of a target matrix $R$ onto the observable subspace
+$\{XBY:B\text{ real}\}$. Writing the singular values of $C$ in
+descending order, with index starting at one, gives
+\[
+  \min_{\operatorname{rank} B\le r}\|R-XBY\|_F^2
+     = \|R-C\|_F^2 + \sum_{i>r}\sigma_i(C)^2 .
+\]
+A real adapter attains the minimum for every target and every budget,
+including rank-deficient designs and $r=0$.
+\end{theorem}
+\begin{proof}
+Orthogonal projection makes the squared inaccessible error additive.
+For a real matrix $F$, project onto the row space of any rank-$r$
+candidate before taking the Frobenius error. In a real eigenbasis of
+$F^{\mathsf T}F$, the diagonal entries of that projection lie in $[0,1]$
+and sum to at most $r$. Their weighted sum of eigenvalues is bounded by
+the sum of the largest $r$ eigenvalues. Taking the projection onto
+those eigenvectors attains the bound. The eigenvalues are the squared
+singular values of $F$. Applying this argument to $F=C$, followed by
+the least-squares lift through the two designs, gives the formula.
+\end{proof}
