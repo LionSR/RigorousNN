@@ -221,3 +221,122 @@ since cross-terms vanish by independence and $\mathbb{E}[X_j] = f$. By the proba
 \leanok
 For (1), the exact piecewise-linear interpolant of $g$ on the uniform grid $t_k = a + k(b-a)/N$ ($0 \le k \le N$) is realized identically on $[a, b]$ by $N + 2$ $\ReLU$ neurons (one constant neuron, one initial slope neuron, and $N$ slope-change hinge neurons at $t_0, \dots, t_{N-1}$), and on each subinterval $[t_k, t_{k+1}]$ the interpolant is a convex combination of $g(t_k)$ and $g(t_{k+1})$, giving error at most $\eta$. For (2), the identity map $x \mapsto x$ on $\R$ is realized identically by a single $\ReLU$ hidden layer of width $2$ via $x = \ReLU(x) - \ReLU(-x)$; composing $L - 1$ copies of this exact identity layer onto the output of a single-hidden-layer $\ReLU$ approximant from Theorem~\ref{thm:relu-uat} preserves the realized function identically at every depth $L \ge 1$.
 \end{proof}
+
+\section{Depth separation, deep approximation rates, and memorization}
+
+The theorems of this section compare networks of different depths at a fixed budget of neurons. Throughout, a \emph{$\ReLU$ network with $L$ hidden layers of width at most $m$} is an alternating composition of $L + 1$ affine maps and $L$ coordinatewise $\ReLU$ activations in which every hidden layer has at most $m$ neurons.
+
+\begin{definition}[Continuous piecewise-affine functions and network width]
+\label{def:cpwa}
+\lean{RigorousNN.FNN.IsCPWA, RigorousNN.FNN.IsCPWA.mono, RigorousNN.FNN.IsCPWA.linearCombination, RigorousNN.FNN.DeepFNN.maxWidth}
+\leanok
+A function $f : \R \to \R$ is \emph{continuous piecewise affine with breakpoints in a finite set $S \subset \R$} if $f$ is affine on every interval $[a, b]$ with $a < b$ and $(a, b) \cap S = \emptyset$. Such functions form a vector space for fixed $S$, and the class is monotone in $S$. The \emph{width} of a deep network is the largest number of neurons in one of its hidden layers.
+\end{definition}
+
+\begin{lemma}[$\ReLU$ adds at most $|S| + 1$ breakpoints]
+\label{lem:relu-breakpoints}
+\lean{RigorousNN.FNN.IsCPWA.relu_comp}
+\leanok
+\uses{def:cpwa}
+If $f$ is continuous piecewise affine with breakpoints in $S$, then there is a set $Z$ with $|Z| \le |S| + 1$ such that $\ReLU \circ f$ is continuous piecewise affine with breakpoints in $S \cup Z$.
+\end{lemma}
+\begin{proof}
+\leanok
+The set $S$ cuts $\R$ into at most $|S| + 1$ maximal breakpoint-free regions: the region to the left of $S$, and for each $t \in S$ the region between $t$ and the next element of $S$. Any two points of one region bound an interval free of breakpoints, so $f$ is given by a single formula $c x + d$ on the region. Let $Z$ collect the zero $-d / c$ of each of these formulas with $c \ne 0$. On an interval $[a, b]$ whose interior avoids $S \cup Z$, the function $f$ equals one such $c x + d$ and its zero is not in $(a, b)$, so $f$ has constant sign on $[a, b]$ and $\ReLU \circ f$ equals either $c x + d$ or $0$ there.
+\end{proof}
+
+\begin{theorem}[Linear-region bound]
+\label{thm:linear-regions}
+\lean{RigorousNN.FNN.DeepFNN.isCPWA_eval_relu, RigorousNN.FNN.DeepFNN.isCPWA_scalar}
+\leanok
+\uses{lem:relu-breakpoints}
+Every function $\R \to \R$ computed by a $\ReLU$ network with $L$ hidden layers of width at most $m$ is continuous piecewise affine with at most $(m + 1)^L - 1$ breakpoints, hence has at most $(m + 1)^L$ affine pieces~\cite{Montufar2014}.
+\end{theorem}
+\begin{proof}
+\leanok
+Suppose the inputs of a hidden layer of width $m' \le m$ are continuous piecewise affine with a common breakpoint set $S$. Each pre-activation is an affine combination of the inputs, so it has breakpoints in $S$, and by Lemma~\ref{lem:relu-breakpoints} each of the $m'$ neurons adds at most $|S| + 1$ breakpoints. The outputs of the layer therefore share a breakpoint set $S'$ with $|S'| + 1 \le (m + 1)(|S| + 1)$. The input $x \mapsto x$ has no breakpoints, and induction over the $L$ hidden layers gives $|S| + 1 \le (m + 1)^L$ at the output.
+\end{proof}
+
+\begin{lemma}[Oscillations force breakpoints]
+\label{lem:oscillation}
+\lean{RigorousNN.FNN.card_ge_of_gaps_hit, RigorousNN.FNN.IsCPWA.card_ge_of_alternating}
+\leanok
+\uses{def:cpwa}
+Let $g$ be continuous piecewise affine with breakpoints in $S$, let $x_0 < x_1 < \dots < x_{2N}$, and let $v \in \R$. If $g(x_{2i}) < v$ for $0 \le i \le N$ and $g(x_{2i+1}) > v$ for $0 \le i < N$, then $|S| \ge N$.
+\end{lemma}
+\begin{proof}
+\leanok
+An affine function cannot be below $v$ at $x_{2i}$, above $v$ at $x_{2i+1}$, and below $v$ at $x_{2i+2}$, so each open interval $(x_{2i}, x_{2i+2})$ contains a point of $S$. These $N$ intervals are pairwise disjoint.
+\end{proof}
+
+\begin{theorem}[Depth separation for $\ReLU$ networks]
+\label{thm:depth-separation}
+\lean{RigorousNN.FNN.tent, RigorousNN.FNN.tent_iterate_dyadic, RigorousNN.FNN.sawtoothNet, RigorousNN.FNN.sawtoothNet_eval, RigorousNN.FNN.sawtoothNet_maxWidth, RigorousNN.FNN.IsCPWA.sawtooth_error, RigorousNN.FNN.relu_depth_separation, RigorousNN.FNN.relu_depth_separation_shallow}
+\leanok
+\uses{thm:linear-regions, lem:oscillation}
+Let $T(x) = 2\,\ReLU(x) - 4\,\ReLU(x - \tfrac{1}{2})$ be the tent map. For every $k \ge 0$, the iterate $T^{k+1}$ is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$. If $(m + 1)^L \le 2^k$, then every $\ReLU$ network $g$ with $L$ hidden layers of width at most $m$ satisfies
+\[
+  \sup_{x \in [0, 1]} \bigl| T^{k+1}(x) - g(x) \bigr| \ge \tfrac{1}{2}.
+\]
+In particular, every single-hidden-layer $\ReLU$ network of width $m < 2^k$ has uniform error at least $\tfrac{1}{2}$~\cite{Telgarsky2016}.
+\end{theorem}
+\begin{proof}
+\leanok
+On $[0, 1]$ the tent map sends $j / 2^{k+1}$ to $j / 2^k$ for $j \le 2^k$ and to $(2^{k+1} - j) / 2^k$ for $j \ge 2^k$, preserving the parity of $j$; by induction $T^{k}(j / 2^{k})$ equals $0$ for even $j$ and $1$ for odd $j$. If $|T^{k+1} - g| < \tfrac{1}{2}$ on $[0, 1]$, then $g$ is below $\tfrac{1}{2}$ at the even and above $\tfrac{1}{2}$ at the odd multiples of $2^{-(k+1)}$, so by Lemma~\ref{lem:oscillation} it has at least $2^k$ breakpoints. Theorem~\ref{thm:linear-regions} allows at most $(m + 1)^L - 1 < 2^k$.
+\end{proof}
+
+\begin{theorem}[Width one is never universal]
+\label{thm:width-one}
+\lean{RigorousNN.FNN.relu_monotone, RigorousNN.FNN.DeepFNN.monotone_or_antitone_of_width_one, RigorousNN.FNN.relu_width_one_not_universal}
+\leanok
+\uses{thm:depth-separation}
+A $\ReLU$ network $\R \to \R$ of width $1$ computes a monotone or antitone function, whatever its depth. Consequently every such network $g$ satisfies $\sup_{x \in [0, 1]} |T(x) - g(x)| \ge \tfrac{1}{2}$, although $T$ itself is a network with one hidden layer of width $2$~\cite{Lu2017}.
+\end{theorem}
+\begin{proof}
+\leanok
+Affine maps of one variable and $\ReLU$ are monotone or antitone, and these classes are closed under composition. A monotone or antitone function cannot be below $\tfrac{1}{2}$ at $0$ and $1$ and above $\tfrac{1}{2}$ at $\tfrac{1}{2}$.
+\end{proof}
+
+\begin{theorem}[Deep $\ReLU$ approximation of the square]
+\label{thm:yarotsky-square}
+\lean{RigorousNN.FNN.yarotskySum, RigorousNN.FNN.tent_square_identity, RigorousNN.FNN.yarotskySum_sub_sq, RigorousNN.FNN.yarotskySum_error, RigorousNN.FNN.squareNet, RigorousNN.FNN.squareNet_eval, RigorousNN.FNN.squareNet_maxWidth, RigorousNN.FNN.relu_square_approx}
+\leanok
+\uses{thm:depth-separation}
+For $x \in [0, 1]$ and $m \ge 0$,
+\[
+  x - \sum_{s=1}^{m} \frac{T^{s}(x)}{4^{s}} - x^2 = \frac{T^{m}(x) - T^{m}(x)^2}{4^{m}} \in \bigl[0, 4^{-(m+1)}\bigr].
+\]
+Consequently, for every $k \ge 0$ there is a $\ReLU$ network with $k + 1$ hidden layers of width $3$ that approximates $x \mapsto x^2$ on $[0, 1]$ within $4^{-(k+2)}$~\cite{Yarotsky2017}.
+\end{theorem}
+\begin{proof}
+\leanok
+The function $q(y) = y - y^2$ satisfies $q(y) = \tfrac{1}{4}\bigl(T(y) + q(T(y))\bigr)$ on $[0, 1]$, as one checks on $[0, \tfrac{1}{2}]$ and $[\tfrac{1}{2}, 1]$ separately. Iterating this identity $m$ times gives the displayed formula, and $0 \le q \le \tfrac{1}{4}$ on $[0, 1]$ gives the bound. The network keeps three neurons per layer: two compute the next iterate of $T$ as in Theorem~\ref{thm:depth-separation}, and the third carries the partial sum, which is nonnegative on $[0, 1]$ and therefore passes through $\ReLU$ unchanged.
+\end{proof}
+
+\begin{theorem}[Bounded depth cannot match the deep rate for the square]
+\label{thm:square-separation}
+\lean{RigorousNN.FNN.sq_affine_gap, RigorousNN.FNN.IsCPWA.square_error, RigorousNN.FNN.DeepFNN.square_error_lower_bound, RigorousNN.FNN.relu_square_shallow_lower_bound, RigorousNN.FNN.relu_square_depth_separation}
+\leanok
+\uses{thm:linear-regions, thm:yarotsky-square}
+If a continuous piecewise-affine function with $n$ breakpoints is within $\varepsilon$ of $x^2$ on $[0, 1]$, then $1 \le 8 \varepsilon (n + 1)^2$. Hence a $\ReLU$ network with $L$ hidden layers of width at most $m$ that is within $\varepsilon$ of $x^2$ on $[0, 1]$ satisfies
+\[
+  (m + 1)^{2L} \ge \frac{1}{8 \varepsilon},
+\]
+and if $(m + 1)^L \le 2^k$ then no such network reaches the accuracy $4^{-(k+2)}$ attained by the network of Theorem~\ref{thm:yarotsky-square} with $k + 1$ hidden layers of width $3$.
+\end{theorem}
+\begin{proof}
+\leanok
+If an affine function $\ell$ is within $\varepsilon$ of $x^2$ at $p$, $q$, and $\tfrac{p+q}{2}$, then the second difference gives $\tfrac{1}{2}(q - p)^2 = p^2 + q^2 - 2\bigl(\tfrac{p+q}{2}\bigr)^2 \le 4 \varepsilon$. Among the $n + 1$ intervals $\bigl[\tfrac{i}{n+1}, \tfrac{i+1}{n+1}\bigr]$ at least one has no breakpoint in its interior, since otherwise there would be $n + 1$ breakpoints; on it $(n + 1)^{-2} \le 8 \varepsilon$. The network statements follow from Theorem~\ref{thm:linear-regions}, and $8 \cdot 4^{-(k+2)} \cdot 4^{k} = \tfrac{1}{2} < 1$.
+\end{proof}
+
+\begin{theorem}[Finite-sample expressivity: memorization and its cost]
+\label{thm:memorization}
+\lean{RigorousNN.FNN.exists_separating_direction, RigorousNN.FNN.exists_relu_interpolant_along, RigorousNN.FNN.relu_memorization, RigorousNN.FNN.DeepFNN.alternating_labels_bound}
+\leanok
+\uses{thm:linear-regions, lem:oscillation}
+For any $n$ distinct points $x_1, \dots, x_n \in \R^d$ and any labels $y_1, \dots, y_n \in \R$ there is a single-hidden-layer $\ReLU$ network $u$ of width $n$ with $u(x_i) = y_i$ for all $i$~\cite{Zhang2017}. Conversely, a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$ that takes the values $0, 1, 0, 1, \dots, 0$ at the points $0, 1, \dots, 2N$ satisfies $(m + 1)^L \ge N + 1$.
+\end{theorem}
+\begin{proof}
+\leanok
+Finitely many nonzero vectors $x_i - x_j$ admit a vector $a$ with $\langle a, x_i - x_j \rangle \ne 0$ for all $i \ne j$: adding a vector to the list, one perturbs $a$ along a coordinate direction by an amount avoiding finitely many values. The projections $z_i = \langle a, x_i \rangle$ are then distinct. Processing them in increasing order, the neuron $\ReLU(\langle a, x \rangle - b)$ with $b$ between the previous projection and $z_i$ vanishes at all earlier points and is positive at $x_i$, so its output weight can be chosen to fit $y_i$ without disturbing the earlier fits. The converse is Lemma~\ref{lem:oscillation} with $v = \tfrac{1}{2}$ combined with Theorem~\ref{thm:linear-regions}.
+\end{proof}

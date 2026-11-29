@@ -106,7 +106,7 @@ theorem exists_relu_interpolant_along {d : ℕ} (a : Fin d → ℝ) (f : ℝ →
       simp only [Fin.cons_zero, Fin.cons_succ]
       rw [h]
       ring
-    · show u τ + (f t - u t) / (t - b) * relu (τ + -b) = f τ
+    · change u τ + (f t - u t) / (t - b) * relu (τ + -b) = f τ
       rcases Finset.mem_insert.mp hτ with h | hτs
       · have hnn : (0 : ℝ) ≤ t + -b := by linarith
         rw [h, relu_of_nonneg hnn, hc]

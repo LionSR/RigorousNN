@@ -308,7 +308,6 @@ theorem IsCPWA.card_ge_of_alternating {g : ℝ → ℝ} {S : Finset ℝ} (hg : I
     (hhi : ∀ i : ℕ, i < N → v < g (x (2 * i + 1))) : N ≤ S.card := by
   refine card_ge_of_gaps_hit S (fun i => x (2 * i))
     (fun i j hij => hx.monotone (by omega)) N (fun i hi => ?_)
-  change ∃ s : ℝ, s ∈ S ∧ x (2 * i) < s ∧ s < x (2 * (i + 1))
   have e2 : 2 * (i + 1) = 2 * i + 2 := by ring
   rw [e2]
   by_contra hcon

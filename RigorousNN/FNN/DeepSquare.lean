@@ -48,7 +48,7 @@ lemma yarotskySum_succ (m : ℕ) (x : ℝ) :
   ring
 
 /-- The self-similarity of `y - y ^ 2` under the tent map. -/
-lemma tent_square_identity {y : ℝ} (h0 : 0 ≤ y) (h1 : y ≤ 1) :
+lemma tent_square_identity {y : ℝ} (h0 : 0 ≤ y) :
     y - y ^ 2 = (tent y + (tent y - tent y ^ 2)) / 4 := by
   rcases le_total y (1 / 2) with h | h
   · rw [tent_of_le_half h0 h]
@@ -64,7 +64,7 @@ theorem yarotskySum_sub_sq (m : ℕ) {x : ℝ} (h0 : 0 ≤ x) (h1 : x ≤ 1) :
   | zero => simp [yarotskySum]
   | succ m ih =>
     have hy := tent_iterate_mem_unit m h0 h1
-    have hid := tent_square_identity hy.1 hy.2
+    have hid := tent_square_identity hy.1
     rw [yarotskySum_succ, Function.iterate_succ_apply' tent m x]
     linear_combination ih + (1 / 4 : ℝ) ^ m * hid
 
@@ -107,26 +107,31 @@ lemma sqInLayer_eval_zero (x : ℝ) : sqInLayer.eval (fun _ => x) 0 = x := by
   simp [sqInLayer, AffineLayer.eval]
 
 lemma sqInLayer_eval_one (x : ℝ) : sqInLayer.eval (fun _ => x) 1 = x - 1 / 2 := by
-  simp [sqInLayer, AffineLayer.eval] <;> ring
+  simp [sqInLayer, AffineLayer.eval]
+  ring
 
 lemma sqInLayer_eval_two (x : ℝ) : sqInLayer.eval (fun _ => x) 2 = x := by
   simp [sqInLayer, AffineLayer.eval]
 
 lemma sqHiddenLayer_eval_zero (q : ℝ) (h : Fin 3 → ℝ) :
     (sqHiddenLayer q).eval h 0 = 2 * h 0 - 4 * h 1 := by
-  simp [sqHiddenLayer, AffineLayer.eval, Fin.sum_univ_three] <;> ring
+  simp [sqHiddenLayer, AffineLayer.eval, Fin.sum_univ_three]
+  ring
 
 lemma sqHiddenLayer_eval_one (q : ℝ) (h : Fin 3 → ℝ) :
     (sqHiddenLayer q).eval h 1 = 2 * h 0 - 4 * h 1 - 1 / 2 := by
-  simp [sqHiddenLayer, AffineLayer.eval, Fin.sum_univ_three] <;> ring
+  simp [sqHiddenLayer, AffineLayer.eval, Fin.sum_univ_three]
+  ring
 
 lemma sqHiddenLayer_eval_two (q : ℝ) (h : Fin 3 → ℝ) :
     (sqHiddenLayer q).eval h 2 = h 2 - (2 * h 0 - 4 * h 1) * q := by
-  simp [sqHiddenLayer, AffineLayer.eval, Fin.sum_univ_three] <;> ring
+  simp [sqHiddenLayer, AffineLayer.eval, Fin.sum_univ_three]
+  ring
 
 lemma sqOutLayer_eval (q : ℝ) (h : Fin 3 → ℝ) :
     (sqOutLayer q).eval h 0 = h 2 - (2 * h 0 - 4 * h 1) * q := by
-  simp [sqOutLayer, AffineLayer.eval, Fin.sum_univ_three] <;> ring
+  simp [sqOutLayer, AffineLayer.eval, Fin.sum_univ_three]
+  ring
 
 /-- The part of the square network after stage `s`: `k` further hidden layers. -/
 noncomputable def sqTail : (s k : ℕ) → DeepFNN 3 1 k
