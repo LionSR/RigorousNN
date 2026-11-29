@@ -317,7 +317,7 @@ DECLARATIONS = [
     "RigorousNN.NN.SeqLayer.eval_perm",
     "RigorousNN.Autoregressive.tableHead_attend",
     "RigorousNN.Autoregressive.tableHead_attendLinear",
-    # Chapter 9: scaling laws and compute budgets
+    # Chapter 10: scaling laws and compute budgets
     "RigorousNN.Scaling.LossLaw.frontier_le_loss",
     "RigorousNN.Scaling.LossLaw.loss_eq_frontier_of_balanced",
     "RigorousNN.Scaling.LossLaw.balanced_of_loss_eq_frontier",
