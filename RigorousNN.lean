@@ -107,6 +107,7 @@ import RigorousNN.Autoregressive.Evidence.AdaptiveRead
 import RigorousNN.Autoregressive.Evidence.BornCopy
 import RigorousNN.Autoregressive.Evidence.BornDistinguishability
 import RigorousNN.Autoregressive.Evidence.BornNoisyCopy
+import RigorousNN.Autoregressive.Evidence.BornNoisyCopyAsymptotic
 import RigorousNN.Autoregressive.Evidence.CollisionStack
 import RigorousNN.Autoregressive.Evidence.Dense
 import RigorousNN.Autoregressive.Evidence.DenseSimulation
