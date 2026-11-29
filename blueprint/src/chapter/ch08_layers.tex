@@ -127,3 +127,40 @@ and the output is $a / \ell$. In~\cite{Dao2022} the reference logit is the runni
 \begin{remark}
 Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, the input/output complexity $\Theta(N^2 d^2 M^{-1})$ of its Theorem~2 in a two-level memory model, the matching lower bound of its Proposition~3, the backward pass, and floating-point rounding are not formalized.
 \end{remark}
+
+\section{Communication versus computation in attention}
+
+\begin{definition}[Element traffic and matrix-product work]
+\label{def:attention-cost}
+\lean{RigorousNN.NN.FloatFormat, RigorousNN.NN.FloatFormat.fp32, RigorousNN.NN.FloatFormat.fp16, RigorousNN.NN.FloatFormat.bf16, RigorousNN.NN.FloatFormat.bytes, RigorousNN.NN.FloatFormat.bf16_same_size_less_precision, RigorousNN.NN.standardTraffic, RigorousNN.NN.flash1Traffic, RigorousNN.NN.flash2Traffic, RigorousNN.NN.matmulFlops, RigorousNN.NN.blockMatmulFlops, RigorousNN.NN.Hardware, RigorousNN.NN.Hardware.commTime, RigorousNN.NN.Hardware.matmulTime}
+\leanok
+\uses{def:flash-attention}
+Consider one attention head on a sequence of length $N$ with head dimension $d$, with queries split into $T_r$ blocks of $B_r$ rows and keys into $T_c$ blocks of $B_c$ rows ($N = T_r B_r = T_c B_c$). The \emph{traffic} of an algorithm is the number of matrix elements it moves between slow memory and the chip, written as its loop nest:
+\begin{itemize}
+  \item \emph{standard attention} (Algorithm~0 of~\cite{Dao2022}) loads $Q, K$, writes $S$, reads $S$, writes $P$, loads $P, V$ and writes $O$;
+  \item \emph{FlashAttention} (Algorithm~1 of~\cite{Dao2022}) loads $K_j, V_j$ for each key block and, inside, loads $Q_i, O_i, \ell_i, m_i$ and writes $O_i, \ell_i, m_i$ for each query block;
+  \item the \emph{FlashAttention-2 loop order} loads $Q_i$ for each query block, loads $K_j, V_j$ for each key block inside, and writes $O_i$ and one row statistic at the end.
+\end{itemize}
+The \emph{matrix-product work} is $4N^2 d$ floating-point operations for the products $QK^\top$ and $PV$. A machine has a slow-memory bandwidth $B$ (bytes per second) and a peak matrix-product rate $R$ (operations per second); an element stored in a floating-point format of $b$ bytes costs $b/B$ seconds to move. The formats binary32, binary16 and bfloat16 have $b = 4, 2, 2$; the last two differ only in the number of fraction bits ($10$ and $7$).
+\end{definition}
+
+\begin{theorem}[Communication versus computation]
+\label{thm:attention-comm-vs-compute}
+\lean{RigorousNN.NN.standardTraffic_eq, RigorousNN.NN.flash1Traffic_eq, RigorousNN.NN.flash2Traffic_eq, RigorousNN.NN.blockMatmulFlops_eq, RigorousNN.NN.flash2Traffic_lt_flash1Traffic, RigorousNN.NN.flash2Traffic_le_standardTraffic_iff, RigorousNN.NN.flash2Traffic_le_standardTraffic, RigorousNN.NN.standard_comm_div_matmul, RigorousNN.NN.flash2_comm_div_matmul, RigorousNN.NN.flash2_comm_le_matmul_iff, RigorousNN.NN.standard_ratio_a100_fp16, RigorousNN.NN.flash2_ratio_a100_fp16}
+\leanok
+\uses{def:attention-cost}
+\begin{enumerate}
+  \item The traffic is $4Nd + 4N^2$ for standard attention, $2Nd + T_c N (3d + 4)$ for FlashAttention, and $2 T_r N d + N(2d + 1)$ for the FlashAttention-2 loop order. Blocking does not change the matrix-product work.
+  \item If $T_r \le T_c$, the FlashAttention-2 loop order moves strictly fewer elements than FlashAttention.
+  \item The FlashAttention-2 loop order moves no more elements than standard attention if and only if $2 T_r d + 1 \le 2d + 4N$; in particular whenever $d \le 2 B_r$.
+  \item The ratio of communication time to matrix-product time is $bR/(dB)$ for the $4N^2$ elements of the score and probability matrices of standard attention, and $bR/(2 B_r B)$ for the $2 T_r N d$ key and value elements of the blocked pass. Neither depends on $N$, and the second does not depend on $d$. The blocked pass is computation-bound exactly when $bR \le 2 B_r B$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+All counts are sums of constants over the loop ranges. (2) holds because Algorithm~1 reads and writes the partial output and the row statistics in every inner step. For (3) divide both traffics by $N$. For (4), $\frac{4N^2 b / B}{4N^2 d / R} = \frac{bR}{dB}$ and $\frac{2 T_r N d\, b / B}{4N^2 d / R} = \frac{bR}{2 B_r B}$ since $N = T_r B_r$.
+\end{proof}
+
+\begin{remark}
+The closed forms in (1) make the constants of the bounds $\Theta(Nd + N^2)$ and $\Theta(N^2 d^2 M^{-1})$ of Theorem~2 of~\cite{Dao2022} explicit for given block sizes ($T_c = N/B_c$ with $B_c$ proportional to $M/d$); the statement in terms of the fast-memory size $M$ and the lower bound are not formalized. The model charges every block load to slow memory, has no cache between the two memory levels, does not let communication overlap with computation, and omits the non-matrix-product work of the softmax. With the constants quoted for the A100 ($R = 312 \cdot 10^{12}$, $B = 1.5 \cdot 10^{12}$, $b = 2$) the ratios are $6.5$ for standard attention at $d = 64$ and $1.625$ for the blocked pass at $B_r = 128$. Compared with the published throughput (see \texttt{benchmarks/flash\_attention}), the first is below the measured overhead and reproduces its $1/d$ dependence, while the second \emph{exceeds} the measured total overhead: the published kernels do not pay the full slow-memory cost for every block load.
+\end{remark}
