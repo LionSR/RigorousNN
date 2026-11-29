@@ -40,8 +40,10 @@ published rational numbers and to real-valued laws.
   `(1 + ρ) ^ (α β / (α + β))`: hardware overhead changes the constant and not the exponents.
 * `mfu`, `Cluster.mfu_throughput` — the model FLOPs utilization of Chowdhery et al. is the
   utilization of the cluster model.
-* `twoRateUtilization`, `twoRate_time`, `twoRateUtilization_eq_iff` — utilization when a
-  fraction of the operations runs at a lower rate.
+* `twoRateUtilization`, `twoRate_time`, `twoRateUtilization_eq_iff` — when a fraction of the
+  operations runs at a lower rate, the time for all operations relative to the peak rate.
+* `twoRateMfu`, `twoRate_mfu`, `twoRateMfu_eq_iff` — the model FLOPs utilization in that
+  model, which counts only the matrix products: `(1 - φ) / (1 + (κ - 1) · φ)`.
 * `LossLaw.frontier_le_loss_of_cost`, `LossLaw.exists_loss_eq_of_cost_le` — if a token costs
   between `6 · N` and `6 · N · (1 + ε)` operations, the best reducible loss at budget `C`
   lies between the frontier value at `C / 6` and `(1 + ε) ^ (α β / (α + β))` times it.
@@ -187,6 +189,29 @@ theorem twoRateUtilization_eq_iff {κ φ u : 𝕜} (hκ : κ - 1 ≠ 0) (hu : u 
     subst hφ
     field_simp at h ⊢
     ring
+
+/-- Model FLOPs utilization in the two-rate model. A fraction `φ` of all operations is
+outside matrix products and runs `κ` times slower; only the matrix products count as model
+operations, so the utilization is `(1 - φ) / (1 + (κ - 1) · φ)`. -/
+def twoRateMfu (κ φ : 𝕜) : 𝕜 := (1 - φ) / (1 + (κ - 1) * φ)
+
+/-- **Model FLOPs utilization in the two-rate model.** The matrix-product operations
+`W · (1 - φ)`, divided by the peak rate times the whole running time, equal
+`twoRateMfu κ φ`. -/
+theorem twoRate_mfu {W R κ φ : 𝕜} (hR : R ≠ 0) (hW : W ≠ 0) :
+    W * (1 - φ) / (R * (W * (1 - φ) / R + W * φ / (R / κ))) = twoRateMfu κ φ := by
+  unfold twoRateMfu
+  have e : R * (W * (1 - φ) / R + W * φ / (R / κ)) = W * (1 + (κ - 1) * φ) := by
+    field_simp
+    ring
+  rw [e, mul_div_mul_left _ _ hW]
+
+/-- The share of slow operations that produces a given model FLOPs utilization. -/
+theorem twoRateMfu_eq_iff {κ φ u : 𝕜} (h : 1 + (κ - 1) * φ ≠ 0) (hu : 1 + (κ - 1) * u ≠ 0) :
+    twoRateMfu κ φ = u ↔ φ = (1 - u) / (1 + (κ - 1) * u) := by
+  unfold twoRateMfu
+  rw [div_eq_iff h, eq_div_iff hu]
+  constructor <;> intro hφ <;> linear_combination -hφ
 
 end Field
 

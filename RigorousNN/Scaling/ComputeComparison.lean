@@ -28,8 +28,9 @@ architectures and throughputs recorded in `RigorousNN.Scaling.Data`. No constant
 * `palm_flopsPerToken`, `palm_trainFlops`, `palm_pfDays` — `6 · N + 12 · L · H · Q · T`
   reproduces the operations per token listed for the three PaLM models within 0.1%, and the
   listed training compute follows from it within 0.5%.
-* `gpt3_attention_share`, `gpt3_attention_share_eq` — under that count the `6 · N · D` of
-  the GPT-3 compute table omits more than 30% of the operations of the smallest model and
+* `gpt3_attention_share`, `gpt3_attention_share_eq` — under that count, the `6 · N · D` of
+  the GPT-3 compute table omits an attention term that is more than 30% of `6 · N` (about
+  23% of the full count) for the smallest model and
   less than 2.8% of those of the largest; for a standard shape the share is `T / (6 · d)`.
 * `chinchilla_flopRatios`, `chinchilla_cost_effect` — Hoffmann et al. report their detailed
   count to be between `0.99` and `1.10` times `6 · N · D`; a cost of at most `1.1` times
@@ -46,7 +47,7 @@ architectures and throughputs recorded in `RigorousNN.Scaling.Data`. No constant
   45.7% of PaLM.
 * `a100_rate_ratio`, `llama_slow_share` — on the A100 a non-matrix-product operation costs
   16 matrix-product operations; if that were the only loss, the LLaMA utilizations would
-  correspond to a share of slow operations between 6% and 9%.
+  correspond to a share of slow operations between 5% and 8%.
 * `palm_energy` — chip-hours, power, power usage effectiveness and carbon intensity give the
   reported emissions within `0.01` tCO2e.
 -/
@@ -299,27 +300,20 @@ theorem a100_rate_ratio :
     Benchmarks.FlashAttention.a100NonMatmulRate]
 
 /-- **Share of slow operations that would explain the LLaMA utilization.** In the two-rate
-model with the ratio 16 of the A100, a utilization between 43% and 52% corresponds to a
-share of slow operations between 6% and 9%. This is a conditional statement: it assumes that
-operations outside matrix products are the only loss. -/
+model with the ratio 16 of the A100, a model FLOPs utilization between 43% and 52%
+corresponds to a share of slow operations, among all operations, between 5% and 8%. The
+utilization counts only the matrix products, hence `twoRateMfu`. This is a conditional
+statement: it assumes that operations outside matrix products are the only loss. -/
 theorem llama_slow_share {u φ : ℚ} (hu1 : 0.43 ≤ u) (hu2 : u ≤ 0.52) (hφ : 0 ≤ φ)
-    (h : twoRateUtilization 16 φ = u) : 0.06 ≤ φ ∧ φ ≤ 0.09 := by
-  have hu : u ≠ 0 := by
-    intro h0
-    rw [h0] at hu1
-    norm_num at hu1
+    (h : twoRateMfu 16 φ = u) : 0.05 ≤ φ ∧ φ ≤ 0.08 := by
   have hpos : (0 : ℚ) < 1 + (16 - 1) * φ := by linarith
-  have hφeq := (twoRateUtilization_eq_iff (by norm_num) hu hpos.ne').mp h
-  have hupos : (0 : ℚ) < u := by linarith
-  have h1 : 1 / u ≤ 1 / 0.43 := one_div_le_one_div_of_le (by norm_num) hu1
-  have h2 : 1 / 0.52 ≤ 1 / u := one_div_le_one_div_of_le hupos hu2
+  have hupos : (0 : ℚ) < 1 + (16 - 1) * u := by linarith
+  have hφeq := (twoRateMfu_eq_iff hpos.ne' hupos.ne').mp h
   rw [hφeq]
   constructor
-  · rw [le_div_iff₀ (by norm_num)]
-    norm_num at h2 ⊢
+  · rw [le_div_iff₀ hupos]
     linarith
-  · rw [div_le_iff₀ (by norm_num)]
-    norm_num at h1 ⊢
+  · rw [div_le_iff₀ hupos]
     linarith
 
 /-- **Energy of the PaLM run.** Chip-hours times measured power times power usage
