@@ -2,6 +2,7 @@ import RigorousNN.Basic
 import RigorousNN.NN.Activation
 import RigorousNN.NN.Layer
 import RigorousNN.NN.Attention
+import RigorousNN.NN.FlashAttention
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
