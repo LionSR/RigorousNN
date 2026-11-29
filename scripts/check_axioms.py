@@ -298,6 +298,7 @@ DECLARATIONS = [
     "RigorousNN.NN.flash2Traffic_lt_flash1Traffic",
     "RigorousNN.NN.flash2Traffic_le_standardTraffic_iff",
     "RigorousNN.NN.flash2Traffic_le_standardTraffic",
+    "RigorousNN.NN.flash2Traffic_le_keyValue",
     "RigorousNN.NN.blockMatmulFlops_eq",
     "RigorousNN.NN.standard_comm_div_matmul",
     "RigorousNN.NN.flash2_comm_div_matmul",

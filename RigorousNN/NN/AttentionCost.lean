@@ -42,8 +42,10 @@ in closed form.
   `bytes * R / (d * B)` for standard attention and `bytes * R / (2 * Br * B)` for the blocked
   pass, independently of the sequence length; for the blocked pass it is also independent of
   the head dimension.
-* `flash2_comm_le_matmul_iff` — the blocked pass is computation-bound exactly when
-  `bytes * R ≤ 2 * Br * B`.
+* `flash2_comm_le_matmul_iff` — loading the key and value blocks takes no longer than the
+  matrix products exactly when `bytes * R ≤ 2 * Br * B`. This concerns the key and value
+  loads only; `flash2Traffic_le_keyValue` bounds the whole traffic of the blocked pass by
+  `1 + 3 / (2 * Tr)` times the key and value traffic.
 
 The model charges every load of a block to slow memory. It has no cache between the two
 memory levels, does not let communication overlap with computation, and does not count the
@@ -166,6 +168,16 @@ theorem flash2Traffic_le_standardTraffic {Tr Br Tc Bc d : ℕ} (hN : Tr * Br = T
   have h : Tr * d ≤ Tr * (2 * Br) := Nat.mul_le_mul_left _ hd
   nlinarith [h]
 
+/-- The whole traffic of the blocked pass is at most `(2 * Tr + 3) * N * d`: the queries,
+the output and the row statistic add at most a fraction `3 / (2 * Tr)` to the `2 * Tr * N * d`
+key and value elements. -/
+theorem flash2Traffic_le_keyValue {Tr Br Tc Bc d : ℕ} (hN : Tr * Br = Tc * Bc) (hd : 0 < d) :
+    flash2Traffic Tr Br Tc Bc d ≤ (2 * Tr + 3) * (Tr * Br) * d := by
+  rw [flash2Traffic_eq, ← hN]
+  generalize Tr * Br = N
+  have h : N ≤ N * d := Nat.le_mul_of_pos_right N hd
+  nlinarith [h, Nat.zero_le (Tr * N * d)]
+
 /-! ## Computation: matrix-product work -/
 
 /-- Floating-point operations of the two matrix products `Q Kᵀ` and `P V` of one head,
@@ -242,8 +254,10 @@ theorem flash2_comm_div_matmul (hw : Hardware) (fmt : FloatFormat) {Tr Br d : �
   field_simp
   ring
 
-/-- **Computation-bound criterion.** Loading the key and value blocks takes no longer than
-the matrix products exactly when `bytes · R ≤ 2 · Br · B`. -/
+/-- **Criterion for the key and value loads.** Loading the key and value blocks takes no
+longer than the matrix products exactly when `bytes · R ≤ 2 · Br · B`. The remaining traffic
+of the blocked pass (queries, output, row statistic) is not included; by
+`flash2Traffic_le_keyValue` it adds at most a fraction `3 / (2 · Tr)`. -/
 theorem flash2_comm_le_matmul_iff (hw : Hardware) (fmt : FloatFormat) {Tr Br d : ℕ}
     (hTr : 0 < Tr) (hBr : 0 < Br) (hd : 0 < d) :
     hw.commTime fmt (2 * Tr * (Tr * Br) * d) ≤ hw.matmulTime (matmulFlops (Tr * Br) d) ↔

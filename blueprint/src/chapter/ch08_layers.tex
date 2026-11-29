@@ -146,14 +146,14 @@ The \emph{matrix-product work} is $4N^2 d$ floating-point operations for the pro
 
 \begin{theorem}[Communication versus computation]
 \label{thm:attention-comm-vs-compute}
-\lean{RigorousNN.NN.standardTraffic_eq, RigorousNN.NN.flash1Traffic_eq, RigorousNN.NN.flash2Traffic_eq, RigorousNN.NN.blockMatmulFlops_eq, RigorousNN.NN.flash2Traffic_lt_flash1Traffic, RigorousNN.NN.flash2Traffic_le_standardTraffic_iff, RigorousNN.NN.flash2Traffic_le_standardTraffic, RigorousNN.NN.standard_comm_div_matmul, RigorousNN.NN.flash2_comm_div_matmul, RigorousNN.NN.flash2_comm_le_matmul_iff, RigorousNN.NN.standard_ratio_a100_fp16, RigorousNN.NN.flash2_ratio_a100_fp16}
+\lean{RigorousNN.NN.standardTraffic_eq, RigorousNN.NN.flash1Traffic_eq, RigorousNN.NN.flash2Traffic_eq, RigorousNN.NN.blockMatmulFlops_eq, RigorousNN.NN.flash2Traffic_lt_flash1Traffic, RigorousNN.NN.flash2Traffic_le_standardTraffic_iff, RigorousNN.NN.flash2Traffic_le_standardTraffic, RigorousNN.NN.flash2Traffic_le_keyValue, RigorousNN.NN.standard_comm_div_matmul, RigorousNN.NN.flash2_comm_div_matmul, RigorousNN.NN.flash2_comm_le_matmul_iff, RigorousNN.NN.standard_ratio_a100_fp16, RigorousNN.NN.flash2_ratio_a100_fp16}
 \leanok
 \uses{def:attention-cost}
 \begin{enumerate}
   \item The traffic is $4Nd + 4N^2$ for standard attention, $2Nd + T_c N (3d + 4)$ for FlashAttention, and $2 T_r N d + N(2d + 1)$ for the FlashAttention-2 loop order. Blocking does not change the matrix-product work.
   \item If $T_r \le T_c$, the FlashAttention-2 loop order moves strictly fewer elements than FlashAttention.
   \item The FlashAttention-2 loop order moves no more elements than standard attention if and only if $2 T_r d + 1 \le 2d + 4N$; in particular whenever $d \le 2 B_r$.
-  \item The ratio of communication time to matrix-product time is $bR/(dB)$ for the $4N^2$ elements of the score and probability matrices of standard attention, and $bR/(2 B_r B)$ for the $2 T_r N d$ key and value elements of the blocked pass. Neither depends on $N$, and the second does not depend on $d$. The blocked pass is computation-bound exactly when $bR \le 2 B_r B$.
+  \item The ratio of communication time to matrix-product time is $bR/(dB)$ for the $4N^2$ elements of the score and probability matrices of standard attention, and $bR/(2 B_r B)$ for the $2 T_r N d$ key and value elements of the blocked pass. Neither depends on $N$, and the second does not depend on $d$. Loading the key and value blocks takes no longer than the matrix products exactly when $bR \le 2 B_r B$. The whole traffic of the blocked pass is at most $(2T_r + 3) N d$, that is, at most $1 + 3/(2T_r)$ times its key and value traffic.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
