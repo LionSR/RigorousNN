@@ -1,8 +1,21 @@
 import RigorousNN.Basic
+import RigorousNN.NN.Activation
+import RigorousNN.NN.Layer
+import RigorousNN.NN.Attention
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
 import RigorousNN.FNN.UATVariants
+import RigorousNN.FNN.DepthSeparation
+import RigorousNN.FNN.PiecewiseAffine
+import RigorousNN.FNN.DepthSeparationAverage
+import RigorousNN.FNN.DeepSquare
+import RigorousNN.FNN.DeepPower
+import RigorousNN.FNN.DeepProduct
+import RigorousNN.FNN.DeepNarrow
+import RigorousNN.FNN.Memorization
+import RigorousNN.FNN.NarrowMemorization
+import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
 import RigorousNN.RBM.Entanglement
@@ -27,3 +40,5 @@ import RigorousNN.ConstructiveDBM.Heisenberg
 import RigorousNN.ConstructiveDBM.Strang
 import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.Transformer
+import RigorousNN.Autoregressive.TransformerOneHead
+import RigorousNN.Autoregressive.MPSReLU

@@ -11,15 +11,23 @@ import RigorousNN.RBM.Entanglement
 import RigorousNN.Stabilizer.NormalForm
 import RigorousNN.Stabilizer.Clifford
 import RigorousNN.Autoregressive.TensorialRNN
+import RigorousNN.NN.Attention
 
 /-!
 # Exact Causal Transformer Quantum States
 
 This file formalizes authentic BOS-prepended standard-softmax Causal Multi-Head
-Transformer Quantum States (`CausalSoftmaxHead`, `CausalTransformerQS`) and
-Causal Linear-Attention Transformer Quantum States (`CausalLinearHead`,
-`CausalLinearTransformerQS`), and proves exact, finite-parameter representation
-theorems with zero approximation error and no `β → ∞` limit:
+Transformer Quantum States (`CausalTransformerQS`) and Causal Linear-Attention Transformer
+Quantum States (`CausalLinearTransformerQS`), and proves exact, finite-parameter
+representation theorems with zero approximation error and no `β → ∞` limit.
+
+Both are built directly on the dot-product attention of `RigorousNN.NN.Attention`: the
+sequence `[BOS], v₀, …, v_{n-1}` is embedded by one-hot vectors over
+`{[BOS]} ∪ ([n] × {0, 1})` (`embedSeq`), the heads are `RigorousNN.NN.AttentionHead`s, and
+the context at step `i` is the output at position `i` of a causally masked
+`RigorousNN.NN.SeqLayer.attention` (respectively `SeqLayer.linearAttention`) layer. Heads
+are specified by lookup tables through `tableHead`, whose closed forms are
+`tableHead_attend` and `tableHead_attendLinear`.
 
 1. **Exact unit normalization** (`CausalTransformerQS.norm_sq_eq_one`,
    `CausalLinearTransformerQS.norm_sq_eq_one`): every autoregressive
@@ -48,6 +56,10 @@ theorems with zero approximation error and no `β → ∞` limit:
    a 1-layer, 2-head standard-softmax Transformer on `2L` qubits achieves
    maximal half-chain Schmidt rank `2 ^ L`, unconditionally separating it from
    every periodic MPS of bond dimension `D` whenever `D ^ 2 < 2 ^ L`.
+
+The head counts above are not optimal: `RigorousNN.Autoregressive.TransformerOneHead`
+realizes the same states with a single softmax head and the same readouts
+(`parityPhaseReadout` for stabilizer states, isolated in `stabilizer_parity_phase_readout`).
 -/
 
 open scoped BigOperators
@@ -55,12 +67,13 @@ open scoped BigOperators
 namespace RigorousNN
 namespace Autoregressive
 
+open RigorousNN.NN
 open RigorousNN.RBM
 open RigorousNN.Stabilizer
 
 /-! ### Private Algebraic and Indexing Helpers -/
 
-private lemma sum_fin_lt {n : ℕ} {M : Type*} [AddCommMonoid M] (i : Fin n) (f : Fin n → M) :
+lemma sum_fin_lt {n : ℕ} {M : Type*} [AddCommMonoid M] (i : Fin n) (f : Fin n → M) :
     (∑ j : Fin i, f ⟨j.1, lt_trans j.2 i.2⟩) = ∑ j : Fin n with j < i, f j := by
   refine Finset.sum_bij (fun (j : Fin i) _ => (⟨j.1, lt_trans j.2 i.2⟩ : Fin n)) ?_ ?_ ?_ ?_
   · intro j _
@@ -107,6 +120,17 @@ private lemma exp_real_nat_mul_pi_I (k : ℕ) :
     Complex.exp (((k : ℝ) : ℂ) * (Real.pi * Complex.I)) = (-1 : ℂ) ^ k := by
   rw [Complex.ofReal_natCast, exp_nat_mul_pi_I]
 
+/-- The phase `exp(i π s y)` is unchanged when `y` is shifted by an even integer. -/
+lemma exp_phase_add_even (s : Fin 2) (y : ℝ) (P : ℕ) :
+    Complex.exp (((((s : ℕ) : ℝ) * (y + 2 * (P : ℝ)) : ℝ) : ℂ) * (Real.pi * Complex.I)) =
+      Complex.exp (((((s : ℕ) : ℝ) * y : ℝ) : ℂ) * (Real.pi * Complex.I)) := by
+  have h : ((((s : ℕ) : ℝ) * (y + 2 * (P : ℝ)) : ℝ) : ℂ) * (Real.pi * Complex.I) =
+      ((((s : ℕ) : ℝ) * y : ℝ) : ℂ) * (Real.pi * Complex.I) +
+        (((s : ℕ) * P : ℕ) : ℂ) * (2 * Real.pi * Complex.I) := by
+    push_cast
+    ring
+  rw [h, Complex.exp_add, Complex.exp_nat_mul_two_pi_mul_I, mul_one]
+
 private lemma norm_powI (z : ZMod 4) : ‖powI z‖ = 1 := by
   simp [powI]
 
@@ -127,7 +151,7 @@ private lemma powI_twoMul_bits (q : ZMod 2) (a b : Fin 2) :
     rw [htwo, powI_two, hv]
     simp
 
-private lemma floor_natCast_add_half (k : ℕ) :
+lemma floor_natCast_add_half (k : ℕ) :
     Int.floor ((k : ℝ) + 1 / 2) = (k : ℤ) := by
   rw [Int.floor_eq_iff]
   constructor <;> push_cast <;> linarith
@@ -146,66 +170,206 @@ visible at generation step `i : Fin n`. -/
 def prefixOf {n : ℕ} (v : Fin n → Fin 2) (i : Fin n) : Fin i → Fin 2 :=
   fun j => v ⟨j.1, lt_trans j.2 i.2⟩
 
-/-- A single BOS-prepended standard-softmax causal self-attention head with finite
-real query, key, and scalar value parameters on `n` qubits and key dimension `dk`. -/
-structure CausalSoftmaxHead (n dk : ℕ) where
-  query : Fin n → Fin dk → ℝ
-  keyBOS : Fin dk → ℝ
-  keyTok : Fin n → Fin 2 → Fin dk → ℝ
-  valBOS : ℝ
-  valTok : Fin n → Fin 2 → ℝ
+/-! #### One-hot token embeddings -/
 
-/-- Attention logit between query position `i` and the `[BOS]` token at position `0`. -/
-def CausalSoftmaxHead.attnScoreBOS {n dk : ℕ} (head : CausalSoftmaxHead n dk) (i : Fin n) : ℝ :=
-  ∑ d : Fin dk, head.query i d * head.keyBOS d
+/-- One-hot embedding of the `[BOS]` token. -/
+def bosEmbed (n : ℕ) : Fin (1 + (n + n)) → ℝ :=
+  Fin.append (fun _ : Fin 1 => (1 : ℝ)) (fun _ => 0)
 
-/-- Attention logit between query position `i` and token `(j, b)` at position `j + 1`. -/
-def CausalSoftmaxHead.attnScoreTok {n dk : ℕ} (head : CausalSoftmaxHead n dk)
-    (i j : Fin n) (b : Fin 2) : ℝ :=
-  ∑ d : Fin dk, head.query i d * head.keyTok j b d
+/-- One-hot embedding of the token `b` at site `j`. -/
+def tokEmbed {n : ℕ} (j : Fin n) (b : Fin 2) : Fin (1 + (n + n)) → ℝ :=
+  Fin.append (fun _ : Fin 1 => (0 : ℝ))
+    (Fin.append (fun j' : Fin n => if j' = j ∧ b = 0 then (1 : ℝ) else 0)
+      (fun j' : Fin n => if j' = j ∧ b = 1 then (1 : ℝ) else 0))
 
-/-- The causal softmax denominator is always strictly positive (`exp(scoreBOS i) > 0`). -/
-lemma CausalSoftmaxHead.denom_pos {n dk : ℕ} (head : CausalSoftmaxHead n dk)
-    (i : Fin n) (pref : Fin i → Fin 2) :
-    0 < Real.exp (head.attnScoreBOS i) +
-      ∑ j : Fin i, Real.exp (head.attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) :=
-  add_pos_of_pos_of_nonneg (Real.exp_pos _)
-    (Finset.sum_nonneg fun _ _ => le_of_lt (Real.exp_pos _))
+/-- The embedded sequence `[BOS], v₀, …, v_{n-1}`: position `0` carries the `[BOS]` token
+and position `j + 1` carries the token `v_j` of site `j`. -/
+def embedSeq {n : ℕ} (v : Fin n → Fin 2) : Fin (n + 1) → Fin (1 + (n + n)) → ℝ :=
+  Fin.cases (bosEmbed n) fun j => tokEmbed j (v j)
 
-/-- Exact standard causal softmax evaluation of a single attention head at step `i`
-on prefix `pref : Fin i → Fin 2`. -/
-noncomputable def CausalSoftmaxHead.eval {n dk : ℕ} (head : CausalSoftmaxHead n dk)
-    (i : Fin n) (pref : Fin i → Fin 2) : ℝ :=
-  (Real.exp (head.attnScoreBOS i) * head.valBOS +
-    ∑ j : Fin i,
-      Real.exp (head.attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) *
-        head.valTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) /
-  (Real.exp (head.attnScoreBOS i) +
-    ∑ j : Fin i, Real.exp (head.attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)))
+@[simp] lemma embedSeq_zero {n : ℕ} (v : Fin n → Fin 2) : embedSeq v 0 = bosEmbed n := rfl
 
-/-- A 1-layer, `H`-head, key-dimension-`dk`, feature-dimension-`m` standard-softmax
-Causal Transformer Quantum State with explicit position-independent linear output
-projection `outWeight : Fin m → Fin H → ℝ` and normalized conditional readout. -/
-structure CausalTransformerQS (n H dk m : ℕ) where
-  heads : Fin H → CausalSoftmaxHead n dk
-  outWeight : Fin m → Fin H → ℝ
-  readout : Fin n → (Fin m → ℝ) → Fin 2 → ℂ
-  readout_norm_sq : ∀ (i : Fin n) (y : Fin m → ℝ), ∑ s : Fin 2, ‖readout i y s‖ ^ 2 = 1
+@[simp] lemma embedSeq_succ {n : ℕ} (v : Fin n → Fin 2) (j : Fin n) :
+    embedSeq v j.succ = tokEmbed j (v j) := rfl
 
-/-- Projected multi-head context vector `W_O · Concat(head_1, ..., head_H)` at step `i`. -/
-noncomputable def CausalTransformerQS.context {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2) : Fin m → ℝ :=
-  fun r => ∑ h : Fin H, tr.outWeight r h * (tr.heads h).eval i pref
+/-- The embedded sequence up to position `i` only involves `v_0, …, v_{i-1}`. -/
+lemma embedSeq_congr {n : ℕ} {v v' : Fin n → Fin 2} (i : Fin n)
+    (h : ∀ j : Fin n, j < i → v j = v' j) (s : Fin (n + 1)) (hs : s ≤ i.castSucc) :
+    embedSeq v s = embedSeq v' s := by
+  induction s using Fin.cases with
+  | zero => rfl
+  | succ j => rw [embedSeq_succ, embedSeq_succ, h j (Fin.succ_le_castSucc_iff.mp hs)]
 
-/-- Conditional amplitude `ψ_i(s | v_{< i})` produced by `tr` at step `i`. -/
-noncomputable def CausalTransformerQS.condAmp {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2) (s : Fin 2) : ℂ :=
-  tr.readout i (tr.context i pref) s
+lemma dot_bosEmbed {n : ℕ} (w0 : ℝ) (w1 w2 : Fin n → ℝ) :
+    ∑ f, Fin.append (fun _ : Fin 1 => w0) (Fin.append w1 w2) f * bosEmbed n f = w0 := by
+  unfold bosEmbed
+  rw [Fin.sum_univ_add]
+  simp only [Fin.append_left, Fin.append_right, mul_one, mul_zero, Finset.sum_const_zero,
+    add_zero, Fin.sum_univ_one]
 
-/-- Autoregressive quantum wavefunction `Ψ(v) = ∏_i ψ_i(v_i | v_{< i})` of `tr`. -/
-noncomputable def CausalTransformerQS.eval {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
-  ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i)
+lemma dot_tokEmbed {n : ℕ} (w0 : ℝ) (w1 w2 : Fin n → ℝ) (j : Fin n) (b : Fin 2) :
+    ∑ f, Fin.append (fun _ : Fin 1 => w0) (Fin.append w1 w2) f * tokEmbed j b f =
+      if b = 0 then w1 j else w2 j := by
+  unfold tokEmbed
+  rw [Fin.sum_univ_add, Fin.sum_univ_add]
+  simp only [Fin.append_left, Fin.append_right, mul_zero, Finset.sum_const_zero, zero_add]
+  fin_cases b <;> simp
+
+/-- A sum over the causal mask of position `i` splits into the `[BOS]` term and the
+terms of the `i` preceding tokens. -/
+lemma sum_causalMask_castSucc {n : ℕ} {M : Type*} [AddCommMonoid M] (i : Fin n)
+    (F : Fin (n + 1) → M) :
+    ∑ s ∈ causalMask (n + 1) i.castSucc, F s =
+      F 0 + ∑ j : Fin i, F (Fin.succ ⟨j.1, lt_trans j.2 i.2⟩) := by
+  have h1 : ∑ s ∈ causalMask (n + 1) i.castSucc, F s =
+      ∑ s : Fin (n + 1), if s ≤ i.castSucc then F s else 0 := by
+    rw [← Finset.sum_filter]
+    refine Finset.sum_congr ?_ fun _ _ => rfl
+    ext s
+    simp [causalMask]
+  rw [h1, Fin.sum_univ_succ, sum_fin_lt i (fun j => F j.succ), Finset.sum_filter]
+  refine congrArg₂ (· + ·) (by simp) (Finset.sum_congr rfl fun j _ => ?_)
+  simp only [Fin.succ_le_castSucc_iff]
+
+/-! #### Attention heads from lookup tables -/
+
+/-- A position-indexed query table read at sequence position `p`, padded by zero beyond the
+last generation step. -/
+def paddedQuery {n dk : ℕ} (query : Fin n → Fin dk → ℝ) (p : ℕ) (k : Fin dk) : ℝ :=
+  if h : p < n then query ⟨p, h⟩ k else 0
+
+/-- The dot-product attention head on one-hot embedded tokens given by lookup tables: the
+query `query i` of generation step `i` (read off the token at sequence position `i`), the
+keys `keyBOS`, `keyTok j b` and the scalar values `valBOS`, `valTok j b` of the `[BOS]`
+token and of the token `b` at site `j`. -/
+def tableHead {n dk : ℕ} (query : Fin n → Fin dk → ℝ) (keyBOS : Fin dk → ℝ)
+    (keyTok : Fin n → Fin 2 → Fin dk → ℝ) (valBOS : ℝ) (valTok : Fin n → Fin 2 → ℝ) :
+    AttentionHead (1 + (n + n)) dk 1 where
+  WQ k := Fin.append (fun _ : Fin 1 => paddedQuery query 0 k)
+    (Fin.append (fun j : Fin n => paddedQuery query (j.1 + 1) k)
+      (fun j : Fin n => paddedQuery query (j.1 + 1) k))
+  WK k := Fin.append (fun _ : Fin 1 => keyBOS k)
+    (Fin.append (fun j : Fin n => keyTok j 0 k) (fun j : Fin n => keyTok j 1 k))
+  WV _ := Fin.append (fun _ : Fin 1 => valBOS)
+    (Fin.append (fun j : Fin n => valTok j 0) (fun j : Fin n => valTok j 1))
+
+private lemma ite_fin_two {α : Type*} (f : Fin 2 → α) (b : Fin 2) :
+    (if b = 0 then f 0 else f 1) = f b := by
+  fin_cases b <;> simp
+
+section TableHead
+
+variable {n dk : ℕ} (query : Fin n → Fin dk → ℝ) (keyBOS : Fin dk → ℝ)
+  (keyTok : Fin n → Fin 2 → Fin dk → ℝ) (valBOS : ℝ) (valTok : Fin n → Fin 2 → ℝ)
+
+/-- The query vector of a table head at sequence position `i` is `query i`. -/
+lemma tableHead_query (v : Fin n → Fin 2) (i : Fin n) (k : Fin dk) :
+    ∑ f, (tableHead query keyBOS keyTok valBOS valTok).WQ k f * embedSeq v i.castSucc f =
+      query i k := by
+  obtain ⟨p, hp⟩ := i
+  cases p with
+  | zero =>
+    have h0 : (⟨0, hp⟩ : Fin n).castSucc = (0 : Fin (n + 1)) := rfl
+    rw [h0, embedSeq_zero]
+    refine (dot_bosEmbed _ _ _).trans ?_
+    simp [paddedQuery, hp]
+  | succ p =>
+    have hp' : p < n := Nat.lt_of_succ_lt hp
+    have h1 : (⟨p + 1, hp⟩ : Fin n).castSucc = (⟨p, hp'⟩ : Fin n).succ := Fin.ext rfl
+    rw [h1, embedSeq_succ]
+    refine (dot_tokEmbed _ _ _ _ _).trans ?_
+    simp [paddedQuery, hp]
+
+/-- Attention score of generation step `i` against the `[BOS]` token. -/
+lemma tableHead_score_bos (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).score (embedSeq v i.castSucc)
+      (embedSeq v 0) = ∑ d, query i d * keyBOS d := by
+  unfold AttentionHead.score
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [tableHead_query query keyBOS keyTok valBOS valTok v i k, embedSeq_zero]
+  congr 1
+  exact dot_bosEmbed _ _ _
+
+/-- Attention score of generation step `i` against the token of site `j`. -/
+lemma tableHead_score_tok (v : Fin n → Fin 2) (i j : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).score (embedSeq v i.castSucc)
+      (embedSeq v j.succ) = ∑ d, query i d * keyTok j (v j) d := by
+  unfold AttentionHead.score
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [tableHead_query query keyBOS keyTok valBOS valTok v i k, embedSeq_succ]
+  congr 1
+  exact (dot_tokEmbed _ _ _ _ _).trans (ite_fin_two (fun b => keyTok j b k) (v j))
+
+lemma tableHead_value_bos (v : Fin n → Fin 2) :
+    (tableHead query keyBOS keyTok valBOS valTok).value (embedSeq v 0) 0 = valBOS := by
+  rw [embedSeq_zero]
+  exact dot_bosEmbed _ _ _
+
+lemma tableHead_value_tok (v : Fin n → Fin 2) (j : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).value (embedSeq v j.succ) 0 =
+      valTok j (v j) := by
+  rw [embedSeq_succ]
+  exact (dot_tokEmbed _ _ _ _ _).trans (ite_fin_two (fun b => valTok j b) (v j))
+
+/-- **Closed form of causal softmax attention for a table head.** On the embedded sequence
+`[BOS], v₀, …, v_{n-1}`, causally masked softmax attention at generation step `i` is the
+softmax average of the value of `[BOS]` and the values of the `i` preceding tokens. -/
+theorem tableHead_attend (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).attend (causalMask (n + 1)) (embedSeq v)
+        i.castSucc 0 =
+      (Real.exp (∑ d, query i d * keyBOS d) * valBOS +
+        ∑ j : Fin i,
+          Real.exp (∑ d, query i d *
+              keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d) *
+            valTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩)) /
+      (Real.exp (∑ d, query i d * keyBOS d) +
+        ∑ j : Fin i,
+          Real.exp (∑ d, query i d *
+            keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d)) := by
+  unfold AttentionHead.attend AttentionHead.weight
+  rw [sum_causalMask_castSucc, sum_causalMask_castSucc]
+  simp only [tableHead_score_bos, tableHead_score_tok, tableHead_value_bos,
+    tableHead_value_tok]
+  rw [add_div, Finset.sum_div, div_mul_eq_mul_div]
+  congr 1
+  exact Finset.sum_congr rfl fun j _ => div_mul_eq_mul_div _ _ _
+
+/-- Closed form of causal linear attention for a table head, including the `[BOS]` term. -/
+theorem tableHead_attendLinear_bos (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).attendLinear (causalMask (n + 1))
+        (embedSeq v) i.castSucc 0 =
+      (∑ d, query i d * keyBOS d) * valBOS +
+        ∑ j : Fin i,
+          (∑ d, query i d *
+              keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d) *
+            valTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) := by
+  unfold AttentionHead.attendLinear
+  rw [sum_causalMask_castSucc]
+  simp only [tableHead_score_bos, tableHead_score_tok, tableHead_value_bos,
+    tableHead_value_tok]
+
+/-- **Closed form of causal linear attention for a table head** with zero `[BOS]` key and
+value: `∑_{j < i} ⟨q_i, k_j(v_j)⟩ · val_j(v_j)`. -/
+theorem tableHead_attendLinear (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query 0 keyTok 0 valTok).attendLinear (causalMask (n + 1)) (embedSeq v)
+        i.castSucc 0 =
+      ∑ j : Fin i,
+        (∑ d, query i d * keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d) *
+          valTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) := by
+  rw [tableHead_attendLinear_bos, mul_zero, zero_add]
+
+end TableHead
+
+/-! #### Autoregressive normalization -/
+
+/-- Pad a prefix `(v_0, …, v_{i-1})` by zeros to a full configuration. -/
+def padPrefix {n : ℕ} (i : Fin n) (pref : Fin i → Fin 2) : Fin n → Fin 2 :=
+  fun j => if h : j.1 < i.1 then pref ⟨j.1, h⟩ else 0
+
+lemma padPrefix_prefixOf {n : ℕ} (v : Fin n → Fin 2) (i j : Fin n) (h : j < i) :
+    padPrefix i (fun j : Fin i => v ⟨j.1, lt_trans j.2 i.2⟩) j = v j := by
+  have h' : j.1 < i.1 := h
+  simp only [padPrefix, h', ↓reduceDIte]
 
 /-- General autoregressive normalization: if every conditional amplitude satisfies
 `∑_s ‖ψ_i(s | pref)‖^2 = 1`, then the joint wavefunction has unit `ℓ²`-norm. -/
@@ -260,136 +424,203 @@ lemma autoregressive_norm_sq_eq_one :
       (fun i pref s => condAmp i.castSucc pref s)
       (fun i pref => hnorm i.castSucc pref)
 
-/-- Every standard-softmax `CausalTransformerQS` is automatically unit-normalized in `ℓ²`. -/
-theorem CausalTransformerQS.norm_sq_eq_one {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) :
-    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 :=
-  autoregressive_norm_sq_eq_one tr.condAmp (fun i pref => tr.readout_norm_sq i (tr.context i pref))
+/-! #### Causal softmax-attention Transformer quantum states -/
 
-/-- A single causal linear-attention head `∑_{j < i} ⟨q_i, k_j(v_j)⟩ v_j`. -/
-structure CausalLinearHead (n dk : ℕ) where
-  query : Fin n → Fin dk → ℝ
-  keyTok : Fin n → Fin 2 → Fin dk → ℝ
-  valTok : Fin n → Fin 2 → ℝ
-
-/-- Evaluate a `CausalLinearHead` at step `i` on prefix `pref : Fin i → Fin 2`. -/
-def CausalLinearHead.eval {n dk : ℕ} (head : CausalLinearHead n dk)
-    (i : Fin n) (pref : Fin i → Fin 2) : ℝ :=
-  ∑ j : Fin i,
-    (∑ d : Fin dk, head.query i d * head.keyTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j) d) *
-      head.valTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j)
-
-/-- A 1-layer, `H`-head Causal Linear-Attention Transformer Quantum State. -/
-structure CausalLinearTransformerQS (n H dk m : ℕ) where
-  heads : Fin H → CausalLinearHead n dk
+/-- A 1-layer, `H`-head, key-dimension-`dk`, feature-dimension-`m` standard-softmax
+Causal Transformer Quantum State on `n` qubits: `H` dot-product attention heads acting on
+the one-hot embedded sequence `[BOS], v₀, …, v_{n-1}`, a position-independent linear output
+projection `outWeight : Fin m → Fin H → ℝ` and a normalized conditional readout. -/
+structure CausalTransformerQS (n H dk m : ℕ) where
+  heads : Fin H → AttentionHead (1 + (n + n)) dk 1
   outWeight : Fin m → Fin H → ℝ
   readout : Fin n → (Fin m → ℝ) → Fin 2 → ℂ
   readout_norm_sq : ∀ (i : Fin n) (y : Fin m → ℝ), ∑ s : Fin 2, ‖readout i y s‖ ^ 2 = 1
 
-/-- Projected multi-head linear-attention context vector at step `i`. -/
-def CausalLinearTransformerQS.context {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2) : Fin m → ℝ :=
-  fun r => ∑ h : Fin H, tr.outWeight r h * (tr.heads h).eval i pref
+namespace CausalTransformerQS
 
-/-- Conditional amplitude produced by a `CausalLinearTransformerQS` at step `i`. -/
-def CausalLinearTransformerQS.condAmp {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2)
-    (s : Fin 2) : ℂ :=
-  tr.readout i (tr.context i pref) s
+variable {n H dk m : ℕ}
+
+/-- The causally masked multi-head softmax attention layer of `tr`. -/
+def layer (tr : CausalTransformerQS n H dk m) : SeqLayer (n + 1) (1 + (n + n)) m :=
+  .attention (causalMask (n + 1)) tr.heads (fun r h _ => tr.outWeight r h)
+
+/-- The attention layer of a causal Transformer quantum state is causal. -/
+lemma layer_isCausal (tr : CausalTransformerQS n H dk m) : tr.layer.IsCausal :=
+  fun _ => Finset.Subset.refl _
+
+/-- Projected multi-head context vector `W_O · Concat(head_1, ..., head_H)` at step `i`:
+the output of the attention layer at sequence position `i`, which sees `[BOS]` and the
+tokens `v_0, …, v_{i-1}`. -/
+noncomputable def context (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) : Fin m → ℝ :=
+  tr.layer.eval (embedSeq v) i.castSucc
+
+/-- The context vector is the output projection of the head outputs. -/
+lemma context_apply (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) (i : Fin n)
+    (r : Fin m) :
+    tr.context v i r = ∑ h : Fin H, tr.outWeight r h *
+      (tr.heads h).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 := by
+  change ∑ h : Fin H, ∑ r' : Fin 1, tr.outWeight r h *
+    (tr.heads h).attend (causalMask (n + 1)) (embedSeq v) i.castSucc r' = _
+  exact Finset.sum_congr rfl fun h _ => Fin.sum_univ_one _
+
+/-- **Causality.** The context at step `i` depends only on the prefix `v_0, …, v_{i-1}`. -/
+lemma context_congr (tr : CausalTransformerQS n H dk m) {v v' : Fin n → Fin 2} (i : Fin n)
+    (h : ∀ j : Fin n, j < i → v j = v' j) : tr.context v i = tr.context v' i :=
+  tr.layer.eval_causal tr.layer_isCausal i.castSucc (embedSeq_congr i h)
+
+/-- Conditional amplitude `ψ_i(s | v_{< i})` produced by `tr` at step `i`, as a function of
+the prefix (padded by zeros to a full configuration; by causality the padding is
+irrelevant). -/
+noncomputable def condAmp (tr : CausalTransformerQS n H dk m) (i : Fin n)
+    (pref : Fin i → Fin 2) (s : Fin 2) : ℂ :=
+  tr.readout i (tr.context (padPrefix i pref) i) s
+
+/-- On the prefix of a configuration `v`, the conditional amplitude is the readout of the
+context of `v`. -/
+lemma condAmp_prefix (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) (i : Fin n)
+    (s : Fin 2) :
+    tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) s = tr.readout i (tr.context v i) s := by
+  unfold condAmp
+  rw [tr.context_congr i (fun j hj => padPrefix_prefixOf v i j hj)]
+
+/-- Autoregressive quantum wavefunction `Ψ(v) = ∏_i ψ_i(v_i | v_{< i})` of `tr`. -/
+noncomputable def eval (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
+  ∏ i : Fin n, tr.readout i (tr.context v i) (v i)
+
+lemma eval_eq_prod_condAmp (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) :
+    tr.eval v = ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i) :=
+  Finset.prod_congr rfl fun i _ => (tr.condAmp_prefix v i (v i)).symm
+
+/-- Every standard-softmax `CausalTransformerQS` is automatically unit-normalized in `ℓ²`. -/
+theorem norm_sq_eq_one (tr : CausalTransformerQS n H dk m) :
+    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 := by
+  simp_rw [tr.eval_eq_prod_condAmp]
+  exact autoregressive_norm_sq_eq_one tr.condAmp (fun i _ => tr.readout_norm_sq i _)
+
+end CausalTransformerQS
+
+/-! #### Causal linear-attention Transformer quantum states -/
+
+/-- A 1-layer, `H`-head Causal Linear-Attention Transformer Quantum State: the same data as
+a `CausalTransformerQS`, evaluated with linear attention
+`∑_{s ≤ t} ⟨W_Q x_t, W_K x_s⟩ W_V x_s` instead of softmax attention. -/
+structure CausalLinearTransformerQS (n H dk m : ℕ) where
+  heads : Fin H → AttentionHead (1 + (n + n)) dk 1
+  outWeight : Fin m → Fin H → ℝ
+  readout : Fin n → (Fin m → ℝ) → Fin 2 → ℂ
+  readout_norm_sq : ∀ (i : Fin n) (y : Fin m → ℝ), ∑ s : Fin 2, ‖readout i y s‖ ^ 2 = 1
+
+namespace CausalLinearTransformerQS
+
+variable {n H dk m : ℕ}
+
+/-- The causally masked multi-head linear attention layer of `tr`. -/
+def layer (tr : CausalLinearTransformerQS n H dk m) : SeqLayer (n + 1) (1 + (n + n)) m :=
+  .linearAttention (causalMask (n + 1)) tr.heads (fun r h _ => tr.outWeight r h)
+
+/-- The attention layer of a causal linear-attention Transformer quantum state is causal. -/
+lemma layer_isCausal (tr : CausalLinearTransformerQS n H dk m) : tr.layer.IsCausal :=
+  fun _ => Finset.Subset.refl _
+
+/-- Projected multi-head linear-attention context vector at step `i`. -/
+noncomputable def context (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) : Fin m → ℝ :=
+  tr.layer.eval (embedSeq v) i.castSucc
+
+/-- The context vector is the output projection of the head outputs. -/
+lemma context_apply (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) (r : Fin m) :
+    tr.context v i r = ∑ h : Fin H, tr.outWeight r h *
+      (tr.heads h).attendLinear (causalMask (n + 1)) (embedSeq v) i.castSucc 0 := by
+  change ∑ h : Fin H, ∑ r' : Fin 1, tr.outWeight r h *
+    (tr.heads h).attendLinear (causalMask (n + 1)) (embedSeq v) i.castSucc r' = _
+  exact Finset.sum_congr rfl fun h _ => Fin.sum_univ_one _
+
+/-- **Causality.** The context at step `i` depends only on the prefix `v_0, …, v_{i-1}`. -/
+lemma context_congr (tr : CausalLinearTransformerQS n H dk m) {v v' : Fin n → Fin 2}
+    (i : Fin n) (h : ∀ j : Fin n, j < i → v j = v' j) : tr.context v i = tr.context v' i :=
+  tr.layer.eval_causal tr.layer_isCausal i.castSucc (embedSeq_congr i h)
+
+/-- Conditional amplitude produced by a `CausalLinearTransformerQS` at step `i`, as a
+function of the prefix (padded by zeros to a full configuration). -/
+noncomputable def condAmp (tr : CausalLinearTransformerQS n H dk m) (i : Fin n)
+    (pref : Fin i → Fin 2) (s : Fin 2) : ℂ :=
+  tr.readout i (tr.context (padPrefix i pref) i) s
+
+/-- On the prefix of a configuration `v`, the conditional amplitude is the readout of the
+context of `v`. -/
+lemma condAmp_prefix (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) (s : Fin 2) :
+    tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) s = tr.readout i (tr.context v i) s := by
+  unfold condAmp
+  rw [tr.context_congr i (fun j hj => padPrefix_prefixOf v i j hj)]
 
 /-- Autoregressive quantum wavefunction of a `CausalLinearTransformerQS`. -/
-def CausalLinearTransformerQS.eval {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
-  ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i)
+noncomputable def eval (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
+  ∏ i : Fin n, tr.readout i (tr.context v i) (v i)
+
+lemma eval_eq_prod_condAmp (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2) :
+    tr.eval v = ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i) :=
+  Finset.prod_congr rfl fun i _ => (tr.condAmp_prefix v i (v i)).symm
 
 /-- Every `CausalLinearTransformerQS` is automatically unit-normalized in `ℓ²`. -/
-theorem CausalLinearTransformerQS.norm_sq_eq_one {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) :
-    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 :=
-  autoregressive_norm_sq_eq_one tr.condAmp (fun i pref => tr.readout_norm_sq i (tr.context i pref))
+theorem norm_sq_eq_one (tr : CausalLinearTransformerQS n H dk m) :
+    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 := by
+  simp_rw [tr.eval_eq_prod_condAmp]
+  exact autoregressive_norm_sq_eq_one tr.condAmp (fun i _ => tr.readout_norm_sq i _)
+
+end CausalLinearTransformerQS
 
 /-! ### Section 2: Exact 2-Head Standard-Softmax Linear Functional Mechanism -/
 
 /-- Baseline softmax head producing `(1 / Z) * ∑_{j < i} v_j` identically whenever
 `i < Z`, using only the `[BOS]` slot (`Fin.last n`) embedded in `dk = n + 1`. -/
-noncomputable def baselineHead (n : ℕ) (Z : ℝ) : CausalSoftmaxHead n (n + 1) where
-  query i := Fin.lastCases (Real.log (Z - (i.val : ℝ))) (fun _ => 0)
-  keyBOS := Fin.lastCases 1 (fun _ => 0)
-  keyTok _ _ _ := 0
-  valBOS := 0
-  valTok _ b := (b.val : ℝ)
+noncomputable def baselineHead (n : ℕ) (Z : ℝ) : AttentionHead (1 + (n + n)) (n + 1) 1 :=
+  tableHead (fun i => Fin.lastCases (Real.log (Z - (i.val : ℝ))) (fun _ => 0))
+    (Fin.lastCases 1 (fun _ => 0)) (fun _ _ _ => 0) 0 (fun _ b => (b.val : ℝ))
 
 /-- Data softmax head for a shifted matrix `M i j + c > 0` producing
 `(1 / Z) * ∑_{j < i} (M i j + c) * v_j` identically whenever
 `∑_{j < i} (M i j + c) < Z`. -/
 noncomputable def shiftedDataHead {n : ℕ} (M : Fin n → Fin n → ℝ) (c Z : ℝ) :
-    CausalSoftmaxHead n (n + 1) where
-  query i :=
-    Fin.lastCases
+    AttentionHead (1 + (n + n)) (n + 1) 1 :=
+  tableHead
+    (fun i => Fin.lastCases
       (Real.log (Z - ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)))
-      (fun j => if j < i then Real.log (M i j + c) else 0)
-  keyBOS := Fin.lastCases 1 (fun _ => 0)
-  keyTok j _ := Fin.lastCases 0 (fun k => if k = j then 1 else 0)
-  valBOS := 0
-  valTok _ b := (b.val : ℝ)
+      (fun j => if j < i then Real.log (M i j + c) else 0))
+    (Fin.lastCases 1 (fun _ => 0))
+    (fun j _ => Fin.lastCases 0 (fun k => if k = j then 1 else 0))
+    0 (fun _ b => (b.val : ℝ))
 
 /-- Exact closed-form evaluation of `baselineHead`: `(∑_{j < i} v_j) / Z`. -/
 lemma baselineHead_eval {n : ℕ} {Z : ℝ} (i : Fin n) (hZ : (i.val : ℝ) < Z)
-    (pref : Fin i → Fin 2) :
-    (baselineHead n Z).eval i pref = (∑ j : Fin i, ((pref j : ℕ) : ℝ)) / Z := by
-  have hscoreBOS : (baselineHead n Z).attnScoreBOS i = Real.log (Z - (i.val : ℝ)) := by
-    unfold CausalSoftmaxHead.attnScoreBOS baselineHead
-    rw [Fin.sum_univ_castSucc]
-    simp
-  have hscoreTok : ∀ (j : Fin n) (b : Fin 2), (baselineHead n Z).attnScoreTok i j b = 0 := by
-    intro j b
-    unfold CausalSoftmaxHead.attnScoreTok baselineHead
-    simp
+    (v : Fin n → Fin 2) :
+    (baselineHead n Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+      (∑ j : Fin i, ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z := by
   have hsub : 0 < Z - (i.val : ℝ) := sub_pos.mpr hZ
-  unfold CausalSoftmaxHead.eval
-  simp_rw [hscoreBOS, hscoreTok]
-  rw [Real.exp_log hsub, Real.exp_zero]
-  simp only [baselineHead, mul_zero, zero_add, one_mul, Finset.sum_const, Finset.card_univ,
-    Fintype.card_fin, nsmul_eq_mul, mul_one, sub_add_cancel]
+  refine (tableHead_attend _ _ _ _ _ v i).trans ?_
+  simp only [Fin.sum_univ_castSucc, Fin.lastCases_last, Fin.lastCases_castSucc, mul_zero,
+    mul_one, Finset.sum_const_zero, zero_add, Real.exp_zero, Real.exp_log hsub, one_mul,
+    Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, sub_add_cancel]
 
 /-- Exact closed-form evaluation of `shiftedDataHead`:
 `(∑_{j < i} (M i j + c) * v_j) / Z`. -/
 lemma shiftedDataHead_eval {n : ℕ} (M : Fin n → Fin n → ℝ) {c Z : ℝ} (i : Fin n)
     (hpos : ∀ j : Fin n, j < i → 0 < M i j + c)
     (hZ : (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) < Z)
-    (pref : Fin i → Fin 2) :
-    (shiftedDataHead M c Z).eval i pref =
-      (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) * ((pref j : ℕ) : ℝ)) / Z := by
-  have hscoreBOS : (shiftedDataHead M c Z).attnScoreBOS i =
-      Real.log (Z - ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) := by
-    unfold CausalSoftmaxHead.attnScoreBOS shiftedDataHead
-    rw [Fin.sum_univ_castSucc]
-    simp
-  have hscoreTok : ∀ (j : Fin n) (b : Fin 2), j < i →
-      (shiftedDataHead M c Z).attnScoreTok i j b = Real.log (M i j + c) := by
-    intro j b hji
-    unfold CausalSoftmaxHead.attnScoreTok shiftedDataHead
-    rw [Fin.sum_univ_castSucc]
-    simp [hji]
+    (v : Fin n → Fin 2) :
+    (shiftedDataHead M c Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+      (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) *
+        ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z := by
   have hsub : 0 < Z - ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) := sub_pos.mpr hZ
-  unfold CausalSoftmaxHead.eval
-  rw [hscoreBOS, Real.exp_log hsub]
-  have hnum : (∑ j : Fin i,
-      Real.exp ((shiftedDataHead M c Z).attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) *
-        (shiftedDataHead M c Z).valTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) =
-      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) * ((pref j : ℕ) : ℝ) := by
-    refine Finset.sum_congr rfl fun j _ => ?_
-    have hlt : (⟨j.1, lt_trans j.2 i.2⟩ : Fin n) < i := j.2
-    rw [hscoreTok _ _ hlt, Real.exp_log (hpos _ hlt)]
-    rfl
-  have hden : (∑ j : Fin i,
-      Real.exp ((shiftedDataHead M c Z).attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j))) =
-      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) := by
-    refine Finset.sum_congr rfl fun j _ => ?_
-    have hlt : (⟨j.1, lt_trans j.2 i.2⟩ : Fin n) < i := j.2
-    rw [hscoreTok _ _ hlt, Real.exp_log (hpos _ hlt)]
-  rw [hnum, hden]
-  simp only [shiftedDataHead, mul_zero, zero_add, sub_add_cancel]
+  have hlt : ∀ j : Fin i, (⟨j.1, lt_trans j.2 i.2⟩ : Fin n) < i := fun j => j.2
+  have hexp : ∀ j : Fin i, Real.exp (Real.log (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) =
+      M i ⟨j.1, lt_trans j.2 i.2⟩ + c := fun j => Real.exp_log (hpos _ (hlt j))
+  refine (tableHead_attend _ _ _ _ _ v i).trans ?_
+  simp only [Fin.sum_univ_castSucc, Fin.lastCases_last, Fin.lastCases_castSucc, mul_zero,
+    mul_one, Finset.sum_const_zero, zero_add, add_zero, mul_ite, Finset.sum_ite_eq',
+    Finset.mem_univ, ↓reduceIte, hlt, hexp, Real.exp_log hsub, sub_add_cancel]
 
 /-- Position-independent linear combination of `baselineHead` and `shiftedDataHead`
 recovers `∑_{j < i} M i j * v_j` identically. -/
@@ -398,18 +629,20 @@ lemma twoHead_exact_causal_linear_of_bounds {n : ℕ} (M : Fin n → Fin n → �
     (hpos : ∀ i j : Fin n, j < i → 0 < M i j + c)
     (hZ_base : ∀ i : Fin n, (i.val : ℝ) < Z)
     (hZ_data : ∀ i : Fin n, (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) < Z)
-    (i : Fin n) (pref : Fin i → Fin 2) :
-    (-(Z * c)) * (baselineHead n Z).eval i pref + Z * (shiftedDataHead M c Z).eval i pref =
-      ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((pref j : ℕ) : ℝ) := by
-  rw [baselineHead_eval i (hZ_base i) pref,
-    shiftedDataHead_eval M i (hpos i) (hZ_data i) pref]
+    (i : Fin n) (v : Fin n → Fin 2) :
+    (-(Z * c)) * (baselineHead n Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 +
+        Z * (shiftedDataHead M c Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+      ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
+  rw [baselineHead_eval i (hZ_base i) v,
+    shiftedDataHead_eval M i (hpos i) (hZ_data i) v]
   have hZne : Z ≠ 0 := ne_of_gt hZpos
-  have hcancel1 : (-(Z * c)) * ((∑ j : Fin i, ((pref j : ℕ) : ℝ)) / Z) =
-      -(c * ∑ j : Fin i, ((pref j : ℕ) : ℝ)) := by
+  have hcancel1 : (-(Z * c)) * ((∑ j : Fin i, ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z) =
+      -(c * ∑ j : Fin i, ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) := by
     field_simp [hZne]
   have hcancel2 : Z * ((∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) *
-      ((pref j : ℕ) : ℝ)) / Z) =
-      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) * ((pref j : ℕ) : ℝ) := by
+      ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z) =
+      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) *
+        ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
     field_simp [hZne]
   rw [hcancel1, hcancel2, Finset.mul_sum]
   simp_rw [add_mul, Finset.sum_add_distrib]
@@ -418,12 +651,14 @@ lemma twoHead_exact_causal_linear_of_bounds {n : ℕ} (M : Fin n → Fin n → �
 /-- **Core 2-Head Standard-Softmax Linear Functional Mechanism**: for ANY real matrix
 `M : Fin n → Fin n → ℝ`, there exist 2 finite-parameter standard-softmax heads and
 position-independent linear projection weights `(w₀, w₁)` computing
-`∑_{j < i} M i j * v_j` identically at every position `i` and prefix `pref`. -/
+`∑_{j < i} M i j * v_j` identically at every position `i` and configuration `v`. -/
 theorem softmax_twoHead_exact_causal_linear {n : ℕ} (M : Fin n → Fin n → ℝ) :
-    ∃ (h₀ h₁ : CausalSoftmaxHead n (n + 1)) (w₀ w₁ : ℝ),
-      ∀ (i : Fin n) (pref : Fin i → Fin 2),
-        w₀ * h₀.eval i pref + w₁ * h₁.eval i pref =
-          ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((pref j : ℕ) : ℝ) := by
+    ∃ (h₀ h₁ : AttentionHead (1 + (n + n)) (n + 1) 1) (w₀ w₁ : ℝ),
+      ∀ (i : Fin n) (v : Fin n → Fin 2),
+        w₀ * h₀.attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 +
+            w₁ * h₁.attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+          ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ *
+            ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
   let c : ℝ := 1 + ∑ i : Fin n, ∑ j : Fin n, |M i j|
   let Z : ℝ := 1 + (n : ℝ) + ∑ i : Fin n, ∑ j : Fin n, (|M i j| + c)
   have hc_nonneg : 0 ≤ c := by
@@ -482,10 +717,11 @@ matrices (`c = 1`, explicit `Z = 1 + n + ∑_{i, j} (M i j + 1)`). -/
 theorem softmax_twoHead_exact_causal_linear_nonneg {n : ℕ} (M : Fin n → Fin n → ℝ)
     (hM : ∀ i j : Fin n, 0 ≤ M i j) :
     let Z : ℝ := 1 + (n : ℝ) + ∑ i : Fin n, ∑ j : Fin n, (M i j + 1)
-    ∀ (i : Fin n) (pref : Fin i → Fin 2),
-      (-Z) * (baselineHead n Z).eval i pref + Z * (shiftedDataHead M 1 Z).eval i pref =
-        ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((pref j : ℕ) : ℝ) := by
-  intro Z i pref
+    ∀ (i : Fin n) (v : Fin n → Fin 2),
+      (-Z) * (baselineHead n Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 +
+          Z * (shiftedDataHead M 1 Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+        ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
+  intro Z i v
   have hterm : ∀ i' j' : Fin n, 0 ≤ M i' j' + 1 := fun i' j' => by linarith [hM i' j']
   have hZpos : 0 < Z := by
     dsimp [Z]
@@ -513,7 +749,7 @@ theorem softmax_twoHead_exact_causal_linear_nonneg {n : ℕ} (M : Fin n → Fin 
     have hn : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg n
     dsimp [Z]
     linarith
-  simpa [mul_one] using twoHead_exact_causal_linear_of_bounds M hZpos hpos hZ_base hZ_data i pref
+  simpa [mul_one] using twoHead_exact_causal_linear_of_bounds M hZpos hpos hZ_base hZ_data i v
 
 /-! ### Section 3: Theorem T1 — Exact Transformers for Every Graph State -/
 
@@ -570,31 +806,30 @@ theorem quadraticPhaseTransformer_eval {n : ℕ} (Q : Fin n → Fin n → ZMod 2
           (-1 : ℂ) ^ ((Q i j).val * (v i : ℕ) * (v j : ℕ)) := by
   have hb := binaryMatrix_bounds (fun i j => Q j i)
   have hctx : ∀ i : Fin n,
-      (quadraticPhaseTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
+      (quadraticPhaseTransformer Q).context v i 0 =
         ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
           (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
     intro i
-    unfold CausalTransformerQS.context quadraticPhaseTransformer
-    rw [Fin.sum_univ_two]
+    rw [CausalTransformerQS.context_apply, Fin.sum_univ_two]
+    unfold quadraticPhaseTransformer
     simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Fin.isValue, ↓reduceIte,
       Fin.one_eq_zero_iff, Nat.reduceEqDiff]
     have hlin := twoHead_exact_causal_linear_of_bounds
-      (fun i j => ((Q j i).val : ℝ)) hb.1 hb.2.1 hb.2.2.1 hb.2.2.2 i
-      (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+      (fun i j => ((Q j i).val : ℝ)) hb.1 hb.2.1 hb.2.2.1 hb.2.2.2 i v
     simp only [mul_one] at hlin
     rw [hlin]
     push_cast
     rfl
-  unfold CausalTransformerQS.eval CausalTransformerQS.condAmp
+  unfold CausalTransformerQS.eval
   have hterm : ∀ i : Fin n,
       (quadraticPhaseTransformer Q).readout i
-          ((quadraticPhaseTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)) (v i) =
+          ((quadraticPhaseTransformer Q).context v i) (v i) =
         Complex.invSqrtTwo *
           ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) := by
     intro i
     change Complex.invSqrtTwo *
       Complex.exp (((((v i : ℕ) : ℝ) *
-        (quadraticPhaseTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
+        (quadraticPhaseTransformer Q).context v i 0 : ℝ) : ℂ) *
         (Real.pi * Complex.I)) = _
     rw [hctx i]
     have hnat : ((v i : ℕ) : ℝ) *
@@ -627,7 +862,7 @@ theorem quadraticPhase_exact_twoHead_transformer {n : ℕ} (Q : Fin n → Fin n 
 
 /-- Any loopless edge list defines a strictly upper-triangular `ZMod 2` adjacency
 matrix realizing the same `graphState`. -/
-private lemma graphState_eq_quadraticPhase {n : ℕ} (edges : List (Fin n × Fin n))
+lemma graphState_eq_quadraticPhase {n : ℕ} (edges : List (Fin n × Fin n))
     (hloopless : ∀ e ∈ edges, e.1 ≠ e.2) :
     ∃ Q : Fin n → Fin n → ZMod 2,
       ∀ v : Fin n → Fin 2,
@@ -711,9 +946,8 @@ normalized quadratic-phase state. -/
 noncomputable def quadraticPhaseLinearTransformer {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
     CausalLinearTransformerQS n 1 n 1 where
   heads := fun _ =>
-    { query := fun i d => ((Q d i).val : ℝ)
-      keyTok := fun j _ d => if d = j then 1 else 0
-      valTok := fun _ b => (b.val : ℝ) }
+    tableHead (fun i d => ((Q d i).val : ℝ)) 0 (fun j _ d => if d = j then 1 else 0) 0
+      (fun _ b => (b.val : ℝ))
   outWeight := fun _ _ => 1
   readout _ y s :=
     Complex.invSqrtTwo * Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
@@ -730,26 +964,28 @@ theorem quadraticPhaseLinearTransformer_eval {n : ℕ} (Q : Fin n → Fin n → 
         ∏ i : Fin n, ∏ j : Fin n with i < j,
           (-1 : ℂ) ^ ((Q i j).val * (v i : ℕ) * (v j : ℕ)) := by
   have hctx : ∀ i : Fin n,
-      (quadraticPhaseLinearTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
+      (quadraticPhaseLinearTransformer Q).context v i 0 =
         ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
           (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
     intro i
-    unfold CausalLinearTransformerQS.context CausalLinearHead.eval quadraticPhaseLinearTransformer
-    simp only [Fin.sum_univ_one, one_mul, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq',
-      Finset.mem_univ, ↓reduceIte]
+    rw [CausalLinearTransformerQS.context_apply, Fin.sum_univ_one]
+    unfold quadraticPhaseLinearTransformer
+    simp only [one_mul]
+    rw [tableHead_attendLinear]
+    simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
     push_cast
     rfl
-  unfold CausalLinearTransformerQS.eval CausalLinearTransformerQS.condAmp
+  unfold CausalLinearTransformerQS.eval
   have hterm : ∀ i : Fin n,
       (quadraticPhaseLinearTransformer Q).readout i
-          ((quadraticPhaseLinearTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
+          ((quadraticPhaseLinearTransformer Q).context v i)
           (v i) =
         Complex.invSqrtTwo *
           ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) := by
     intro i
     change Complex.invSqrtTwo *
       Complex.exp (((((v i : ℕ) : ℝ) *
-        (quadraticPhaseLinearTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ)
+        (quadraticPhaseLinearTransformer Q).context v i 0 : ℝ)
         : ℂ) * (Real.pi * Complex.I)) = _
     rw [hctx i]
     have hnat : ((v i : ℕ) : ℝ) *
@@ -1088,6 +1324,315 @@ private lemma prod_constraints_indicator {n : ℕ} (cs : List (ParityConstraint 
     by_cases h1 : pc.evalMod2 v = 0 <;> by_cases h2 : ∀ pc' ∈ rest, pc'.evalMod2 v = 0 <;>
       simp [h1, h2]
 
+/-- The **parity-and-phase readout** for stabilizer states. At site `i` it receives a
+two-dimensional context `(y₀, y₁)`. A free site outputs the uniform magnitude `2^{-1/2}`; a
+pivot site outputs the deterministic bit `pivotConst i + ⌊y₁ + 1/2⌋ mod 2`. In both cases the
+amplitude carries the phase `i^{lin i · s} · exp(i π s y₀)` (and the global phase `phase₀` at
+the first site). The readout has `O(n)` parameters and no dependence on the prefix beyond
+`(y₀, y₁)`. -/
+noncomputable def parityPhaseReadout {n : ℕ} (isPivot : Fin n → Bool)
+    (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4) (phase₀ : ℂ) :
+    Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
+  (if isPivot i = true then
+      if s = (if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0 then (0 : Fin 2) else 1)
+        then (1 : ℂ) else 0
+    else
+      Complex.invSqrtTwo) *
+    ((if i.val = 0 then phase₀ else 1) *
+      powI (lin i * bit4 s) *
+      Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I)))
+
+/-- The parity-and-phase readout is normalized whenever the global phase has modulus one. -/
+lemma parityPhaseReadout_norm_sq {n : ℕ} (isPivot : Fin n → Bool)
+    (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4) {phase₀ : ℂ}
+    (hphase₀ : ‖phase₀‖ = 1) (i : Fin n) (y : Fin 2 → ℝ) :
+    ∑ s : Fin 2, ‖parityPhaseReadout isPivot pivotConst lin phase₀ i y s‖ ^ 2 = 1 := by
+  have hph : ∀ s : Fin 2, ‖(if i.val = 0 then phase₀ else 1) * powI (lin i * bit4 s) *
+      Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))‖ = 1 := by
+    intro s
+    rw [norm_mul, norm_mul, norm_powI, norm_exp_real_mul_pi_I, mul_one, mul_one]
+    split_ifs <;> simp [hphase₀]
+  have hR : ∀ s : Fin 2, ‖parityPhaseReadout isPivot pivotConst lin phase₀ i y s‖ =
+      ‖(if isPivot i = true then
+          if s = (if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0
+            then (0 : Fin 2) else 1) then (1 : ℂ) else 0
+        else Complex.invSqrtTwo)‖ := by
+    intro s
+    unfold parityPhaseReadout
+    rw [norm_mul, hph s, mul_one]
+  rw [Fin.sum_univ_two, hR, hR]
+  by_cases hp : isPivot i = true
+  · rw [ite_eq_left hp, ite_eq_left hp]
+    generalize (if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0
+      then (0 : Fin 2) else 1) = t
+    fin_cases t <;> norm_num
+  · rw [ite_eq_right hp, ite_eq_right hp, norm_invSqrtTwo_sq]
+    norm_num
+
+/-- The parity-and-phase readout depends on `y₀` only modulo `2` and on `y₁` only through
+the parity of `⌊y₁ + 1/2⌋`. -/
+lemma parityPhaseReadout_congr {n : ℕ} (isPivot : Fin n → Bool)
+    (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4) (phase₀ : ℂ) (i : Fin n)
+    (y y' : Fin 2 → ℝ) (s : Fin 2)
+    (h0 : ∃ p : ℕ, y' 0 = y 0 + 2 * (p : ℝ))
+    (h1 : ∃ q : ℤ, Int.floor (y' 1 + 1 / 2) = Int.floor (y 1 + 1 / 2) + 2 * q) :
+    parityPhaseReadout isPivot pivotConst lin phase₀ i y' s =
+      parityPhaseReadout isPivot pivotConst lin phase₀ i y s := by
+  obtain ⟨p, hp⟩ := h0
+  obtain ⟨q, hq⟩ := h1
+  have hmod : ((((pivotConst i).val : ℤ) + Int.floor (y' 1 + 1 / 2)) % 2 = 0) ↔
+      ((((pivotConst i).val : ℤ) + Int.floor (y 1 + 1 / 2)) % 2 = 0) := by
+    rw [hq]
+    omega
+  unfold parityPhaseReadout
+  rw [hp, exp_phase_add_even]
+  simp only [hmod]
+
+/-- **Parity-and-phase normal form of stabilizer states.** For every Clifford circuit `C` on
+`m + 1` qubits there are causal `𝔽₂` matrices `A`, `B` and parameters of a
+`parityPhaseReadout` such that feeding the readout the two causal linear functionals
+`∑_{j < i} A i j v_j` and `∑_{j < i} B i j v_j` reproduces the stabilizer state exactly. -/
+theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) :
+    ∃ (A B : Fin (m + 1) → Fin (m + 1) → ZMod 2)
+      (isPivot : Fin (m + 1) → Bool) (pivotConst : Fin (m + 1) → ZMod 2)
+      (lin : Fin (m + 1) → ZMod 4) (phase₀ : ℂ),
+      ‖phase₀‖ = 1 ∧
+      ∀ v : Fin (m + 1) → Fin 2,
+        (∏ i : Fin (m + 1),
+          parityPhaseReadout isPivot pivotConst lin phase₀ i
+            ![((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
+                  (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ),
+              ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+                  (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ)] (v i)) = C.eval v := by
+  classical
+  let n : ℕ := m + 1
+  have hn : 0 < n := Nat.succ_pos m
+  -- Extract the quadratic normal form of `C`.
+  rcases C.toGaussSum with ⟨k, g, _, hg⟩
+  have hqnf_ex : ∃ qnf : QuadraticNormalForm n, ∀ v : Fin n → Fin 2, qnf.eval v = C.eval v := by
+    rcases BinaryGaussSum.elim_all k g with hzero | ⟨qnf, hqnf⟩
+    · exfalso
+      rcases C.exists_nonzero with ⟨v₀, hv₀⟩
+      exact hv₀ ((hg v₀).symm.trans (hzero v₀))
+    · exact ⟨qnf, fun v => (hqnf v).trans (hg v)⟩
+  rcases hqnf_ex with ⟨qnf, hqnf⟩
+  -- Obtain a witness in the support and compute causal RREF over `𝔽₂`.
+  rcases C.exists_nonzero with ⟨v₀, hv₀C⟩
+  have hv₀_cs : ∀ pc ∈ qnf.constraints, pc.evalMod2 v₀ = 0 := by
+    intro pc hpc
+    by_contra hne
+    apply hv₀C
+    rw [← hqnf v₀]
+    unfold QuadraticNormalForm.eval
+    have hzero : (0 : ℂ) ∈ qnf.constraints.map fun c => c.indicator v₀ :=
+      List.mem_map.mpr ⟨pc, hpc, by simp [ParityConstraint.indicator, hne]⟩
+    rw [List.prod_eq_zero hzero, mul_zero]
+  rcases causal_rref_zmod2 qnf.constraints v₀ hv₀_cs with
+    ⟨isPivot, pivotConst, pivotCoeff, _, hpiv_iff, hsupp_card⟩
+  -- Determine the exact global phase `phase₀` from unit normalization.
+  let F : Finset (Fin n) := Finset.univ.filter fun i : Fin n => isPivot i = false
+  let S : Finset (Fin n → Fin 2) :=
+    Finset.univ.filter fun v : Fin n → Fin 2 => ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
+  have hqnf_norm_sq : ∀ v : Fin n → Fin 2,
+      ‖qnf.eval v‖ ^ 2 = if v ∈ S then ‖qnf.scale‖ ^ 2 else 0 := by
+    intro v
+    unfold QuadraticNormalForm.eval
+    rw [prod_constraints_indicator]
+    have hmem : (∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0) ↔ v ∈ S := by
+      simp [S]
+    by_cases hv : v ∈ S
+    · rw [ite_eq_left (hmem.mpr hv), ite_eq_left hv, mul_one, norm_mul, norm_mul, norm_powI,
+        mul_one]
+      have hprod1 : ‖∏ i : Fin n, ∏ j : Fin n with i < j,
+          powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j))‖ = 1 := by
+        rw [norm_prod]
+        refine Finset.prod_eq_one fun i _ => ?_
+        rw [norm_prod]
+        exact Finset.prod_eq_one fun j _ => norm_powI _
+      rw [hprod1, mul_one]
+    · rw [ite_eq_right (fun h => hv (hmem.mp h)), ite_eq_right hv, mul_zero, norm_zero,
+        zero_pow (by norm_num)]
+  have hscale_sq : ((2 : ℝ) ^ F.card) * ‖qnf.scale‖ ^ 2 = 1 := by
+    have h1 : (∑ v : Fin n → Fin 2, ‖qnf.eval v‖ ^ 2) = 1 := by
+      simp_rw [hqnf]
+      exact cliffordCircuit_norm_sq_eq_one C
+    simp_rw [hqnf_norm_sq] at h1
+    rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const,
+      Finset.filter_mem_eq_inter, Finset.univ_inter, nsmul_eq_mul, hsupp_card] at h1
+    simpa [F] using h1
+  let invPow : ℂ := Complex.invSqrtTwo ^ F.card
+  have hinvPow_ne : invPow ≠ 0 := pow_ne_zero F.card invSqrtTwo_ne_zero
+  let phase₀ : ℂ := qnf.scale / invPow
+  have hphase₀_norm : ‖phase₀‖ = 1 := by
+    have hsq : ‖phase₀‖ ^ 2 = 1 := by
+      dsimp [phase₀, invPow]
+      rw [norm_div, div_pow, norm_pow, ← pow_mul, mul_comm F.card 2, pow_mul,
+        norm_invSqrtTwo_sq]
+      have h2ne : ((2 : ℝ) ^ F.card) ≠ 0 := pow_ne_zero F.card (by norm_num)
+      rw [one_div, inv_pow, div_inv_eq_mul, mul_comm]
+      exact hscale_sq
+    have hnn : 0 ≤ ‖phase₀‖ := norm_nonneg _
+    nlinarith
+  have hscale_eq : phase₀ * invPow = qnf.scale := div_mul_cancel₀ qnf.scale hinvPow_ne
+  let target : Fin n → (Fin 2 → ℝ) → Fin 2 := fun i y =>
+    if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0 then 0 else 1
+  let phase : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
+    (if i.val = 0 then phase₀ else 1) *
+      powI (qnf.lin i * bit4 s) *
+      Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
+  have hphase_norm : ∀ i y s, ‖phase i y s‖ = 1 := by
+    intro i y s
+    dsimp [phase]
+    rw [norm_mul, norm_mul, norm_powI, norm_exp_real_mul_pi_I, mul_one, mul_one]
+    split_ifs <;> simp [hphase₀_norm]
+  let R : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
+    (if isPivot i = true then
+      if s = target i y then (1 : ℂ) else 0
+    else
+      Complex.invSqrtTwo) * phase i y s
+  refine ⟨fun i j => qnf.quad j i, pivotCoeff, isPivot, pivotConst, qnf.lin, phase₀,
+    hphase₀_norm, fun v => ?_⟩
+  rw [← hqnf v]
+  let ctx : Fin n → Fin 2 → ℝ := fun i =>
+    ![((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+        (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ),
+      ((∑ j : Fin i, (pivotCoeff i ⟨j.1, lt_trans j.2 i.2⟩).val *
+        (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ)]
+  have hctx0 : ∀ i : Fin n,
+      ctx i 0 =
+        ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := fun _ => rfl
+  have hctx1 : ∀ i : Fin n,
+      ctx i 1 =
+        ((∑ j : Fin i, (pivotCoeff i ⟨j.1, lt_trans j.2 i.2⟩).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := fun _ => rfl
+  change (∏ i : Fin n, R i (ctx i) (v i)) = qnf.eval v
+  dsimp only [R]
+  simp_rw [Finset.prod_mul_distrib]
+  -- 1. Product of `phase₀` factor at `i = 0`.
+  have hprod_p0 : (∏ i : Fin n, if i.val = 0 then phase₀ else 1) = phase₀ := by
+    rw [Finset.prod_eq_single (⟨0, hn⟩ : Fin n)]
+    · simp
+    · intro i _ hi
+      have hv0 : i.val ≠ 0 := fun h => hi (Fin.ext h)
+      simp [hv0]
+    · intro h; exact absurd (Finset.mem_univ _) h
+  -- 2. Product of linear phase factors.
+  have hprod_lin : (∏ i : Fin n, powI (qnf.lin i * bit4 (v i))) =
+      powI (∑ i : Fin n, qnf.lin i * bit4 (v i)) :=
+    (powI_sum _ _).symm
+  -- 3. Product of quadratic phase factors.
+  have hprod_quad :
+      (∏ i : Fin n,
+        Complex.exp (((((v i : ℕ) : ℝ) *
+          ctx i 0 : ℝ) : ℂ) *
+          (Real.pi * Complex.I))) =
+      ∏ i : Fin n, ∏ j : Fin n with i < j,
+        powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)) := by
+    have hstep : ∀ i : Fin n,
+        Complex.exp (((((v i : ℕ) : ℝ) *
+          ctx i 0 : ℝ) : ℂ) *
+          (Real.pi * Complex.I)) =
+        ∏ j : Fin n with j < i,
+          powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)) := by
+      intro i
+      rw [hctx0 i]
+      have hnat : ((v i : ℕ) : ℝ) *
+          ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) =
+          (((v i : ℕ) * ∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
+        push_cast; rfl
+      rw [hnat, exp_real_nat_mul_pi_I, Finset.mul_sum, ← Finset.prod_pow_eq_pow_sum]
+      rw [← prod_fin_lt i (fun j =>
+        powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)))]
+      refine Finset.prod_congr rfl fun j _ => ?_
+      rw [powI_twoMul_bits]
+      congr 1
+      ring
+    simp_rw [hstep]
+    exact prod_swap_lt (fun i j => powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)))
+  -- 4. Product of magnitude and parity-indicator factors.
+  have hprod_mag :
+      (∏ i : Fin n,
+        if isPivot i = true then
+          if v i = target i (ctx i)
+          then (1 : ℂ) else 0
+        else Complex.invSqrtTwo) =
+      invPow * (qnf.constraints.map fun pc => pc.indicator v).prod := by
+    rw [← Finset.prod_mul_prod_compl F]
+    congr 1
+    · have hF : ∀ i ∈ F,
+          (if isPivot i = true then
+            if v i = target i (ctx i)
+            then (1 : ℂ) else 0
+          else Complex.invSqrtTwo) = Complex.invSqrtTwo := by
+        intro i hi
+        have hfalse : isPivot i = false := (Finset.mem_filter.mp hi).2
+        simp [hfalse]
+      rw [Finset.prod_congr rfl hF, Finset.prod_const]
+    · rw [prod_constraints_indicator]
+      have htarget : ∀ i : Fin n,
+          (v i = target i (ctx i)) ↔
+          bit2 (v i) =
+            pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) := by
+        intro i
+        dsimp only [target]
+        rw [hctx1 i, pivot_target_iff]
+        rw [← sum_fin_lt i (fun j => pivotCoeff i j * bit2 (v j))]
+        push_cast
+        simp only [ZMod.natCast_zmod_val, bit2]
+      have hFc : ∀ i ∈ Fᶜ,
+          (if isPivot i = true then
+            if v i = target i (ctx i)
+            then (1 : ℂ) else 0
+          else Complex.invSqrtTwo) =
+          if v i = target i (ctx i)
+          then 1 else 0 := by
+        intro i hi
+        have htrue : isPivot i = true := by
+          have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
+          exact Bool.eq_true_of_ne_false hnf
+        simp [htrue]
+      rw [Finset.prod_congr rfl hFc]
+      by_cases hsat : ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
+      · rw [ite_eq_left hsat]
+        refine Finset.prod_eq_one fun i hi => ?_
+        have htrue : isPivot i = true := by
+          have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
+          exact Bool.eq_true_of_ne_false hnf
+        have hv_eq := (htarget i).mpr ((hpiv_iff v).mp hsat i htrue)
+        simp [hv_eq]
+      · rw [ite_eq_right hsat]
+        have hnot_all : ¬ ∀ i : Fin n, isPivot i = true →
+            bit2 (v i) = pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) :=
+          fun h => hsat ((hpiv_iff v).mpr h)
+        push Not at hnot_all
+        rcases hnot_all with ⟨i, htrue, hne⟩
+        have hiFc : i ∈ Fᶜ := by simp [F, htrue]
+        refine Finset.prod_eq_zero hiFc ?_
+        have hne' : v i ≠ target i (ctx i) :=
+          fun h => hne ((htarget i).mp h)
+        simp [hne']
+  -- Combine all factors.
+  dsimp only [phase]
+  simp_rw [Finset.prod_mul_distrib]
+  change (∏ i : Fin n,
+      if isPivot i = true then
+        if v i = target i (ctx i)
+        then (1 : ℂ) else 0
+      else Complex.invSqrtTwo) *
+    (((∏ i : Fin n, if i.val = 0 then phase₀ else 1) *
+      (∏ i : Fin n, powI (qnf.lin i * bit4 (v i)))) *
+      ∏ i : Fin n,
+        Complex.exp (((((v i : ℕ) : ℝ) *
+          ctx i 0 : ℝ) : ℂ) *
+          (Real.pi * Complex.I))) = qnf.eval v
+  rw [hprod_mag, hprod_p0, hprod_lin, hprod_quad]
+  unfold QuadraticNormalForm.eval
+  rw [← hscale_eq]
+  ring
+
 /-- **Theorem T2 (Main Stabilizer-to-Transformer Theorem)**: every `n`-qubit Pauli
 stabilizer state generated from `|+⟩^{⊗ n}` by an arbitrary Clifford circuit
 (`H`, `S`, `CZ`) is realized identically by a **1-layer, 3-head** standard-softmax
@@ -1113,273 +1658,63 @@ theorem stabilizer_exact_threeHead_transformer {n : ℕ} (C : CliffordCircuit n)
       | S q => exact Fin.elim0 q
       | CZ q _ _ => exact Fin.elim0 q
   | succ m =>
+    obtain ⟨A, B, isPivot, pivotConst, lin, phase₀, hph, hprod⟩ :=
+      stabilizer_parity_phase_readout C
     let n : ℕ := m + 1
-    have hn : 0 < n := Nat.succ_pos m
-    -- Extract the quadratic normal form of `C`.
-    rcases C.toGaussSum with ⟨k, g, _, hg⟩
-    have hqnf_ex : ∃ qnf : QuadraticNormalForm n, ∀ v : Fin n → Fin 2, qnf.eval v = C.eval v := by
-      rcases BinaryGaussSum.elim_all k g with hzero | ⟨qnf, hqnf⟩
-      · exfalso
-        rcases C.exists_nonzero with ⟨v₀, hv₀⟩
-        exact hv₀ ((hg v₀).symm.trans (hzero v₀))
-      · exact ⟨qnf, fun v => (hqnf v).trans (hg v)⟩
-    rcases hqnf_ex with ⟨qnf, hqnf⟩
-    -- Obtain a witness in the support and compute causal RREF over `𝔽₂`.
-    rcases C.exists_nonzero with ⟨v₀, hv₀C⟩
-    have hv₀_cs : ∀ pc ∈ qnf.constraints, pc.evalMod2 v₀ = 0 := by
-      intro pc hpc
-      by_contra hne
-      apply hv₀C
-      rw [← hqnf v₀]
-      unfold QuadraticNormalForm.eval
-      have hzero : (0 : ℂ) ∈ qnf.constraints.map fun c => c.indicator v₀ :=
-        List.mem_map.mpr ⟨pc, hpc, by simp [ParityConstraint.indicator, hne]⟩
-      rw [List.prod_eq_zero hzero, mul_zero]
-    rcases causal_rref_zmod2 qnf.constraints v₀ hv₀_cs with
-      ⟨isPivot, pivotConst, pivotCoeff, _, hpiv_iff, hsupp_card⟩
-    -- Determine the exact global phase `phase₀` from unit normalization.
-    let F : Finset (Fin n) := Finset.univ.filter fun i : Fin n => isPivot i = false
-    let S : Finset (Fin n → Fin 2) :=
-      Finset.univ.filter fun v : Fin n → Fin 2 => ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
-    have hqnf_norm_sq : ∀ v : Fin n → Fin 2,
-        ‖qnf.eval v‖ ^ 2 = if v ∈ S then ‖qnf.scale‖ ^ 2 else 0 := by
-      intro v
-      unfold QuadraticNormalForm.eval
-      rw [prod_constraints_indicator]
-      have hmem : (∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0) ↔ v ∈ S := by
-        simp [S]
-      by_cases hv : v ∈ S
-      · rw [ite_eq_left (hmem.mpr hv), ite_eq_left hv, mul_one, norm_mul, norm_mul, norm_powI,
-          mul_one]
-        have hprod1 : ‖∏ i : Fin n, ∏ j : Fin n with i < j,
-            powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j))‖ = 1 := by
-          rw [norm_prod]
-          refine Finset.prod_eq_one fun i _ => ?_
-          rw [norm_prod]
-          exact Finset.prod_eq_one fun j _ => norm_powI _
-        rw [hprod1, mul_one]
-      · rw [ite_eq_right (fun h => hv (hmem.mp h)), ite_eq_right hv, mul_zero, norm_zero,
-          zero_pow (by norm_num)]
-    have hscale_sq : ((2 : ℝ) ^ F.card) * ‖qnf.scale‖ ^ 2 = 1 := by
-      have h1 : (∑ v : Fin n → Fin 2, ‖qnf.eval v‖ ^ 2) = 1 := by
-        simp_rw [hqnf]
-        exact cliffordCircuit_norm_sq_eq_one C
-      simp_rw [hqnf_norm_sq] at h1
-      rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const,
-        Finset.filter_mem_eq_inter, Finset.univ_inter, nsmul_eq_mul, hsupp_card] at h1
-      simpa [F] using h1
-    let invPow : ℂ := Complex.invSqrtTwo ^ F.card
-    have hinvPow_ne : invPow ≠ 0 := pow_ne_zero F.card invSqrtTwo_ne_zero
-    let phase₀ : ℂ := qnf.scale / invPow
-    have hphase₀_norm : ‖phase₀‖ = 1 := by
-      have hsq : ‖phase₀‖ ^ 2 = 1 := by
-        dsimp [phase₀, invPow]
-        rw [norm_div, div_pow, norm_pow, ← pow_mul, mul_comm F.card 2, pow_mul,
-          norm_invSqrtTwo_sq]
-        have h2ne : ((2 : ℝ) ^ F.card) ≠ 0 := pow_ne_zero F.card (by norm_num)
-        rw [one_div, inv_pow, div_inv_eq_mul, mul_comm]
-        exact hscale_sq
-      have hnn : 0 ≤ ‖phase₀‖ := norm_nonneg _
-      nlinarith
-    have hscale_eq : phase₀ * invPow = qnf.scale := div_mul_cancel₀ qnf.scale hinvPow_ne
-    -- Construct the 1-layer, 3-head standard-softmax Causal Transformer.
     let Z : ℝ := 2 * (n : ℝ) + 1
-    let M_quad : Fin n → Fin n → ℝ := fun i j => ((qnf.quad j i).val : ℝ)
-    let M_piv : Fin n → Fin n → ℝ := fun i j => ((pivotCoeff i j).val : ℝ)
-    let target : Fin n → (Fin 2 → ℝ) → Fin 2 := fun i y =>
-      if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0 then 0 else 1
-    let phase : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
-      (if i.val = 0 then phase₀ else 1) *
-        powI (qnf.lin i * bit4 s) *
-        Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
-    have hphase_norm : ∀ i y s, ‖phase i y s‖ = 1 := by
-      intro i y s
-      dsimp [phase]
-      rw [norm_mul, norm_mul, norm_powI, norm_exp_real_mul_pi_I, mul_one, mul_one]
-      split_ifs <;> simp [hphase₀_norm]
+    let M_A : Fin n → Fin n → ℝ := fun i j => ((A i j).val : ℝ)
+    let M_B : Fin n → Fin n → ℝ := fun i j => ((B i j).val : ℝ)
     let tr : CausalTransformerQS n 3 (n + 1) 2 :=
-      { heads := ![baselineHead n Z, shiftedDataHead M_quad 1 Z, shiftedDataHead M_piv 1 Z]
+      { heads := ![baselineHead n Z, shiftedDataHead M_A 1 Z, shiftedDataHead M_B 1 Z]
         outWeight := ![![-Z, Z, 0], ![-Z, 0, Z]]
-        readout := fun i y s =>
-          (if isPivot i = true then
-            if s = target i y then (1 : ℂ) else 0
-          else
-            Complex.invSqrtTwo) * phase i y s
-        readout_norm_sq := fun i y => by
-          rw [Fin.sum_univ_two]
-          simp only [norm_mul, hphase_norm, mul_one]
-          by_cases hp : isPivot i = true
-          · rw [ite_eq_left hp, ite_eq_left hp]
-            generalize ht : target i y = t
-            fin_cases t <;> norm_num
-          · rw [ite_eq_right hp, ite_eq_right hp, norm_invSqrtTwo_sq]
-            norm_num }
+        readout := parityPhaseReadout isPivot pivotConst lin phase₀
+        readout_norm_sq := parityPhaseReadout_norm_sq _ _ _ hph }
     refine ⟨tr, fun v => ?_⟩
-    rw [← hqnf v]
-    -- Compute the two projected context channels identically.
-    have hb_quad := binaryMatrix_bounds (fun i j => qnf.quad j i)
-    have hb_piv := binaryMatrix_bounds pivotCoeff
-    have hctx0 : ∀ i : Fin n,
-        tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
-          ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      intro i
-      unfold CausalTransformerQS.context
+    rw [← hprod v]
+    have hb_A := binaryMatrix_bounds A
+    have hb_B := binaryMatrix_bounds B
+    unfold CausalTransformerQS.eval
+    refine Finset.prod_congr rfl fun i _ => ?_
+    have hctx0 : tr.context v i 0 =
+        ((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
+      rw [CausalTransformerQS.context_apply]
       dsimp only [tr]
       rw [Fin.sum_univ_three]
       simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
         Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
-      have hlin := twoHead_exact_causal_linear_of_bounds M_quad
-        hb_quad.1 hb_quad.2.1 hb_quad.2.2.1 hb_quad.2.2.2 i
-        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+      have hlin := twoHead_exact_causal_linear_of_bounds M_A
+        hb_A.1 hb_A.2.1 hb_A.2.2.1 hb_A.2.2.2 i v
       simp only [mul_one] at hlin
       rw [hlin]
       push_cast
       rfl
-    have hctx1 : ∀ i : Fin n,
-        tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 1 =
-          ((∑ j : Fin i, (pivotCoeff i ⟨j.1, lt_trans j.2 i.2⟩).val *
-            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      intro i
-      unfold CausalTransformerQS.context
+    have hctx1 : tr.context v i 1 =
+        ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
+      rw [CausalTransformerQS.context_apply]
       dsimp only [tr]
       rw [Fin.sum_univ_three]
       simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
         Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
-      have hlin := twoHead_exact_causal_linear_of_bounds M_piv
-        hb_piv.1 hb_piv.2.1 hb_piv.2.2.1 hb_piv.2.2.2 i
-        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+      have hlin := twoHead_exact_causal_linear_of_bounds M_B
+        hb_B.1 hb_B.2.1 hb_B.2.2.1 hb_B.2.2.2 i v
       simp only [mul_one] at hlin
       rw [hlin]
       push_cast
       rfl
-    -- Evaluate `tr.eval v` by factoring magnitudes/indicators and phases.
-    unfold CausalTransformerQS.eval CausalTransformerQS.condAmp
-    dsimp only [tr]
-    simp_rw [Finset.prod_mul_distrib]
-    -- 1. Product of `phase₀` factor at `i = 0`.
-    have hprod_p0 : (∏ i : Fin n, if i.val = 0 then phase₀ else 1) = phase₀ := by
-      rw [Finset.prod_eq_single (⟨0, hn⟩ : Fin n)]
-      · simp
-      · intro i _ hi
-        have hv0 : i.val ≠ 0 := fun h => hi (Fin.ext h)
-        simp [hv0]
-      · intro h; exact absurd (Finset.mem_univ _) h
-    -- 2. Product of linear phase factors.
-    have hprod_lin : (∏ i : Fin n, powI (qnf.lin i * bit4 (v i))) =
-        powI (∑ i : Fin n, qnf.lin i * bit4 (v i)) :=
-      (powI_sum _ _).symm
-    -- 3. Product of quadratic phase factors.
-    have hprod_quad :
-        (∏ i : Fin n,
-          Complex.exp (((((v i : ℕ) : ℝ) *
-            tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
-            (Real.pi * Complex.I))) =
-        ∏ i : Fin n, ∏ j : Fin n with i < j,
-          powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)) := by
-      have hstep : ∀ i : Fin n,
-          Complex.exp (((((v i : ℕ) : ℝ) *
-            tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
-            (Real.pi * Complex.I)) =
-          ∏ j : Fin n with j < i,
-            powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)) := by
-        intro i
-        rw [hctx0 i]
-        have hnat : ((v i : ℕ) : ℝ) *
-            ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-              (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) =
-            (((v i : ℕ) * ∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-              (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-          push_cast; rfl
-        rw [hnat, exp_real_nat_mul_pi_I, Finset.mul_sum, ← Finset.prod_pow_eq_pow_sum]
-        rw [← prod_fin_lt i (fun j =>
-          powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)))]
-        refine Finset.prod_congr rfl fun j _ => ?_
-        rw [powI_twoMul_bits]
-        congr 1
-        ring
-      simp_rw [hstep]
-      exact prod_swap_lt (fun i j => powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)))
-    -- 4. Product of magnitude and parity-indicator factors.
-    have hprod_mag :
-        (∏ i : Fin n,
-          if isPivot i = true then
-            if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-            then (1 : ℂ) else 0
-          else Complex.invSqrtTwo) =
-        invPow * (qnf.constraints.map fun pc => pc.indicator v).prod := by
-      rw [← Finset.prod_mul_prod_compl F]
-      congr 1
-      · have hF : ∀ i ∈ F,
-            (if isPivot i = true then
-              if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-              then (1 : ℂ) else 0
-            else Complex.invSqrtTwo) = Complex.invSqrtTwo := by
-          intro i hi
-          have hfalse : isPivot i = false := (Finset.mem_filter.mp hi).2
-          simp [hfalse]
-        rw [Finset.prod_congr rfl hF, Finset.prod_const]
-      · rw [prod_constraints_indicator]
-        have htarget : ∀ i : Fin n,
-            (v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))) ↔
-            bit2 (v i) =
-              pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) := by
-          intro i
-          dsimp only [target]
-          rw [hctx1 i, pivot_target_iff]
-          rw [← sum_fin_lt i (fun j => pivotCoeff i j * bit2 (v j))]
-          push_cast
-          simp only [ZMod.natCast_zmod_val, bit2]
-        have hFc : ∀ i ∈ Fᶜ,
-            (if isPivot i = true then
-              if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-              then (1 : ℂ) else 0
-            else Complex.invSqrtTwo) =
-            if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-            then 1 else 0 := by
-          intro i hi
-          have htrue : isPivot i = true := by
-            have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
-            exact Bool.eq_true_of_ne_false hnf
-          simp [htrue]
-        rw [Finset.prod_congr rfl hFc]
-        by_cases hsat : ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
-        · rw [ite_eq_left hsat]
-          refine Finset.prod_eq_one fun i hi => ?_
-          have htrue : isPivot i = true := by
-            have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
-            exact Bool.eq_true_of_ne_false hnf
-          have hv_eq := (htarget i).mpr ((hpiv_iff v).mp hsat i htrue)
-          simp [hv_eq]
-        · rw [ite_eq_right hsat]
-          have hnot_all : ¬ ∀ i : Fin n, isPivot i = true →
-              bit2 (v i) = pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) :=
-            fun h => hsat ((hpiv_iff v).mpr h)
-          push Not at hnot_all
-          rcases hnot_all with ⟨i, htrue, hne⟩
-          have hiFc : i ∈ Fᶜ := by simp [F, htrue]
-          refine Finset.prod_eq_zero hiFc ?_
-          have hne' : v i ≠ target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)) :=
-            fun h => hne ((htarget i).mp h)
-          simp [hne']
-    -- Combine all factors.
-    dsimp only [phase]
-    simp_rw [Finset.prod_mul_distrib]
-    change (∏ i : Fin n,
-        if isPivot i = true then
-          if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-          then (1 : ℂ) else 0
-        else Complex.invSqrtTwo) *
-      (((∏ i : Fin n, if i.val = 0 then phase₀ else 1) *
-        (∏ i : Fin n, powI (qnf.lin i * bit4 (v i)))) *
-        ∏ i : Fin n,
-          Complex.exp (((((v i : ℕ) : ℝ) *
-            tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
-            (Real.pi * Complex.I))) = qnf.eval v
-    rw [hprod_mag, hprod_p0, hprod_lin, hprod_quad]
-    unfold QuadraticNormalForm.eval
-    rw [← hscale_eq]
-    ring
+    have hctx : tr.context v i =
+        ![((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ),
+          ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ)] := by
+      funext r
+      fin_cases r
+      · exact hctx0
+      · exact hctx1
+    change parityPhaseReadout isPivot pivotConst lin phase₀ i
+      (tr.context v i) (v i) = _
+    rw [hctx]
 
 /-! ### Section 6: Theorem T3 — Unconditional Volume-Law Separation from Periodic MPS -/
 
@@ -1474,11 +1809,12 @@ theorem transformer_volumeLaw_exceeds_mps {L D : ℕ} (hDL : D ^ 2 < 2 ^ L) :
 noncomputable def CausalTransformerQS.toARState {n H dk m : ℕ}
     (tr : CausalTransformerQS n H dk m) : ARState n where
   cond := tr.condAmp
-  cond_norm_sq := fun i pref => tr.readout_norm_sq i (tr.context i pref)
+  cond_norm_sq := fun i _ => tr.readout_norm_sq i _
 
 lemma CausalTransformerQS.toARState_eval {n H dk m : ℕ}
     (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) :
-    tr.toARState.eval v = tr.eval v := rfl
+    tr.toARState.eval v = tr.eval v :=
+  (tr.eval_eq_prod_condAmp v).symm
 
 /-- **Theorem T3 (Unconditional Transformer–LinearRNN/OpenMPS Separation)**:
 whenever `D < 2 ^ L`, there exists a 1-layer, 2-head standard-softmax
