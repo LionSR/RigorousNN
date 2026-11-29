@@ -104,6 +104,7 @@ import RigorousNN.Autoregressive.DeltaMemory
 import RigorousNN.Autoregressive.DeltaWidth
 import RigorousNN.Autoregressive.DiscountedCache
 import RigorousNN.Autoregressive.Evidence.AdaptiveRead
+import RigorousNN.Autoregressive.Evidence.BandwidthFrontier
 import RigorousNN.Autoregressive.Evidence.BornCopy
 import RigorousNN.Autoregressive.Evidence.CollisionStack
 import RigorousNN.Autoregressive.Evidence.CounterfactualPairs
