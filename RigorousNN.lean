@@ -301,3 +301,7 @@ import RigorousNN.FNN.SmoothRidgeModels
 import RigorousNN.FNN.SplineLoop
 import RigorousNN.Benchmarks.FlashAttention
 import RigorousNN.Benchmarks.AttentionCostComparison
+import RigorousNN.Scaling.Law
+import RigorousNN.Scaling.Compute
+import RigorousNN.Scaling.Data
+import RigorousNN.Scaling.Comparison

@@ -147,6 +147,23 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      parameter magnitude, query and key sharing, and finite streaming storage.
      [Model assumptions and proof sources](practical-representation-literature.md)
 
+10. **Chapter 10 — Scaling laws and compute budgets** (`RigorousNN/Scaling/`)
+   - A self-contained module. The power-law forms of Kaplan et al. (2020,
+     `arXiv:2001.08361`) and Hoffmann et al. (2022, `arXiv:2203.15556`) are
+     assumptions; they are not derived from the approximation theorems of
+     Chapter 1.
+   - `Scaling.Law`: efficient frontier of `E + A/N^α + B/D^β` under a budget
+     `N·D = K`, with the minimizer in closed form and its uniqueness.
+   - `Scaling.Compute`: a cluster as devices × peak rate × utilization; the
+     best loss reachable in a given time; overhead changes constants and not
+     exponents.
+   - `Scaling.Data`, `Scaling.Comparison`: published constants, tables and
+     cluster reports as data, and theorems comparing them with the model.
+   - Not yet covered: a derivation of the formula of Kaplan et al. for the
+     compute exponent, operation counts beyond `6·N·D` (attention and
+     embedding terms), measured losses of individual runs, and any model that
+     predicts the utilization of a cluster.
+
 ## Milestones
 
 - **Milestone 1 (Vertical Slice — Chapters 1, 2, 3)**:
