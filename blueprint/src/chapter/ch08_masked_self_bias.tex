@@ -1,0 +1,79 @@
+\section{Exact and approximate width under a causal mask}
+
+Consider $n\ge1$ ordinary sites, with separately learned query and key
+vectors at each position. Row $i$, indexed from zero, sees the shared
+reference key and ordinary keys $0,\ldots,i$. The target adds a score
+$A>0$ to the current key and assigns score zero to all other visible keys.
+These are ordinary softmax probabilities on the visible set.
+Head width means the query and key dimension of a single dot-product head.
+
+\begin{theorem}[Exact causal width and approximation with one coordinate]
+\label{thm:masked-self-bias-width}
+\lean{RigorousNN.Autoregressive.CausalDiagonal.learnedRows_eq, RigorousNN.Autoregressive.CausalDiagonal.causalRows_eq_iff, RigorousNN.Autoregressive.CausalDiagonal.exact_causal_width, RigorousNN.Autoregressive.CausalDiagonal.window_width_iff, RigorousNN.Autoregressive.CausalDiagonal.exact_vs_approximate}
+The exact minimum width for these probabilities is $n$. For a window
+retaining the reference, the current site and up to $W$ previous sites,
+the exact minimum is $\min(n,W+1)$. In the full causal mask, width one
+can approximate every bounded scalar value read to arbitrary accuracy.
+\end{theorem}
+\begin{proof}
+Divide the visible probabilities by the reference probability and take
+logarithms. The log odds are the dot products with reference-centered
+keys. Every completion of the resulting partial square matrix is upper
+triangular with diagonal $A$, so exact factors must have width at least
+$n$. Coordinate vectors give equality. A window contains a full
+triangular block of size $\min(n,W+1)$; reusing coordinates modulo
+$W+1$ gives the matching construction. For approximation, space scalar
+keys geometrically and choose reciprocal queries. The diagonal stays
+near $A$ and the earlier visible products can all approach zero.
+Softmax continuity on the visible entries yields the claim.
+Compare the dense-head dimension analysis in \cite{BhojanapalliEtAl2020}
+and the partial triangular matrix perturbations in \cite{RodmanWoerdeman1995}.
+\end{proof}
+
+\begin{theorem}[A sharp norm budget and full-prefix dilution]
+\label{thm:masked-self-bias-budget}
+\lean{RigorousNN.Autoregressive.CausalDiagonal.geometric_fit, RigorousNN.Autoregressive.CausalDiagonal.feasible_iff, RigorousNN.Autoregressive.CausalDiagonal.selfBias_uniform_read, RigorousNN.Autoregressive.CausalDiagonal.bounded_scalar_at_cutoff, RigorousNN.Autoregressive.CausalDiagonal.bounded_scalar_uniform_rows}
+\uses{thm:masked-self-bias-width}
+Bound the scalar query magnitude by $Q>0$ and the distance of each scalar
+key from the reference key by $R$. Uniform error at most
+$0<\delta\le A/2$ in all visible reference log odds is attainable iff
+\[
+  Q R\ \ge\ (A-\delta)\left(\frac{A-\delta}{\delta}\right)^{n-1}.
+\]
+For every fixed $\varepsilon>0$, one bounded pair of scalar position maps
+on the natural numbers approximates all full-prefix probability rows,
+simultaneously for every length, within $\varepsilon$ in $\ell^1$.
+\end{theorem}
+\begin{proof}
+A diagonal fit forces $|q_i k_i|\ge A-\delta$ in centered coordinates.
+The preceding key satisfies $|q_i k_{i-1}|\le\delta$, so each successive
+key magnitude grows by a factor of at least $(A-\delta)/\delta$.
+Geometric keys and reciprocal queries attain all inequalities.
+For full-prefix value reads with $|v_j|\le1$, changing a single zero
+logit to $A$ changes the average by at most $2(e^A-1)/(i+2)$.
+Use the geometric construction on a finite initial segment, then set
+all later queries to zero. Choosing the signs of the probability
+differences as values recovers their $\ell^1$ distance.
+\end{proof}
+
+\begin{theorem}[Resolution of two-key probes]
+\label{thm:masked-self-bias-probes}
+\lean{RigorousNN.Autoregressive.CausalDiagonal.pairRead_softmax, RigorousNN.Autoregressive.CausalDiagonal.pair_resolution_parametric, RigorousNN.Autoregressive.CausalDiagonal.pair_resolution_factor_gt_one, RigorousNN.Autoregressive.CausalDiagonal.pair_resolution_overlap, RigorousNN.Autoregressive.CausalDiagonal.pair_resolution_at_least_nine}
+\uses{thm:masked-self-bias-budget}
+Use the same query and key tables for every mask exposing only the
+reference key (value zero) and one visible ordinary key (value one).
+Take a self-probe target $1/2<p\le1$, an earlier-key target $1/2$,
+and absolute output tolerance $\varepsilon>0$. Write
+$\ell(u)=\log(u/(1-u))$. If $1/2+\varepsilon<p-\varepsilon$, put
+$a=\ell(p-\varepsilon)$ and $b=\ell(1/2+\varepsilon)$. The minimum
+product $QR$ is $a(a/b)^{n-1}$, with $a/b>1$.
+When the output bands meet or overlap the minimum is
+$\ell(\max(1/2,p-\varepsilon))$, independent of length.
+\end{theorem}
+\begin{proof}
+A two-key read is the logistic function of the centered score. Inverting
+the output bands forces diagonal scores at least $a$ and earlier scores
+of magnitude at most $b$. The same geometric construction attains the
+resulting product bound. For overlapping bands use the constant output
+$\max(1/2,p-\varepsilon)$, the closest feasible probability to $1/2$.
+\end{proof}

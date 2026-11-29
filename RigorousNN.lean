@@ -47,8 +47,14 @@ import RigorousNN.Autoregressive.BipartitePhase
 import RigorousNN.Autoregressive.CacheTensorNetwork
 import RigorousNN.Autoregressive.CalibrationGeometry
 import RigorousNN.Autoregressive.CalibrationSharpness
+import RigorousNN.Autoregressive.CausalApproximationGap
+import RigorousNN.Autoregressive.CausalDiagonalConditioning
+import RigorousNN.Autoregressive.CausalDiagonalDilution
 import RigorousNN.Autoregressive.CausalHeadWidth
+import RigorousNN.Autoregressive.CausalMaskedRows
+import RigorousNN.Autoregressive.CausalPairResolution
 import RigorousNN.Autoregressive.CausalPrefixScan
+import RigorousNN.Autoregressive.CausalTriangularRank
 import RigorousNN.Autoregressive.CellularMachine
 import RigorousNN.Autoregressive.CenteredAdapter
 import RigorousNN.Autoregressive.ChebyshevHead
