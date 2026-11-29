@@ -305,3 +305,5 @@ import RigorousNN.Scaling.Law
 import RigorousNN.Scaling.Compute
 import RigorousNN.Scaling.Data
 import RigorousNN.Scaling.Comparison
+import RigorousNN.Scaling.Transformer
+import RigorousNN.Scaling.ComputeComparison

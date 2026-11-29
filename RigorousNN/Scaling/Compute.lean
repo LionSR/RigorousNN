@@ -38,9 +38,18 @@ published rational numbers and to real-valued laws.
   loss on the frontier by `k ^ (-α β / (α + β))`.
 * `Cluster.reducibleFrontier_withOverhead` — an overhead `ρ` multiplies it by
   `(1 + ρ) ^ (α β / (α + β))`: hardware overhead changes the constant and not the exponents.
-* `standardAttention_utilization` — for standard attention the fraction of time spent in
-  matrix products is `1 / (1 + bytes · R / (d · B))`, with the ratio of
-  `RigorousNN.NN.standard_comm_div_matmul`.
+* `mfu`, `Cluster.mfu_throughput` — the model FLOPs utilization of Chowdhery et al. is the
+  utilization of the cluster model.
+* `twoRateUtilization`, `twoRate_time`, `twoRateUtilization_eq_iff` — utilization when a
+  fraction of the operations runs at a lower rate.
+* `LossLaw.frontier_le_loss_of_cost`, `LossLaw.exists_loss_eq_of_cost_le` — if a token costs
+  between `6 · N` and `6 · N · (1 + ε)` operations, the best reducible loss at budget `C`
+  lies between the frontier value at `C / 6` and `(1 + ε) ^ (α β / (α + β))` times it.
+* `standardAttention_utilization`, `standardAttention_utilization_total` — for standard
+  attention the fraction of time spent in matrix products is `1 / (1 + bytes · R / (d · B))`
+  when only the score and probability matrices are charged to slow memory (the ratio of
+  `RigorousNN.NN.standard_comm_div_matmul`), and
+  `1 / (1 + bytes · R / (d · B) + bytes · R / (N · B))` with the whole traffic.
 -/
 
 namespace RigorousNN
@@ -132,7 +141,52 @@ theorem budget_withOverhead (ρ t : 𝕜) :
   unfold budget flops rate withOverhead
   ring
 
+/-- Peak rate of the whole cluster. -/
+def peak : 𝕜 := c.devices * c.peakRate
+
+/-- Training throughput, in tokens per second, when one token costs `f` operations. -/
+def throughput (f : 𝕜) : 𝕜 := c.rate / f
+
 end Cluster
+
+/-- **Model FLOPs utilization** (Chowdhery et al., arXiv:2204.02311): the observed throughput
+in tokens per second, relative to the throughput `peak / flopsPerToken` of a system running
+at its peak rate. -/
+def mfu (throughput flopsPerToken peak : 𝕜) : 𝕜 := throughput * flopsPerToken / peak
+
+/-- The utilization of the cluster model is the model FLOPs utilization of its throughput. -/
+theorem Cluster.mfu_throughput (c : Cluster 𝕜) {f : 𝕜} (hf : f ≠ 0) (hp : c.peak ≠ 0) :
+    mfu (c.throughput f) f c.peak = c.utilization := by
+  unfold mfu Cluster.throughput Cluster.rate
+  unfold Cluster.peak at hp ⊢
+  rw [div_mul_cancel₀ _ hf]
+  exact mul_div_cancel_left₀ _ hp
+
+/-- Utilization when a fraction `φ` of the operations runs at a rate `κ` times lower than
+the peak rate, and the rest at the peak rate. -/
+def twoRateUtilization (κ φ : 𝕜) : 𝕜 := 1 / (1 + (κ - 1) * φ)
+
+/-- **Two-rate model.** If a fraction `φ` of `W` operations runs at the rate `R / κ` and the
+rest at the rate `R`, the time is `W / R` divided by `twoRateUtilization κ φ`. -/
+theorem twoRate_time {W R κ φ : 𝕜} (hR : R ≠ 0) :
+    W * (1 - φ) / R + W * φ / (R / κ) = W / R / twoRateUtilization κ φ := by
+  unfold twoRateUtilization
+  field_simp
+  ring
+
+/-- The fraction of slow operations that produces a given utilization. -/
+theorem twoRateUtilization_eq_iff {κ φ u : 𝕜} (hκ : κ - 1 ≠ 0) (hu : u ≠ 0)
+    (h : 1 + (κ - 1) * φ ≠ 0) :
+    twoRateUtilization κ φ = u ↔ φ = (1 / u - 1) / (κ - 1) := by
+  unfold twoRateUtilization
+  constructor
+  · intro hφ
+    field_simp at hφ ⊢
+    linear_combination -hφ
+  · intro hφ
+    subst hφ
+    field_simp at h ⊢
+    ring
 
 end Field
 
@@ -184,12 +238,61 @@ theorem reducibleFrontier_withOverhead (l : LossLaw) {ρ t : ℝ} (hρ : 0 ≤ �
 
 end Cluster
 
+/-! ## Costs beyond `6 · N` per token -/
+
+namespace LossLaw
+
+variable {l : LossLaw}
+
+/-- **Lower bound for any cost that is at least `6 · N` per token.** If training `N`
+parameters on `D` tokens costs at least `6 · N · D` and fits the budget `C`, the loss is at
+least the frontier value at `C / 6`. -/
+theorem frontier_le_loss_of_cost (h : l.Pos) {N D cost C : ℝ} (hN : 0 < N) (hD : 0 < D)
+    (hcost : 6 * N ≤ cost) (hC : cost * D ≤ C) : l.frontier (C / 6) ≤ l.loss N D := by
+  have hK : N * D ≤ C / 6 := by
+    have := mul_le_mul_of_nonneg_right hcost hD.le
+    linarith
+  have h1 := reducibleFrontier_anti h (mul_pos hN hD) hK
+  have h2 := frontier_le_loss h hN hD
+  unfold frontier at h2 ⊢
+  linarith
+
+/-- **Upper bound for any cost that exceeds `6 · N` per token by at most the factor
+`1 + ε`.** Some model fits the budget `C` and has reducible loss `(1 + ε) ^ (α β / (α + β))`
+times the frontier value at `C / 6`. -/
+theorem exists_loss_eq_of_cost_le (h : l.Pos) {C ε : ℝ} (hC : 0 < C) (hε : 0 ≤ ε)
+    (cost : ℝ → ℝ) (hcost : ∀ N, 0 < N → cost N ≤ 6 * N * (1 + ε)) :
+    ∃ N D, 0 < N ∧ 0 < D ∧ cost N * D ≤ C ∧
+      l.loss N D = l.E + (1 + ε) ^ l.lossExponent * l.reducibleFrontier (C / 6) := by
+  have h1 : (0 : ℝ) < 1 + ε := by linarith
+  have hK : 0 < (1 + ε)⁻¹ * (C / 6) := by positivity
+  refine ⟨l.optParams ((1 + ε)⁻¹ * (C / 6)), l.optTokens ((1 + ε)⁻¹ * (C / 6)),
+    optParams_pos h hK, optTokens_pos h hK, ?_, ?_⟩
+  · have hD := optTokens_pos h hK
+    have hprod := optParams_mul_optTokens h hK
+    calc cost (l.optParams ((1 + ε)⁻¹ * (C / 6))) * l.optTokens ((1 + ε)⁻¹ * (C / 6))
+        ≤ 6 * l.optParams ((1 + ε)⁻¹ * (C / 6)) * (1 + ε) *
+            l.optTokens ((1 + ε)⁻¹ * (C / 6)) :=
+          mul_le_mul_of_nonneg_right (hcost _ (optParams_pos h hK)) hD.le
+      _ = 6 * (1 + ε) * (l.optParams ((1 + ε)⁻¹ * (C / 6)) *
+            l.optTokens ((1 + ε)⁻¹ * (C / 6))) := by ring
+      _ = C := by
+          rw [hprod]
+          field_simp
+  · rw [loss_opt h hK]
+    unfold frontier
+    rw [reducibleFrontier_mul l (by positivity) (inv_nonneg.mpr h1.le), Real.inv_rpow h1.le,
+      Real.rpow_neg h1.le, inv_inv]
+
+end LossLaw
+
 /-! ## Utilization from the communication model -/
 
 open RigorousNN.NN in
-/-- For standard attention, the fraction of time spent in matrix products, when the score
-and probability matrices are moved through slow memory without overlap, is
-`1 / (1 + bytes · R / (d · B))`. -/
+/-- For standard attention, when only the `4 · N ^ 2` elements of the score and probability
+matrices are charged to slow memory, the fraction of time spent in matrix products is
+`1 / (1 + bytes · R / (d · B))`. The whole traffic is treated in
+`standardAttention_utilization_total`. -/
 theorem standardAttention_utilization (hw : Hardware) (fmt : FloatFormat) {N d : ℕ}
     (hN : 0 < N) (hd : 0 < d) :
     hw.matmulTime (matmulFlops N d) /
@@ -204,6 +307,32 @@ theorem standardAttention_utilization (hw : Hardware) (fmt : FloatFormat) {N d :
     push_cast
     positivity
   field_simp
+
+open RigorousNN.NN in
+/-- For standard attention with its whole traffic `4 · N · d + 4 · N ^ 2`, the fraction of
+time spent in matrix products is `1 / (1 + bytes · R / (d · B) + bytes · R / (N · B))`. The
+last term, due to the queries, keys, values and outputs, vanishes as the sequence grows. -/
+theorem standardAttention_utilization_total (hw : Hardware) (fmt : FloatFormat) {N d : ℕ}
+    (hN : 0 < N) (hd : 0 < d) :
+    hw.matmulTime (matmulFlops N d) /
+        (hw.matmulTime (matmulFlops N d) + hw.commTime fmt (standardTraffic N d)) =
+      1 / (1 + (fmt.bytes : ℝ) * hw.matmulRate / ((d : ℝ) * hw.hbmBandwidth) +
+        (fmt.bytes : ℝ) * hw.matmulRate / ((N : ℝ) * hw.hbmBandwidth)) := by
+  have hB := hw.hbmBandwidth_pos
+  have hR := hw.matmulRate_pos
+  have hN' : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+  have hd' : (0 : ℝ) < d := Nat.cast_pos.mpr hd
+  have hb : (0 : ℝ) ≤ fmt.bytes := Nat.cast_nonneg _
+  unfold Hardware.matmulTime Hardware.commTime matmulFlops
+  rw [standardTraffic_eq]
+  push_cast
+  have h1 : (0 : ℝ) < 4 * (N : ℝ) ^ 2 * d / hw.matmulRate +
+      (4 * (N : ℝ) * d + 4 * (N : ℝ) ^ 2) * fmt.bytes / hw.hbmBandwidth := by positivity
+  have h2 : (0 : ℝ) < 1 + (fmt.bytes : ℝ) * hw.matmulRate / ((d : ℝ) * hw.hbmBandwidth) +
+      (fmt.bytes : ℝ) * hw.matmulRate / ((N : ℝ) * hw.hbmBandwidth) := by positivity
+  rw [div_eq_div_iff h1.ne' h2.ne']
+  field_simp
+  ring
 
 end Scaling
 end RigorousNN
