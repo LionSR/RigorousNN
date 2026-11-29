@@ -35,6 +35,31 @@ figures and assigned to a method by their offset from the tick label.
   1.2 PFLOPs/s). For FP16 on H100 the largest bar label is 756 (head dimension 256), while the
   text says up to 740.
 
+## First comparison with a model
+
+`scripts/compare_attention_cost_model.py` evaluates the communication-versus-computation
+model of `RigorousNN/NN/AttentionCost.lean` with the A100 constants (no fitted parameter)
+against the forward-pass figures without causal mask.
+
+| | head dim 64 | head dim 128 |
+|---|---|---|
+| standard attention, predicted communication / computation | 4.9 – 6.5 | 2.4 – 3.3 |
+| standard attention, measured overhead (time / matmul time − 1) | 7.4 – 9.8 | 3.7 – 6.4 |
+| blocked pass, predicted communication / computation (`Br = 128`) | 1.2 – 1.6 | 1.2 – 1.6 |
+| FlashAttention-2, measured overhead | 0.62 – 0.75 | 0.37 – 0.49 |
+
+* For standard attention the model accounts for roughly two thirds of the measured overhead,
+  and its prediction that the overhead is inversely proportional to the head dimension
+  matches: at the longest sequence the measured overhead is 7.43 for head dimension 64 and
+  3.66 for 128.
+* For the blocked pass the predicted communication alone is larger than the whole measured
+  overhead. The assumption that every block load is paid in full at the slow-memory bandwidth
+  is therefore wrong for the published kernels; a cache between the two memory levels, or
+  loads overlapping with computation, has to be modelled before absolute throughput can be
+  predicted.
+* The query-block size is read from the current repository, which may differ from the version
+  benchmarked in the paper.
+
 ## Limits
 
 * The numbers depend on the library versions and settings of the papers (for example, the
