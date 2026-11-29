@@ -1,0 +1,116 @@
+\section{Shared attention layers for pointer jumping and finite automata}
+
+\begin{theorem}[All successors in parallel]
+\label{thm:looped-pointer-jumping}
+\lean{RigorousNN.Autoregressive.PointerJump.route_exact, RigorousNN.Autoregressive.PointerJump.run_doubles, RigorousNN.Autoregressive.PointerJump.forest_roots, RigorousNN.Autoregressive.PointerScan.run_paths}
+Let $f$ be any function on $n$ sites and choose $b$ with $n\le2^b$.
+Initialize each site $i$ with the $b$ binary digits of $f(i)$.
+After $r$ applications of one shared bidirectional softmax block, every
+site holds the digits of $f^{2^r}(i)$. Its single head has
+two-dimensional queries and keys, $b$ value coordinates, and two ReLU
+hinges per bit. Independent additive errors of magnitude at most $1/12$
+in every scalar head output at every round preserve the result.
+If all sites reach fixed roots within $h$ hops, $\lceil\log_2 h\rceil$
+rounds suffice; zero rounds suffice for $h\le1$.
+\end{theorem}
+\begin{proof}
+The current pointer bits form address $a$ by the linear combination
+$\sum_k2^k x_k$. The key features at $j$ are $(j,j^2)$ and its score is
+$(\log 7)(2aj-j^2)$. After subtracting the target score, the
+unnormalized weights are $7^{-(j-a)^2}$. The two tails total at most
+$2\sum_{d\ge1}7^{-d}=1/3$, so a target bit of one gives an average
+of at least $3/4$, and a zero gives at most $1/4$. The two-hinge ramp
+with plateaus at $1/3$ and $2/3$ corrects the allowed errors.
+All bits read the same row. The new pointer at $i$ is therefore the
+old pointer at $f(i)$; induction doubles the hop count each round.
+An additional one-hot table can carry a state transformation along the
+same path by composing the two adjacent segments.
+\end{proof}
+
+\begin{theorem}[Simultaneous variable-hop queries]
+\label{thm:looped-variable-hop}
+\lean{RigorousNN.Autoregressive.VariableHop.block_exact, RigorousNN.Autoregressive.VariableHop.run_bits, RigorousNN.Autoregressive.VariableHop.all_hop_counts}
+\uses{thm:looped-pointer-jumping}
+On the same $n$ sites, each token may specify its own start $z_i$ and
+hop count $0\le k_i<2^R$. Two shared heads return all $f^{k_i}(z_i)$
+after $R$ rounds, including on graphs with cycles. Each token stores
+two $b$-bit addresses and one $R$-bit hop-count register, with
+$n\le2^b$. Each head has key dimension two and $b$ value coordinates.
+\end{theorem}
+\begin{proof}
+At round $r$ the jump table is $p=f^{2^r}$. One head forms
+$p\circ p$ while the other reads $p(z_i)$ using the current cursor.
+If the low bit of the remaining count is one, two ReLU gates per bit
+select the proposed cursor. Otherwise the cursor is retained.
+A fixed linear shift exposes the next count bit. The invariant is that
+the cursor has advanced by the value of the lowest $r$ original bits.
+Both reads tolerate an independent $1/12$ perturbation per output
+coordinate at every round.
+\end{proof}
+
+\begin{theorem}[Causal simulation of every automaton prefix]
+\label{thm:looped-prefix-automata}
+\lean{RigorousNN.Autoregressive.CausalPrefixScan.double_address, RigorousNN.Autoregressive.CausalPrefixScan.run_segments, RigorousNN.Autoregressive.CausalPrefixScan.all_dfa_prefixes, RigorousNN.Autoregressive.CausalPrefixScan.block_dimensions, RigorousNN.Autoregressive.CausalPrefixScan.integer_logit_bound}
+Let a deterministic finite automaton have $q$ states. Given a word of
+length $n$, one causal softmax block returns its exact state after every
+prefix and from every initial state, in $\lceil\log_2 n\rceil$ tied
+rounds for $n\ge1$. The empty word uses zero rounds. There are $n+1$
+tokens, including the identity at position zero. Each letter is supplied
+as its $q\times q$ one-hot transition table. The head uses two-dimensional
+queries and keys and $q^2$ value coordinates. The block uses
+$2q^2+q^3+1$ ReLU gates per token. Its weights, widths and gain are
+the same at every length. The error tolerance of $1/12$ applies to
+every raw value coordinate, independently at every prefix and round.
+\end{theorem}
+\begin{proof}
+At stride $s$, token $i$ stores the transition table for the segment
+of length $s$ ending at $i$, padded on the left by identities, and the
+integer address $a=\max(0,i-s)$. A single ReLU updates this address by
+$\max(0,2a-i)=\max(0,i-2s)$. The query reads the earlier table at
+$a$ from the visible sites $0,\ldots,i$; the two-dimensional score and
+bit correction are as above. If the earlier table is $A$ and the
+local table is $B$, the entry for $u\mapsto v$ is
+$\sum_m\operatorname{ReLU}(A_{um}+B_{mv}-1)$. Thus the table applies
+the earlier segment before the later one, doubling the span each round.
+This uses $q^3$ conjunctions after the $2q^2$ clipping hinges.
+The largest integer coefficient of $\log 7$ in any score has magnitude
+at most $n^2$. The unbounded positional features $i,i^2$ are supplied
+as part of each token.
+\end{proof}
+
+Parallel composition of finite-state transitions is developed by
+Liu et al.~\cite{LiuEtAl2023}.
+Merrill and Sabharwal~\cite{MerrillSabharwal2025}
+give highly uniform logarithmic-depth transformers for regular languages.
+The construction here gives a length-independent causal block with the
+stated gain, gate counts and numerical tolerance.
+
+\begin{theorem}[Three integer reads per routed bit]
+\label{thm:looped-integer-stencil}
+\lean{RigorousNN.Autoregressive.PointerStencil.read_error, RigorousNN.Autoregressive.PointerStencil.localSum_eq, RigorousNN.Autoregressive.PointerStencil.integer_denominator, RigorousNN.Autoregressive.PointerStencil.integer_numerator, RigorousNN.Autoregressive.PointerStencil.localCode_dense_error, RigorousNN.Autoregressive.PointerStencil.localCode_recovers, RigorousNN.Autoregressive.IntegerPrefixScan.matches_dense, RigorousNN.Autoregressive.IntegerPrefixScan.runWord_all_prefixes}
+\uses{thm:looped-pointer-jumping,thm:looped-prefix-automata}
+The positional read at integer address $a$ admits a bounded-arithmetic
+implementation. Read $a$ with weight seven and its existing immediate
+neighbors with weight one. For values in $[0,1]$ the normalized result
+differs from the dense softmax average by at most $1/24$. For a bit
+coordinate, both the numerator and the denominator are integers at most
+nine and the denominator is at least seven.
+
+Rounding this local average to the nearest multiple of $1/16$ gives
+a code between zero and sixteen. Its difference from the dense
+head output is at most $7/96$, and the same two hinges still return
+the exact requested bit with a further error of at most $1/96$.
+The executable integer DFA block and the dense causal block therefore
+produce identical transition tables at every round. An array stores
+each round's tables for the next round, on the same $n+1$ token sites.
+\end{theorem}
+\begin{proof}
+At distance $d\ge2$, the centered weight $7^{-d^2}$ is at most
+$49^{-d}$. Outside the target the latter geometric weights sum to
+at most $2/(49-1)=1/24$. Adding a tail of this mass changes a
+$[0,1]$-valued weighted average by at most its mass, since the
+retained denominator is at least one before the weights are scaled
+by seven. For an integer numerator $U$ and denominator $D$, the
+stored code is $\lfloor(32U+D)/(2D)\rfloor$. The rounding error
+is at most $1/32$, giving $1/24+1/32=7/96$.
+\end{proof}

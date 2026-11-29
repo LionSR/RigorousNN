@@ -1,0 +1,230 @@
+\section{One tied attention head updates an entire Turing tape}
+
+\begin{theorem}[Finite-horizon parallel simulation]
+\label{thm:looped-tape}
+\lean{RigorousNN.Autoregressive.LoopedTape.read_eq, RigorousNN.Autoregressive.LoopedTape.read_near_lower, RigorousNN.Autoregressive.LoopedTape.read_far_upper, RigorousNN.Autoregressive.LoopedTape.repeatBlock_encode, RigorousNN.Autoregressive.LoopedTape.registers_eq, RigorousNN.Autoregressive.LoopedTape.loop_eval_eq, RigorousNN.Autoregressive.LoopedTape.universal_looped_interpreter}
+\uses{thm:hard-interpreter}
+Fix a finite Post--Turing machine with tape alphabet $\Gamma$ and label set
+$Q$, and put $A=\Gamma\times(\{\bot\}\cup Q)$. On an input of length $n$,
+allocate $w=\max(1,n)+2T$ sites. A single bidirectional dot-product
+softmax head of key dimension two, followed by two positionwise ReLU
+stages, updates the entire tape by one instruction. The same weights work at
+every width and every repeat. After any $t\le T$ repeats, the continuous
+registers encode the complete machine configuration. Before the ReLUs, each
+normalized output coordinate may incur an additive error of at most $1/64$
+on every repeat.
+
+A fixed controller interprets every partial-recursive program with the
+program and input encoded as in Theorem~\ref{thm:hard-interpreter}.
+Searching successive time horizons for a halting head returns the machine's
+right half-tape on precisely its halting inputs.
+\end{theorem}
+\begin{proof}
+At site $j$, use key $(j,j^2)$ and at site $i$ query $(4i,-2)$. Subtracting
+the diagonal score gives $-2(j-i)^2$. Each nonblank symbol occupies one
+of $3|A|$ coordinates indexed by its symbol and $j\bmod 3$. The left
+neighbor, center and right neighbor have three distinct residues. A channel
+with a one at any of these three sites has normalized read at least $3/32$.
+A channel vanishing throughout that neighborhood has read at most $1/147$,
+since the Gaussian tail outside distance one is bounded by a geometric
+series. The same two affine ReLU hinges per coordinate therefore restore
+all three symbols exactly, even after the stated error. One minus the sum
+of the nonblank bits recovers each blank indicator, including the exterior
+at a boundary. A fixed three-coordinate positional one-hot selects the
+proper phase of the ternary transition table.
+
+The second hidden stage uses at most $3|A|^3$ ReLUs, one per phase and
+symbol triple. Its output is again an exact binary register, so the
+accuracy does not deteriorate under feedback. The initial head is at site
+$T$; cells more than $t$ positions beyond the original word are still blank
+at time $t$. Thus the allocated window covers the full computation through
+the specified horizon. The final finite scan finds the halted head and reads
+its suffix. Searching over horizons supplies growing space for unbounded
+partial evaluation.
+\end{proof}
+
+\begin{theorem}[Fixed fractional precision in the recurrent block]
+\label{thm:looped-tape-rounding}
+\lean{RigorousNN.Autoregressive.LoopedTape.floor_weight_eq, RigorousNN.Autoregressive.LoopedTape.rounded_denominator_bounds, RigorousNN.Autoregressive.LoopedTape.quantized_iterate_eq, RigorousNN.Autoregressive.LoopedTape.integer_magnitude_bits, RigorousNN.Autoregressive.LoopedTape.binary_accumulator_bounds, RigorousNN.Autoregressive.LoopedTape.Exec.step_spec, RigorousNN.Autoregressive.LoopedTape.Exec.iterate_spec}
+\uses{thm:looped-tape}
+Round each centered exponential to the nearest eighth, normalize the rounded
+weights, and round each scalar average to the nearest thirty-second. This
+recurrent block has exactly the same reachable registers at every repeat.
+For $w\le 2^b$, the integer positional queries, keys, scores and shifted
+scores use at most $2b+3$ magnitude bits plus a sign bit. A rational
+vector implementation computes the entire normalized head and both ReLU
+stages.
+\end{theorem}
+\begin{proof}
+The rounded exponential weights, in eighths, equal eight at distance zero,
+one at distance one, and zero farther away. On a binary channel the
+numerator is between zero and the denominator, and the denominator is
+between eight and ten. Rounding the quotient introduces error at most
+$1/64$. Each coordinate is restored to zero or one before the next loop.
+The diagonal unshifted score $2i^2$ explains why positional integers grow
+with the number of sites even though the two fractional precisions stay
+fixed. The exact support of the rounded weights permits a three-position
+stencil evaluation; explicitly evaluating dense attention uses $w^2$ scores
+per iteration.
+\end{proof}
+
+\subsection{A single scalar represents the ordered neighborhood}
+
+Looped-transformer instruction interpreters have also been constructed using
+programmable memory tables \cite{GiannouEtAl2023}. The following spatial
+construction uses one scalar register as both the attention value and the
+state returned to the next repeat. Query and key both have dimension two.
+The layout supplies $j,j^2$ and an endpoint flag. Residual connections and
+layer normalization are unnecessary for this construction.
+
+\begin{theorem}[One scalar value and one ReLU hidden layer]
+\label{thm:looped-scalar-interpreter}
+\lean{RigorousNN.Autoregressive.LoopedTape.Scalar.dot_le_diagonal, RigorousNN.Autoregressive.LoopedTape.Scalar.exp_dot_shift, RigorousNN.Autoregressive.LoopedTape.Scalar.ordered_read_error, RigorousNN.Autoregressive.LoopedTape.Scalar.scalarRepeat_encode, RigorousNN.Autoregressive.LoopedTape.Scalar.scalar_registers_eq, RigorousNN.Autoregressive.LoopedTape.Scalar.scalar_eval_eq, RigorousNN.Autoregressive.LoopedTape.Scalar.scalar_universal_interpreter, RigorousNN.Autoregressive.LoopedTape.Scalar.normalizedBlock_encode}
+\uses{thm:looped-tape}
+There is a fixed partial-recursive interpreter whose single ordinary
+dot-product softmax head has one scalar value per site. A positionwise
+affine--ReLU--affine map with $4m^3$ hidden units implements the transition
+table for an alphabet of $m$ tape cells (letters with optional head labels).
+An input of length $n$ uses $\max(1,n)+2T+2$ sites and $T$ tied blocks
+to simulate $T$ successive instructions, updating all tape sites in parallel
+at each repeat. With all scalar values normalized
+to $[0,1]$, arbitrary raw attention errors of magnitude at most
+$1/(262144m^3)$ at each site and repeat preserve every digit.
+\end{theorem}
+\begin{proof}
+Number alphabet symbols from $0$ to $m-1$, with blank at zero.
+For $B=64(m+1)$, the shifted score at displacement $d=j-i$ is
+$-\tfrac12(3d^2-d)\log B$. The query is
+$((3i+1/2)\log B,-(3/2)\log B)$ and the key is $(j,j^2)$.
+The center, right and left neighbors have unnormalized weights
+$1,B^{-1},B^{-2}$. At interior sites, writing $l,c,r$ for the three
+unscaled integer digits, multiplying the scalar average by $B^2+B+1$
+recovers $B^2c+Br+l$ with error at most $1/16$. For $|d|\ge 2$ the
+weight is bounded by $B^{-|d|-3}$; summing this geometric bound controls
+the nuisance mass at every width. A plateau made from four ReLU hinges
+recognizes each integer code, and the output coefficient gives its
+successor digit. Two exterior guard sites receive a fixed bias that maps
+them to blank. Exact digit restoration allows arbitrarily many repeats.
+Rescaling the input digits and the final output to $[0,1]$ gives the
+stated raw error bound.
+\end{proof}
+
+\begin{theorem}[Exact noise threshold for all local rules]
+\label{thm:looped-scalar-optimal-margin}
+\lean{RigorousNN.Autoregressive.LoopedTape.Scalar.radix_exp_round, RigorousNN.Autoregressive.LoopedTape.Scalar.stencil_code, RigorousNN.Autoregressive.LoopedTape.Scalar.triple_radius_bound, RigorousNN.Autoregressive.LoopedTape.Scalar.stencil_radius_iff, RigorousNN.Autoregressive.LoopedTape.Scalar.radixRun_encode, RigorousNN.Autoregressive.LoopedTape.Scalar.Execution.step_spec, RigorousNN.Autoregressive.LoopedTape.Scalar.Execution.run_spec}
+\uses{thm:looped-scalar-interpreter}
+Let $m\ge 2$. Use radix $B=m$ in the scalar positional head and round
+each centered exponential to the nearest multiple of $1/m^2$ before
+normalizing. Its shared unit-interval scalar representation of ordered
+three-symbol neighborhoods supports every Boolean local rule with
+worst-case additive error $\delta\ge0$ on the normalized read precisely when
+\[
+  \delta < \frac{1}{2(m^3-1)}.
+\]
+The constructive direction has a rule-specific single ReLU hidden layer.
+The same four-hinge basis updates each tape digit exactly at every loop,
+with independent errors at all sites and times. The upper bound applies
+even to arbitrary scalar encoders into $[0,1]$ and arbitrary deterministic
+rule-specific readouts.
+\end{theorem}
+\begin{proof}
+Rounding gives integer weights $1,m^2,m$ at left, center and right
+and zero at all farther sites. For values $l/(m-1),c/(m-1),r/(m-1)$
+the normalized average is exactly
+$(m^2c+mr+l)/(m^3-1)$. As the three digits vary these are all $m^3$
+equally spaced scalar codes. Below half their separation, piecewise-linear
+plateaus identify each digit triple throughout its closed noise interval.
+Conversely, among $m^3$ scalar values in $[0,1]$ some pair is separated
+by at most $1/(m^3-1)$. At the midpoint of that pair a rule assigning
+opposite labels to the two neighborhoods cannot decode correctly for both.
+
+The rational evaluator uses three probes at each interior site. At
+$m=10$, the accompanying executable compares the scalar and vector-valued
+tied blocks with a machine that moves left, writes a one, returns right
+and halts. It checks all scalar digits using alternating perturbations
+of magnitude $1/2000$, just below the threshold $1/1998$.
+\end{proof}
+
+\begin{theorem}[Exact readout width and quantizer resolution]
+\label{thm:looped-scalar-width-bits}
+\lean{RigorousNN.FNN.ScalarTableWidth.alternating_width, RigorousNN.FNN.ScalarTableWidth.interpolate, RigorousNN.FNN.ScalarTableWidth.all_tables_width_iff, RigorousNN.Autoregressive.LoopedTape.Scalar.stencil_readout_width_iff, RigorousNN.Autoregressive.LoopedTape.Scalar.fractional_bits_iff, RigorousNN.Autoregressive.LoopedTape.Scalar.dot_eq_integer_units, RigorousNN.Autoregressive.LoopedTape.Scalar.dot_units_bits}
+\uses{thm:looped-scalar-optimal-margin}
+On the normalized scalar codes of Theorem~\ref{thm:looped-scalar-optimal-margin},
+the following two finite-resource thresholds are exact.
+With zero read noise, a single ReLU hidden layer with a free affine skip
+interpolates every real-valued neighborhood table if and only if its width
+is at least $m^3-2$. Independently, nearest rounding to $b$ binary fractional
+bits keeps every neighborhood distinguishable if and only if $2^b\ge m^3-1$.
+For physical width at most $2^a$, raw and stabilized positional scores are
+integer multiples of $\log(m)/2$ with at most $2a+4$ magnitude bits plus a
+sign bit for the integer.
+\end{theorem}
+\begin{proof}
+There are $m^3$ equally spaced samples. For $N$ equally spaced samples,
+$N-2$ interior ReLU hinges, an affine base term, and coefficients given by
+the sampled second differences implement piecewise-linear interpolation.
+To see necessity, prescribe strictly alternating signs. Each interior
+second difference then has a prescribed alternating sign and requires at
+least one hidden unit contributing with that sign. A ReLU hinge is convex.
+Its second differences can be nonzero at only two consecutive interior
+sites, and an output coefficient gives them a common sign. The matching
+witness units for the $N-2$ sites must therefore be distinct. This lower
+bound also applies to strict alternating sign classification.
+
+The quantizer has $2^b+1$ output levels on the closed unit interval.
+If $2^b\ge m^3-1$, increasing a code by one grid step increases its
+unrounded numerator by at least one, so nearest rounding preserves its
+identity. At equality the grids align exactly. The demo obtains $513$
+distinguishable neighborhoods at nine fractional bits for ten alphabet
+symbols, and all $1{,}000$ at ten bits. This bit threshold concerns the
+normalized attention observation. The executable stores exact rational
+digits with denominator $m-1$. Its plateau slope in the rescaled code
+coordinate is $1/(1-2\delta(m^3-1))$, which grows as the permitted noise
+approaches the sharp threshold.
+\end{proof}
+
+\begin{theorem}[A noise obstruction for a one-coordinate positional key]
+\label{thm:looped-scalar-key-obstruction}
+\lean{RigorousNN.Autoregressive.LoopedTape.scalar_key_robust_copy_obstruction}
+Take $2k+1$ distinct source sites of one bidirectional softmax head.
+Assign each source a receiver other than itself. Keys are scalar positional
+features, while the scalar values may depend on both the position and
+input bit and must belong to $[0,1]$. Each query and each arbitrary
+pointwise decoder may depend on its receiver's position and bit.
+For some requested source and input bits an additive error of magnitude
+at most $1/(2(k+1))$ on the sole normalized read causes an incorrect
+output. Thus fixed positive raw read tolerance at all tape widths is
+already impossible for these remote copies in key dimension one.
+\end{theorem}
+\begin{proof}
+A source with median key has at least $k+1$ source keys on either side,
+counting the median and ties. For either sign of the query its normalized
+attention mass is at most $1/(k+1)$. Flipping only this source bit leaves
+the receiver's own bit and query unchanged and can change the scalar read
+by at most that mass. The midpoint of the two readings is consistent with
+both inputs at the stated error radius, while their required outputs differ.
+\end{proof}
+
+\begin{theorem}[A fixed space budget with a local overflow signal]
+\label{thm:looped-fixed-space}
+\lean{RigorousNN.Autoregressive.LoopedTape.supported_next_iff, RigorousNN.Autoregressive.LoopedTape.fixed_space_iff, RigorousNN.Autoregressive.LoopedTape.fixed_space_registers, RigorousNN.Autoregressive.LoopedTape.finite_stopping_budget, RigorousNN.Autoregressive.LoopedTape.diverges_of_no_event}
+\uses{thm:looped-tape}
+Allocate any $W\ge1$ slots containing the initial word and its head.
+One endpoint flag detects a left move out of slot zero, and one detects
+a right move out of slot $W-1$. All flags through $T$ updates are clear
+exactly when the full infinite-tape computation remains supported and
+agrees with the finite updates through time $T$. If either a halt or an
+overflow ever occurs, its first occurrence has index strictly below
+$W |Q| |\Gamma|^W$, including the initial row at index zero. Passing this
+entire finite budget without either event certifies divergence.
+\end{theorem}
+\begin{proof}
+Only the two exterior cells touching the interval can first become active
+on its next update, and this happens exactly on receipt of an outward
+head move. Until that event, a row has one marked position, one finite
+control label and a word of $W$ tape symbols. A deterministic trajectory
+cannot repeat before a first observed event because the repeated prefix
+would give an earlier occurrence. Counting these possible rows yields
+the stated bound. An overflow identifies when this allocation runs out
+of space; a larger allocation may still halt or diverge.
+\end{proof}

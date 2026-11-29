@@ -1,0 +1,88 @@
+\section{Exact polynomial depth of unnormalized attention}
+
+\begin{theorem}[Fixed and adaptive keys]
+\label{thm:raw-attention-degree}
+\lean{RigorousNN.Autoregressive.ParallelIteration.RawDepth.rawHead_hasPieces, RigorousNN.Autoregressive.ParallelIteration.RawDepth.polynomial_degree_necessary, RigorousNN.Autoregressive.ParallelIteration.RawDepth.polynomial_exact_iff, RigorousNN.Autoregressive.ParallelIteration.RawDepth.circuit_iff_finite_pieces, RigorousNN.Autoregressive.ParallelIteration.RawDepth.monomial_depth_iff, RigorousNN.Autoregressive.ParallelIteration.RawDepth.tied_scalarHead, RigorousNN.Autoregressive.ParallelIteration.RawDepth.finite_agreement_card}
+Consider circuits on a real input $x$ with finite width, arbitrary affine
+maps and finite selection. These selections include ReLU and can even
+use a discontinuous rule for choosing among finitely many outputs.
+Only a signed, unnormalized head $(QK^{\mathsf T})V$ counts as an
+attention layer. Put $a=2$ when $K$ is fixed independently of $x$
+and $a=3$ when $K$ may also depend on the preceding layer.
+This distinction concerns the actual key vectors along the input line.
+A shared key projection applied to varying inputs can yield varying keys.
+
+At depth $t$ such a circuit agrees with a polynomial $p$ on an
+infinite set only if $\deg p\le a^t$. Every polynomial up to this
+degree is attainable on the entire real line. In particular, the
+minimum depth for $x^m$ is $\lceil\log_a m\rceil$ for $m\ge1$.
+One tied scalar head attains the maximal degree $a^t$ at every depth.
+\end{theorem}
+\begin{proof}
+Each scalar coordinate has a finite collection of candidate polynomials.
+Affine maps, ReLU and finite selection preserve a degree bound on these
+candidates. A head term multiplies a query, a key and a value, so
+the degrees add. Starting from affine inputs gives the bound $a^t$.
+If candidates $q_1,\ldots,q_M$ all differ from a target $p$, the
+nonzero polynomial $\prod_i(p-q_i)$ vanishes at every exact match.
+In particular, when all candidates have degree below $m=\deg p$, they
+can match $p$ at at most $mM$ distinct points.
+
+For attainment, a one-token head multiplies two coordinates with key one,
+or three with an adaptive key. Split a monomial exponent into two or
+three integers within the previous layer's degree budget. Compute these
+factors in parallel and combine the resulting powers linearly.
+The extremal tied head uses $Q=V=x$, with $K=1$ or $K=x$.
+The cubic dependence of unnormalized layers also figures in
+Levine et al.~\cite{LevineEtAl2020} and Wies et al.~\cite{WiesEtAl2021}.
+\end{proof}
+
+\begin{theorem}[Uniform approximation with a finite number of polynomial pieces]
+\label{thm:raw-attention-piece-approximation}
+\lean{RigorousNN.Autoregressive.ParallelIteration.RawDepth.separated_nodes, RigorousNN.Autoregressive.ParallelIteration.RawDepth.uniform_piece_lower, RigorousNN.Autoregressive.ParallelIteration.RawDepth.uniform_piece_upper, RigorousNN.Autoregressive.ParallelIteration.RawDepth.depth_piece_upper, RigorousNN.Autoregressive.ParallelIteration.RawDepth.quadratic_grid_lower, RigorousNN.Autoregressive.ParallelIteration.RawDepth.quadratic_minimax}
+\uses{thm:raw-attention-degree}
+Let $p$ be monic of degree $m\ge1$ and let $M\ge1$. A selector may
+choose any of $M$ lower-degree polynomials separately at each point of
+$[0,1]$. The optimal uniform error $E_M$ satisfies
+\[
+  \frac{(m M)^{-m}}{m+1}\ \le\ E_M\ \le\ (2M)^{-m}.
+\]
+At $m=a^t+1$ each polynomial in the upper construction is realized
+at depth $t$. For $p(x)=x^2$ the exact least error with $M$ affine
+candidates is $1/(8M^2)$, whereas one fixed-key head computes the square
+exactly.
+\end{theorem}
+\begin{proof}
+On the $mM+1$ equally spaced grid points some candidate agrees within
+the claimed tolerance at $m+1$ sites. Write $r=p-q$ for its monic
+residual. Lagrange interpolation gives
+$1=\sum_i r(x_i)/\prod_{j\ne i}(x_i-x_j)$; all node separations
+are at least $1/(mM)$. This gives the lower bound, independent of
+how a selector behaves elsewhere. On an equal cell with midpoint $c$,
+use the candidate $p(x)-(x-c)^m$ to obtain the upper bound.
+
+For the square, among $2M+1$ grid points some affine candidate serves
+three points $x<y<z$. Subtracting its secant slopes for the residual
+gives $(y-x)(z-y)\le2E_M$, with both gaps at least $1/(2M)$.
+On each equal cell the shifted tangent
+$2cx-c^2+1/(8M^2)$ attains the matching error.
+\end{proof}
+
+\begin{theorem}[An exact advantage from row normalization]
+\label{thm:raw-normalized-reciprocal}
+\lean{RigorousNN.Autoregressive.ParallelIteration.RawDepth.rational_exact_iff, RigorousNN.Autoregressive.ParallelIteration.RawDepth.normalizedReciprocal_eq, RigorousNN.Autoregressive.ParallelIteration.RawDepth.normalized_reciprocal_separation}
+\uses{thm:raw-attention-degree}
+One normalized linear-attention head with two fixed keys and two feature
+coordinates represents $1/(1+x)$ exactly on $x\ge0$. No finite raw
+attention circuit in Theorem~\ref{thm:raw-attention-degree}, including
+one with input-dependent keys, agrees with it on any infinite subset
+of this domain.
+\end{theorem}
+\begin{proof}
+Use keys $(1,0),(0,1)$, query $(1,x)$ and scalar values $1,0$.
+The unnormalized weights are $1,x$. More generally, if a raw circuit
+equals $P/D$ on an infinite set on which $D$ is nonzero, multiply
+each polynomial candidate by $D$. The finite-set identity argument
+gives one candidate $r$ for which $Dr=P$ identically. For $D=1+X$,
+$P=1$, evaluation at $X=-1$ rules this out.
+\end{proof}
