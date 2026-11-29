@@ -9,7 +9,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # Published scaling-law constants, compute tables and cluster reports
 
-Numbers printed in six papers, recorded as rational data. Nothing here is measured or fitted
+Numbers printed in ten papers, recorded as rational data. Nothing here is measured or fitted
 by this project. Each entry names the place in the arXiv source it was read from, by the
 section title or the LaTeX label used there.
 
@@ -30,6 +30,10 @@ section title or the LaTeX label used there.
 * `PaLM` — Chowdhery et al., *PaLM: Scaling Language Modeling with Pathways*
   (arXiv:2204.02311): architectures, operations per token, training compute, throughput,
   the table of model FLOPs utilization of four large models, and the energy accounting.
+* `DeepSeek` — *DeepSeek LLM* (arXiv:2401.02954): the operation count per token and its
+  table, the allocation and hyperparameter laws, and the two models; *DeepSeek-V2*
+  (arXiv:2405.04434), *DeepSeek-V3* (arXiv:2412.19437) and *DeepSeek-R1* (arXiv:2501.12948):
+  model sizes, training tokens, clusters, GPU-hours and costs.
 
 Losses are cross-entropies in nats per token. Compute is in floating-point operations unless
 a name says PF-days.
@@ -516,6 +520,141 @@ structure EnergyReport where
 def energyReport : EnergyReport := ⟨6144, 1200, 3072, 336, 378.5, 1.08, 0.079, 271.43⟩
 
 end PaLM
+
+/-! ## DeepSeek (arXiv:2401.02954, 2405.04434, 2412.19437, 2501.12948) -/
+
+namespace DeepSeek
+
+/-- One row of the comparison of model-scale representations of *DeepSeek LLM*
+(`tab:6nd_approximation_error`): layers, width, non-embedding parameters `N₁`, complete
+parameters `N₂`, non-embedding operations per token `M`, and the printed ratios `6N₁/M` and
+`6N₂/M`. -/
+structure ScaleRow where
+  layers : ℕ
+  dModel : ℕ
+  n1 : ℚ
+  n2 : ℚ
+  m : ℚ
+  ratio1 : ℚ
+  ratio2 : ℚ
+
+/-- The table `tab:6nd_approximation_error`. -/
+def scaleTable : List ScaleRow :=
+  [⟨8, 512, 25.2e6, 77.6e6, 352e6, 0.43, 1.32⟩, ⟨12, 768, 84.9e6, 164e6, 963e6, 0.53, 1.02⟩,
+   ⟨24, 1024, 302e6, 407e6, 3.02e9, 0.60, 0.81⟩, ⟨24, 2048, 1.21e9, 1.42e9, 9.66e9, 0.75, 0.88⟩,
+   ⟨32, 4096, 6.44e9, 6.86e9, 45.1e9, 0.85, 0.91⟩,
+   ⟨40, 5120, 12.6e9, 13.1e9, 85.6e9, 0.88, 0.92⟩,
+   ⟨80, 8192, 64.4e9, 65.3e9, 419e9, 0.92, 0.94⟩]
+
+/-- Vocabulary size used in that table. -/
+def tableVocab : ℕ := 102400
+
+/-- Sequence length used in that table. -/
+def tableSeqLen : ℕ := 4096
+
+/-- Coefficient of `M_opt = M_base · C ^ a` (`eqa:m_d_formulae`). -/
+def mBase : ℚ := 0.1715
+
+/-- Exponent `a` of the optimal model scale. -/
+def allocA : ℚ := 0.5243
+
+/-- Coefficient of `D_opt = D_base · C ^ b`. -/
+def dBase : ℚ := 5.8316
+
+/-- Exponent `b` of the optimal number of tokens. -/
+def allocB : ℚ := 0.4757
+
+/-- Coefficient of the learning-rate law `η_opt = 0.3118 · C ^ (-0.1250)`
+(`eqa:bsz_lr_formulae`). -/
+def lrCoeff : ℚ := 0.3118
+
+/-- Exponent of the learning-rate law. -/
+def lrExponent : ℚ := 0.1250
+
+/-- Coefficient of the batch-size law `B_opt = 0.2920 · C ^ 0.3271`, in tokens. -/
+def batchCoeff : ℚ := 0.2920
+
+/-- Exponent of the batch-size law. -/
+def batchExponent : ℚ := 0.3271
+
+/-- Allocation exponents `(a, b)` for different training data (`tab:scaling_allocate_coeff`). -/
+def allocationTable : List (String × ℚ × ℚ) :=
+  [("OpenAI (OpenWebText2)", 0.73, 0.27), ("Chinchilla (MassiveText)", 0.49, 0.51),
+   ("Ours (Early Data)", 0.450, 0.550), ("Ours (Current Data)", 0.524, 0.476),
+   ("Ours (OpenWebText2)", 0.578, 0.422)]
+
+/-- A model of the *DeepSeek LLM* family (`tab:architecture`): layers, width, heads, context
+length, sequences per batch, learning rate, training tokens. -/
+structure LLMSpec where
+  name : String
+  layers : ℕ
+  dModel : ℕ
+  heads : ℕ
+  ctx : ℕ
+  batchSeqs : ℕ
+  lr : ℚ
+  tokens : ℚ
+
+/-- DeepSeek LLM 7B. -/
+def llm7B : LLMSpec := ⟨"DeepSeek LLM 7B", 30, 4096, 32, 4096, 2304, 4.2e-4, 2.0e12⟩
+
+/-- DeepSeek LLM 67B. -/
+def llm67B : LLMSpec := ⟨"DeepSeek LLM 67B", 95, 8192, 64, 4096, 4608, 3.2e-4, 2.0e12⟩
+
+/-- DeepSeek-V2: total parameters. -/
+def v2TotalParams : ℚ := 236e9
+
+/-- DeepSeek-V2: parameters activated for each token. -/
+def v2ActiveParams : ℚ := 21e9
+
+/-- DeepSeek-V2: pre-training tokens. -/
+def v2Tokens : ℚ := 8.1e12
+
+/-- DeepSeek-V3: total parameters. -/
+def v3TotalParams : ℚ := 671e9
+
+/-- DeepSeek-V3: parameters activated for each token. -/
+def v3ActiveParams : ℚ := 37e9
+
+/-- DeepSeek-V3: pre-training tokens. -/
+def v3Tokens : ℚ := 14.8e12
+
+/-- DeepSeek-V3: number of H800 GPUs of the cluster. -/
+def v3Gpus : ℚ := 2048
+
+/-- DeepSeek-V3: GPU-hours per trillion pre-training tokens. -/
+def v3GpuHoursPerTrillion : ℚ := 180e3
+
+/-- DeepSeek-V3: days on the cluster per trillion pre-training tokens. -/
+def v3DaysPerTrillion : ℚ := 3.7
+
+/-- A cost table: GPU-hours and US dollars of the stages, and the printed totals. -/
+structure CostTable where
+  gpuHours : List ℚ
+  totalGpuHours : ℚ
+  usd : List ℚ
+  totalUsd : ℚ
+
+/-- Training costs of DeepSeek-V3 (pre-training, context extension, post-training). -/
+def v3Costs : CostTable :=
+  ⟨[2664e3, 119e3, 5e3], 2788e3, [5.328e6, 0.238e6, 0.01e6], 5.576e6⟩
+
+/-- Assumed rental price of an H800, in US dollars per GPU-hour. -/
+def gpuHourPrice : ℚ := 2
+
+/-- Training costs of DeepSeek-R1 (R1-Zero, data creation, R1), table `tab:cost`. -/
+def r1Costs : CostTable := ⟨[101e3, 5e3, 41e3], 147e3, [202e3, 10e3, 82e3], 294e3⟩
+
+/-- DeepSeek-R1: number of H800 GPUs (`64*8`). -/
+def r1Gpus : ℚ := 64 * 8
+
+/-- DeepSeek-R1: hours of the R1-Zero run. -/
+def r1ZeroHours : ℚ := 198
+
+/-- DeepSeek-R1: hours of the R1 run. -/
+def r1Hours : ℚ := 80
+
+end DeepSeek
 
 end Data
 end Scaling
