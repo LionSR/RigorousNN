@@ -1,4 +1,4 @@
-# RigorousNN
+# RigorousNN: Machine-checked neural-network theory in Lean 4
 
 [![CI](https://github.com/LionSR/RigorousNN/actions/workflows/ci.yml/badge.svg)](https://github.com/LionSR/RigorousNN/actions/workflows/ci.yml)
 [![Website](https://img.shields.io/badge/Website-sirui--lu.com%2FRigorousNN-2c557d.svg)](https://sirui-lu.com/RigorousNN/)
@@ -7,73 +7,63 @@
 [![axioms](https://img.shields.io/endpoint?url=https://sirui-lu.com/RigorousNN/badges/axioms.json)](scripts/check_axioms.py)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-Machine-checked Lean 4 theory of neural-network approximation, quantum many-body states, tensor networks, and Transformers — built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean) with **zero `sorry`** and **only standard foundational axioms**.
+[**Overview**](#overview)
+| [**What does it look like?**](#what-does-rigorousnn-look-like)
+| [**Quick start**](#quick-start)
+| [**Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/)
+| [**PDF**](https://sirui-lu.com/RigorousNN/blueprint.pdf)
 
-[**Web Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/) · [**Dependency Graph**](https://sirui-lu.com/RigorousNN/blueprint/dep_graph_document.html) · [**PDF Monograph**](https://sirui-lu.com/RigorousNN/blueprint.pdf) · [**Paper-Gap Notes**](https://sirui-lu.com/RigorousNN/paper-gaps/)
+RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum many-body state representations, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Every theorem is verified with **zero `sorry`** and **only standard foundational axioms** (`propext`, `Classical.choice`, `Quot.sound`).
 
-![Expressive Hierarchy and Unconditional Separations](docs/assets/expressivity-map.svg)
+![Exact embeddings and unconditional separations proved in Lean 4](docs/assets/expressivity-map.svg)
 
-## Headline Results
+## Overview
 
-### 1. Approximation, Depth & Sample Complexity
+The library spans 297 Lean files (~2,000 theorems) across four areas:
 
-| Result | Sharp Bound / Statement | Lean Proof |
-| --- | --- | --- |
-| **Universal approximation** | Cybenko, ReLU, LLPS (iff non-polynomial), $L^p(\mu)$, $C^1$ derivatives, Barron $O(B/\sqrt{m})$ | [`LLPS`](RigorousNN/FNN/LLPS.lean) · [`UATVariants`](RigorousNN/FNN/UATVariants.lean) |
-| **Depth separation** | $(m+1)^L$ region bound; Telgarsky ($L^\infty$ & $L^1$) and Yarotsky $O(\log\tfrac{1}{\varepsilon})$ $x^2, xy$ gaps | [`DepthSeparation`](RigorousNN/FNN/DepthSeparation.lean) · [`DeepSquare`](RigorousNN/FNN/DeepSquare.lean) |
-| **Finite-sample threshold** | Exact width-$N$ interpolation iff non-polynomial or degree $\ge N - 1$ | [`FiniteSampleThreshold`](RigorousNN/FNN/FiniteSampleThreshold.lean) |
-| **Noisy minimax recovery** | Sharp Lipschitz bound $L\,\mathrm{dist}(x,S)+\eta$ with $\le 48\max(1,d)N$ ReLU units | [`OptimalRecovery`](RigorousNN/FNN/OptimalRecovery.lean) · [`IntrinsicCubeRecovery`](RigorousNN/FNN/IntrinsicCubeRecovery.lean) |
+* **Approximation, depth, and sample complexity** ([`RigorousNN/FNN`](RigorousNN/FNN/LLPS.lean)) — Cybenko, ReLU, Leshno–Lin–Pinkus–Schocken (iff non-polynomial), $L^p(\mu)$, $C^1$ derivatives, Barron $O(B/\sqrt{m})$ $L^2$ rates, Telgarsky and Yarotsky depth separations, finite-sample interpolation thresholds, and minimax Lipschitz recovery.
+* **Boltzmann machines and quantum states** ([`RBM`](RigorousNN/RBM/Entanglement.lean), [`Stabilizer`](RigorousNN/Stabilizer/Clifford.lean), [`SBS`](RigorousNN/SBS/Hierarchy.lean), [`DBM`](RigorousNN/DBM/GroundState.lean), [`ConstructiveDBM`](RigorousNN/ConstructiveDBM/Strang.lean)) — exact complex RBM universality, area and volume laws, Pauli and XS-stabilizers, EPS/SBS/DBM inclusions, quantum circuits, PEPS, gapped ground states, and constructive Strang TFI / Heisenberg DBMs.
+* **Tensor networks and tensorial RNNs** ([`TensorialRNN`](RigorousNN/Autoregressive/TensorialRNN.lean), [`TreeRankWidth`](RigorousNN/Autoregressive/TreeRankWidth.lean), [`ReLUCompiler`](RigorousNN/Autoregressive/ReLUCompiler.lean)) — exact bijection between open MPS and 1D linear tensorial RNNs at hidden dimension $D$, right-canonical MPS to unit-normalized autoregressive RNNs, rank-width optimal bonds, ReLU compilers for MPS and binary TTN, and a 3-layer sparse ReLU state separating all binary TTNs up to bond $2^{227}$.
+* **Transformers, attention, and computation** ([`TransformerOneHead`](RigorousNN/Autoregressive/TransformerOneHead.lean), [`FrozenAttentionAdapter`](RigorousNN/Autoregressive/FrozenAttentionAdapter.lean), [`UniversalGrid`](RigorousNN/Autoregressive/UniversalGrid.lean)) — exact 1-head softmax representations of graph, stabilizer, and volume-law states, exact frozen-head LoRA rank and KL bounds, ALiBi streaming caches, in-context Chebyshev ridge regression, softmax-vs-linear cache separations, and Turing-complete looped and autoregressive decoders.
 
-### 2. Quantum Many-Body States & Boltzmann Machines
+For readable proofs, citations, and model assumptions, see the [Web Blueprint](https://sirui-lu.com/RigorousNN/blueprint/), [Dependency Graph](https://sirui-lu.com/RigorousNN/blueprint/dep_graph_document.html), [Paper-Gap Notes](https://sirui-lu.com/RigorousNN/paper-gaps/), and the literature guides ([representation](docs/representation-literature.md) · [practical](docs/practical-representation-literature.md)).
 
-| Result | Sharp Bound / Statement | Lean Proof |
-| --- | --- | --- |
-| **Exact RBM universality** | Zero-error complex RBM for all $n$-qubit states; $2(2^n-n-1)$ when nonvanishing | [`Entanglement`](RigorousNN/RBM/Entanglement.lean) · [`RBM.UAT`](RigorousNN/RBM/UAT.lean) |
-| **RBM entanglement & MPS gap** | Exact area law $\le 2^{|\mathcal{B}(S)|}$; $L$-unit volume-law RBM beats periodic MPS ($D^2 < 2^L$) | [`Entanglement`](RigorousNN/RBM/Entanglement.lean) |
-| **Stabilizer & topological RBMs** | Pauli ($\le \binom{n}{2}+n$), XS-stabilizers ($\le 2\binom{n}{3}+\binom{n}{2}+n$), hypergraphs, CZX, AKLT, Laughlin | [`Clifford`](RigorousNN/Stabilizer/Clifford.lean) · [`XSStabilizer`](RigorousNN/Stabilizer/XSStabilizer.lean) · [`Jastrow`](RigorousNN/SBS/Jastrow.lean) |
-| **Ansatz hierarchy & DBMs** | Exact $\mathrm{SRBM}\!\subset\!\mathrm{EPS}\!\subset\!\mathrm{DBM}$ & $\mathrm{RBM}\!\subset\!\mathrm{SBS}\!\subset\!\mathrm{DBM}$; circuits, PEPS & gapped ground states | [`Hierarchy`](RigorousNN/SBS/Hierarchy.lean) · [`Circuits`](RigorousNN/DBM/Circuits.lean) · [`GroundState`](RigorousNN/DBM/GroundState.lean) |
-| **Constructive imaginary time** | Exact 1st- & merged 2nd-order Strang TFI ($O(\tau^3/K^2)$) and 1d-3h Heisenberg DBMs | [`TFI`](RigorousNN/ConstructiveDBM/TFI.lean) · [`Heisenberg`](RigorousNN/ConstructiveDBM/Heisenberg.lean) · [`Strang`](RigorousNN/ConstructiveDBM/Strang.lean) |
+## What does RigorousNN look like?
 
-### 3. Tensor Networks, Tensorial RNNs & ReLU Compilers
+Universal approximation characterization ([`RigorousNN/FNN/LLPS.lean`](RigorousNN/FNN/LLPS.lean)):
 
-| Result | Sharp Bound / Statement | Lean Proof |
-| --- | --- | --- |
-| **MPS $\cong$ Tensorial RNN** | Exact zero-overhead bijection at hidden dim $D$; right-canonical MPS $\to$ exact AR RNN ($D$) | [`TensorialRNN`](RigorousNN/Autoregressive/TensorialRNN.lean) |
-| **Optimal bond & rank-width** | Exact minimal bond $=$ max prefix Schmidt rank; graph MPS/TTN optimal bonds $= 2^{\mathrm{lrw}(G)}, 2^{\mathrm{rw}(G)}$ | [`MinimalBond`](RigorousNN/Autoregressive/MinimalBond.lean) · [`TreeRankWidth`](RigorousNN/Autoregressive/TreeRankWidth.lean) |
-| **ReLU beats all MPS & TTN** | 3-layer sparse ReLU ($\le 20n$ weights) on de Bruijn ($n=65{,}536$) forces TTN error $\ge \frac12$ for $D \le 2^{227}$ | [`SparseReLU`](RigorousNN/Autoregressive/SparseReLU.lean) · [`DeBruijnState`](RigorousNN/Autoregressive/DeBruijnState.lean) |
-| **MPS & TTN $\to$ ReLU** | Exact ReLU network of width $4D+3$ for open MPS; logarithmic-depth $\ell^2$ compiler for binary TTN | [`ReLUCompiler`](RigorousNN/Autoregressive/ReLUCompiler.lean) · [`TreeDyadicCompiler`](RigorousNN/Autoregressive/TreeDyadicCompiler.lean) |
+```lean
+theorem llps_uat {σ : ℝ → ℝ} (hσ : Continuous σ) :
+    (∀ (d : ℕ), 1 ≤ d → ∀ (K : Set (Fin d → ℝ)), IsCompact K →
+      ∀ (f : (Fin d → ℝ) → ℝ), ContinuousOn f K → ∀ {ε : ℝ}, 0 < ε →
+        ∃ u ∈ fnnSpace d σ, ∀ x ∈ K, |f x - u x| < ε) ↔
+    ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, σ t = p.eval t
+```
 
-### 4. Attention, Adaptation, Streaming & Computation
+Unconditional entanglement separation between RBMs and periodic MPS ([`RigorousNN/RBM/Entanglement.lean`](RigorousNN/RBM/Entanglement.lean)):
 
-| Result | Sharp Bound / Statement | Lean Proof |
-| --- | --- | --- |
-| **1-head Transformer QS** | **1 softmax head** realizes every graph, Pauli stabilizer & volume-law state (optimal: 0 heads $\Rightarrow$ product) | [`TransformerOneHead`](RigorousNN/Autoregressive/TransformerOneHead.lean) · [`Transformer`](RigorousNN/Autoregressive/Transformer.lean) |
-| **Frozen-head LoRA** | Exact subspace feasibility, minimum LoRA rank $=$ log-odds residual rank, spectral KL bounds | [`FrozenAttentionAdapter`](RigorousNN/Autoregressive/FrozenAttentionAdapter.lean) · [`AdapterCrossEntropy`](RigorousNN/Autoregressive/AdapterCrossEntropy.lean) |
-| **In-context ridge & streaming** | 2 tied linear heads hit minimax Chebyshev rate; ALiBi finite-state caches & GQA / delta-rule lower bounds | [`ChebyshevMinimax`](RigorousNN/Autoregressive/ChebyshevMinimax.lean) · [`DiscountedCache`](RigorousNN/Autoregressive/DiscountedCache.lean) · [`DeltaWidth`](RigorousNN/Autoregressive/DeltaWidth.lean) |
-| **Softmax vs. linear & collapse** | 1 softmax head needs $\Omega(n)$ linear cache; exact $V\tanh(QK/4)$ collapse & causal exact-vs-approx gap | [`StableAttentionSeparation`](RigorousNN/Autoregressive/StableAttentionSeparation.lean) · [`PureAttentionStack`](RigorousNN/Autoregressive/PureAttentionStack.lean) · [`CausalApproximationGap`](RigorousNN/Autoregressive/CausalApproximationGap.lean) |
-| **Turing-complete Transformers** | Looped scalar softmax & 3-head autoregressive decoders simulate arbitrary partial-recursive programs | [`LoopedScalarInterpreter`](RigorousNN/Autoregressive/LoopedScalarInterpreter.lean) · [`UniversalGrid`](RigorousNN/Autoregressive/UniversalGrid.lean) |
+```lean
+theorem rbm_volumeLaw_exceeds_mps {L D : ℕ} (hDL : D ^ 2 < 2 ^ L) :
+    ∃ rbm : BinaryRBM (2 * L) L,
+      ∀ (T : MPSTensor 2 D) (c : ℂ),
+        ∃ v : Fin (2 * L) → Fin 2, rbm.eval v ≠ c * T.mpv v
+```
 
-> Detailed hypotheses, citations, and model assumptions live in the [**Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/), the [representation literature guide](docs/representation-literature.md), and the [practical representation guide](docs/practical-representation-literature.md).
-
-## Typed Composable Layer DSL
-
-[`RigorousNN.NN`](RigorousNN/NN/Layer.lean) provides typed feedforward and sequence layers (`dense`, `relu`, `softmax`, `layerNorm`, `residual`, `AttentionHead`, `transformerBlock`) so network depth, width, continuity, causality, and permutation equivariance are proved by structural induction:
+Composing layers in [`RigorousNN/NN/Layer.lean`](RigorousNN/NN/Layer.lean):
 
 ```lean
 import RigorousNN.NN.Layer
-import RigorousNN.NN.Attention
 open RigorousNN.NN
 open scoped RigorousNN.NN.Layer
 
--- Sequential(Linear(d, m), ReLU, residual(Linear(m, m), ReLU), Linear(m, 1))
 noncomputable example {d m : ℕ} (W₁ : Fin m → Fin d → ℝ) (b₁ : Fin m → ℝ)
     (W₂ : Fin m → Fin m → ℝ) (b₂ : Fin m → ℝ) (c : Fin 1 → Fin m → ℝ) : Layer d 1 :=
   Layer.dense W₁ b₁ ⨟ Layer.relu ⨟ Layer.residual (Layer.dense W₂ b₂ ⨟ Layer.relu) ⨟ Layer.linear c
 ```
 
-## Quick Start
+## Quick start
 
-Requires [`elan`](https://github.com/leanprover/elan) and Python 3.10+ (pinned to Lean / Mathlib `v4.36.0-rc1`):
+Install [`elan`](https://github.com/leanprover/elan) and Python 3.10+ (pinned to Lean / Mathlib `v4.36.0-rc1`), fetch the Mathlib cache, and verify:
 
 ```sh
 lake exe cache get
@@ -83,49 +73,43 @@ python3 scripts/check_axioms.py
 ```
 
 <details>
-<summary><b>Runnable exact-arithmetic Lean demos (6 scripts)</b></summary>
+<summary>Runnable exact-arithmetic examples (6 Lean scripts)</summary>
 
 ```sh
-lake env lean --run scripts/run_graph_attention.lean     # 1-head de Bruijn graph state on all 256 configs
+lake env lean --run scripts/run_graph_attention.lean     # 1-head de Bruijn state on all 256 configs
 lake env lean --run scripts/run_grid_example.lean        # 3-head softmax Turing-machine rollout (16 tokens)
 lake env lean --run scripts/run_looped_tape.lean         # Tied looped-attention tape updates vs reference TM
-lake env lean --run scripts/run_looped_scan.lean         # Log-depth causal attention finite-automaton prefix scan
-lake env lean --run scripts/run_ridge_attention.lean     # Shared linear attention vs exact Chebyshev ridge error
+lake env lean --run scripts/run_looped_scan.lean         # Log-depth causal attention automaton prefix scan
+lake env lean --run scripts/run_ridge_attention.lean     # Shared linear attention vs Chebyshev ridge bound
 lake env lean scripts/check_streaming_decoder.lean       # Rational streaming attention cache verification
 ```
 
 </details>
 
 <details>
-<summary><b>Blueprint & verification commands</b></summary>
+<summary>Blueprint build &amp; chapter index (Chapters 1–9)</summary>
 
 ```sh
 python3 -m unittest discover -s scripts -p test_verification_guards.py
-python3 scripts/fetch_sources.py                         # Optional: local arXiv sources (gitignored)
 texra-blueprint bbl
 (cd blueprint && texra-blueprint web && leanblueprint pdf && leanblueprint checkdecls)
 texra-blueprint paper-gaps check
 ```
 
-</details>
-
-<details>
-<summary><b>Blueprint chapter index (Chapters 1–9)</b></summary>
-
-| Ch. | Topic | Primary Modules |
+| Ch. | Topic | Directory |
 | :-: | --- | --- |
-| 1 | FNN universal approximation, depth separations, sample complexity & ReLU tensor compilers | `RigorousNN/FNN/` |
-| 2 | Restricted Boltzmann machine UAT, exact complex universality, area law & volume-law MPS separation | `RigorousNN/RBM/` |
-| 3 | Stabilizer, XS-stabilizer, hypergraph, toric code, 2D CZX & 1D AKLT RBM states | `RigorousNN/Stabilizer/` |
-| 4 | Entangled Plaquette States, String-Bond States, Jastrow, Majumdar–Ghosh, Laughlin & DBM hierarchy | `RigorousNN/SBS/` |
-| 5 | Deep Boltzmann machines for quantum circuits, MPS/PEPS & gapped local-Hamiltonian ground states | `RigorousNN/DBM/` |
-| 6 | Constructive exact DBM imaginary-time evolution (1st-order & Strang TFI, 1d-3h Heisenberg) | `RigorousNN/ConstructiveDBM/` |
-| 7 | Autoregressive NQS, Tensorial RNNs, optimal 1-head Transformer QS & tensor-network separations | `RigorousNN/Autoregressive/` |
-| 8 | Composable neural-network layers (`Layer`, `SeqLayer`, activations, normalization & attention) | `RigorousNN/NN/` |
-| 9 | Attention computation, LoRA adaptation, in-context ridge regression, streaming caches & TM interpreters | `RigorousNN/Autoregressive/` |
+| 1 | Feedforward UAT, depth separations, sample complexity &amp; ReLU tensor compilers | `RigorousNN/FNN/` |
+| 2 | RBM universal approximation, exact complex universality, area &amp; volume laws | `RigorousNN/RBM/` |
+| 3 | Stabilizer, XS-stabilizer, hypergraph, toric code, 2D CZX &amp; 1D AKLT RBMs | `RigorousNN/Stabilizer/` |
+| 4 | Entangled Plaquette States, String-Bond States, Jastrow, Laughlin &amp; DBM hierarchy | `RigorousNN/SBS/` |
+| 5 | Deep Boltzmann machines for quantum circuits, MPS/PEPS &amp; gapped ground states | `RigorousNN/DBM/` |
+| 6 | Constructive exact DBM imaginary-time evolution (Strang TFI &amp; 1d-3h Heisenberg) | `RigorousNN/ConstructiveDBM/` |
+| 7 | Autoregressive NQS, Tensorial RNNs, 1-head Transformer QS &amp; tensor separations | `RigorousNN/Autoregressive/` |
+| 8 | Composable neural-network layers (dense, activations, normalization &amp; attention) | `RigorousNN/NN/` |
+| 9 | Attention computation, LoRA, in-context ridge, streaming caches &amp; TM decoders | `RigorousNN/Autoregressive/` |
 
 </details>
 
----
+## License
 
 Licensed under the [Apache License 2.0](LICENSE). Started from [oh-my-formalization](https://github.com/LionSR/oh-my-formalization).

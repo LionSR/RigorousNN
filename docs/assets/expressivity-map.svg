@@ -1,201 +1,152 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 536" width="960" height="536" role="img" aria-label="Expressive hierarchy and unconditional separations formalized in RigorousNN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 454" width="920" height="454" role="img" aria-label="Exact embeddings and unconditional separations proved in RigorousNN">
   <defs>
     <style>
-      .serif { font-family: Georgia, "Times New Roman", Times, serif; }
-      .sans  { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-      .mono  { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+      .serif { font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif; }
     </style>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <marker id="blue-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2c557d"/>
     </marker>
-    <marker id="arr-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#5c5b55"/>
+    <marker id="red-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#a63a2b"/>
     </marker>
   </defs>
 
-  <!-- Warm ivory academic paper canvas (matching home_page/index.html) -->
-  <rect x="0.5" y="0.5" width="959" height="535" rx="6" fill="#fffff8" stroke="#dad7c8" stroke-width="1"/>
+  <!-- Open white page: zero outer frame, zero node boxes, zero chartjunk -->
+  <rect x="0" y="0" width="920" height="454" fill="#ffffff"/>
 
-  <!-- Title bar -->
-  <text x="28" y="34" class="serif" font-size="16.5" font-weight="700" fill="#141413">
-    Expressive Hierarchy &amp; Unconditional Separations
+  <!-- Subtle Tufte header rule -->
+  <text x="20" y="24" class="serif" font-size="13.5" font-style="italic" fill="#141413">
+    Exact embeddings and unconditional separations proved in Lean 4
   </text>
-  <text x="932" y="33" text-anchor="end" class="mono" font-size="10" letter-spacing="0.9" fill="#64645e">
-    LEAN 4 · 297 FILES · ~2,000 THEOREMS · 0 SORRIES
-  </text>
-  <line x1="28" y1="48" x2="932" y2="48" stroke="#dad7c8" stroke-width="1"/>
+  <line x1="20" y1="34" x2="900" y2="34" stroke="#e2dfd5" stroke-width="0.9"/>
 
-  <!-- ================= PANEL A: EXACT INCLUSIONS ================= -->
-  <text x="28" y="70" class="serif" font-size="12" font-style="italic" font-weight="700" fill="#2c557d">
-    A. Exact constructions &amp; inclusions
-  </text>
-  <text x="932" y="70" text-anchor="end" class="sans" font-size="10.5" fill="#64645e">
-    Solid: exact embeddings · Dashed: quantitative approximations
-  </text>
+  <!-- ==================== ROW 1: BOLTZMANN HIERARCHY ==================== -->
+  <text x="24" y="70" class="serif" font-size="13" fill="#141413">Short-Range RBM</text>
+  <line x1="142" y1="66" x2="218" y2="66" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="230" y="70" class="serif" font-size="13" fill="#141413">EPS</text>
 
-  <!-- Upper subgraph: Boltzmann & Tensor-Network Hierarchy -->
-  <!-- Row 1: Short-Range RBM -> EPS -> 2-Layer DBM -->
-  <rect x="28" y="88" width="132" height="32" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="94" y="108" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#141413">Short-Range RBM</text>
+  <text x="24" y="130" class="serif" font-size="13" font-weight="700" fill="#141413">Complex RBM</text>
+  <text x="24" y="144" class="serif" font-size="10.5" font-style="italic" fill="#64645e">exact ≤ 3·2ⁿ · area law 2^|B|</text>
+  <line x1="128" y1="126" x2="218" y2="126" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="173" y="119" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">D = 2</text>
+  <text x="230" y="130" class="serif" font-size="13" fill="#141413">SBS</text>
 
-  <line x1="160" y1="104" x2="206" y2="104" stroke="#2c557d" stroke-width="1.35" marker-end="url(#arr-blue)"/>
+  <!-- EPS & SBS -> 2-Layer DBM -->
+  <path d="M 266 66 C 312 66, 326 90, 366 94" fill="none" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <path d="M 266 126 C 312 126, 326 102, 366 98" fill="none" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
 
-  <rect x="210" y="88" width="76" height="32" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="248" y="108" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#141413">EPS</text>
+  <!-- 2-Layer DBM hub -->
+  <text x="424" y="99" text-anchor="middle" class="serif" font-size="14.5" font-weight="700" fill="#1e3c5a">2-Layer DBM</text>
+  <line x1="376" y1="103" x2="472" y2="103" stroke="#2c557d" stroke-width="0.7" opacity="0.45"/>
+  <text x="424" y="116" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">Strang TFI · 1d-3h Heisenberg</text>
 
-  <path d="M 286 104 L 314 104 L 348 122" fill="none" stroke="#2c557d" stroke-width="1.35" marker-end="url(#arr-blue)"/>
+  <!-- Right inputs -> 2-Layer DBM -->
+  <text x="646" y="70" class="serif" font-size="13" fill="#141413">Quantum Circuits</text>
+  <text x="646" y="84" class="serif" font-size="10.5" font-style="italic" fill="#64645e">H, Z(θ), CZ gates</text>
+  <path d="M 636 66 C 574 66, 540 88, 482 94" fill="none" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="564" y="64" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">≤ G units</text>
 
-  <!-- Row 2: Complex RBM (D=2) to SBS to 2-Layer DBM -->
-  <rect x="28" y="142" width="132" height="32" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="94" y="162" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#141413">Complex RBM</text>
+  <text x="646" y="130" class="serif" font-size="13" fill="#141413">PEPS &amp; Gapped Ground States</text>
+  <text x="646" y="144" class="serif" font-size="10.5" font-style="italic" fill="#64645e">k-local Hermitian, gap Δ &gt; 0</text>
+  <path d="M 636 126 C 574 126, 540 104, 482 98" fill="none" stroke="#2c557d" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="568" y="138" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">exact PEPS · poly(n, 1/Δ)</text>
 
-  <line x1="160" y1="158" x2="206" y2="158" stroke="#2c557d" stroke-width="1.35" marker-end="url(#arr-blue)"/>
-  <text x="183" y="151" text-anchor="middle" class="mono" font-size="9.5" fill="#2c557d">D = 2</text>
+  <!-- ==================== ROW 2: TENSOR NETWORKS & RELU ==================== -->
+  <text x="86" y="232" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#141413">MPS</text>
+  <text x="86" y="247" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">bond D</text>
 
-  <rect x="210" y="142" width="76" height="32" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="248" y="162" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#141413">SBS</text>
+  <!-- MPS <-> 1D Tensorial RNN -->
+  <line x1="118" y1="228" x2="252" y2="228" stroke="#2c557d" stroke-width="1.35" marker-start="url(#blue-arr)" marker-end="url(#blue-arr)"/>
+  <text x="186" y="219" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">exact bijection</text>
+  <text x="186" y="244" text-anchor="middle" class="serif" font-size="10" font-style="italic" fill="#64645e">canonical → AR RNN (D)</text>
 
-  <path d="M 286 158 L 314 158 L 348 140" fill="none" stroke="#2c557d" stroke-width="1.35" marker-end="url(#arr-blue)"/>
+  <text x="336" y="232" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#141413">1D Tensorial RNN</text>
+  <text x="336" y="247" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">hidden dim D</text>
 
-  <!-- Central Hub: 2-Layer DBM -->
-  <rect x="352" y="109" width="132" height="44" rx="4" fill="#eef3f8" stroke="#2c557d" stroke-width="1.6"/>
-  <text x="418" y="128" text-anchor="middle" class="serif" font-size="13" font-weight="700" fill="#1e3c5a">2-Layer DBM</text>
-  <text x="418" y="144" text-anchor="middle" class="mono" font-size="9.5" fill="#2c557d">exact &amp; constructive</text>
+  <!-- 1D TRNN -> Deep ReLU -->
+  <line x1="416" y1="228" x2="518" y2="228" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="467" y="219" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">width 4D + 3</text>
 
-  <!-- Right inputs into 2-Layer DBM -->
-  <rect x="556" y="84" width="142" height="27" rx="4" fill="#f5f3e8" stroke="#c8c4b4" stroke-width="1"/>
-  <text x="627" y="101" text-anchor="middle" class="sans" font-size="11.5" font-weight="500" fill="#141413">Quantum Circuits</text>
-  <path d="M 556 97.5 L 526 97.5 L 488 120" fill="none" stroke="#2c557d" stroke-width="1.3" marker-end="url(#arr-blue)"/>
-  <text x="522" y="91.5" text-anchor="middle" class="mono" font-size="9" fill="#2c557d">≤ G units</text>
+  <!-- Deep ReLU -->
+  <text x="580" y="232" text-anchor="middle" class="serif" font-size="14.5" font-weight="700" fill="#1e3c5a">Deep ReLU</text>
+  <line x1="538" y1="236" x2="622" y2="236" stroke="#2c557d" stroke-width="0.7" opacity="0.45"/>
+  <text x="580" y="249" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">depth L, sparse &amp; dense</text>
 
-  <rect x="556" y="118" width="142" height="27" rx="4" fill="#f5f3e8" stroke="#c8c4b4" stroke-width="1"/>
-  <text x="627" y="135" text-anchor="middle" class="sans" font-size="11.5" font-weight="500" fill="#141413">MPS &amp; Graph PEPS</text>
-  <line x1="556" y1="131.5" x2="488" y2="131.5" stroke="#2c557d" stroke-width="1.3" marker-end="url(#arr-blue)"/>
-  <text x="523" y="126.5" text-anchor="middle" class="mono" font-size="9" fill="#2c557d">Walsh</text>
+  <!-- Binary TTN -> Deep ReLU -->
+  <line x1="744" y1="228" x2="640" y2="228" stroke="#2c557d" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="692" y="244" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">O(log 1/ε) depth</text>
 
-  <rect x="556" y="152" width="142" height="27" rx="4" fill="#f5f3e8" stroke="#c8c4b4" stroke-width="1"/>
-  <text x="627" y="169" text-anchor="middle" class="sans" font-size="11.5" font-weight="500" fill="#141413">Gapped Ground States</text>
-  <path d="M 556 165.5 L 526 165.5 L 488 143" fill="none" stroke="#2c557d" stroke-width="1.3" stroke-dasharray="4,2.5" marker-end="url(#arr-blue)"/>
-  <text x="516" y="182" text-anchor="middle" class="mono" font-size="9" fill="#2c557d">poly(n, 1/Δ)</text>
+  <text x="814" y="232" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#141413">Binary TTN</text>
+  <text x="814" y="247" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">opt. bond = 2^rw(G)</text>
 
-  <!-- Right column: Exact RBM / DBM benchmarks -->
-  <line x1="714" y1="84" x2="714" y2="180" stroke="#e5e2d5" stroke-width="1"/>
-  <text x="728" y="97" class="serif" font-size="11" font-style="italic" fill="#64645e">Exact RBM &amp; DBM counts</text>
-  <text x="728" y="116" class="sans" font-size="11" fill="#141413">Pauli stabilizers · <tspan class="mono" font-size="9.5" fill="#2c557d">≤ C(n,2)+n</tspan></text>
-  <text x="728" y="135" class="sans" font-size="11" fill="#141413">XS-stabilizers · <tspan class="mono" font-size="9.5" fill="#2c557d">≤ 2C(n,3)+C(n,2)+n</tspan></text>
-  <text x="728" y="154" class="sans" font-size="11" fill="#141413">Arbitrary state · <tspan class="mono" font-size="9.5" fill="#2c557d">≤ 3·2ⁿ (exact)</tspan></text>
-  <text x="728" y="173" class="sans" font-size="11" fill="#141413">Strang TFI &amp; 1d-3h Heisenberg</text>
+  <!-- ==================== ROW 3: ATTENTION & SHALLOW ==================== -->
+  <text x="86" y="340" text-anchor="middle" class="serif" font-size="13" fill="#141413">Graph &amp; Pauli</text>
+  <text x="86" y="355" text-anchor="middle" class="serif" font-size="13" fill="#141413">Stabilizers</text>
 
-  <!-- Faint dashed separator between Boltzmann subgraph and Sequential/Attention subgraph -->
-  <line x1="28" y1="196" x2="932" y2="196" stroke="#e5e2d5" stroke-width="1" stroke-dasharray="3,3"/>
+  <line x1="146" y1="342" x2="254" y2="342" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="200" y="334" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#2c557d">1 softmax head</text>
 
-  <!-- Lower subgraph Row 1: Open MPS <-> 1D Tensorial RNN -> Deep ReLU <- Binary TTN -->
-  <rect x="28" y="214" width="150" height="34" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="103" y="235" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#141413">Open MPS (bond D)</text>
+  <text x="336" y="346" text-anchor="middle" class="serif" font-size="14.5" font-weight="700" fill="#1e3c5a">Causal Transformer</text>
+  <line x1="264" y1="350" x2="408" y2="350" stroke="#2c557d" stroke-width="0.7" opacity="0.45"/>
+  <text x="336" y="363" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">exact unit norm · LoRA · TM-complete</text>
 
-  <line x1="182" y1="231" x2="254" y2="231" stroke="#2c557d" stroke-width="1.45" marker-start="url(#arr-blue)" marker-end="url(#arr-blue)"/>
-  <text x="218" y="224" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#2c557d">≅ exact</text>
+  <!-- Causal Transformer -> MPS (ALiBi / bounded) -->
+  <path d="M 272 328 C 218 302, 166 280, 118 256" fill="none" stroke="#2c557d" stroke-width="1.15" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="176" y="304" text-anchor="end" class="serif" font-size="10" font-style="italic" fill="#2c557d">ALiBi / bounded</text>
 
-  <rect x="258" y="214" width="172" height="34" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="344" y="235" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#141413">1D Tensorial RNN (D)</text>
+  <text x="580" y="346" text-anchor="middle" class="serif" font-size="13.5" fill="#141413">Shallow ReLU</text>
+  <text x="580" y="361" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">LLPS iff · Barron O(B/√m)</text>
 
-  <line x1="430" y1="231" x2="508" y2="231" stroke="#2c557d" stroke-width="1.35" marker-end="url(#arr-blue)"/>
-  <text x="469" y="224" text-anchor="middle" class="mono" font-size="9.5" fill="#2c557d">width 4D+3</text>
+  <text x="814" y="346" text-anchor="middle" class="serif" font-size="13.5" fill="#141413">Linear Cache</text>
+  <text x="814" y="361" text-anchor="middle" class="serif" font-size="10.5" font-style="italic" fill="#64645e">streaming linear attention</text>
 
-  <rect x="512" y="214" width="136" height="34" rx="4" fill="#eef3f8" stroke="#2c557d" stroke-width="1.5"/>
-  <text x="580" y="235" text-anchor="middle" class="serif" font-size="12.5" font-weight="700" fill="#1e3c5a">Deep ReLU Net</text>
+  <!-- ==================== SEPARATION ARCS (TUFTE VERMILION) ==================== -->
 
-  <line x1="728" y1="231" x2="652" y2="231" stroke="#2c557d" stroke-width="1.35" stroke-dasharray="4,2.5" marker-end="url(#arr-blue)"/>
-  <text x="690" y="224" text-anchor="middle" class="mono" font-size="9.5" fill="#2c557d">O(log 1/ε)</text>
-
-  <rect x="732" y="214" width="112" height="34" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="788" y="235" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#141413">Binary TTN</text>
-
-  <text x="856" y="228" class="mono" font-size="9.5" fill="#64645e">opt. bond</text>
-  <text x="856" y="241" class="mono" font-size="9.5" fill="#2c557d">= 2^rw(G)</text>
-
-  <!-- Lower subgraph Row 2: Graph & Pauli Stabilizers -> 1-Head Causal Transformer -> Poly / Q-Poly MPS -->
-  <rect x="28" y="268" width="184" height="32" rx="4" fill="#f5f3e8" stroke="#c8c4b4" stroke-width="1"/>
-  <text x="120" y="288" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#141413">Graph &amp; Pauli Stabilizers</text>
-
-  <line x1="212" y1="284" x2="306" y2="284" stroke="#2c557d" stroke-width="1.35" marker-end="url(#arr-blue)"/>
-  <text x="259" y="277" text-anchor="middle" class="mono" font-size="9.5" fill="#2c557d">1 softmax head</text>
-
-  <rect x="310" y="268" width="166" height="32" rx="4" fill="#eef3f8" stroke="#2c557d" stroke-width="1.5"/>
-  <text x="393" y="288" text-anchor="middle" class="serif" font-size="12.5" font-weight="700" fill="#1e3c5a">Causal Transformer</text>
-
-  <line x1="476" y1="284" x2="576" y2="284" stroke="#2c557d" stroke-width="1.35" stroke-dasharray="4,2.5" marker-end="url(#arr-blue)"/>
-  <text x="526" y="277" text-anchor="middle" class="mono" font-size="9.5" fill="#2c557d">ALiBi / bounded</text>
-
-  <rect x="580" y="268" width="144" height="32" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.1"/>
-  <text x="652" y="288" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#141413">Poly / Q-Poly MPS</text>
-
-  <text x="742" y="281" class="sans" font-size="10.5" fill="#64645e">Right-canonical MPS embeds into</text>
-  <text x="742" y="295" class="sans" font-size="10.5" fill="#64645e">exact unit-norm AR RNN (dim D)</text>
-
-  <!-- ================= PANEL B: UNCONDITIONAL SEPARATIONS ================= -->
-  <line x1="28" y1="318" x2="932" y2="318" stroke="#dad7c8" stroke-width="1"/>
-  <text x="28" y="340" class="serif" font-size="12" font-style="italic" font-weight="700" fill="#9b3528">
-    B. Proven unconditional separations
-  </text>
-  <text x="932" y="340" text-anchor="end" class="sans" font-size="10.5" fill="#64645e">
-    Quantitative lower bounds holding against all parameter choices (and all site orderings where stated)
+  <!-- 1. Complex RBM >> MPS -->
+  <line x1="86" y1="154" x2="86" y2="210" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="95" y="185" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">L units beat D² &lt; 2ᴸ</tspan>
   </text>
 
-  <!-- Vertical column divider -->
-  <line x1="480" y1="354" x2="480" y2="516" stroke="#e5e2d5" stroke-width="1"/>
-
-  <!-- Left column separations (1, 2, 3) -->
-  <!-- Sep 1 -->
-  <text x="28" y="370" class="sans" font-size="12" font-weight="700" fill="#141413">1-Head Softmax Transformer</text>
-  <text x="210" y="370" class="mono" font-size="12" font-weight="700" fill="#9b3528">≫</text>
-  <text x="230" y="370" class="sans" font-size="12" font-weight="600" fill="#5c5b55">MPS &amp; 1D Linear RNN</text>
-  <text x="28" y="388" class="sans" font-size="11" fill="#5c5b55">
-    Volume-law state on 2L qubits achieves rank 2ᴸ; impossible for D &lt; 2ᴸ (periodic D² &lt; 2ᴸ).
+  <!-- 2. Causal Transformer >> 1D Tensorial RNN & MPS -->
+  <line x1="336" y1="324" x2="336" y2="260" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="345" y="290" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">1 head beats D &lt; 2ᴸ</tspan>
   </text>
-  <line x1="28" y1="402" x2="462" y2="402" stroke="#eeece2" stroke-width="1"/>
+  <text x="357" y="303" class="serif" font-size="10" font-style="italic" fill="#a63a2b">(periodic MPS D² &lt; 2ᴸ)</text>
 
-  <!-- Sep 2 -->
-  <text x="28" y="424" class="sans" font-size="12" font-weight="700" fill="#141413">3-Layer Sparse ReLU (≤ 20n)</text>
-  <text x="210" y="424" class="mono" font-size="12" font-weight="700" fill="#9b3528">≫</text>
-  <text x="230" y="424" class="sans" font-size="12" font-weight="600" fill="#5c5b55">Every Binary TTN</text>
-  <text x="28" y="442" class="sans" font-size="11" fill="#5c5b55">
-    De Bruijn state (n = 65,536): squared ℓ² error ≥ ½ for every tree and bond D ≤ 2²²⁷.
-  </text>
-  <line x1="28" y1="456" x2="462" y2="456" stroke="#eeece2" stroke-width="1"/>
-
-  <!-- Sep 3 -->
-  <text x="28" y="478" class="sans" font-size="12" font-weight="700" fill="#141413">Linear-Width RBM (L units)</text>
-  <text x="210" y="478" class="mono" font-size="12" font-weight="700" fill="#9b3528">≫</text>
-  <text x="230" y="478" class="sans" font-size="12" font-weight="600" fill="#5c5b55">Periodic MPS</text>
-  <text x="28" y="496" class="sans" font-size="11" fill="#5c5b55">
-    Saturates RBM area-law rank 2ᴸ; impossible for any periodic MPS with D² &lt; 2ᴸ.
+  <!-- 3. Deep ReLU >> Binary TTN -->
+  <path d="M 602 212 C 646 172, 744 172, 796 212" fill="none" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="700" y="176" text-anchor="middle" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">20n sparse ReLU beats D ≤ 2²²⁷ (n = 65,536)</tspan>
   </text>
 
-  <!-- Right column separations (4, 5, 6) -->
-  <!-- Sep 4 -->
-  <text x="498" y="370" class="sans" font-size="12" font-weight="700" fill="#141413">Deep ReLU (depth L)</text>
-  <text x="642" y="370" class="mono" font-size="12" font-weight="700" fill="#9b3528">≫</text>
-  <text x="662" y="370" class="sans" font-size="12" font-weight="600" fill="#5c5b55">Shallow ReLU</text>
-  <text x="498" y="388" class="sans" font-size="11" fill="#5c5b55">
-    Telgarsky (m+1)ᴸ region bound (L∞ &amp; L¹) and Yarotsky O(log 1/ε) gap for x², xy.
+  <!-- 4. Deep ReLU >> Shallow ReLU -->
+  <line x1="580" y1="260" x2="580" y2="322" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="589" y="289" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">Telgarsky (m+1)ᴸ</tspan>
   </text>
-  <line x1="498" y1="402" x2="932" y2="402" stroke="#eeece2" stroke-width="1"/>
+  <text x="601" y="302" class="serif" font-size="10" font-style="italic" fill="#a63a2b">Yarotsky O(log 1/ε)</text>
 
-  <!-- Sep 5 -->
-  <text x="498" y="424" class="sans" font-size="12" font-weight="700" fill="#141413">1 Softmax Head</text>
-  <text x="642" y="424" class="mono" font-size="12" font-weight="700" fill="#9b3528">≫</text>
-  <text x="662" y="424" class="sans" font-size="12" font-weight="600" fill="#5c5b55">Linear-Attention Cache</text>
-  <text x="498" y="442" class="sans" font-size="11" fill="#5c5b55">
-    Single 2-coordinate softmax head forces Ω(n) linear cache coordinates for error &lt; ½.
+  <!-- 5. Causal Transformer >> Linear Cache -->
+  <path d="M 382 372 C 462 416, 704 416, 786 372" fill="none" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="584" y="394" text-anchor="middle" class="serif" font-size="10.5" fill="#a63a2b">
+    <tspan font-weight="700">≫</tspan> <tspan font-style="italic">1 softmax head forces Ω(n) linear cache</tspan>
   </text>
-  <line x1="498" y1="456" x2="932" y2="456" stroke="#eeece2" stroke-width="1"/>
 
-  <!-- Sep 6 -->
-  <text x="498" y="478" class="sans" font-size="12" font-weight="700" fill="#141413">Causal Softmax Width</text>
-  <text x="642" y="478" class="mono" font-size="12" font-weight="700" fill="#9b3528">vs.</text>
-  <text x="668" y="478" class="sans" font-size="12" font-weight="600" fill="#5c5b55">Precision Budget</text>
-  <text x="498" y="496" class="sans" font-size="11" fill="#5c5b55">
-    Exact causal self-bias forces width n; width 1 hits error ε with log-magnitude Θ(1/ε).
+  <!-- ==================== QUIET TUFTE LEGEND ==================== -->
+  <line x1="20" y1="428" x2="900" y2="428" stroke="#e2dfd5" stroke-width="0.9"/>
+
+  <line x1="24" y1="442" x2="54" y2="442" stroke="#2c557d" stroke-width="1.25" marker-end="url(#blue-arr)"/>
+  <text x="62" y="446" class="serif" font-size="10.5" fill="#5c5b55">exact embedding</text>
+
+  <line x1="176" y1="442" x2="206" y2="442" stroke="#2c557d" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#blue-arr)"/>
+  <text x="214" y="446" class="serif" font-size="10.5" fill="#5c5b55">quantitative approximation</text>
+
+  <line x1="376" y1="442" x2="406" y2="442" stroke="#a63a2b" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#red-arr)"/>
+  <text x="414" y="446" class="serif" font-size="10.5" fill="#a63a2b"><tspan font-weight="700">≫</tspan> unconditional separation</text>
+
+  <text x="900" y="446" text-anchor="end" class="serif" font-size="10.5" font-style="italic" fill="#64645e">
+    297 Lean files · ~2,000 theorems · 0 sorries
   </text>
 </svg>
