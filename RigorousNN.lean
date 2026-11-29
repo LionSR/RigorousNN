@@ -37,4 +37,5 @@ import RigorousNN.ConstructiveDBM.Heisenberg
 import RigorousNN.ConstructiveDBM.Strang
 import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.Transformer
+import RigorousNN.Autoregressive.TransformerOneHead
 import RigorousNN.Autoregressive.MPSReLU

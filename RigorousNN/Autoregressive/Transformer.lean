@@ -48,6 +48,10 @@ theorems with zero approximation error and no `β → ∞` limit:
    a 1-layer, 2-head standard-softmax Transformer on `2L` qubits achieves
    maximal half-chain Schmidt rank `2 ^ L`, unconditionally separating it from
    every periodic MPS of bond dimension `D` whenever `D ^ 2 < 2 ^ L`.
+
+The head counts above are not optimal: `RigorousNN.Autoregressive.TransformerOneHead`
+realizes the same states with a single softmax head and the same readouts
+(`parityPhaseReadout` for stabilizer states, isolated in `stabilizer_parity_phase_readout`).
 -/
 
 open scoped BigOperators
@@ -107,6 +111,17 @@ private lemma exp_real_nat_mul_pi_I (k : ℕ) :
     Complex.exp (((k : ℝ) : ℂ) * (Real.pi * Complex.I)) = (-1 : ℂ) ^ k := by
   rw [Complex.ofReal_natCast, exp_nat_mul_pi_I]
 
+/-- The phase `exp(i π s y)` is unchanged when `y` is shifted by an even integer. -/
+lemma exp_phase_add_even (s : Fin 2) (y : ℝ) (P : ℕ) :
+    Complex.exp (((((s : ℕ) : ℝ) * (y + 2 * (P : ℝ)) : ℝ) : ℂ) * (Real.pi * Complex.I)) =
+      Complex.exp (((((s : ℕ) : ℝ) * y : ℝ) : ℂ) * (Real.pi * Complex.I)) := by
+  have h : ((((s : ℕ) : ℝ) * (y + 2 * (P : ℝ)) : ℝ) : ℂ) * (Real.pi * Complex.I) =
+      ((((s : ℕ) : ℝ) * y : ℝ) : ℂ) * (Real.pi * Complex.I) +
+        (((s : ℕ) * P : ℕ) : ℂ) * (2 * Real.pi * Complex.I) := by
+    push_cast
+    ring
+  rw [h, Complex.exp_add, Complex.exp_nat_mul_two_pi_mul_I, mul_one]
+
 private lemma norm_powI (z : ZMod 4) : ‖powI z‖ = 1 := by
   simp [powI]
 
@@ -127,7 +142,7 @@ private lemma powI_twoMul_bits (q : ZMod 2) (a b : Fin 2) :
     rw [htwo, powI_two, hv]
     simp
 
-private lemma floor_natCast_add_half (k : ℕ) :
+lemma floor_natCast_add_half (k : ℕ) :
     Int.floor ((k : ℝ) + 1 / 2) = (k : ℤ) := by
   rw [Int.floor_eq_iff]
   constructor <;> push_cast <;> linarith
@@ -627,7 +642,7 @@ theorem quadraticPhase_exact_twoHead_transformer {n : ℕ} (Q : Fin n → Fin n 
 
 /-- Any loopless edge list defines a strictly upper-triangular `ZMod 2` adjacency
 matrix realizing the same `graphState`. -/
-private lemma graphState_eq_quadraticPhase {n : ℕ} (edges : List (Fin n × Fin n))
+lemma graphState_eq_quadraticPhase {n : ℕ} (edges : List (Fin n × Fin n))
     (hloopless : ∀ e ∈ edges, e.1 ≠ e.2) :
     ∃ Q : Fin n → Fin n → ZMod 2,
       ∀ v : Fin n → Fin 2,
@@ -1088,6 +1103,315 @@ private lemma prod_constraints_indicator {n : ℕ} (cs : List (ParityConstraint 
     by_cases h1 : pc.evalMod2 v = 0 <;> by_cases h2 : ∀ pc' ∈ rest, pc'.evalMod2 v = 0 <;>
       simp [h1, h2]
 
+/-- The **parity-and-phase readout** for stabilizer states. At site `i` it receives a
+two-dimensional context `(y₀, y₁)`. A free site outputs the uniform magnitude `2^{-1/2}`; a
+pivot site outputs the deterministic bit `pivotConst i + ⌊y₁ + 1/2⌋ mod 2`. In both cases the
+amplitude carries the phase `i^{lin i · s} · exp(i π s y₀)` (and the global phase `phase₀` at
+the first site). The readout has `O(n)` parameters and no dependence on the prefix beyond
+`(y₀, y₁)`. -/
+noncomputable def parityPhaseReadout {n : ℕ} (isPivot : Fin n → Bool)
+    (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4) (phase₀ : ℂ) :
+    Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
+  (if isPivot i = true then
+      if s = (if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0 then (0 : Fin 2) else 1)
+        then (1 : ℂ) else 0
+    else
+      Complex.invSqrtTwo) *
+    ((if i.val = 0 then phase₀ else 1) *
+      powI (lin i * bit4 s) *
+      Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I)))
+
+/-- The parity-and-phase readout is normalized whenever the global phase has modulus one. -/
+lemma parityPhaseReadout_norm_sq {n : ℕ} (isPivot : Fin n → Bool)
+    (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4) {phase₀ : ℂ}
+    (hphase₀ : ‖phase₀‖ = 1) (i : Fin n) (y : Fin 2 → ℝ) :
+    ∑ s : Fin 2, ‖parityPhaseReadout isPivot pivotConst lin phase₀ i y s‖ ^ 2 = 1 := by
+  have hph : ∀ s : Fin 2, ‖(if i.val = 0 then phase₀ else 1) * powI (lin i * bit4 s) *
+      Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))‖ = 1 := by
+    intro s
+    rw [norm_mul, norm_mul, norm_powI, norm_exp_real_mul_pi_I, mul_one, mul_one]
+    split_ifs <;> simp [hphase₀]
+  have hR : ∀ s : Fin 2, ‖parityPhaseReadout isPivot pivotConst lin phase₀ i y s‖ =
+      ‖(if isPivot i = true then
+          if s = (if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0
+            then (0 : Fin 2) else 1) then (1 : ℂ) else 0
+        else Complex.invSqrtTwo)‖ := by
+    intro s
+    unfold parityPhaseReadout
+    rw [norm_mul, hph s, mul_one]
+  rw [Fin.sum_univ_two, hR, hR]
+  by_cases hp : isPivot i = true
+  · rw [ite_eq_left hp, ite_eq_left hp]
+    generalize (if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0
+      then (0 : Fin 2) else 1) = t
+    fin_cases t <;> norm_num
+  · rw [ite_eq_right hp, ite_eq_right hp, norm_invSqrtTwo_sq]
+    norm_num
+
+/-- The parity-and-phase readout depends on `y₀` only modulo `2` and on `y₁` only through
+the parity of `⌊y₁ + 1/2⌋`. -/
+lemma parityPhaseReadout_congr {n : ℕ} (isPivot : Fin n → Bool)
+    (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4) (phase₀ : ℂ) (i : Fin n)
+    (y y' : Fin 2 → ℝ) (s : Fin 2)
+    (h0 : ∃ p : ℕ, y' 0 = y 0 + 2 * (p : ℝ))
+    (h1 : ∃ q : ℤ, Int.floor (y' 1 + 1 / 2) = Int.floor (y 1 + 1 / 2) + 2 * q) :
+    parityPhaseReadout isPivot pivotConst lin phase₀ i y' s =
+      parityPhaseReadout isPivot pivotConst lin phase₀ i y s := by
+  obtain ⟨p, hp⟩ := h0
+  obtain ⟨q, hq⟩ := h1
+  have hmod : ((((pivotConst i).val : ℤ) + Int.floor (y' 1 + 1 / 2)) % 2 = 0) ↔
+      ((((pivotConst i).val : ℤ) + Int.floor (y 1 + 1 / 2)) % 2 = 0) := by
+    rw [hq]
+    omega
+  unfold parityPhaseReadout
+  rw [hp, exp_phase_add_even]
+  simp only [hmod]
+
+/-- **Parity-and-phase normal form of stabilizer states.** For every Clifford circuit `C` on
+`m + 1` qubits there are causal `𝔽₂` matrices `A`, `B` and parameters of a
+`parityPhaseReadout` such that feeding the readout the two causal linear functionals
+`∑_{j < i} A i j v_j` and `∑_{j < i} B i j v_j` reproduces the stabilizer state exactly. -/
+theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) :
+    ∃ (A B : Fin (m + 1) → Fin (m + 1) → ZMod 2)
+      (isPivot : Fin (m + 1) → Bool) (pivotConst : Fin (m + 1) → ZMod 2)
+      (lin : Fin (m + 1) → ZMod 4) (phase₀ : ℂ),
+      ‖phase₀‖ = 1 ∧
+      ∀ v : Fin (m + 1) → Fin 2,
+        (∏ i : Fin (m + 1),
+          parityPhaseReadout isPivot pivotConst lin phase₀ i
+            ![((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
+                  (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ),
+              ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+                  (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ)] (v i)) = C.eval v := by
+  classical
+  let n : ℕ := m + 1
+  have hn : 0 < n := Nat.succ_pos m
+  -- Extract the quadratic normal form of `C`.
+  rcases C.toGaussSum with ⟨k, g, _, hg⟩
+  have hqnf_ex : ∃ qnf : QuadraticNormalForm n, ∀ v : Fin n → Fin 2, qnf.eval v = C.eval v := by
+    rcases BinaryGaussSum.elim_all k g with hzero | ⟨qnf, hqnf⟩
+    · exfalso
+      rcases C.exists_nonzero with ⟨v₀, hv₀⟩
+      exact hv₀ ((hg v₀).symm.trans (hzero v₀))
+    · exact ⟨qnf, fun v => (hqnf v).trans (hg v)⟩
+  rcases hqnf_ex with ⟨qnf, hqnf⟩
+  -- Obtain a witness in the support and compute causal RREF over `𝔽₂`.
+  rcases C.exists_nonzero with ⟨v₀, hv₀C⟩
+  have hv₀_cs : ∀ pc ∈ qnf.constraints, pc.evalMod2 v₀ = 0 := by
+    intro pc hpc
+    by_contra hne
+    apply hv₀C
+    rw [← hqnf v₀]
+    unfold QuadraticNormalForm.eval
+    have hzero : (0 : ℂ) ∈ qnf.constraints.map fun c => c.indicator v₀ :=
+      List.mem_map.mpr ⟨pc, hpc, by simp [ParityConstraint.indicator, hne]⟩
+    rw [List.prod_eq_zero hzero, mul_zero]
+  rcases causal_rref_zmod2 qnf.constraints v₀ hv₀_cs with
+    ⟨isPivot, pivotConst, pivotCoeff, _, hpiv_iff, hsupp_card⟩
+  -- Determine the exact global phase `phase₀` from unit normalization.
+  let F : Finset (Fin n) := Finset.univ.filter fun i : Fin n => isPivot i = false
+  let S : Finset (Fin n → Fin 2) :=
+    Finset.univ.filter fun v : Fin n → Fin 2 => ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
+  have hqnf_norm_sq : ∀ v : Fin n → Fin 2,
+      ‖qnf.eval v‖ ^ 2 = if v ∈ S then ‖qnf.scale‖ ^ 2 else 0 := by
+    intro v
+    unfold QuadraticNormalForm.eval
+    rw [prod_constraints_indicator]
+    have hmem : (∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0) ↔ v ∈ S := by
+      simp [S]
+    by_cases hv : v ∈ S
+    · rw [ite_eq_left (hmem.mpr hv), ite_eq_left hv, mul_one, norm_mul, norm_mul, norm_powI,
+        mul_one]
+      have hprod1 : ‖∏ i : Fin n, ∏ j : Fin n with i < j,
+          powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j))‖ = 1 := by
+        rw [norm_prod]
+        refine Finset.prod_eq_one fun i _ => ?_
+        rw [norm_prod]
+        exact Finset.prod_eq_one fun j _ => norm_powI _
+      rw [hprod1, mul_one]
+    · rw [ite_eq_right (fun h => hv (hmem.mp h)), ite_eq_right hv, mul_zero, norm_zero,
+        zero_pow (by norm_num)]
+  have hscale_sq : ((2 : ℝ) ^ F.card) * ‖qnf.scale‖ ^ 2 = 1 := by
+    have h1 : (∑ v : Fin n → Fin 2, ‖qnf.eval v‖ ^ 2) = 1 := by
+      simp_rw [hqnf]
+      exact cliffordCircuit_norm_sq_eq_one C
+    simp_rw [hqnf_norm_sq] at h1
+    rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const,
+      Finset.filter_mem_eq_inter, Finset.univ_inter, nsmul_eq_mul, hsupp_card] at h1
+    simpa [F] using h1
+  let invPow : ℂ := Complex.invSqrtTwo ^ F.card
+  have hinvPow_ne : invPow ≠ 0 := pow_ne_zero F.card invSqrtTwo_ne_zero
+  let phase₀ : ℂ := qnf.scale / invPow
+  have hphase₀_norm : ‖phase₀‖ = 1 := by
+    have hsq : ‖phase₀‖ ^ 2 = 1 := by
+      dsimp [phase₀, invPow]
+      rw [norm_div, div_pow, norm_pow, ← pow_mul, mul_comm F.card 2, pow_mul,
+        norm_invSqrtTwo_sq]
+      have h2ne : ((2 : ℝ) ^ F.card) ≠ 0 := pow_ne_zero F.card (by norm_num)
+      rw [one_div, inv_pow, div_inv_eq_mul, mul_comm]
+      exact hscale_sq
+    have hnn : 0 ≤ ‖phase₀‖ := norm_nonneg _
+    nlinarith
+  have hscale_eq : phase₀ * invPow = qnf.scale := div_mul_cancel₀ qnf.scale hinvPow_ne
+  let target : Fin n → (Fin 2 → ℝ) → Fin 2 := fun i y =>
+    if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0 then 0 else 1
+  let phase : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
+    (if i.val = 0 then phase₀ else 1) *
+      powI (qnf.lin i * bit4 s) *
+      Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
+  have hphase_norm : ∀ i y s, ‖phase i y s‖ = 1 := by
+    intro i y s
+    dsimp [phase]
+    rw [norm_mul, norm_mul, norm_powI, norm_exp_real_mul_pi_I, mul_one, mul_one]
+    split_ifs <;> simp [hphase₀_norm]
+  let R : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
+    (if isPivot i = true then
+      if s = target i y then (1 : ℂ) else 0
+    else
+      Complex.invSqrtTwo) * phase i y s
+  refine ⟨fun i j => qnf.quad j i, pivotCoeff, isPivot, pivotConst, qnf.lin, phase₀,
+    hphase₀_norm, fun v => ?_⟩
+  rw [← hqnf v]
+  let ctx : Fin n → Fin 2 → ℝ := fun i =>
+    ![((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+        (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ),
+      ((∑ j : Fin i, (pivotCoeff i ⟨j.1, lt_trans j.2 i.2⟩).val *
+        (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ)]
+  have hctx0 : ∀ i : Fin n,
+      ctx i 0 =
+        ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := fun _ => rfl
+  have hctx1 : ∀ i : Fin n,
+      ctx i 1 =
+        ((∑ j : Fin i, (pivotCoeff i ⟨j.1, lt_trans j.2 i.2⟩).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := fun _ => rfl
+  change (∏ i : Fin n, R i (ctx i) (v i)) = qnf.eval v
+  dsimp only [R]
+  simp_rw [Finset.prod_mul_distrib]
+  -- 1. Product of `phase₀` factor at `i = 0`.
+  have hprod_p0 : (∏ i : Fin n, if i.val = 0 then phase₀ else 1) = phase₀ := by
+    rw [Finset.prod_eq_single (⟨0, hn⟩ : Fin n)]
+    · simp
+    · intro i _ hi
+      have hv0 : i.val ≠ 0 := fun h => hi (Fin.ext h)
+      simp [hv0]
+    · intro h; exact absurd (Finset.mem_univ _) h
+  -- 2. Product of linear phase factors.
+  have hprod_lin : (∏ i : Fin n, powI (qnf.lin i * bit4 (v i))) =
+      powI (∑ i : Fin n, qnf.lin i * bit4 (v i)) :=
+    (powI_sum _ _).symm
+  -- 3. Product of quadratic phase factors.
+  have hprod_quad :
+      (∏ i : Fin n,
+        Complex.exp (((((v i : ℕ) : ℝ) *
+          ctx i 0 : ℝ) : ℂ) *
+          (Real.pi * Complex.I))) =
+      ∏ i : Fin n, ∏ j : Fin n with i < j,
+        powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)) := by
+    have hstep : ∀ i : Fin n,
+        Complex.exp (((((v i : ℕ) : ℝ) *
+          ctx i 0 : ℝ) : ℂ) *
+          (Real.pi * Complex.I)) =
+        ∏ j : Fin n with j < i,
+          powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)) := by
+      intro i
+      rw [hctx0 i]
+      have hnat : ((v i : ℕ) : ℝ) *
+          ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) =
+          (((v i : ℕ) * ∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
+        push_cast; rfl
+      rw [hnat, exp_real_nat_mul_pi_I, Finset.mul_sum, ← Finset.prod_pow_eq_pow_sum]
+      rw [← prod_fin_lt i (fun j =>
+        powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)))]
+      refine Finset.prod_congr rfl fun j _ => ?_
+      rw [powI_twoMul_bits]
+      congr 1
+      ring
+    simp_rw [hstep]
+    exact prod_swap_lt (fun i j => powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)))
+  -- 4. Product of magnitude and parity-indicator factors.
+  have hprod_mag :
+      (∏ i : Fin n,
+        if isPivot i = true then
+          if v i = target i (ctx i)
+          then (1 : ℂ) else 0
+        else Complex.invSqrtTwo) =
+      invPow * (qnf.constraints.map fun pc => pc.indicator v).prod := by
+    rw [← Finset.prod_mul_prod_compl F]
+    congr 1
+    · have hF : ∀ i ∈ F,
+          (if isPivot i = true then
+            if v i = target i (ctx i)
+            then (1 : ℂ) else 0
+          else Complex.invSqrtTwo) = Complex.invSqrtTwo := by
+        intro i hi
+        have hfalse : isPivot i = false := (Finset.mem_filter.mp hi).2
+        simp [hfalse]
+      rw [Finset.prod_congr rfl hF, Finset.prod_const]
+    · rw [prod_constraints_indicator]
+      have htarget : ∀ i : Fin n,
+          (v i = target i (ctx i)) ↔
+          bit2 (v i) =
+            pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) := by
+        intro i
+        dsimp only [target]
+        rw [hctx1 i, pivot_target_iff]
+        rw [← sum_fin_lt i (fun j => pivotCoeff i j * bit2 (v j))]
+        push_cast
+        simp only [ZMod.natCast_zmod_val, bit2]
+      have hFc : ∀ i ∈ Fᶜ,
+          (if isPivot i = true then
+            if v i = target i (ctx i)
+            then (1 : ℂ) else 0
+          else Complex.invSqrtTwo) =
+          if v i = target i (ctx i)
+          then 1 else 0 := by
+        intro i hi
+        have htrue : isPivot i = true := by
+          have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
+          exact Bool.eq_true_of_ne_false hnf
+        simp [htrue]
+      rw [Finset.prod_congr rfl hFc]
+      by_cases hsat : ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
+      · rw [ite_eq_left hsat]
+        refine Finset.prod_eq_one fun i hi => ?_
+        have htrue : isPivot i = true := by
+          have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
+          exact Bool.eq_true_of_ne_false hnf
+        have hv_eq := (htarget i).mpr ((hpiv_iff v).mp hsat i htrue)
+        simp [hv_eq]
+      · rw [ite_eq_right hsat]
+        have hnot_all : ¬ ∀ i : Fin n, isPivot i = true →
+            bit2 (v i) = pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) :=
+          fun h => hsat ((hpiv_iff v).mpr h)
+        push Not at hnot_all
+        rcases hnot_all with ⟨i, htrue, hne⟩
+        have hiFc : i ∈ Fᶜ := by simp [F, htrue]
+        refine Finset.prod_eq_zero hiFc ?_
+        have hne' : v i ≠ target i (ctx i) :=
+          fun h => hne ((htarget i).mp h)
+        simp [hne']
+  -- Combine all factors.
+  dsimp only [phase]
+  simp_rw [Finset.prod_mul_distrib]
+  change (∏ i : Fin n,
+      if isPivot i = true then
+        if v i = target i (ctx i)
+        then (1 : ℂ) else 0
+      else Complex.invSqrtTwo) *
+    (((∏ i : Fin n, if i.val = 0 then phase₀ else 1) *
+      (∏ i : Fin n, powI (qnf.lin i * bit4 (v i)))) *
+      ∏ i : Fin n,
+        Complex.exp (((((v i : ℕ) : ℝ) *
+          ctx i 0 : ℝ) : ℂ) *
+          (Real.pi * Complex.I))) = qnf.eval v
+  rw [hprod_mag, hprod_p0, hprod_lin, hprod_quad]
+  unfold QuadraticNormalForm.eval
+  rw [← hscale_eq]
+  ring
+
 /-- **Theorem T2 (Main Stabilizer-to-Transformer Theorem)**: every `n`-qubit Pauli
 stabilizer state generated from `|+⟩^{⊗ n}` by an arbitrary Clifford circuit
 (`H`, `S`, `CZ`) is realized identically by a **1-layer, 3-head** standard-softmax
@@ -1113,273 +1437,65 @@ theorem stabilizer_exact_threeHead_transformer {n : ℕ} (C : CliffordCircuit n)
       | S q => exact Fin.elim0 q
       | CZ q _ _ => exact Fin.elim0 q
   | succ m =>
+    obtain ⟨A, B, isPivot, pivotConst, lin, phase₀, hph, hprod⟩ :=
+      stabilizer_parity_phase_readout C
     let n : ℕ := m + 1
-    have hn : 0 < n := Nat.succ_pos m
-    -- Extract the quadratic normal form of `C`.
-    rcases C.toGaussSum with ⟨k, g, _, hg⟩
-    have hqnf_ex : ∃ qnf : QuadraticNormalForm n, ∀ v : Fin n → Fin 2, qnf.eval v = C.eval v := by
-      rcases BinaryGaussSum.elim_all k g with hzero | ⟨qnf, hqnf⟩
-      · exfalso
-        rcases C.exists_nonzero with ⟨v₀, hv₀⟩
-        exact hv₀ ((hg v₀).symm.trans (hzero v₀))
-      · exact ⟨qnf, fun v => (hqnf v).trans (hg v)⟩
-    rcases hqnf_ex with ⟨qnf, hqnf⟩
-    -- Obtain a witness in the support and compute causal RREF over `𝔽₂`.
-    rcases C.exists_nonzero with ⟨v₀, hv₀C⟩
-    have hv₀_cs : ∀ pc ∈ qnf.constraints, pc.evalMod2 v₀ = 0 := by
-      intro pc hpc
-      by_contra hne
-      apply hv₀C
-      rw [← hqnf v₀]
-      unfold QuadraticNormalForm.eval
-      have hzero : (0 : ℂ) ∈ qnf.constraints.map fun c => c.indicator v₀ :=
-        List.mem_map.mpr ⟨pc, hpc, by simp [ParityConstraint.indicator, hne]⟩
-      rw [List.prod_eq_zero hzero, mul_zero]
-    rcases causal_rref_zmod2 qnf.constraints v₀ hv₀_cs with
-      ⟨isPivot, pivotConst, pivotCoeff, _, hpiv_iff, hsupp_card⟩
-    -- Determine the exact global phase `phase₀` from unit normalization.
-    let F : Finset (Fin n) := Finset.univ.filter fun i : Fin n => isPivot i = false
-    let S : Finset (Fin n → Fin 2) :=
-      Finset.univ.filter fun v : Fin n → Fin 2 => ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
-    have hqnf_norm_sq : ∀ v : Fin n → Fin 2,
-        ‖qnf.eval v‖ ^ 2 = if v ∈ S then ‖qnf.scale‖ ^ 2 else 0 := by
-      intro v
-      unfold QuadraticNormalForm.eval
-      rw [prod_constraints_indicator]
-      have hmem : (∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0) ↔ v ∈ S := by
-        simp [S]
-      by_cases hv : v ∈ S
-      · rw [ite_eq_left (hmem.mpr hv), ite_eq_left hv, mul_one, norm_mul, norm_mul, norm_powI,
-          mul_one]
-        have hprod1 : ‖∏ i : Fin n, ∏ j : Fin n with i < j,
-            powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j))‖ = 1 := by
-          rw [norm_prod]
-          refine Finset.prod_eq_one fun i _ => ?_
-          rw [norm_prod]
-          exact Finset.prod_eq_one fun j _ => norm_powI _
-        rw [hprod1, mul_one]
-      · rw [ite_eq_right (fun h => hv (hmem.mp h)), ite_eq_right hv, mul_zero, norm_zero,
-          zero_pow (by norm_num)]
-    have hscale_sq : ((2 : ℝ) ^ F.card) * ‖qnf.scale‖ ^ 2 = 1 := by
-      have h1 : (∑ v : Fin n → Fin 2, ‖qnf.eval v‖ ^ 2) = 1 := by
-        simp_rw [hqnf]
-        exact cliffordCircuit_norm_sq_eq_one C
-      simp_rw [hqnf_norm_sq] at h1
-      rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const,
-        Finset.filter_mem_eq_inter, Finset.univ_inter, nsmul_eq_mul, hsupp_card] at h1
-      simpa [F] using h1
-    let invPow : ℂ := Complex.invSqrtTwo ^ F.card
-    have hinvPow_ne : invPow ≠ 0 := pow_ne_zero F.card invSqrtTwo_ne_zero
-    let phase₀ : ℂ := qnf.scale / invPow
-    have hphase₀_norm : ‖phase₀‖ = 1 := by
-      have hsq : ‖phase₀‖ ^ 2 = 1 := by
-        dsimp [phase₀, invPow]
-        rw [norm_div, div_pow, norm_pow, ← pow_mul, mul_comm F.card 2, pow_mul,
-          norm_invSqrtTwo_sq]
-        have h2ne : ((2 : ℝ) ^ F.card) ≠ 0 := pow_ne_zero F.card (by norm_num)
-        rw [one_div, inv_pow, div_inv_eq_mul, mul_comm]
-        exact hscale_sq
-      have hnn : 0 ≤ ‖phase₀‖ := norm_nonneg _
-      nlinarith
-    have hscale_eq : phase₀ * invPow = qnf.scale := div_mul_cancel₀ qnf.scale hinvPow_ne
-    -- Construct the 1-layer, 3-head standard-softmax Causal Transformer.
     let Z : ℝ := 2 * (n : ℝ) + 1
-    let M_quad : Fin n → Fin n → ℝ := fun i j => ((qnf.quad j i).val : ℝ)
-    let M_piv : Fin n → Fin n → ℝ := fun i j => ((pivotCoeff i j).val : ℝ)
-    let target : Fin n → (Fin 2 → ℝ) → Fin 2 := fun i y =>
-      if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0 then 0 else 1
-    let phase : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
-      (if i.val = 0 then phase₀ else 1) *
-        powI (qnf.lin i * bit4 s) *
-        Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
-    have hphase_norm : ∀ i y s, ‖phase i y s‖ = 1 := by
-      intro i y s
-      dsimp [phase]
-      rw [norm_mul, norm_mul, norm_powI, norm_exp_real_mul_pi_I, mul_one, mul_one]
-      split_ifs <;> simp [hphase₀_norm]
+    let M_A : Fin n → Fin n → ℝ := fun i j => ((A i j).val : ℝ)
+    let M_B : Fin n → Fin n → ℝ := fun i j => ((B i j).val : ℝ)
     let tr : CausalTransformerQS n 3 (n + 1) 2 :=
-      { heads := ![baselineHead n Z, shiftedDataHead M_quad 1 Z, shiftedDataHead M_piv 1 Z]
+      { heads := ![baselineHead n Z, shiftedDataHead M_A 1 Z, shiftedDataHead M_B 1 Z]
         outWeight := ![![-Z, Z, 0], ![-Z, 0, Z]]
-        readout := fun i y s =>
-          (if isPivot i = true then
-            if s = target i y then (1 : ℂ) else 0
-          else
-            Complex.invSqrtTwo) * phase i y s
-        readout_norm_sq := fun i y => by
-          rw [Fin.sum_univ_two]
-          simp only [norm_mul, hphase_norm, mul_one]
-          by_cases hp : isPivot i = true
-          · rw [ite_eq_left hp, ite_eq_left hp]
-            generalize ht : target i y = t
-            fin_cases t <;> norm_num
-          · rw [ite_eq_right hp, ite_eq_right hp, norm_invSqrtTwo_sq]
-            norm_num }
+        readout := parityPhaseReadout isPivot pivotConst lin phase₀
+        readout_norm_sq := parityPhaseReadout_norm_sq _ _ _ hph }
     refine ⟨tr, fun v => ?_⟩
-    rw [← hqnf v]
-    -- Compute the two projected context channels identically.
-    have hb_quad := binaryMatrix_bounds (fun i j => qnf.quad j i)
-    have hb_piv := binaryMatrix_bounds pivotCoeff
-    have hctx0 : ∀ i : Fin n,
-        tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
-          ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      intro i
-      unfold CausalTransformerQS.context
-      dsimp only [tr]
-      rw [Fin.sum_univ_three]
-      simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-        Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
-      have hlin := twoHead_exact_causal_linear_of_bounds M_quad
-        hb_quad.1 hb_quad.2.1 hb_quad.2.2.1 hb_quad.2.2.2 i
-        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
-      simp only [mul_one] at hlin
-      rw [hlin]
-      push_cast
-      rfl
-    have hctx1 : ∀ i : Fin n,
-        tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 1 =
-          ((∑ j : Fin i, (pivotCoeff i ⟨j.1, lt_trans j.2 i.2⟩).val *
-            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      intro i
-      unfold CausalTransformerQS.context
-      dsimp only [tr]
-      rw [Fin.sum_univ_three]
-      simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-        Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
-      have hlin := twoHead_exact_causal_linear_of_bounds M_piv
-        hb_piv.1 hb_piv.2.1 hb_piv.2.2.1 hb_piv.2.2.2 i
-        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
-      simp only [mul_one] at hlin
-      rw [hlin]
-      push_cast
-      rfl
-    -- Evaluate `tr.eval v` by factoring magnitudes/indicators and phases.
+    rw [← hprod v]
+    have hb_A := binaryMatrix_bounds A
+    have hb_B := binaryMatrix_bounds B
     unfold CausalTransformerQS.eval CausalTransformerQS.condAmp
-    dsimp only [tr]
-    simp_rw [Finset.prod_mul_distrib]
-    -- 1. Product of `phase₀` factor at `i = 0`.
-    have hprod_p0 : (∏ i : Fin n, if i.val = 0 then phase₀ else 1) = phase₀ := by
-      rw [Finset.prod_eq_single (⟨0, hn⟩ : Fin n)]
-      · simp
-      · intro i _ hi
-        have hv0 : i.val ≠ 0 := fun h => hi (Fin.ext h)
-        simp [hv0]
-      · intro h; exact absurd (Finset.mem_univ _) h
-    -- 2. Product of linear phase factors.
-    have hprod_lin : (∏ i : Fin n, powI (qnf.lin i * bit4 (v i))) =
-        powI (∑ i : Fin n, qnf.lin i * bit4 (v i)) :=
-      (powI_sum _ _).symm
-    -- 3. Product of quadratic phase factors.
-    have hprod_quad :
-        (∏ i : Fin n,
-          Complex.exp (((((v i : ℕ) : ℝ) *
-            tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
-            (Real.pi * Complex.I))) =
-        ∏ i : Fin n, ∏ j : Fin n with i < j,
-          powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)) := by
-      have hstep : ∀ i : Fin n,
-          Complex.exp (((((v i : ℕ) : ℝ) *
-            tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
-            (Real.pi * Complex.I)) =
-          ∏ j : Fin n with j < i,
-            powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)) := by
-        intro i
-        rw [hctx0 i]
-        have hnat : ((v i : ℕ) : ℝ) *
-            ((∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-              (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) =
-            (((v i : ℕ) * ∑ j : Fin i, (qnf.quad ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-              (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-          push_cast; rfl
-        rw [hnat, exp_real_nat_mul_pi_I, Finset.mul_sum, ← Finset.prod_pow_eq_pow_sum]
-        rw [← prod_fin_lt i (fun j =>
-          powI (twoMul (qnf.quad j i) * bit4 (v j) * bit4 (v i)))]
-        refine Finset.prod_congr rfl fun j _ => ?_
-        rw [powI_twoMul_bits]
-        congr 1
-        ring
-      simp_rw [hstep]
-      exact prod_swap_lt (fun i j => powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j)))
-    -- 4. Product of magnitude and parity-indicator factors.
-    have hprod_mag :
-        (∏ i : Fin n,
-          if isPivot i = true then
-            if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-            then (1 : ℂ) else 0
-          else Complex.invSqrtTwo) =
-        invPow * (qnf.constraints.map fun pc => pc.indicator v).prod := by
-      rw [← Finset.prod_mul_prod_compl F]
-      congr 1
-      · have hF : ∀ i ∈ F,
-            (if isPivot i = true then
-              if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-              then (1 : ℂ) else 0
-            else Complex.invSqrtTwo) = Complex.invSqrtTwo := by
-          intro i hi
-          have hfalse : isPivot i = false := (Finset.mem_filter.mp hi).2
-          simp [hfalse]
-        rw [Finset.prod_congr rfl hF, Finset.prod_const]
-      · rw [prod_constraints_indicator]
-        have htarget : ∀ i : Fin n,
-            (v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))) ↔
-            bit2 (v i) =
-              pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) := by
-          intro i
-          dsimp only [target]
-          rw [hctx1 i, pivot_target_iff]
-          rw [← sum_fin_lt i (fun j => pivotCoeff i j * bit2 (v j))]
-          push_cast
-          simp only [ZMod.natCast_zmod_val, bit2]
-        have hFc : ∀ i ∈ Fᶜ,
-            (if isPivot i = true then
-              if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-              then (1 : ℂ) else 0
-            else Complex.invSqrtTwo) =
-            if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-            then 1 else 0 := by
-          intro i hi
-          have htrue : isPivot i = true := by
-            have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
-            exact Bool.eq_true_of_ne_false hnf
-          simp [htrue]
-        rw [Finset.prod_congr rfl hFc]
-        by_cases hsat : ∀ pc ∈ qnf.constraints, pc.evalMod2 v = 0
-        · rw [ite_eq_left hsat]
-          refine Finset.prod_eq_one fun i hi => ?_
-          have htrue : isPivot i = true := by
-            have hnf : isPivot i ≠ false := by simpa [F] using Finset.mem_compl.mp hi
-            exact Bool.eq_true_of_ne_false hnf
-          have hv_eq := (htarget i).mpr ((hpiv_iff v).mp hsat i htrue)
-          simp [hv_eq]
-        · rw [ite_eq_right hsat]
-          have hnot_all : ¬ ∀ i : Fin n, isPivot i = true →
-              bit2 (v i) = pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) :=
-            fun h => hsat ((hpiv_iff v).mpr h)
-          push Not at hnot_all
-          rcases hnot_all with ⟨i, htrue, hne⟩
-          have hiFc : i ∈ Fᶜ := by simp [F, htrue]
-          refine Finset.prod_eq_zero hiFc ?_
-          have hne' : v i ≠ target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)) :=
-            fun h => hne ((htarget i).mp h)
-          simp [hne']
-    -- Combine all factors.
-    dsimp only [phase]
-    simp_rw [Finset.prod_mul_distrib]
-    change (∏ i : Fin n,
-        if isPivot i = true then
-          if v i = target i (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
-          then (1 : ℂ) else 0
-        else Complex.invSqrtTwo) *
-      (((∏ i : Fin n, if i.val = 0 then phase₀ else 1) *
-        (∏ i : Fin n, powI (qnf.lin i * bit4 (v i)))) *
-        ∏ i : Fin n,
-          Complex.exp (((((v i : ℕ) : ℝ) *
-            tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
-            (Real.pi * Complex.I))) = qnf.eval v
-    rw [hprod_mag, hprod_p0, hprod_lin, hprod_quad]
-    unfold QuadraticNormalForm.eval
-    rw [← hscale_eq]
-    ring
+    refine Finset.prod_congr rfl fun i _ => ?_
+    have hctx0 : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
+        ((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
+      unfold CausalTransformerQS.context
+      dsimp only [tr]
+      rw [Fin.sum_univ_three]
+      simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+        Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
+      have hlin := twoHead_exact_causal_linear_of_bounds M_A
+        hb_A.1 hb_A.2.1 hb_A.2.2.1 hb_A.2.2.2 i
+        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+      simp only [mul_one] at hlin
+      rw [hlin]
+      push_cast
+      rfl
+    have hctx1 : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 1 =
+        ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
+      unfold CausalTransformerQS.context
+      dsimp only [tr]
+      rw [Fin.sum_univ_three]
+      simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+        Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
+      have hlin := twoHead_exact_causal_linear_of_bounds M_B
+        hb_B.1 hb_B.2.1 hb_B.2.2.1 hb_B.2.2.2 i
+        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+      simp only [mul_one] at hlin
+      rw [hlin]
+      push_cast
+      rfl
+    have hctx : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) =
+        ![((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ),
+          ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+            (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ)] := by
+      funext r
+      fin_cases r
+      · exact hctx0
+      · exact hctx1
+    change parityPhaseReadout isPivot pivotConst lin phase₀ i
+      (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)) (v i) = _
+    rw [hctx]
 
 /-! ### Section 6: Theorem T3 — Unconditional Volume-Law Separation from Periodic MPS -/
 
