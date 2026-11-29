@@ -104,10 +104,15 @@ import RigorousNN.Autoregressive.DeltaMemory
 import RigorousNN.Autoregressive.DeltaWidth
 import RigorousNN.Autoregressive.DiscountedCache
 import RigorousNN.Autoregressive.Evidence.AdaptiveRead
+import RigorousNN.Autoregressive.Evidence.BornCopy
 import RigorousNN.Autoregressive.Evidence.Dense
+import RigorousNN.Autoregressive.Evidence.ExactOneRead
 import RigorousNN.Autoregressive.Evidence.FourierBound
 import RigorousNN.Autoregressive.Evidence.HybridValueMinimax
+import RigorousNN.Autoregressive.Evidence.IntervalLayout
+import RigorousNN.Autoregressive.Evidence.IntervalOneRead
 import RigorousNN.Autoregressive.Evidence.IntervalReread
+import RigorousNN.Autoregressive.Evidence.IntervalTour
 import RigorousNN.Autoregressive.Evidence.LinearReread
 import RigorousNN.Autoregressive.Evidence.LocalReread
 import RigorousNN.Autoregressive.Evidence.Margin

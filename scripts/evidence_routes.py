@@ -209,7 +209,7 @@ def main():
     weight = fit_alignment(fit_rng, args.width, permutation, orientation, args.steps, args.train_length)
     writer = csv.writer(sys.stdout)
     writer.writerow(("seed", "length", "document", "flips", "reader", "hops", "exact_address_code",
-                     "bit", "all_bits", "xor", "oracle_xor", "all_evidence_covered",
+                     "bit", "all_bits", "xor", "oracle_xor", "terminal_rows_cover_all_evidence",
                      "value_rows_per_question", "key_scores_per_question"))
     for length in args.lengths:
         for index in range(args.documents):

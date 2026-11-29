@@ -25,7 +25,7 @@ def words(text):
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
-def records(path):
+def annotated_records(path):
     """Score one published proof per question ID, in official file order."""
     seen = set()
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -37,7 +37,12 @@ def records(path):
         leaves = {facts[key] for key in re.findall(r"\bsent\d+\b", row["proof"])}
         if not leaves:
             raise ValueError(f"empty proof leaf set in {row['id']}")
-        yield row["id"], row["question"], row["hypothesis"], set(facts.values()), leaves
+        yield row, set(facts.values()), leaves
+
+
+def records(path):
+    for row, candidates, leaves in annotated_records(path):
+        yield row["id"], row["question"], row["hypothesis"], candidates, leaves
 
 
 class BM25:

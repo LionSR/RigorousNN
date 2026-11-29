@@ -12,6 +12,19 @@ Assign independent fair tags to public records. Freeze the payload-dependent cac
 
 The question family changes the answer. With one raw-bit reread, perfect answers for *all* masks need exactly $n-\lfloor\log_2(n+1)\rfloor$ prefill bits. For *prefixes* the exact minimum with $r$ rereads is $\lfloor(n+r)/(2r+1)\rfloor$. These are all-input guarantees. The linear-cache characterization is related to systematic data structures and rigidity. The experiments below test properties of specific access policies. [Lean proofs](../RigorousNN/Autoregressive/Evidence) · [Ramamoorthy and Rashtchian, ITCS 2020](https://doi.org/10.4230/LIPIcs.ITCS.2020.35)
 
+### An extra read can change the storage requirement
+
+Suppose the query names *any contiguous interval* and demands its exact XOR. With one raw reread and an arbitrary nonlinear cache of $m$ bits, saving $s=n-m$ bits requires $s(s+1)/2\le n$ when $m\le n$. A constructive walk on the $s+1$ vertices of a complete graph attains this saving whenever $n\ge s(s+1)/2+(s\bmod 2)\lfloor(s-1)/2\rfloor$ for $s\ge1$. Each traversed edge identifies one raw coordinate. Two raw rereads admit the simpler construction that stores the parity of every third prefix and corrects each endpoint. [One-read converse](../RigorousNN/Autoregressive/Evidence/IntervalOneRead.lean) · [One-read construction](../RigorousNN/Autoregressive/Evidence/IntervalTour.lean) · [Two-read construction](../RigorousNN/Autoregressive/Evidence/IntervalReread.lean)
+
+| Independent context bits | Exact minimum cache bits with one raw reread | Exact minimum cache bits with two raw rereads at these lengths |
+|---:|---:|---:|
+| 64 | 54 | 21 |
+| 256 | 234 | 85 |
+| 1,024 | 980 | 341 |
+| 4,096 | 4,006 | 1,365 |
+
+The two-read lower bound is $\lfloor n/3\rfloor$, which agrees with the construction at all four displayed lengths. These lengths illustrate the formulas. The one-read converse allows arbitrary computation between reads. It uses the fact that a one-read binary decision is affine on each prefill fiber for every requested linear form. The approximate and exact questions differ even on four bits, where a nonlinear cache can improve average accuracy. [Linearization proof](../RigorousNN/Autoregressive/Evidence/ExactOneRead.lean) · [Jukna and Schnitger, Remark 1](https://eccc.weizmann.ac.il/report/2009/008/download/)
+
 ## Retrieval of annotated evidence
 
 Each EntailmentBank Task 2 question has a published proof with named leaf statements. We rank public fact text by BM25 using the **question alone**. We keep the first official test row per question ID, yielding 339 distinct questions from 340 proof rows. The official candidate sets contain 25 statements before identical texts are collapsed. The pooled retrieval diagnostic combines the 11,472 distinct normalized WorldTree corpus strings with **all** official test candidates, including distractors, yielding 11,997 distinct texts. This ensures that locally edited leaf text can be retrieved. The program uses the proof only for scoring and uses training proofs to select optional cache contents. [EntailmentBank data and evaluation code](https://github.com/allenai/entailment_bank/tree/daac2fdb7ab52ec3ef8f2953f59288c1edd7c2f0)
@@ -47,7 +60,13 @@ A controlled NumPy experiment trains a bilinear key/query alignment on 32-record
 
 With 8,192 records, three pointer hops, one random flipped coordinate in each starting 32-coordinate key, and 1,152 questions across 72 documents and three fitted maps, a single-bucket softmax scored 60.4% and covered every terminal payload on 23.1% of questions. The expanding index and full softmax both scored 100% on these draws. They used means of 246 and 131,072 participating value rows per four-target question respectively, including the intermediate steps. Public hash construction, key-score computations, duplicate visits and HBM byte traffic have different costs. The script reports key scores and repeated logical value-row visits separately. Earlier hops update pointers independently of the payload bits, so the terminal value supports identify the possible payload dependencies in this particular circuit.
 
-This controlled setting grants a public address codebook. A router scoring contextualized keys may consume information that already encodes the answer. The round lower bound in Lean compares a batch selected before pointers are revealed with a two-round pointer-then-value read. An unrestricted dense head can inspect the context when assigning its weights. [Two-round result](../RigorousNN/Autoregressive/Evidence/TwoHopRound.lean) · [QUEST](https://proceedings.mlr.press/v235/tang24l.html) · [SCBench](https://proceedings.iclr.cc/paper_files/paper/2025/hash/a540b17fb2295c736d5afd6c507acf66-Abstract-Conference.html)
+This controlled setting grants a public address codebook. A router scoring contextualized keys may consume information that already encodes the answer. For a precise round comparison, give each of $B$ documents $K$ independent labels and a uniform pointer. In one round the policy may preselect $k$ raw labels per document. It learns the pointers after that selection and may pool the replies. With $S$ joint prefill states, the fraction of contexts on which **all $B$ possible document requests** succeed is at most $S((1+k/K)/2)^B$. Two sequential reads can follow a pointer and then fetch its label. A separate distortion theorem treats mean single-request error. The general upper construction uses a fixed codebook whose preprocessing can be expensive. An unrestricted dense head can inspect the context when assigning its weights. [Two-round result](../RigorousNN/Autoregressive/Evidence/TwoHopRound.lean) · [QUEST](https://proceedings.mlr.press/v235/tang24l.html) · [SCBench](https://proceedings.iclr.cc/paper_files/paper/2025/hash/a540b17fb2295c736d5afd6c507acf66-Abstract-Conference.html)
+
+## A tensor-network alternative with an observable certificate
+
+Suppose a Born matrix-product model with bond dimension $D$ divides its sequence between a prefix and a continuation. For any finite prefix panel, the sum over disjoint continuation events of the maximum conditional probability over prefixes is at most $D$. This gives a certificate from output probabilities even when the phases of the amplitude representation are unknown. Sampling the most likely token alone can conceal the requirement. [Born cut proof](../RigorousNN/Autoregressive/Evidence/BornCopy.lean)
+
+On the same public trained decoder, 4,096 distinct 27-character prefixes from a separate public text were checked to be absent from the text supplied with the checkpoint. The observed lower bounds on the required cut dimension were 28, 73 and 83 for one, three and six continuation characters. The computation uses model probabilities and disjoint prefix events, retaining valid events when the beam does not expand them. The Lean theorem certifies the mathematical implication. Checkpoint probabilities were evaluated numerically. This is a second research direction with a concrete measurement on a short-context model. [Replication script](../scripts/evidence_born_cut.py) · [Pinned probe text](https://github.com/karpathy/char-rnn/blob/6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e/data/tinyshakespeare/input.txt)
 
 ## Reproduction
 
@@ -66,6 +85,10 @@ git clone https://github.com/batuhne/transformer-from-scratch.git attention-mode
 git -C attention-model checkout --detach d72624da3b5f858c59a7dc688d0550dbd0de660e
 OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_hybrid_rows.py attention-model > value-rows.json
 
+git clone https://github.com/karpathy/char-rnn.git character-probes
+git -C character-probes checkout --detach 6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e
+OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_born_cut.py attention-model character-probes > born-cut.json
+
 for seed in 113 119 127; do
   for noise in 0 1 2; do
     OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_routes.py --seed "$seed" --flips "$noise" \
@@ -74,7 +97,7 @@ for seed in 113 119 127; do
 done
 ```
 
-The natural-text coverage experiment uses the standard library. The two model experiments use NumPy. For independent fresh randomized copy trials, the auditor accepts an `all_correct,unread_bits` CSV and a prespecified maximum number of requested bits. It requires SciPy. [Cache audit](../scripts/evidence_cache_audit.py)
+The natural-text coverage experiment uses the standard library. The two model experiments use NumPy. For i.i.d. randomized copy trials with fresh payloads and questions from a fixed workload, the auditor accepts an `all_correct,unread_bits` CSV and a prespecified maximum number of requested bits. It requires SciPy. [Cache audit](../scripts/evidence_cache_audit.py)
 
 ## Decision for a long-context model
 

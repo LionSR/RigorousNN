@@ -3,7 +3,7 @@
 
 CSV columns are all_correct (0/1) and unread_bits, the number of requested,
 independent binary tags absent from every logged read. --max-bits is fixed by
-the experimental design. Each row needs a fresh independent input and query.
+the experimental design. Draw one new input and query per row from the same fixed workload law.
 The reported confidence bound uses exact binomial limits with simultaneous
 coverage across thresholds. It is a lower bound on log2(number of states).
 """
@@ -61,7 +61,7 @@ def main():
     finally:
         if stream is not sys.stdin:
             stream.close()
-    print(f"{size} independent trials; {1 - args.alpha:.1%} confidence; "
+    print(f"{size} i.i.d. trials; {1 - args.alpha:.1%} confidence; "
           f"log2(state count) >= {minimum:.4f} bits")
 
 
