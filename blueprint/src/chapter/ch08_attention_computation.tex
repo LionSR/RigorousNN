@@ -1,0 +1,92 @@
+\chapter{Approximation, memory and computation with attention}
+
+A fixed-length mixing matrix, a cache with finitely many states and a
+decoder that generates an unbounded sequence give different representation
+problems. The following results specify the input domain, the information
+available at a step and the quantity that grows with input length.
+
+\input{chapter/ch07_pooling}
+\input{chapter/ch07_linear}
+\input{chapter/ch07_influence}
+\input{chapter/ch07_delta}
+\input{chapter/ch07_retrieval}
+\input{chapter/ch07_stable_attention}
+\input{chapter/ch08_attention_error}
+\input{chapter/ch07_machines}
+
+\section{A three-head softmax decoder for a Turing tape}
+
+\begin{theorem}[One finite decoder for every partial-recursive program]
+\label{thm:discrete-grid-interpreter}
+\lean{RigorousNN.Autoregressive.CellularMachine.row_eq_snapshot, RigorousNN.Autoregressive.GridRetrieval.fixed_dot_score, RigorousNN.Autoregressive.GridTransformer.generate_exact, RigorousNN.Autoregressive.GridTransformer.softmax_generated_halts_iff, RigorousNN.Autoregressive.GridTransformer.softmax_grid_eval_eq, RigorousNN.Autoregressive.GridTransformer.softmax_grid_universal_interpreter, RigorousNN.Autoregressive.GridTransformer.tape_row_token_budget}
+\uses{thm:hard-interpreter}
+There is a single autoregressive decoder with a finite token alphabet, three
+four-coordinate dot-product softmax heads, a fixed positional map and a
+finite ReLU transition table that interprets every partial-recursive program.
+A finite encoding supplies the program and its argument. The interpreted
+partial numerical function has exactly the program's output and domain.
+More generally, for any compiled finite Post--Turing machine and input
+word of length $n$, the entire window $[-(n+t),n+t]$, containing every
+nonblank or marked cell at step $t$, appears among the first
+$(n+t+1)^2$ tokens, including the prompt.
+\end{theorem}
+\begin{proof}
+A cell stores its tape letter and an optional head state. The transition at
+one cell depends only on its left neighbor, itself and its right neighbor in
+the previous configuration. A halted head persists. Row $r$ uses tape
+addresses $-r,\ldots,r$ and begins at token $r^2$. Only the absolute index
+enters the positions. The prompt occupies rows $0$ through $n$, with the
+input and initial head in row $n$ and all earlier rows blank.
+
+Each new token queries three predecessor coordinates. For a requested integer
+point $p$, a stored point $z$ has score $36(1-2\|z-p\|_2^2)$, and a blank
+sentinel has score zero. Four query and key coordinates implement this score.
+A present match has positive score. Nonmatching integer points have rapidly
+decreasing mass, bounded uniformly in the length of any injective history.
+When the point is absent, the sentinel wins. Two ReLU hinges recover the
+one-hot value in either case. For each triple of letters the transition
+table uses $\max(0,x+y+z-2)$ on its three indicators. Induction on the
+token index therefore identifies every generated tape cell. Scanning for a
+halt marker and then completing its row returns the right-half-tape output.
+A diverging machine emits no marker. Applying this construction to the
+single finite universal machine of Theorem~\ref{thm:hard-interpreter}
+gives the numerical interpreter.
+\end{proof}
+
+\begin{theorem}[Perturbation tolerance and rounded exponentials]
+\label{thm:rounded-grid-interpreter}
+\lean{RigorousNN.Autoregressive.GridTransformer.approximateGenerate_eq, RigorousNN.Autoregressive.GridTransformer.robust_grid_universal_interpreter, RigorousNN.Autoregressive.GridRetrieval.roundedAverage_spec, RigorousNN.Autoregressive.GridTransformer.roundedGenerate_eq, RigorousNN.Autoregressive.GridTransformer.rounded_grid_universal_interpreter, RigorousNN.Autoregressive.GridTransformer.scaleRounded_grid_eval_eq, RigorousNN.Autoregressive.GridTransformer.grid_integer_magnitude_bits, RigorousNN.Autoregressive.GridTransformer.grid_partial_dot_bits, RigorousNN.Autoregressive.GridTransformer.grid_row_end_logit}
+\uses{thm:discrete-grid-interpreter}
+At every head and token, each logit may change by at most $1$, and each
+scalar average may then change by at most $1/8$. Every token and the partial
+output are preserved. Separately, evaluating each max-shifted exponential
+by rounding to the nearest multiple of $1/s$ before summation and
+normalization gives the same token stream for every positive integer $s$,
+including nearest-integer rounding. A common scale may be chosen afresh
+for each head read. The executable implementation uses $s=16$. If $k+1\le 2^b$,
+the integer parts of the position queries, keys, scores and shifted scores
+at index $k$ require at most $b+9$ magnitude bits. The intermediate
+products and partial sums in a dot product fit in $b+10$ magnitude bits.
+The end of each positive row $r$ has a score $-36-288r^2$ at slot $r^2+2r$,
+so the exact score representation requires logarithmically many integer bits.
+\end{theorem}
+\begin{proof}
+A geometric bound on the nonmatching mass leaves each perturbed one-hot
+coordinate within $1/8$ of its target before the additional average error.
+The resulting total error of at most $1/4$ stays in the constant part of
+the ReLU ramp around each bit. The bounds hold for each history, so
+induction allows new errors at every step. For the rounding construction,
+a maximum is unique and all scores are multiples of $36$. Its shifted
+exponential is $1$, and every other one is at most $e^{-36}<1/32$.
+At $s=16$ the rounded weights are exactly one or zero, and rational
+normalization and the finite gate give the same symbol. At general $s$,
+rounding a nonnegative weight to the nearest grid point increases it by
+at most a factor of two. The winning mass stays exactly one, so the
+remaining mass still falls within the ReLU decision margin. The integer bounds
+use $r^2\le k$ and $|x|\le r$ for the row and coordinate of a stored point.
+The number of available past tokens increases without bound.
+\end{proof}
+
+\input{chapter/ch07_hybrid}
+\input{chapter/ch07_counter_attention}
+\input{chapter/ch08_feedback}

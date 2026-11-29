@@ -1,0 +1,69 @@
+\begin{lemma}[A bounded-degree graph meeting every large rectangle]
+\label{lem:sparse-rectangle-hitter}
+\lean{RigorousNN.Autoregressive.exists_sparse_rectangle_hitter}
+For every positive integer $k$, there is a bipartite graph with $4k$ vertices
+on each side and right degree at most ten such that every set of $2k$ right
+vertices has an edge to every set of $k$ left vertices.
+\end{lemma}
+\begin{proof}
+Give each right vertex ten ordered left endpoints, allowing repetitions.
+There are $(4k)^{40k}$ endpoint tables. For fixed right and left sets
+$R,L$ of sizes $2k,k$, avoiding $R\times L$ restricts the $20k$ endpoints
+chosen by $R$ to $3k$ possibilities each. The remaining $20k$ endpoints can be
+chosen freely. There are at most $2^{8k}$ pairs of subsets, so the fraction of
+tables avoiding at least one such rectangle is bounded above by
+\[
+  2^{8k}(3/4)^{20k}=\bigl(2^8\,3^{20}/4^{20}\bigr)^k<1.
+\]
+Some table therefore meets every rectangle. Identifying repeated edges
+preserves this property and bounds the right degree by ten.
+\end{proof}
+
+\begin{lemma}[Embedding a large rectangle across each balanced cut]
+\label{lem:bipartite-balanced-rank}
+\lean{RigorousNN.Autoregressive.bipartite_balanced_rank_of_rectangles}
+Let $B$ be the binary right-by-left adjacency matrix of a bipartite graph
+with $4k$ vertices on each side. If every submatrix with at least $2k$ rows
+and $2k$ columns has rank greater than $u$, then the binary crossing adjacency
+matrix has rank greater than $u$ for every vertex cut of size $4k$.
+\end{lemma}
+\begin{proof}
+Suppose a set $S$ of $4k$ vertices contains $r$ right vertices. There are
+exactly $r$ left vertices outside $S$. If $r\ge 2k$, these two sets give
+an $r$-by-$r$ submatrix of $B$ occurring transposed in the crossing matrix.
+Otherwise the $4k-r$ right vertices outside $S$ and the $4k-r$ left vertices
+inside $S$ give a submatrix in its original orientation. Restricting rows
+and columns can only decrease rank, and transposition preserves it.
+\end{proof}
+
+\begin{theorem}[Sparse graphs with large cut rank at every tree separator]
+\label{thm:sparse-third-ranks}
+\lean{RigorousNN.Autoregressive.exists_third_rectangle_hitter, RigorousNN.Autoregressive.rank_of_rectangle_hitter, RigorousNN.Autoregressive.bipartite_rank_of_rectangles, RigorousNN.Autoregressive.exists_sparse_hard_cuts, RigorousNN.Autoregressive.exists_sparse_third_cuts}
+\uses{lem:sparse-rectangle-hitter,lem:bipartite-balanced-rank}
+For every positive $u$ there is a bipartite graph on $288u$ vertices with at
+most $24$ neighbors per right vertex whose binary cut rank is at least
+$u+1$ whenever each side contains at least one third of all vertices.
+For bisections, the analogous degree-ten construction uses only $80u$ vertices.
+\end{theorem}
+\begin{proof}
+Set $k=24u$ and use $6k$ vertices per color. Give each right vertex $24$
+independent left-endpoint choices. The fraction of assignments missing any
+$2k$-by-$k$ rectangle is bounded by
+$2^{12k}(5/6)^{48k}<1$. For a successful assignment, every submatrix with
+at least $2k$ rows and $2k$ columns has more than $k$ active columns.
+Otherwise there would be $k$ untouched columns and a missed rectangle.
+A row basis of rank $q$ covers all active columns and covers at most $24q$.
+Thus the binary rank exceeds $k/24=u$.
+
+Let a cut and its complement have at least $4k$ vertices each. One of the
+two crossing rectangles has at least $2k$ right vertices and $2k$ left
+vertices. Indeed, if fewer than $2k$ right vertices belong to the cut, it
+contains at least $2k$ left vertices and its complement contains at least
+$2k$ right vertices. If at least $2k$ right vertices belong to the cut,
+the opposite orientation works whenever its complement contains at least
+$2k$ left vertices. In the remaining case the cut contains at least $2k$
+left vertices and the complement must contain at least $2k$ right vertices.
+Restriction to the resulting rectangle proves the claim. The degree-ten
+statement follows by the same active-column bound and
+Lemma~\ref{lem:bipartite-balanced-rank}.
+\end{proof}

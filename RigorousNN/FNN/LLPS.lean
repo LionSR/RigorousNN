@@ -78,7 +78,7 @@ private lemma exists_poly_affine_comp (p : ℝ[X]) (c w b : ℝ) :
 
 /-- If `σ` agrees with a polynomial `p`, then every 1D single-hidden-layer network
 with activation `σ` agrees with a polynomial of degree `≤ p.natDegree`. -/
-private lemma exists_poly_of_mem_fnnSpace_poly {σ : ℝ → ℝ} {p : ℝ[X]}
+lemma exists_poly_of_mem_fnnSpace_poly {σ : ℝ → ℝ} {p : ℝ[X]}
     (hσp : ∀ t : ℝ, σ t = p.eval t) {u : (Fin 1 → ℝ) → ℝ} (hu : u ∈ fnnSpace 1 σ) :
     ∃ q : ℝ[X], q.natDegree ≤ p.natDegree ∧ ∀ t : ℝ, u (fun _ => t) = q.eval t := by
   rcases hu with ⟨m, net, hnet⟩

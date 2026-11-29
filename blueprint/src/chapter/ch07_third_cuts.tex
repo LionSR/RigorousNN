@@ -1,0 +1,55 @@
+\section{Graph states of high rank across every large cut}
+
+\begin{lemma}[Rank tail for binary rectangles]
+\label{lem:rectangular-rank-tail}
+\lean{RigorousNN.Autoregressive.binary_rectLowRank_frame_bound, RigorousNN.Autoregressive.binary_rectLowRank_tail, RigorousNN.Autoregressive.binary_rectBlock_lowRank_count}
+\uses{thm:robust-binary-frame}
+For a uniformly random binary $a\times b$ matrix $A$ and
+$0\le r\le\min(a,b)$,
+\[
+  \Pr\{\operatorname{rank} A\le r\}\le 4\cdot 2^{-(a-r)(b-r)}.
+\]
+The same bound applies when the entries are read from any $ab$ distinct
+coordinates of a larger table of independent fair bits.
+\end{lemma}
+\begin{proof}
+Write $d=b-r$. For each matrix of rank at most $r$, count ordered independent
+$d$-tuples of kernel vectors. Each such matrix contributes at least
+$|\mathrm{GL}(d,2)|\ge 2^{d^2}/4$ tuples. There are at most $2^{bd}$ choices
+for the tuple. Once it is fixed each row belongs to its orthogonal complement
+and has $2^{b-d}$ choices. Dividing the resulting bound by the $2^{ab}$ possible
+matrices gives the stated exponent. Bits outside the selected rectangle
+contribute equally many completions for every matrix.
+\end{proof}
+
+\begin{theorem}[Two-bit loss across all one-third cuts]
+\label{thm:graph-third-cuts}
+\lean{RigorousNN.Autoregressive.exists_graph_large_cuts, RigorousNN.Autoregressive.exists_graph_third_cuts, RigorousNN.Autoregressive.exists_graph_third_cuts_error, RigorousNN.Autoregressive.exists_graph_large_cuts_rect, RigorousNN.Autoregressive.exists_graph_third_cuts_near_maximal}
+\uses{lem:rectangular-rank-tail,thm:transformer-graph-cut-rank,thm:graph-cut-fidelity}
+On $6m$ qubits, for every $m\ge2$, there is one graph whose binary crossing
+adjacency has rank at least $2m-2$ across every cut with both sides of size
+at least $2m$. Hence the graph state has Schmidt rank at least $2^{2m-2}$
+on every such cut. On a cut with exactly $2m$ sites the Schmidt rank of
+any qubit state is at most $2^{2m}$.
+
+More generally, on $n$ vertices, a single graph has binary rank greater than
+$r$ across all cuts with both sides of size at least $s$ if $r\le s$ and
+$(s-r)(n-s-r)>n+2$.
+\end{theorem}
+\begin{proof}
+A cut of sizes $a,b\ge s$ gives $ab$ distinct undirected crossing edges.
+With independent fair binary edges its crossing adjacency is therefore
+uniform over the binary $a\times b$ matrices. Since $a+b=n$,
+\[
+  (a-r)(b-r)=(s-r)(n-s-r)+(a-s)(b-s).
+\]
+Lemma~\ref{lem:rectangular-rank-tail} bounds the failure probability of each
+cut. Summing over at most $2^n$ cuts gives total probability strictly below
+one. For $n=6m$, $s=2m$ and $r=2m-3$, the exponent is at least
+$3(2m+3)>6m+2$. Binary rank greater than $r$ gives the integer bound $2m-2$.
+Alternatively, selecting an $s\times s$ square inside each cut already
+suffices whenever $(s-r)^2>n+2$. Either attention realization gives the
+same normalized graph state. For any candidate of bipartition rank at most
+$D$ across one eligible cut, its squared coefficient error on this state
+is at least $1-D/2^{2m-2}$ by the flat Schmidt spectrum.
+\end{proof}

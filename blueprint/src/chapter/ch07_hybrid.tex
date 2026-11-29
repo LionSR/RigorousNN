@@ -1,0 +1,64 @@
+\section{Turing simulation with a finite token vocabulary}
+
+\begin{theorem}[Fixed-gain causal hybrid attention simulates finite Post--Turing machines]
+\label{thm:finite-token-hybrid}
+\lean{RigorousNN.Autoregressive.AttentionMachine.hybridQuery_eq, RigorousNN.Autoregressive.AttentionMachine.hybridKey_eq, RigorousNN.Autoregressive.AttentionMachine.hybridRead_correct, RigorousNN.Autoregressive.AttentionMachine.hybridStep_simulates, RigorousNN.Autoregressive.AttentionMachine.finite_hybrid_simulation, RigorousNN.Autoregressive.AttentionMachine.finite_token_hybrid_eval_eq, RigorousNN.Autoregressive.AttentionMachine.finite_token_hybrid_halts_iff, RigorousNN.Autoregressive.AttentionMachine.finite_token_hybrid_universal_interpreter}
+\uses{thm:hard-tape-simulation}
+For every Post--Turing machine on finite state set $Q$ and finite tape alphabet
+$\Gamma$, there is a fixed autoregressive generator over the finite vocabulary
+$Q\times\Gamma\times\{\mathrm{stay},\mathrm{left},\mathrm{right}\}$. Its
+layers use unnormalized linear attention, a fixed-gain softmax read and a
+finite ReLU controller. On every finite input it generates one token per
+nonhalting machine instruction. Its halting domain is exactly that of the
+machine. On termination the tape represented by the token history gives the
+same output word, modulo trailing blanks. Parameters and vocabulary are shared
+across all input lengths and running times. Instantiating the construction
+with the universal finite machine gives one fixed controller for every
+partial-recursive program supplied as input data. The history can grow without bound.
+\end{theorem}
+\begin{proof}
+For input $a_1\ldots a_n$, preload in chronological order the symbols
+$a_n,\ldots,a_2$ with left-move labels, followed by $a_1$ with a stay label.
+All input state tags are the initial state. Empty input gives an empty token
+history. This finite recoding places the head at the first input cell. The
+newest generated token supplies the current state tag.
+
+At a history of length $t$, let $p$ be the sum of signed moves and put
+$c=t+1$. With constant keys and displacement or unit values, one linear
+attention layer computes $p$ and $c$. A second computes $p^2$ and $cp$, and
+a third computes $cp^2$. A token at address $s$ and timestamp $u$ has the key
+$(u,s,s^2,1)$, formed from its earlier motion prefix. The query
+$(1,2cp,-c,-cp^2)$ yields score $u-c(p-s)^2$. All matching writes have
+positive scores. Unmatched writes have negative scores. The blank sentinel
+scores zero. The newest match wins, and the scores have distinct residues
+modulo $c$. At inverse temperature three, total competitor mass divided by
+winner mass is at most $\sum_{k\ge1}e^{-3k}<1/3$. The two-hinge ReLU readout
+recovers each indicator of the chosen symbol exactly.
+
+For one-hot state and symbol indicators $(u_q)$ and $(v_a)$, the hidden
+unit $\max\{u_q+v_a-1,0\}$ selects the unique transition-table row $(q,a)$.
+A fixed zero-one matrix gives its categorical output. A move copies the
+scanned symbol and includes the new motion. A write carries the new symbol
+and a stay label. Induction identifies the latest write at every relative
+tape address with the corresponding Turing cell. A halt stops token
+generation, and the step correspondence gives equality of partial evaluations.
+For the universal controller, preload the compiler's fixed encoding of the
+program index and input, which places binary digits and separators on the
+Turing tape. Decode the final right half-tape with the same output convention.
+\end{proof}
+
+\begin{theorem}[Integer precision on a finite prefix]
+\label{thm:hybrid-integer-precision}
+\lean{RigorousNN.Autoregressive.AttentionMachine.abs_cursor_le_length, RigorousNN.Autoregressive.AttentionMachine.hybridQuery_abs_le, RigorousNN.Autoregressive.AttentionMachine.motionKey_abs_le, RigorousNN.Autoregressive.AttentionMachine.hybrid_scaled_score_abs_le, RigorousNN.Autoregressive.AttentionMachine.hybrid_scaled_score_bits}
+\uses{thm:finite-token-hybrid}
+After $t$ tokens, every query coordinate has magnitude at most $2(t+1)^3$,
+every key coordinate at most $(t+1)^2$, and every scaled integer logit at
+most $15(t+1)^3$. If $t+1\le2^b$, the logit magnitude fits in $3b+4$ bits.
+The simulated softmax uses the real exponential and normalization.
+\end{theorem}
+\begin{proof}
+Each displacement has magnitude at most one. Consequently $|p|\le t$ at
+the current position, $|s|\le t$ at every earlier position, and the clock
+is $t+1$. Substitute these inequalities into the query, key and scaled score
+$3(u-(t+1)(p-s)^2)$, where $u\le t+1$. The sentinel score is zero.
+\end{proof}

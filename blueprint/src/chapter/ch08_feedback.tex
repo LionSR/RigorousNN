@@ -1,0 +1,177 @@
+\section{Compiling a Turing tape into three unit counters}
+
+\begin{theorem}[Discrete linear and uniform-softmax simulation of partial word functions]
+\label{thm:counter-tape-compiler}
+\lean{RigorousNN.Autoregressive.Counter.Tape.stack_cons, RigorousNN.Autoregressive.Counter.Tape.move_routine, RigorousNN.Autoregressive.Counter.Tape.lower_respects, RigorousNN.Autoregressive.Counter.Tape.unstack_stack, RigorousNN.Autoregressive.Counter.Tape.discrete_linear_attention_eval_eq, RigorousNN.Autoregressive.Counter.Tape.discrete_uniform_attention_eval_eq, RigorousNN.Autoregressive.Counter.Tape.counter_universal_interpreter}
+\uses{thm:counter-attention-eval}
+Every finite Post--Turing machine has an effective finite control table with
+three unit counters. On an encoded input word, either decoder of
+Theorem~\ref{thm:counter-attention-eval} has the same halting domain and
+the same decoded output word as the machine. In particular, a single compiled
+table works for every partial-recursive program supplied as data together
+with its argument.
+\end{theorem}
+
+\begin{proof}
+For an alphabet $\Gamma$, let $B=|\Gamma|+1$. Give the blank digit zero and
+assign distinct positive digits to the nonblank symbols. The half-tape with
+nearest cell $a$ and remaining half-tape $v$ has code $d(a)+B\,c(v)$.
+Appending blanks preserves this code. The two stack counters hold the
+left and right half-tapes, excluding the current head symbol. Finite control
+holds that symbol and the machine state.
+
+On a move, the old symbol is pushed onto one stack. Each unit removed from
+that stack produces $B$ increments of the scratch counter. Transferring the
+scratch content back and adding the digit implements the push. The other
+stack is popped by counting decrements modulo $B$ in finite control. Each
+complete cycle adds one unit to scratch. The final remainder identifies the
+new head symbol and the quotient is transferred back to the stack. The
+scratch register returns to zero. Writes only change finite control.
+An unconditional jump expands to an increment and a restoring decrement.
+
+Each machine step takes a finite, positive number of unit-counter instructions.
+A halted control state halts both decoders. Reading successive remainders
+recovers the output tape modulo trailing blanks. The simulation therefore
+preserves divergence as well as the final word. Instantiating it with a
+finite universal machine gives the claimed interpreter.
+\end{proof}
+
+\begin{proposition}[Size of a decodable unary counter prompt]
+\label{prop:unary-prompt-capacity}
+\lean{RigorousNN.Autoregressive.Counter.Tape.unary_prompt_capacity}
+If a prompt initializes $d$ natural counters with at most $L$ unit increments
+and one of $s$ control states, exact recovery of every length-$n$ binary
+word requires $2^n\le s(L+1)^d$.
+\end{proposition}
+
+\begin{proof}
+Each register initially lies in $\{0,\ldots,L\}$. Two words sharing the
+same control and registers have identical answers to every bit query.
+Thus the word-to-configuration map is injective. In particular, for fixed
+$s$ and $d>0$ some inputs require exponentially many unary prompt tokens.
+\end{proof}
+
+\section{Continuous feedback and positional softmax}
+
+\begin{theorem}[Exact recurrent updates from a scalar positional head]
+\label{thm:geometric-feedback}
+\lean{RigorousNN.Autoregressive.GeometricFeedback.partition, RigorousNN.Autoregressive.GeometricFeedback.read_snoc, RigorousNN.Autoregressive.GeometricFeedback.read_history, RigorousNN.Autoregressive.GeometricFeedback.emitted_value_is_circuit, RigorousNN.Autoregressive.GeometricFeedback.softmax_simulates, RigorousNN.Autoregressive.GeometricFeedback.softmax_halt_iff, RigorousNN.Autoregressive.RationalStacks.nextCircuit_correct, RigorousNN.Autoregressive.RationalStacks.rollout_exact, RigorousNN.Autoregressive.RationalStacks.rollout_halt_iff}
+Let $F$ be an update of a real vector register. With continuous value-token
+feedback, one scalar-key softmax head can realize $x_t=F^t(x_0)$ exactly.
+Its positional logits give unnormalized weights $1,1,2,4,\ldots$ to the
+initial token and successive emissions. When $F$ is the finite rational
+ReLU circuit for a Turing machine's encoded stacks, each head read equals
+the encoded instantaneous configuration. A fixed halt circuit detects
+termination. An unnormalized linear head realizes the same trajectory
+with constant query and key.
+\end{theorem}
+
+\begin{proof}
+After $t$ emissions the total softmax mass is $2^t$. The next token has
+that same unnormalized weight. Its value $v$ changes the context from $x$
+to $(x+v)/2$, so emitting $2F(x)-x$ implements the update. For the linear
+head the context is a sum, and emitting $F(x)-x$ implements it. Both
+emission maps are finite ReLU circuits when $F$ is.
+
+For each half-tape and symbol, a rational register encodes membership at
+successive positions in base four. Pushing a symbol with indicator $b$
+maps the coordinate $u$ to $(2b+u)/4$. The two possible leading digits
+occupy separated intervals, so a ReLU ramp recovers the head indicator. Next,
+popping subtracts that digit and rescales by four. A finite selector chooses
+a transition from the control and head one-hots. In the recurrent identity,
+the initial register is supplied directly. Register precision grows with
+the occupied tape length.
+\end{proof}
+
+\begin{theorem}[Linear-size finite input prompt for positional softmax feedback]
+\label{thm:finite-prompt-feedback}
+\lean{RigorousNN.Autoregressive.GeometricFeedback.finitePrompt_length, RigorousNN.Autoregressive.GeometricFeedback.finitePrompt_context, RigorousNN.Autoregressive.GeometricFeedback.finite_prompt_simulates, RigorousNN.Autoregressive.GeometricFeedback.finite_prompt_halt_iff}
+\uses{thm:geometric-feedback}
+A fixed finite vocabulary presents any length-$n$ input to the scalar
+positional softmax construction in $2n+1$ tokens. After one bootstrap
+generation, each further continuous emission simulates one machine step.
+The halt circuit recovers the original stopping times.
+\end{theorem}
+
+\begin{proof}
+A beginning token encodes a blank tape and a dedicated bootstrap control
+state. Read the input in reverse order. For each symbol append a spacer and
+its fixed symbol embedding. In a right-stack coordinate with current value
+$u$, these two half averages give $u/4+b/2$, where $b$ is the symbol
+indicator. This is precisely the base-four push. The spacer and symbol
+embeddings preserve all other registers. After all input tokens, the head
+is blank and the entire word sits on its right. The bootstrap transition
+moves right and enters the original initial state. All subsequent tokens
+are continuous vectors emitted by the shared circuit.
+\end{proof}
+
+\begin{proposition}[Precision cost of the packed stack]
+\label{prop:stack-precision}
+\lean{RigorousNN.Autoregressive.RationalStacks.listCode_grid, RigorousNN.Autoregressive.RationalStacks.last_bit_gap, RigorousNN.Autoregressive.GeometricFeedback.finitePrompt_last_bit_noise}
+\uses{thm:finite-prompt-feedback}
+A stack coordinate for $m$ symbols has the form $k/(3\cdot4^m)$ for an
+integer $0\le k\le 3\cdot4^m$. For any binary prefix of length $m-1$,
+the two possible last symbols produce prompt contexts that differ by
+$2/4^m$ in both right-stack coordinates and agree elsewhere. No decoder of
+this context can recover both last symbols under arbitrary coordinate-wise
+perturbations of magnitude at most $4^{-m}$.
+\end{proposition}
+
+\begin{proof}
+The blank suffix has coordinate $0$ or $2/3$, and a push sends $u$ to
+$(2b+u)/4$. Each common prefix symbol contracts the difference by four.
+The midpoint of the two real context vectors lies inside both noise balls.
+A deterministic decoder takes a single value there.
+\end{proof}
+
+\section{Encoding order with two position-free causal heads}
+
+\begin{theorem}[One-layer obstruction and a two-layer scalar encoding]
+\label{thm:position-free-encoding}
+\lean{RigorousNN.Autoregressive.PositionFreeEncoding.one_layer_not_injective, RigorousNN.Autoregressive.PositionFreeEncoding.firstSoftmax_eq, RigorousNN.Autoregressive.PositionFreeEncoding.firstLinear_eq, RigorousNN.Autoregressive.PositionFreeEncoding.read_sum, RigorousNN.Autoregressive.PositionFreeEncoding.read_injective, RigorousNN.Autoregressive.PositionFreeEncoding.liouville_read_injective}
+With a beginning token and a causal mask, two fixed scalar attention
+layers and a shared pointwise ReLU gate map every finite binary word to a
+distinct real number. Both ordinary softmax and normalized linear
+attention realize the encoding without positional features. One
+position-free attention layer read at the final token cannot be injective
+on all words, even with arbitrary head count, value dimensions and
+pointwise output map.
+\end{theorem}
+
+\begin{proof}
+At one layer, the final query is determined by the last token.
+The words $010$ and $100$ therefore have identical final reads.
+
+For two layers, fix a positive real $\alpha$ transcendental over the
+rationals. A beginning token of mass $\alpha$ and value one competes
+with unit-mass, zero-valued ordinary tokens. At position $j\ge1$ the first
+layer returns $u_j=\alpha/(\alpha+j)$. With token bit $b_j$, the gate
+$u_j+\max(u_j+b_j-1,0)$ equals $(1+b_j)u_j$. It sends the beginning
+token to zero using its indicator. Uniform averaging produces
+\[
+    \frac{\alpha}{n+1}\sum_{j=1}^n\frac{1+b_j}{\alpha+j}.
+\]
+The reciprocals $(\alpha+j)^{-1}$ are linearly independent over the
+rationals. Their nonzero coefficients identify $n$ and then identify
+each bit. The factorial series $\sum_{k\ge0}2^{-k!}$ supplies an
+explicit admissible parameter. Softmax uses beginning logit $\log\alpha$
+and ordinary logit zero. Normalized linear attention uses the masses
+directly as scalar keys.
+\end{proof}
+
+\begin{theorem}[Finite exact readout and an all-length continuity obstruction]
+\label{thm:position-free-readout}
+\lean{RigorousNN.Autoregressive.PositionFreeEncoding.exact_finite_readout, RigorousNN.Autoregressive.PositionFreeEncoding.repeated_false_tends_zero, RigorousNN.Autoregressive.PositionFreeEncoding.no_continuous_empty_readout}
+\uses{thm:position-free-encoding}
+On any finite set of $N$ distinct words, a further hidden layer with
+$N$ fixed ReLU features admits a unique linear readout for each real
+labeling. On the full set of finite words no continuous scalar readout
+of this code equals one on the empty word and zero on all nonempty words.
+\end{theorem}
+
+\begin{proof}
+Apply finite interpolation at the distinct scalar codes. For the word
+of $n$ zero bits, the code tends to zero since the arithmetic means of
+$\alpha/(\alpha+j)$ tend to zero. The empty word has code zero as well.
+The specified values would violate continuity there.
+\end{proof}

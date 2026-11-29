@@ -1,0 +1,27 @@
+\section{The same amplitudes on a square lattice and on a tree}
+
+\begin{theorem}[An explicit cluster state with bond two on the lattice]
+\label{thm:square-grid-tree-separation}
+\lean{RigorousNN.Autoregressive.SquareGrid.boundary_card_ge_of_square, RigorousNN.Autoregressive.SquareGrid.cut_rank_of_square, RigorousNN.Autoregressive.SquareGrid.grid_peps_exact, RigorousNN.Autoregressive.SquareGrid.grid_dbm_exact, RigorousNN.Autoregressive.SquareGrid.grid_relu_tree_separation}
+\uses{thm:graph-peps,thm:graph-cut-fidelity,thm:relu-all-trees}
+Take the nearest-neighbor graph of the open $L$-by-$L$ square lattice,
+$L=7u$, $u\ge 1$, and let $n=L^2$. Its normalized cluster-state amplitudes
+have an exact bond-two PEPS on the lattice, an exact three-hidden-layer
+ReLU network with at most $6n+1$ hidden units and $20n+1$ nonzero
+coefficients, and an exact deep Boltzmann machine with at most $128n$
+hidden and $3n$ deep units. Every binary tensor tree of bond $D$, with
+arbitrary leaf labels, has squared coefficient error at least $1-D/2^u$.
+\end{theorem}
+\begin{proof}
+On a cut let $b$ count the sites on its inner boundary. If $b<L$, a row
+and a column both miss the boundary. They are monochromatic and have
+the same color at their intersection. Every site of the opposite color
+then belongs to both a row and a column meeting the boundary. There are
+at most $b^2$ such sites. An edge of any binary tree separates two groups
+with at least $(4u)^2$ sites each, since $3(4u)^2\le n$. Hence at least
+$4u$ boundary sites give active columns in the binary crossing adjacency.
+Every basis row covers at most four columns, so the rank is at least $u$.
+The flat cut spectrum supplies the error bound. The lattice has at most
+$2n$ edges and degree at most four, so the graph-state ReLU, PEPS and
+deep Boltzmann constructions give the stated upper bounds.
+\end{proof}

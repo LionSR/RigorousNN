@@ -1,0 +1,266 @@
+\section{Schmidt rank and the cost of approximation}
+
+\begin{theorem}[Schmidt rank of graph-state transformers at an arbitrary cut]
+\label{thm:transformer-graph-cut-rank}
+\lean{RigorousNN.Autoregressive.walshRows_rank, RigorousNN.Autoregressive.weightedBinaryBilinearPhase_rank, RigorousNN.Autoregressive.quadraticPhaseTransformer_cutRank, RigorousNN.Autoregressive.quadraticPhaseLinearTransformer_cutRank}
+\uses{thm:graph-state-transformer}
+Let $S$ be any set of sites and $A$ the binary matrix of edges from $S$ to
+$S^c$. The two-head softmax and one-head linear-attention realizations of the
+graph state have Schmidt rank $2^{\operatorname{rank}_{\F_2} A}$ at this cut.
+In particular, internal edges on either side do not affect this rank.
+\end{theorem}
+\begin{proof}
+Index rows and columns by configurations $x$ on $S$ and $y$ on $S^c$.
+For nonzero local factors $l$ and $r$ the amplitude is
+\[
+                    l(x)(-1)^{\langle Ax,y\rangle}r(y).
+\]
+Multiplication by the corresponding invertible diagonal matrices preserves rank.
+The frequencies $Ax$ index Walsh characters. Two distinct frequencies give
+orthogonal rows because the sum over a bit where they differ vanishes. The number
+of distinct rows is the cardinality of the image of $A$ over $\F_2$.
+\end{proof}
+
+\begin{theorem}[Optimal compression of the volume-law transformer]
+\label{thm:transformer-optimal-compression}
+\lean{RigorousNN.Autoregressive.volumeLawTransformer_flat_cut, RigorousNN.Autoregressive.volumeLawTransformer_overlap_le, RigorousNN.Autoregressive.volumeLawTransformer_openMPS_optimal_error, RigorousNN.Autoregressive.volumeLawTransformer_linearRNN_optimal_error, RigorousNN.Autoregressive.volumeLawTransformer_periodicMPS_error_ge}
+\uses{thm:transformer-volume-law,thm:mps-trnn-exact}
+Let $N=2^L$. The normalized two-head transformer state
+$u(x,y)=N^{-1}(-1)^{\langle x,y\rangle}$ on two consecutive blocks of $L$ qubits
+satisfies
+\[
+  |\langle u,w\rangle|^2 \leq \frac{r}{N}\|w\|_2^2
+\]
+for every candidate $w$ of half-chain Schmidt rank at most $r$.
+For $0\leq D\leq N$, both the open-boundary MPS of bond dimension $D$ and
+the linear tensorial RNNs of hidden dimension $D$ attain the same minimum
+\[
+  \min_w \sum_{x,y}|u(x,y)-w(x,y)|^2=1-\frac{D}{N}.
+\]
+Here the optimizing wavefunctions may have arbitrary norm.
+Periodic MPS of bond dimension $D$ have squared error at least $1-D^2/N$.
+\end{theorem}
+\begin{proof}
+Write $C$ and $B$ for the amplitude matrices of $u$ and $w$. The Walsh
+orthogonality identity gives $CC^\dagger=I/N$. For the orthogonal projection
+$P$ onto the column space of $B$, the Frobenius pairing with $B$ depends only
+on $PC$, whose squared Frobenius norm is $\operatorname{rank}(B)/N$.
+Cauchy--Schwarz yields the overlap bound. Completing the square gives
+$\|u-w\|_2^2\geq 1-r/N$. The middle cut crosses one virtual bond
+in an open MPS and two in a periodic MPS.
+
+For attainment, retain any $D$ rows of $C$ and set all other rows to zero.
+Each retained row has squared norm $1/N$. As a wavefunction on all sites,
+one row is a product of single-site factors that fix the left bits and
+supply the right Walsh phase. Diagonal site tensors with one entry per
+retained row realize the sum of these products with bond dimension $D$.
+The evaluation-preserving MPS--RNN equivalence gives the recurrent optimum.
+\end{proof}
+
+\begin{theorem}[Optimal fidelity at a graph cut]
+\label{thm:graph-cut-fidelity}
+\lean{RigorousNN.Autoregressive.quadraticPhaseTransformer_flat_marginal, RigorousNN.Autoregressive.quadraticPhaseTransformer_cut_overlap_le, RigorousNN.Autoregressive.quadraticPhaseTransformer_cut_error_ge, RigorousNN.Autoregressive.quadraticPhaseTransformer_optimal_cut_fidelity}
+\uses{thm:transformer-graph-cut-rank}
+Let $R=2^{\operatorname{rank}_{\F_2}A}$ for the crossing adjacency $A$ of an
+arbitrary cut of the normalized graph-state transformer $u$. For $1\le k\le R$,
+\[
+    \max_{\|w\|_2=1,\ \operatorname{Schmidt\,rank}(w)\le k}
+       |\langle u,w\rangle|^2=\frac{k}{R}.
+\]
+The rank constraint in this maximum applies at the chosen cut. Every
+possibly unnormalized $w$ of rank at most $k$ there satisfies
+$\|u-w\|_2^2\ge 1-k/R$.
+\end{theorem}
+\begin{proof}
+The rows of the cut matrix are Walsh characters multiplied by local phases.
+The fibers of the linear map $x\mapsto Ax$ all have the same cardinality.
+After removing the local phases, the Gram matrix therefore has one constant
+block of the same size per frequency. Its $R$ nonzero eigenvalues coincide
+and sum to one. The variational characterization of the Schmidt coefficients
+gives the sum of the largest $k$ eigenvalues as the maximum squared overlap.
+Completing the square gives the error bound for arbitrary candidate norms.
+\end{proof}
+
+\begin{theorem}[Two ReLU layers versus every site ordering]
+\label{thm:relu-order-robust}
+\lean{RigorousNN.Autoregressive.graphReLUNet_eval, RigorousNN.Autoregressive.graphReLUNet_hiddenUnits, RigorousNN.Autoregressive.graphReLUNet_hiddenUnits_le, RigorousNN.Autoregressive.exists_relu_order_robust_error, RigorousNN.Autoregressive.exists_relu_128_half_error}
+\uses{thm:robust-binary-frame, thm:graph-cut-fidelity}
+On Boolean inputs, a scalar real ReLU network with hidden widths $E$ and $2E$
+represents every normalized $n$-qubit graph state with $E$ edges.
+If $r\le m$ and $2m+2<(m-r)^2$, some such network on $2m$ inputs has
+at most $3\binom{2m}{2}$ hidden units and squared amplitude error at least
+$1-D/2^{r+1}$ against every complex open-boundary MPS of bond $D$, in every
+ordering. In particular, on $128$ inputs there exists a network of at most
+$24{,}384$ hidden units for which bond dimension $2^{52}$ still incurs squared
+error at least $1/2$.
+\end{theorem}
+\begin{proof}
+For each edge $ij$, a neuron computes
+$\operatorname{ReLU}(v_i+v_j-1)=v_iv_j$ on Boolean inputs. Let $s$ be their sum.
+The difference of two ReLU hinges with thresholds $k$ and $k+1$ equals
+$\mathbf 1_{s>k}$ at integer $s$. The final affine map combines these outputs as
+\[
+  2^{-n/2}\left(1-2\sum_{k=0}^{E-1}(-1)^k\mathbf 1_{s>k}\right)
+  =2^{-n/2}(-1)^s.
+\]
+The simultaneous rank bound supplies a graph with binary rank greater than
+$r$ across every balanced cut. Every ordering has such a middle cut, where
+an open-boundary MPS has Schmidt rank at most $D$. The flat-spectrum
+approximation bound gives the claimed error. For the numerical instance take
+$m=64$ and $r=52$.
+\end{proof}
+
+\begin{theorem}[Linearly many nonzero coefficients versus exponential MPS bond]
+\label{thm:sparse-relu-order-robust}
+\lean{RigorousNN.Autoregressive.nonzeroColumns_card_le_rank_mul, RigorousNN.Autoregressive.sparseGraphReLUNet_parameters, RigorousNN.Autoregressive.phaseEdges_bipartite_card_le, RigorousNN.Autoregressive.exists_sparse_relu_order_robust_error}
+\uses{thm:relu-order-robust}
+For each positive integer $u$, there is a unit-norm amplitude function on
+$n=80u$ bits realized by three ReLU hidden layers, at most $15n+1$ hidden
+units, and at most $50n+1$ nonzero weights and biases. Every bond-$D$
+open-boundary MPS in every ordering has squared error at least
+$1-D/2^{u+1}$. In particular, $D\le 2^{n/80}$ forces error at least $1/2$.
+\end{theorem}
+\begin{proof}
+Use a bipartite graph with $40u$ vertices of each color and ten neighbor
+choices per right vertex, such that every bisection has binary rank greater
+than $u$. A basis of $r$ rows of weight at most ten covers at most $10r$
+nonzero columns. The rectangle-hitting construction forces more than $10u$
+active columns in a crossing submatrix. There are at most $400u$ edges.
+Inserting one ReLU neuron after the edge conjunctions computes their shared
+nonnegative sum. Each subsequent parity hinge now has one incoming weight.
+For $E$ edges the full network has $3E+1$ hidden units and at most $10E+1$
+nonzero weights and biases. The middle-cut error bound finishes the proof.
+\end{proof}
+
+\begin{theorem}[ReLU separation across all binary tree layouts]
+\label{thm:relu-all-trees}
+\lean{RigorousNN.Autoregressive.TreeTensor.balanced_cut, RigorousNN.Autoregressive.tree_error_of_balanced_rank, RigorousNN.Autoregressive.exists_relu_all_tree_near_maximal, RigorousNN.Autoregressive.exists_sparse_relu_all_tree_error}
+\uses{thm:relu-order-robust}
+An arbitrary complex binary tree tensor network has one qubit at each leaf,
+a three-index tensor at each branch, and a boundary vector at the root.
+On $n=6m$ sites with $m\ge 2$, some normalized scalar ReLU network with two
+hidden layers and at most $3\binom n2$ hidden units has squared error at least
+$1-D/2^{n/3-2}$ against every such tree of bond $D$, with all site labels
+and tree topologies allowed. On $n=288u$ sites for $u\ge1$, some normalized
+three-hidden-layer ReLU network with at most $36n+1$ neurons and $120n+1$
+nonzero coefficients has squared error at least $1-D/2^{n/288+1}$ against
+the same class.
+\end{theorem}
+\begin{proof}
+Descend from the root while the subtree contains more than $2n/3$ leaves,
+each time selecting a child with at least $n/3$ leaves. The resulting subtree
+and its complement each contain at least $n/3$ sites. Its open bond factors
+the amplitude matrix through a space of dimension $D$.
+For the dense construction, a single graph has binary rank at least $n/3-2$
+at every such cut. For the sparse construction, a bipartite graph with
+$144u$ vertices in each class and $24$ neighbor choices per right vertex has
+binary rank greater than $u$ at each cut. Apply the graph-state fidelity bound
+and the corresponding ReLU compiler.
+\end{proof}
+
+\begin{theorem}[Exact representation on a prescribed tensor tree]
+\label{thm:tree-rank-criterion}
+\lean{RigorousNN.Autoregressive.TreeTensor.rank_le_of_cluster, RigorousNN.Autoregressive.TreeTensor.sameLayout_iff_cluster_ranks, RigorousNN.Autoregressive.graphTransformer_best_tree_width, RigorousNN.Autoregressive.graphLinearTransformer_best_tree_width}
+For any complex amplitude tensor and prescribed rooted binary hierarchy with
+physical site labels, an exact bond-$D$ representation exists precisely when
+every subtree cut has Schmidt rank at most $D$. On $n>0$ sites the least
+bond over all tree topologies and all leaf labels for the graph state of $G$
+is $2^{\operatorname{rw}(G)}$, where graph rank-width minimizes the maximum
+binary crossing rank over tree layouts.
+\end{theorem}
+\begin{proof}
+Contracting the tensors outside each subtree gives the rank upper bound.
+Conversely, select a basis of actual rows in each cluster flattening and
+extend its coordinate functionals linearly to the full complementary
+configuration space. A child cluster may now be replaced by a linear
+combination of its selected configurations, with coefficients depending only
+on the child's spins. Applying these substitutions at both children expands
+the parent residual bilinearly in the children's coefficient vectors. The
+parent coordinate functionals give a three-index tensor implementing this
+expansion. Each leaf stores the coefficients for its two possible input
+bits. Zero coordinates pad each bond to $D$. The graph-state rank formula
+converts the criterion into the rank-width identity.
+\end{proof}
+
+\begin{theorem}[Sharp worst-case bond on arbitrary qubit trees]
+\label{thm:sharp-tree-width}
+\lean{RigorousNN.Autoregressive.universal_tree_width, RigorousNN.Autoregressive.exists_simultaneous_full_rank, RigorousNN.Autoregressive.exists_phase_all_cut_ranks, RigorousNN.Autoregressive.exists_phase_sharp_tree_width}
+\uses{thm:tree-rank-criterion}
+A single layout represents every complex tensor on $n>0$ qubits with bond
+$2^{\lceil n/3\rceil}$. For $n\ge2$, some normalized state with amplitude
+magnitude $2^{-n/2}$ at every configuration requires this bond even when
+the tree and leaf labels may be chosen after seeing the state.
+\end{theorem}
+\begin{proof}
+Partition the leaves among three branches, each with at most $\lceil n/3\rceil$
+sites. Every edge then has a side of this size or smaller. Conversely, every
+binary tree on $n\ge2$ leaves has an edge whose two sides have at least
+$\lceil n/3\rceil$ leaves. For each cut choose a square minor of full possible
+size. Its determinant is a nonzero polynomial in the amplitude variables:
+one may set its chosen entries to the identity matrix. The product of all
+these finitely many determinants is again nonzero. Polynomial interpolation
+over an infinite subset in each variable gives a simultaneous nonzero
+evaluation with every amplitude on the circle of radius $2^{-n/2}$. Every
+cut then has maximal rank, which forces the matching lower bound.
+\end{proof}
+
+\begin{theorem}[Limits of separate cut budgets]
+\label{thm:weak-pair-accumulation}
+\lean{RigorousNN.Autoregressive.WeakPairs.weak_pair_counterexample, RigorousNN.Autoregressive.WeakPairs.weak_pair_error_ratio}
+For $m$ independent pairs
+$\sqrt{1-\delta}\lvert00\rangle+\sqrt{\delta}\lvert11\rangle$ with
+$0\le\delta\le1/2$, each prefix in the adjacent-pair ordering admits a
+rank-one approximation at that cut with squared error at most $\delta$.
+In every ordering the minimum squared error over bond-one MPS is
+$1-(1-\delta)^m$. The ratio to $\delta$ tends to $m$ as
+$\delta\downarrow0$.
+\end{theorem}
+\begin{proof}
+A prefix cuts at most one pair, whose smaller Schmidt term contributes squared
+mass $\delta$. A bond-one MPS is a product over sites. The squared overlap
+with such a product is bounded pair by pair by $1-\delta$ times the product's
+squared norm on those sites. Completing the square gives the global lower
+bound. Retaining just the all-zero amplitude attains it in every ordering.
+The error ratio equals $\sum_{j=0}^{m-1}(1-\delta)^j$.
+\end{proof}
+
+\begin{theorem}[Best approximation over all binary tree topologies]
+\label{thm:tree-best-approximation}
+\lean{RigorousNN.Autoregressive.isClosed_treeStates, RigorousNN.Autoregressive.exists_best_tree, RigorousNN.Autoregressive.arb_close_tree_iff_exact}
+\uses{thm:tree-rank-criterion}
+At fixed positive site count and fixed bond dimension, a best squared-error
+approximation exists over arbitrary complex binary tree tensors and all site
+labelings. Arbitrarily small error is possible exactly for the tensors that
+have an exact representation.
+\end{theorem}
+\begin{proof}
+Each hierarchy is determined for these purposes by its family of subtree cuts.
+Only finitely many cut families occur, and each imposes closed matrix-rank
+conditions. Their union is closed in the finite-dimensional amplitude space.
+The zero tensor is feasible, so distance to this set is attained.
+\end{proof}
+
+\begin{theorem}[Quantitative approximation on a fixed tensor tree]
+\label{thm:tree-schmidt-tail-upper}
+\lean{RigorousNN.Autoregressive.TreeTensor.exists_error_le_sum_clusterTails, RigorousNN.Autoregressive.TreeTensor.exists_quasioptimal_tree, RigorousNN.Autoregressive.TreeTensor.exists_best_tree_le_every_layout_sum}
+\uses{thm:tree-rank-criterion, thm:tree-best-approximation}
+Fix a labeled binary hierarchy and a normalized target $\psi$. At each cluster
+$U$, let $\tau_D(U)$ be the sum of the squared Schmidt coefficients after the
+largest $D$ across $U$ and its complement. One bond-$D$ tree on this hierarchy
+has squared error at most $\sum_U\tau_D(U)$. For $D\ge2$ on qubits, its
+squared error is at most $\max(0,n-2)$ times that of any competing bond-$D$
+tree on the same hierarchy. The factor $2n-1$ works at every bond dimension.
+A best approximant over all layouts satisfies the tail-sum bound for every
+proposed layout.
+\end{theorem}
+\begin{proof}
+Project the target in preorder, keeping the leading $D$ marginal eigenvectors
+of the original state at each cluster. For an orthogonal projector $P$, the
+new residual $\psi-Pv=(1-P)\psi+P(\psi-v)$ is an orthogonal sum. Its squared
+norm increases by at most the discarded mass. Subsequent projections act
+inside or outside any previously visited cluster, so its rank remains at
+most $D$. The fixed-tree criterion compiles the final tensor on the same
+layout. At each cluster any competing bond-$D$ tree has squared error at
+least the discarded mass. A full binary tree has $2n-1$ vertices. For
+$D\ge2$ the $n$ one-qubit leaf tails and the full-system root tail vanish.
+\end{proof}

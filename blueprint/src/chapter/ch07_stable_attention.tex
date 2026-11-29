@@ -1,0 +1,81 @@
+\section{Stable width separation for positional attention}
+
+\begin{theorem}[Exact cache width at finite accuracy]
+\label{thm:stable-attention-separation}
+\lean{RigorousNN.Autoregressive.Attention.stochastic_linear_cache_lower, RigorousNN.Autoregressive.Attention.positional_fixed_gain_cache_gap, RigorousNN.Autoregressive.Attention.positional_gain_uniform_cache_gap, RigorousNN.Autoregressive.Attention.positional_half_error_iff_width, RigorousNN.Autoregressive.Attention.positional_normalized_multihead_gap, RigorousNN.Autoregressive.Attention.positional_perturbed_cache_gap}
+\uses{thm:uniform-softmax-retrieval}
+Let $P$ be the softmax head of Theorem~\ref{thm:uniform-softmax-retrieval}
+at gain $\log 7$. A representation $R(Ex)$ with a linear encoder
+$E:\R^n\to\R^d$ achieves coordinatewise error strictly below $1/2$
+for every $x\in[-1,1]^n$ if and only if $d\ge n$. The decoder $R$ may
+be any function. The lower bound also holds for a nonlinear readout of
+all outputs of any collection of normalized or unnormalized linear
+attention heads whose total key-feature dimension is less than $n$.
+Here the queries, keys, and any row scales are fixed as the scalar values vary.
+
+More generally, for $0<\varepsilon\le1$, the same gain
+$g=\log(4/\varepsilon)$ works at every length. Its positional head
+retrieves $x$ to error at most $\varepsilon$ and its separation from every
+lower-dimensional linear cache is at least $1-\varepsilon$.
+At gain $\log 7$, if a cache differs from $E$ by at most $\delta$
+uniformly on the cube and the readout is $L$-Lipschitz in the sup norm,
+the gap is at least $1/2-L\delta$.
+\end{theorem}
+\begin{proof}
+For a stochastic matrix, the worst error of row $i$ against the identity
+on the signed cube is $2(1-P_{ii})$. Opposite signs at $i$ and the other
+positions attain this value. Choose a nonzero vector in $\ker E$ and
+rescale it so that $u_i=1$ and $\|u\|_\infty=1$. If $P_{ii}\ge p$, then
+$(Pu)_i\ge2p-1$. Both $u$ and $-u$ have cache value zero, so at least one
+readout error is at least $2p-1$. The diagonal estimate of
+Theorem~\ref{thm:uniform-softmax-retrieval} gives $p=3/4$ at gain
+$\log 7$ and $p\ge1-\varepsilon/2$ at the stated variable gain. Keeping
+all $n$ input coordinates realizes $P$ exactly. For multiple heads the
+linear encoder concatenates $K_h^\top x$ over the heads. Reading the queries
+and normalizing each row use only these coordinates and fixed parameters.
+The perturbed-cache conclusion follows from the triangle inequality.
+\end{proof}
+
+\begin{theorem}[Optimal retrieval error of a scalar softmax head]
+\label{thm:scalar-retrieval-minimax}
+\lean{RigorousNN.Autoregressive.Attention.stochastic_row_error_attained, RigorousNN.Autoregressive.Attention.scalar_softmax_diagonal_count, RigorousNN.Autoregressive.Attention.scalar_vs_positional_retrieval, RigorousNN.Autoregressive.Attention.scalar_retrieval_minimax}
+\uses{thm:stable-attention-separation}
+For a single softmax head with scalar scores $q_i k_j$ and direct
+scalar-value readout, the infimum of worst-case retrieval error on the signed
+cube at length $n\ge1$ is
+\[
+      \inf_{q,k}\sup_{x\in[-1,1]^n}\|P(q,k)x-x\|_\infty
+      =2\left(1-\frac{1}{\lceil n/2\rceil}\right).
+\]
+Thus at $n\ge3$ one score coordinate incurs error at least one on some
+input, while two positional score coordinates at gain $\log 7$ give
+error at most $1/2$ on all inputs.
+\end{theorem}
+\begin{proof}
+Partition the positions according to the sign of their queries.
+At least $m=\lceil n/2\rceil$ positions share a sign. Among those positions
+choose a smallest key if the queries are nonnegative and a largest key
+otherwise. At the selected row at least $m$ keys score as highly as its
+own key, so the diagonal weight is at most $1/m$.
+For the matching upper bound, split the positions into two groups of
+sizes $\lfloor n/2\rfloor$ and $m$. Assign keys $0,1$ and queries
+$-\log t,+\log t$ by group. Every diagonal weight is at least
+$t/(m(1+t))$, which tends to $1/m$. Apply the rowwise error identity.
+\end{proof}
+
+\begin{theorem}[The cost of dropping one real cache coordinate]
+\label{thm:one-coordinate-width}
+\lean{RigorousNN.Autoregressive.Attention.one_missing_coordinate_iff}
+\uses{thm:stable-attention-separation}
+For any real target value mixer $A$ and $\eta\ge0$, an $n$-dimensional linear cache and
+arbitrary decoder approximate $A$ on $[-1,1]^{n+1}$ to uniform coordinate
+error $\eta$ exactly when there exists $u$ with $\|u\|_\infty=1$ and
+$\|Au\|_\infty\le\eta$.
+\end{theorem}
+\begin{proof}
+Apply the two-input kernel argument coordinate by coordinate.
+Conversely change the sign of $u$ if necessary and pick $i$ with $u_i=1$.
+The encoder stores $x_j-x_i u_j$ for $j\ne i$. Reinsert zero at $i$
+and apply $A$. The discarded output equals $x_iAu$, so the readout is
+linear and meets the stated error.
+\end{proof}

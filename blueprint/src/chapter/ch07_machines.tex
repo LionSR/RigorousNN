@@ -1,0 +1,80 @@
+\section{Exact tape computation with causal hard attention}
+
+\begin{definition}[Recurrent hard-attention decoder]
+\label{def:hard-tape-decoder}
+\lean{RigorousNN.Autoregressive.AttentionMachine.hardMax, RigorousNN.Autoregressive.AttentionMachine.hardRead, RigorousNN.Autoregressive.AttentionMachine.controlRead, RigorousNN.Autoregressive.AttentionMachine.controlScore_eq_dot, RigorousNN.Autoregressive.AttentionMachine.step}
+A token contains an integer tape address and a symbol. The input word supplies tokens
+at consecutive addresses starting at zero. The decoder maintains a control label and
+an integer head position $p$. One head reads the tokens by maximum dot product,
+breaking ties in favor of the newest token. An older, zero-key sentinel stores
+the blank symbol. A second head consults a fixed dictionary of instructions indexed
+by state and symbol. A write emits its new symbol at $p$. A move emits the
+unchanged symbol at $p$ and shifts the head by one cell.
+\end{definition}
+
+\begin{theorem}[Three address coordinates suffice and two can fail on one write]
+\label{thm:hard-address-dimension}
+\lean{RigorousNN.Autoregressive.AttentionMachine.addressScore_eq, RigorousNN.Autoregressive.AttentionMachine.hardRead_eq_latest, RigorousNN.Autoregressive.AttentionMachine.two_coordinates_misread_singleton}
+\uses{def:hard-tape-decoder}
+The query $(4p,-2,1-2p^2)$ and key $(s,s^2,1)$ recover the latest symbol at
+$p$ for every finite sequence of writes to integer addresses. Conversely, on
+four addresses, every choice of two-dimensional real queries, keys and fixed
+blank key fails for some query on a prefix consisting of one write of a
+nonblank symbol. The converse concerns direct selection of the stored symbol.
+\end{theorem}
+\begin{proof}
+The three-coordinate logit is $1-2(p-s)^2$. A match scores one, every other
+integer address scores at most minus one, and the blank scores zero.
+
+For the converse, translate the blank key to the origin. The fourth query $r$
+must give strictly negative scores to the first three keys $v_j$. Normalize
+each of those keys by the positive factor $-1/(r\cdot v_j)$. The three
+normalized keys lie on the affine line $r\cdot v=-1$. One of them lies
+between the other two. Its own linear query would have to take a nonnegative
+value there and strictly negative values at the endpoints, contradicting
+affine interpolation.
+\end{proof}
+
+\begin{theorem}[One fixed decoder per finite Post--Turing machine]
+\label{thm:hard-tape-simulation}
+\lean{RigorousNN.Autoregressive.AttentionMachine.step_simulates, RigorousNN.Autoregressive.AttentionMachine.eval_eq, RigorousNN.Autoregressive.AttentionMachine.finite_hardAttention_simulation}
+\uses{def:hard-tape-decoder,thm:hard-address-dimension}
+For every Post--Turing machine with finite state set $Q$ and finite alphabet
+$\Gamma$, one controller table of $|Q||\Gamma|$ rows suffices on all finite
+inputs and for arbitrarily many decoder steps. The decoder computes exactly
+the same partial word function, including divergence. This result uses exact
+integer address features, an unbounded token history and recurrent control.
+\end{theorem}
+\begin{proof}
+A concatenated one-hot encoding of the state and scanned symbol has dot product
+two with its matching dictionary key and at most one with every other key.
+The tape invariant identifies every relative machine cell $i$ with the
+last symbol written at absolute address $p+i$. Moving translates the index.
+Writing replaces exactly the value read at $p$. Halting, the successor state
+and every cell agree after each instruction. On termination, read the final
+right half-tape from its head, modulo trailing blanks. Mathlib's partial
+evaluation of the two systems therefore agrees.
+\end{proof}
+
+\begin{theorem}[A single universal hard-attention program]
+\label{thm:hard-interpreter}
+\lean{RigorousNN.Autoregressive.AttentionMachine.supported_machine_program, RigorousNN.Autoregressive.AttentionMachine.decodeWord_codeWord, RigorousNN.Autoregressive.AttentionMachine.partrec_numerical_simulation, RigorousNN.Autoregressive.AttentionMachine.hardAttention_universal_interpreter, RigorousNN.Autoregressive.AttentionMachine.hardAttention_undecidable_halting}
+\uses{thm:hard-tape-simulation}
+There is a fixed finite decoder program $P$ over a finite tape alphabet
+carrying binary digits, separators, and stack-track markers. Running $P$ on the encoding of $[\ulcorner c\urcorner,x]$ computes
+the value of program $c$ on $x$ as a partial function into $\mathbb N$.
+The interpreter's dictionary and its two heads are independent of $c$ and $x$.
+Even with $x$ fixed, its halting set on encoded programs is recursively enumerable
+and undecidable.
+\end{theorem}
+\begin{proof}
+Mathlib compiles each partial recursive function through a four-stack machine
+and a single-tape machine to a finitely supported Post--Turing machine. Restrict
+its labels to that finite support and number them, preserving every transition
+and tape. The decoder theorem then preserves the partial word function.
+At termination the four stack tracks agree cellwise with the compiler's output
+encoding. Projecting the main track, dropping blanks, and parsing little-endian
+digits separated by delimiters recovers the natural value. Apply this construction
+to the partial recursive function that evaluates a G\"odel-coded program on
+its argument.
+\end{proof}

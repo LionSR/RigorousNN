@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Lean milestone axiom audit and reject nonstandard transitive axioms."""
+"""Audit milestone and blueprint declarations and every public project theorem."""
 from pathlib import Path
 import re
 import subprocess
@@ -189,10 +189,44 @@ def check_output(output: str) -> None:
             raise ValueError(f"Nonstandard axiom dependencies: {sorted(unexpected)}")
 
 
+def blueprint_declarations() -> list[str]:
+    """Keep the audit in sync with the statements and constructions in the blueprint."""
+    names = []
+    for path in sorted((ROOT / "blueprint/src/chapter").glob("*.tex")):
+        for group in re.findall(r"\\lean\{([^}]+)\}", path.read_text()):
+            for value in group.split(","):
+                name = value.strip()
+                if not re.fullmatch(r"RigorousNN(?:\.[\w']+)+", name):
+                    raise ValueError(f"Invalid project declaration in {path.name}: {name!r}")
+                names.append(name)
+    return names
+
+
+def public_theorem_audit() -> str:
+    """Check the transitive axioms of every public theorem in the project namespace."""
+    allowed = ", ".join("`" + name for name in sorted(ALLOWED))
+    return """
+open Lean Elab Command in
+run_cmd
+  let env ← getEnv
+  let allowed := [ALLOWED_NAMES]
+  let mut checked : Nat := 0
+  for (name, info) in env.constants.toList do
+    if (`RigorousNN).isPrefixOf name && info.isTheorem then
+      for dependency in ← collectAxioms name do
+        unless allowed.contains dependency do
+          throwError "{name} depends on unapproved axiom {dependency}"
+      checked := checked + 1
+  if checked == 0 then throwError "No public RigorousNN theorem was found."
+  logInfo m!"Audited the transitive axioms of {checked} public RigorousNN theorems."
+""".replace("ALLOWED_NAMES", allowed)
+
+
 def main() -> int:
-    source = "import RigorousNN\n" + "\n".join(
-        f"#print axioms {name}" for name in DECLARATIONS
-    ) + "\n"
+    declarations = list(dict.fromkeys([*DECLARATIONS, *blueprint_declarations()]))
+    source = "import RigorousNN\nimport Lean.Util.CollectAxioms\n" + "\n".join(
+        f"#print axioms {name}" for name in declarations
+    ) + "\n" + public_theorem_audit()
     run = subprocess.run(
         ["lake", "env", "lean", "--stdin"],
         input=source,
@@ -209,7 +243,7 @@ def main() -> int:
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1
-    print(f"Axiom audit passed ({len(DECLARATIONS)} declarations): only standard foundational axioms.")
+    print(f"Axiom audit passed ({len(declarations)} named declarations): only standard foundational axioms.")
     return 0
 
 

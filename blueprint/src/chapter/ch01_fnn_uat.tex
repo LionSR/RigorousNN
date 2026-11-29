@@ -221,3 +221,95 @@ since cross-terms vanish by independence and $\mathbb{E}[X_j] = f$. By the proba
 \leanok
 For (1), the exact piecewise-linear interpolant of $g$ on the uniform grid $t_k = a + k(b-a)/N$ ($0 \le k \le N$) is realized identically on $[a, b]$ by $N + 2$ $\ReLU$ neurons (one constant neuron, one initial slope neuron, and $N$ slope-change hinge neurons at $t_0, \dots, t_{N-1}$), and on each subinterval $[t_k, t_{k+1}]$ the interpolant is a convex combination of $g(t_k)$ and $g(t_{k+1})$, giving error at most $\eta$. For (2), the identity map $x \mapsto x$ on $\R$ is realized identically by a single $\ReLU$ hidden layer of width $2$ via $x = \ReLU(x) - \ReLU(-x)$; composing $L - 1$ copies of this exact identity layer onto the output of a single-hidden-layer $\ReLU$ approximant from Theorem~\ref{thm:relu-uat} preserves the realized function identically at every depth $L \ge 1$.
 \end{proof}
+
+\section{Optimal finite interpolation and recovery}
+
+\begin{theorem}[A common hidden layer of least width]
+\label{thm:fixed-feature-interpolation}
+\lean{RigorousNN.FNN.span_sampled_ridges, RigorousNN.FNN.exact_interpolation_fixed_features, RigorousNN.FNN.width_least_for_fixed_features}
+\uses{thm:llps-uat}
+For $N$ distinct points of $\R^d$ and any continuous non-polynomial activation
+$\sigma$, there is a single choice of $N$ hidden weights and biases for which
+every assignment of real labels has a unique exact linear readout.
+Every fixed dictionary of features admitting all linear readouts in this sense
+has width at least $N$.
+\end{theorem}
+\begin{proof}
+Evaluate each ridge function at the $N$ sites. The span of these evaluation
+vectors is dense in $\R^N$ by Theorem~\ref{thm:llps-uat}, since every function
+on a finite set of distinct points is continuous. The span is a closed
+finite-dimensional subspace, so it equals $\R^N$. A basis selected from the
+ridge vectors supplies the hidden layer. Conversely, a readout from $m$
+fixed features is a linear map $\R^m\to\R^N$ and surjectivity forces $m\ge N$.
+\end{proof}
+
+\begin{theorem}[Optimal Lipschitz recovery by a finite ReLU network]
+\label{thm:optimal-relu-recovery}
+\lean{RigorousNN.FNN.LipschitzRecovery.conditional_minimax, RigorousNN.FNN.LipschitzRecovery.sampling_lower_bound, RigorousNN.FNN.LipschitzRecovery.relu_midpoint, RigorousNN.FNN.LipschitzRecovery.optimal_relu_recovery, RigorousNN.FNN.LipschitzRecovery.finite_cover_uat}
+\uses{thm:relu-quant-deep-uat}
+Let $S\subset\R^d$ contain $N\ge1$ sites, equip $\R^d$ with its sup norm,
+and observe values $v(a)$ for $a\in S$. For $K\ge0$, there is a $K$-Lipschitz
+ReLU network $h$ with at most $48\max(1,d)N$ hidden neurons and depth
+$1+\lceil\log_2\max(1,d)\rceil+\lceil\log_2 N\rceil$ such that every
+$K$-Lipschitz target with $|f(a)-v(a)|\le\eta$ satisfies
+\[
+  |h(x)-f(x)|\le K\,\min_{a\in S}\|x-a\|_\infty+\eta .
+\]
+Consequently a radius-$r$ sample cover gives uniform error at most $Kr+\eta$.
+For every query, this pointwise worst-case bound over targets and bounded
+measurement errors is sharp among all estimators using those samples.
+\end{theorem}
+\begin{proof}
+Write $d_a(x)=\|x-a\|_\infty$. Take $h=(l+u)/2$, where
+\[
+ l(x)=\max_{a\in S}(v(a)-Kd_a(x)),\qquad
+ u(x)=\min_{a\in S}(v(a)+Kd_a(x)).
+\]
+The target lies between $l-\eta$ and $u+\eta$ and $u-l\le2K\min_a d_a$.
+With exact consistent data, $l$ and $u$ are themselves Lipschitz extensions.
+They attain the endpoints, so half the interval width is the exact
+data-conditional minimax error. For the uniform worst-case lower bound,
+the two targets $\pm(K\,\operatorname{dist}(\cdot,S)+\eta)$ permit the same
+all-zero observations. At least one incurs the stated error.
+A three-neuron gate computes $\max(u,v)=\ReLU(u-v)+\ReLU(v)-\ReLU(-v)$.
+Pairwise reductions in balanced binary trees compute the coordinate maxima
+and the sample extrema. Padding each tree to the next power of two gives
+the depth and neuron bounds.
+\end{proof}
+
+\begin{theorem}[Exact activation threshold on a fixed number of samples]
+\label{thm:finite-sample-threshold}
+\lean{RigorousNN.FNN.exists_small_separating_parameter, RigorousNN.FNN.polynomial_ridge_annihilator, RigorousNN.FNN.exact_interpolation_of_span, RigorousNN.FNN.polynomial_ridge_span, RigorousNN.FNN.fixed_sample_universal_iff, RigorousNN.FNN.all_finite_interpolation_iff_compact_uat}
+\uses{thm:fixed-feature-interpolation}
+Let $N\ge 1$ and let $\sigma\colon\R\to\R$ be continuous. On every set of
+$N$ distinct points in every finite-dimensional real input space, one can
+choose $N$ hidden units such that every scalar labeling has a unique linear
+readout if and only if $\sigma$ is nonpolynomial or is a nonzero polynomial
+of degree at least $N-1$. There is no separate output bias in this model.
+For a polynomial of degree below $N-1$, even unlimited hidden width has
+worst-site error at least one on alternating $\pm1$ labels along the line.
+For this ridge architecture the property at every finite sample size is
+equivalent to uniform density for all continuous targets on every compact set.
+\end{theorem}
+\begin{proof}
+For the polynomial case, first project the sample to distinct real numbers
+$t_i$. A moment-curve direction $(1,s,\ldots,s^{d-1})$ works for some integer
+$0\le s\le\binom{N}{2}(d-1)$ when $d\ge 1$. Each pair of distinct sites
+excludes at most $d-1$ choices by the polynomial root bound. Dimension zero
+admits at most one distinct site.
+
+Suppose $p$ has degree at least $N-1$ and a vector $c$ annihilates all
+sampled ridges, so $\sum_i c_i p(a t_i+b)=0$ for every $a,b$. For each
+$k<N$ choose $b$ for which the coefficient of $X^k$ in $p(X+b)$ is nonzero.
+Such a $b$ exists because the $k$th Hasse derivative has a nonzero leading
+coefficient. Comparing powers of $a$ gives $\sum_i c_i t_i^k=0$. Invertibility
+of the Vandermonde matrix forces $c=0$. The ridges span the whole label
+space, so $N$ of them form the required dictionary. The nonpolynomial case
+follows from Theorem~\ref{thm:fixed-feature-interpolation}.
+At lower degree the network on a line is a polynomial of degree below $N-1$.
+Error strictly less than one at every alternating label would give a root
+in each of $N-1$ disjoint gaps. The zero polynomial cannot meet those
+strict sign constraints either.
+\end{proof}
+
+\input{chapter/ch01_polynomial_obstructions}

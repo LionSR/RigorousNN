@@ -3,8 +3,8 @@
 Autoregressive neural-network quantum states~\cite{Sharir2020} guarantee exact $\ell^2$ normalization and independent direct sampling without Markov-chain Monte Carlo. Following Wu, Rossi, Vicentini, and Carleo~\cite{Wu2023} and standard multi-head causal self-attention~\cite{Vaswani2017}, we establish:
 \begin{enumerate}
   \item exact universal autoregressive factorization of arbitrary normalized $n$-qubit states;
-  \item an exact zero-overhead bijection between open-boundary Matrix Product States of bond dimension $D$ and one-dimensional linear Tensorial RNNs of hidden dimension $D$, together with an exact unit-normalized Autoregressive Tensorial RNN of hidden dimension $D$ for every right-canonical MPS (proven information-theoretically tight via Schmidt-rank upper bounds) and a two-dimensional area-law Tensorial RNN extension;
-  \item sharp, finite-parameter exact representations of graph states ($2$ standard-softmax heads or $1$ linear-attention head), \emph{every} $n$-qubit Pauli stabilizer state ($1$ layer, $3$ standard-softmax heads via causal $\F_2$ reverse row-echelon form), and maximal volume-law entangled states ($1$ layer, $2$ standard-softmax heads, unconditionally separating $2$-head causal Transformers from periodic MPS of bond dimension $D < 2^{L/2}$ and one-dimensional linear Tensorial RNNs of hidden dimension $D < 2^L$).
+  \item an exact zero-overhead bijection between open-boundary Matrix Product States of bond dimension $D$ and one-dimensional linear Tensorial RNNs of hidden dimension $D$, together with an exact unit-normalized Autoregressive Tensorial RNN of hidden dimension $D$ for every right-canonical MPS (with a matching Schmidt-rank lower bound for the linear model) and a two-dimensional area-law Tensorial RNN extension;
+  \item finite-parameter exact representations of graph states ($2$ standard-softmax heads or $1$ linear-attention head), \emph{every} $n$-qubit Pauli stabilizer state ($1$ layer, $3$ standard-softmax heads via causal $\F_2$ reverse row-echelon form), and maximal volume-law entangled states ($1$ layer, $2$ standard-softmax heads, unconditionally separating $2$-head causal Transformers from periodic MPS of bond dimension $D < 2^{L/2}$ and one-dimensional linear Tensorial RNNs of hidden dimension $D < 2^L$).
 \end{enumerate}
 
 \section{Autoregressive neural-network quantum states}
@@ -101,7 +101,7 @@ For (1), splitting the linear tensorial RNN contraction at index $k$ yields
 a sum of $D$ rank-$1$ outer products, bounding the Schmidt rank by $D$; combining this with Theorem~\ref{thm:rbm-volume-law-mps} separates volume-law RBMs from linear tensorial RNNs with $D < 2^L$. For (2), cutting the $L_x \times L_y$ bond network along column $c_x$ severs $L_y$ horizontal indices taking $D^{L_y}$ joint configurations, expressing the bipartition matrix as a sum of $D^{L_y}$ outer products. Copying each spin along $L$ decoupled horizontal rows with $D = 2$ produces $L$ parallel GHZ chains whose vertical-cut bipartition matrix is diagonal of full rank $2^L$.
 \end{proof}
 
-\section{Razor-tight exact causal Transformer quantum states}
+\section{Exact causal Transformer quantum states}
 
 \begin{definition}[BOS-prepended causal Transformer quantum state]
 \label{def:causal-transformer-qs}
@@ -186,3 +186,39 @@ For every $L \in \N$, there exists an explicit one-layer, \textbf{2-head} standa
 \leanok
 Apply Theorem~\ref{thm:graph-state-transformer} to the $L$-edge pairing graph connecting site $r$ to site $L + r$ ($1 \le r \le L$). The resulting $1$-layer, $2$-head standard-softmax Transformer evaluates to $2^{-L} \Psi_{\mathrm{vol},L}(v)$, whose half-chain bipartition matrix is a nonzero scalar multiple of the $2^L \times 2^L$ Walsh--Hadamard matrix from Theorem~\ref{thm:rbm-volume-law-mps} and therefore has Schmidt rank $2^L$. Combining this rank equality with the periodic MPS upper bound $D^2$ (Theorem~\ref{thm:rbm-volume-law-mps}) and the one-dimensional linear tensorial RNN upper bound $D$ (Theorem~\ref{thm:trnn-tightness-2d}) yields both unconditional separations.
 \end{proof}
+
+\section{Exact finite-prefix representation with one scalar head}
+
+\begin{theorem}[A scalar feature for every normalized finite wavefunction]
+\label{thm:scalar-prefix-wavefunction}
+\lean{RigorousNN.Autoregressive.uniformPrefixHead_eval, RigorousNN.Autoregressive.linearPrefixHead_eval, RigorousNN.Autoregressive.tableNetwork_eval, RigorousNN.Autoregressive.continuous_unitTable, RigorousNN.Autoregressive.normalized_exact_scalar_transformers}
+\uses{thm:ar-universal}
+Fix $n\ge 1$. Every normalized $n$-qubit amplitude function admits an exact
+causal realization with one scalar uniform softmax head, and another with one
+scalar unnormalized linear head. At site $i$ the readout consists of three
+angle tables with shared ReLU features and a fixed polar output map. It is
+continuous and has unit conditional norm on the whole real line.
+\end{theorem}
+\begin{proof}
+Assign the bit at position $j$ value $2^j b_j$. The linear head returns
+the integer code $c=\sum_{j<i}2^j b_j$. The uniform head, including its
+zero-valued sentinel, returns $c/(i+1)$. Each integer in $[0,2^i)$ thus
+identifies one prefix. Write its normalized conditional pair as
+$(\cos\theta\,e^{\mathrm i\phi_0},\sin\theta\,e^{\mathrm i\phi_1})$.
+The triangular functions centered at the integers interpolate the three
+angles, using three ReLU hinges at each of the $2^i$ centers.
+The polar map gives unit norm for every real input, and recovers the exact
+conditional amplitudes at the codes. Multiplying those conditionals recovers
+the wavefunction. The tables depend on the target and can grow exponentially.
+\end{proof}
+
+\input{chapter/ch07_minimal_bond}
+\input{chapter/ch07_layout}
+\input{chapter/ch07_robust_cuts}
+\input{chapter/ch07_third_cuts}
+\input{chapter/ch07_sparse_rectangle}
+\input{chapter/ch07_approximation}
+\input{chapter/ch07_square_state}
+\input{chapter/ch07_debruijn_state}
+\input{chapter/ch07_sparse_attention}
+\input{chapter/ch07_debruijn_attention}

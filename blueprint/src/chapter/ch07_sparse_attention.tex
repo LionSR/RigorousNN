@@ -1,0 +1,78 @@
+\section{Positional attention for a sparse graph state}
+
+\begin{theorem}[Two score coordinates per earlier neighbor]
+\label{thm:sparse-graph-attention}
+\lean{RigorousNN.Autoregressive.sparseAddressHead_eval_abs_le, RigorousNN.Autoregressive.sparseAddressHead_clip, RigorousNN.Autoregressive.sparse_graph_attention_exact, RigorousNN.Autoregressive.sparseGraphAttention_readout, RigorousNN.Autoregressive.sparseGraphAttention_robust}
+\uses{thm:transformer-graph-cut-rank}
+Fix a site order in which each vertex has at most $H$ earlier neighbors.
+Its normalized graph-state amplitudes have an exact one-layer causal
+softmax representation with $H$ heads of key dimension two. The readout
+uses two shared ReLU hinges per head and a normalized phase. Every
+amplitude remains exact when each scalar head output is perturbed by
+at most $1/12$, independently at every site and binary prefix.
+\end{theorem}
+\begin{proof}
+Give the beginning token address zero and the $j$th bit address $j+1$.
+One query targets each earlier neighbor, with unused slots reading zero.
+For a target address $a$ and key address $x$, the two-coordinate score is
+$g(2ax-x^2)$, where $g=\log 7$. Subtracting the winning score gives
+$-g(x-a)^2$. At most two addresses occur at each positive distance, so
+the selected bit gets at least three quarters of the softmax mass.
+After the allowed perturbation, a zero gives a value at most $1/3$
+and a one a value at least $2/3$. A clipped linear ramp recovers the
+bits exactly. If their sum is $m$, the conditional amplitude for bit
+$b$ is $2^{-1/2}\exp(\pi\mathrm{i}\,b m)$. Multiplying across sites
+counts each edge once. The graph determines the query addresses.
+The keys, bit values, gain and conditional readout are shared.
+\end{proof}
+
+\begin{theorem}[Dimension for all small address sets]
+\label{thm:address-subset-dimension}
+\lean{RigorousNN.Autoregressive.Attention.small_sets_require_dimension, RigorousNN.Autoregressive.Attention.moment_curve_separates, RigorousNN.Autoregressive.Attention.sparse_subset_dimension, RigorousNN.Autoregressive.Attention.sparse_subset_dimension_all_lengths}
+Suppose one fixed table of $n\ge2s+1$ keys must allow every subset of
+at most $s$ addresses to be selected. Each query may choose a dot-product
+direction and a threshold. All selected scores must reach the threshold
+and all other scores must lie strictly below it. The least key dimension
+is exactly $2s$. At every table length $n\ge1$ the minimum is
+$\min(n-1,2s)$.
+\end{theorem}
+\begin{proof}
+In dimension $d<2s$, Radon's theorem partitions $d+2$ of the keys into
+two sets with intersecting convex hulls. The smaller part has at most
+$s$ indices. A query for it would put one hull in a closed half-space
+and the other in the disjoint open half-space, a contradiction.
+For attainment take the keys $(x,x^2,\ldots,x^{2s})$ at distinct
+integer addresses. For a target set $S$ the polynomial
+$-\prod_{a\in S}(x-a)^2$ vanishes on $S$ and is at most $-1$ elsewhere.
+Use its nonconstant coefficients as the query and absorb its constant
+term into the threshold. This construction also gives every selected
+address the same score. In the short-table regime the vertices of a
+simplex select every subset in dimension $n-1$. The same Radon
+argument excludes every dimension below both $n-1$ and $2s$.
+\end{proof}
+
+\begin{theorem}[One softmax head for every bounded-degree ordering]
+\label{thm:one-head-graph-attention}
+\lean{RigorousNN.Autoregressive.centeredSubsetHead_eval_eq, RigorousNN.Autoregressive.subset_scaled_average_error_of_mass, RigorousNN.Autoregressive.subsetCountRound_exact_quarter, RigorousNN.Autoregressive.oneHeadGraphAttention_eval, RigorousNN.Autoregressive.oneHeadGraphAttention_robust_scaled, RigorousNN.Autoregressive.oneHeadGraphAttention_robust}
+\uses{thm:address-subset-dimension,thm:sparse-graph-attention}
+If each site has at most $H$ earlier neighbors, one width-$2H$
+positional softmax head suffices. At every sequence length its gain is
+$\log 17$. The readout multiplies the scalar average by the known number
+of earlier neighbors and applies a staircase with $2H$ shared ReLU
+hinges followed by the normalized phase. For $H>0$, every amplitude
+is exact even with raw average error at most $1/(8H)$ at every prefix.
+\end{theorem}
+\begin{proof}
+For the selected neighbor addresses $S$, use the double-root polynomial
+from Theorem~\ref{thm:address-subset-dimension} in the attention logits.
+When $S$ is nonempty, fix one anchor $a\in S$. At an unselected position
+$x$, each remaining squared factor is at least one. The off-target
+exponential mass is at most
+$2\sum_{j\ge1}17^{-j}=1/8$, independently of the prefix length.
+All selected keys have equal mass. Multiplication of the resulting
+average by $|S|$ recovers the sum of the selected bits with error at
+most $1/8$. A further error of $1/8$ after scaling still allows the
+ReLU staircase to return the integer exactly. The multiplier is zero
+when $S$ is empty. As in the multihead construction, the product of
+the normalized conditional amplitudes gives the graph-state sign.
+\end{proof}
