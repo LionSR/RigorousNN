@@ -52,7 +52,29 @@ We run FLAN-T5-base without training on the test set. For science questions we c
 
 For 338 questions with at least two distinct proof leaves, the evaluator chooses two operand texts after retrieval. Each fact receives a red or blue marker. The reader is told the two fact texts and decides whether the markers match. We flip one marker in each pair of trials. When an operand is missing, the invisible marker is flipped; the reader gets the identical prompt with the opposite truth and scores exactly 50% on those pairs. The strongest oracle gives just the two marker values. On visible pairs an unchanged prediction still gets one of two instances correct. A change in the correct or reversed direction scores two or zero. This finite-sample decomposition applies even when different prompts share a document. [Paired audit theorem](../RigorousNN/Autoregressive/Evidence/CounterfactualPairs.lean) · [Reader script](../scripts/evidence_reader.py)
 
+We additionally joined the 339 question IDs to the original ARC Easy or Challenge validation options. All stems and correct answer texts matched exactly. The reader chooses among the original options in their supplied order, using single-token letter scores. With no facts it answered **178/339** correctly. With the eight local BM25 facts it answered **275/339** correctly. On matched questions there were 109 gains and 12 losses, a difference of 28.6 percentage points (paired question-bootstrap 95% interval 23.0–34.2). In the 265 cases missing at least one annotated leaf, the figures were **139/265 vs 205/265**. Real science answers can benefit from partial evidence, pretrained knowledge and the answer options. The exact missing-tag ceiling applies to the separate balanced counterfactual task. The FLAN collection includes ARC task families. [ARC dataset](https://allenai.org/data/arc) · [FLAN task list](https://github.com/google-research/FLAN/blob/main/flan/v2/constants.py) · [Multiple-choice runner](../scripts/evidence_arc_choices.py)
+
+Holding the training-frequency score and read budget fixed isolates the effect of adding co-occurrence. The frequency-adjusted lexical ranker and graph ranker each answered **279/339** ARC questions correctly, with two gains and two losses on the same questions (paired question-bootstrap 95% interval for the difference, −1.18 to +1.18 percentage points). Complete annotated proofs increased from 88 to 95. On all seven newly completed proofs, the scored answer retained its previous correctness. The graph intervention improved the retrieval metric on this test set without a measured net gain in the reader’s answers.
+
 We also generated tables of distinct box IDs with random red/blue values. Each length has eight independently sampled documents, each tested with all four assignments to two fixed positions. The reader sees **every record**. Compare asking about equality directly with asking about each color separately and computing equality externally. The latter costs two encoder passes. A separate single-prompt task selects the highest-probability ordered two-color prefix by summing the two token log probabilities under the Hugging Face FLAN-T5 convention. The original question names the earlier position first. At two records, reversing only the two ID mentions in the equality question takes the same model from 32/32 to 16/32, illustrating the importance of prompt-order controls. [Controlled-length script](../scripts/evidence_reader_length.py)
+
+| All-visible records | Input tokens | Earlier / later color correct | One ordered pair correct | Direct equality correct | Equality from two full queries |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 23–34 | 32/32 and 32/32 | 16/32 | 32/32 | 32/32 |
+| 16 | 105–118 | 32/32 and 32/32 | 10/32 | 17/32 | 32/32 |
+| 64 | 392–404 | 32/32 and 30/32 | 9/32 | 16/32 | 30/32 |
+| 256 | 1524–1541 | 32/32 and 32/32 | 7/32 | 16/32 | 32/32 |
+
+
+At 256 records, both single-address reads were correct on every assignment, yet the direct comparison always answered yes. The single two-color prefix retained 0.069 bits about the true ordered pair under the pooled finite distribution, versus 2.000 bits across the two single-color answers. Each length uses different randomly sampled layouts. The right panel uses the pooled output distribution and the left panel resamples documents within length for descriptive 95% intervals.
+
+![Direct equality, split lookup and empirical information retained by FLAN-T5-base](assets/evidence-reader-boxes.png)
+
+### Joint prompts and reusable document states
+
+The standard FLAN encoder sees both the document and the question. We separately froze the document *before* revealing the question, using the same weights and token sequences. In one treatment the new question tokens can attend to the cached document keys and values at every encoder layer. In a second they are encoded separately. In both cases the decoder attends to every final document and question vector. A separately recomputed encoder mask verified the first treatment numerically. This changes the attention pattern of a pretrained bidirectional encoder and therefore tests that particular reader's reliance on joint encoding.
+
+With 16 visible records, native joint encoding copied each requested color correctly in **32/32** trials. After freezing the document and allowing question tokens to read every cached layer, the corresponding counts were **15/32 and 16/32**. At 64 and 256 records each was 16/32 in this treatment. At 256 the largest retained encoder state occupied 116,812,800 bytes when all-layer keys and values were kept, or 4,672,512 bytes using final document vectors only. These counts cover resident float32 encoder tensors. The decoder makes its own reads. A causal language model trained for native prefix reuse requires a separate evaluation. [Late-question runner](../scripts/evidence_reader_prefill.py) · [All box lengths, scores and empirical information](data/evidence-reader-boxes.json)
 
 ## A trained attention head with a shared value cache
 
@@ -106,6 +128,18 @@ Varying the number of independent terminal payloads in the same 8,192-record wor
 | 16 | 5.7% | 99.9% | 976.1 | 1,547.1 |
 
 At a 95% whole-copy target, 16 bits passed in this expanding-index simulation with a budget of 1,000 *mean logical value-row visits*. It also consumed the reported key scores and used the public index. At width 16 the narrow index spent 566.8 value-row visits. Its probability of getting all bits correct fell despite individual-bit accuracy of 84.4%.
+
+### A bandwidth estimate with hard per-question caps
+
+A separate evaluation fixes one pretrained alignment, allows at most **1,500 participating value rows and 2,400 key scores per question**, and marks every over-budget answer as a failure. It samples one ordered request on each of 512 new independent 8,192-record documents. Each request exposes its first $k$ distinct endpoints for every width from 1 through 32, with three pointer hops and a one-coordinate error in each starting address. Rows revisited at later hops count again. The budgets and new document seed were fixed before this evaluation after examining the earlier mean-cost curves.
+
+At a 95% whole-copy target, the expanding index has a **95% confidence interval of 19–20 payload bits per question** under these caps. It passed both caps and copied all bits on 499/512 documents at width 19, 488/512 at width 20, and 468/512 at width 21. The single-bucket reader passed on 427/512 even at width one; its corresponding interval is 0–0. The result is conditional on the fixed learned map, synthetic document distribution and specified open index. Both request types use the same prefill representation. Physical device bytes depend on the memory implementation.
+
+![Copy width under two hard logical access caps in 512 independent synthetic documents](assets/evidence-copy-frontier.png)
+
+The shaded probability bands cover all reported width-specific rates simultaneously. At widths 19–21 the expanding reader returned every bit correctly on all 512 documents before enforcing resource limits. At width 20 all 24 failures exceeded the value-row limit, including one that also exceeded the score limit. For the single-bucket reader all 85 failures at width one were incorrect bits within budget. [Per-width counts and confidence limits](data/evidence-bandwidth.json)
+
+The shared prefixes make success monotone in $k$. For the true frontier $B$, an inferred lower endpoint above $B$ requires a false positive at $B+1$, and an upper endpoint below $B$ requires a false negative at $B$. We invert one-sided Clopper–Pearson tests, allocating the total 5% error across two tails and two readers. This supplies simultaneous coverage for the two bandwidth intervals. Simultaneous intervals for all 64 individual success rates give the wider range 18–21 for the expanding index. The Lean proof checks the nested-success and threshold-inversion step. The script evaluates binomial bounds numerically. [Bandwidth experiment](../scripts/evidence_bandwidth.py) · [Frontier proof](../RigorousNN/Autoregressive/Evidence/BandwidthFrontier.lean)
 
 This controlled setting grants a public address codebook. A router scoring contextualized keys may consume information that already encodes the answer. For a precise round comparison, give each of $B$ documents $K$ independent labels and a uniform pointer. In one round the policy may preselect $k$ raw labels per document. It learns the pointers after that selection and may pool the replies. With $S$ joint prefill states, the fraction of contexts on which **all $B$ possible document requests** succeed is at most $S((1+k/K)/2)^B$. Two sequential reads can follow a pointer and then fetch its label. A separate distortion theorem treats mean single-request error. The general upper construction uses a fixed codebook whose preprocessing can be expensive. An unrestricted dense head can inspect the context when assigning its weights. [Two-round result](../RigorousNN/Autoregressive/Evidence/TwoHopRound.lean) · [QUEST](https://proceedings.mlr.press/v235/tang24l.html) · [SCBench](https://proceedings.iclr.cc/paper_files/paper/2025/hash/a540b17fb2295c736d5afd6c507acf66-Abstract-Conference.html)
 
@@ -182,7 +216,19 @@ python3 scripts/evidence_reader.py --checkpoint "$ckpt" --sentencepiece "$sp" \
 python3 scripts/evidence_reader_length.py --checkpoint "$ckpt" --sentencepiece "$sp" --output boxes.csv
 python3 scripts/evidence_reader_length.py --checkpoint "$ckpt" --sentencepiece "$sp" \
   --lengths 2 --tasks two --reverse --output reversed-equality.csv
+python3 scripts/evidence_reader_prefill.py --checkpoint "$ckpt" --sentencepiece "$sp" \
+  --lengths 2 16 64 256 --modes conditioned separate --output late-reader.csv
 python3 scripts/evidence_reader_summary.py --reader reader.csv graph-reader.csv --boxes boxes.csv
+```
+
+The hard-cap confirmation is a separate sample. The ARC runner accepts both the original AI2 nested JSONL layout and the public Hugging Face JSON export. Supply the two Easy/Challenge validation files in their original option order.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_bandwidth.py --trials hard-cap-trials.csv --output hard-cap.json
+python3 scripts/evidence_arc_choices.py --checkpoint "$ckpt" --sentencepiece "$sp" \
+  --eval "$data_root/dataset/task_2/test.jsonl" --corpus "$data_root/supporting_data/worldtree_corpus_sentences_extended.json" \
+  --arc ARC-Easy-validation.jsonl ARC-Challenge-validation.jsonl --graph-manifest graph-manifest.json \
+  --modes closed local8 graph_local8 prior_local8 oracle8 distractors8 pooled8 --output arc-choices.csv
 ```
 
 The text coverage and metadata-only graph predictor use the standard library. The character-decoder and synthetic routing experiments use NumPy. For i.i.d. randomized copy trials with fresh payloads and questions from a fixed workload, the auditor accepts an `all_correct,unread_bits` CSV and a prespecified maximum number of requested bits. It requires SciPy. [Cache audit](../scripts/evidence_cache_audit.py)

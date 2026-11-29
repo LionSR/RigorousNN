@@ -210,3 +210,22 @@ permutations fixing the distinguished query. Equivariance is preserved
 by iteration. Thus the query state depends only on these counts, and
 at most one document per possible count vector can be reconstructed.
 \end{proof}
+
+
+\begin{theorem}[Nested copy-width tests]
+\label{thm:evidence-bandwidth-inversion}
+\lean{RigorousNN.Autoregressive.BandwidthFrontier.success_nested, RigorousNN.Autoregressive.BandwidthFrontier.failure_count_le_two_tails}
+\leanok
+For nested ordered copy queries and nondecreasing costs, whole-copy success
+under hard cost limits is nonincreasing in width. For a true maximum width
+$b$, let $L_k,U_k$ be observed bounds, each nonincreasing in $k$.
+With a fixed target $t$, any erroneous inclusion above $b$ requires
+$L_{b+1}\ge t$, and any erroneous exclusion at or below $b$ requires $U_b<t$.
+The number of sample outcomes failing either condition is bounded by the
+sum of the sizes of those two tail events.
+\end{theorem}
+\begin{proof}
+All entries of a shorter prefix appear in the longer one, and both of its
+costs are smaller. Monotonicity of the bounds gives the two event inclusions,
+followed by the union bound.
+\end{proof}

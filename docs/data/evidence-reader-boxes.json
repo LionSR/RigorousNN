@@ -1,0 +1,84 @@
+{
+  "boxes": {
+    "2": {
+      "documents": 8,
+      "assignments": 32,
+      "token_range": [
+        23,
+        34
+      ],
+      "correct": {
+        "first_copy": 32,
+        "second_copy": 32,
+        "one_prompt_ordered_pair": 16,
+        "one_prompt_equality": 32,
+        "two_prompt_both_correct": 32,
+        "two_prompt_equality": 32
+      },
+      "empirical_pair_bits": 1.0,
+      "empirical_two_prompt_bits": 2.0,
+      "pair_bits_given_document": 1.0,
+      "two_prompt_bits_given_document": 2.0
+    },
+    "16": {
+      "documents": 8,
+      "assignments": 32,
+      "token_range": [
+        105,
+        118
+      ],
+      "correct": {
+        "first_copy": 32,
+        "second_copy": 32,
+        "one_prompt_ordered_pair": 10,
+        "one_prompt_equality": 17,
+        "two_prompt_both_correct": 32,
+        "two_prompt_equality": 32
+      },
+      "empirical_pair_bits": 0.2896725592496742,
+      "empirical_two_prompt_bits": 2.0,
+      "pair_bits_given_document": 0.4917292966721748,
+      "two_prompt_bits_given_document": 2.0
+    },
+    "64": {
+      "documents": 8,
+      "assignments": 32,
+      "token_range": [
+        392,
+        404
+      ],
+      "correct": {
+        "first_copy": 32,
+        "second_copy": 30,
+        "one_prompt_ordered_pair": 9,
+        "one_prompt_equality": 16,
+        "two_prompt_both_correct": 30,
+        "two_prompt_equality": 30
+      },
+      "empirical_pair_bits": 0.06660422960959239,
+      "empirical_two_prompt_bits": 1.7169171866886992,
+      "pair_bits_given_document": 0.32781953111478324,
+      "two_prompt_bits_given_document": 1.875
+    },
+    "256": {
+      "documents": 8,
+      "assignments": 32,
+      "token_range": [
+        1524,
+        1541
+      ],
+      "correct": {
+        "first_copy": 32,
+        "second_copy": 32,
+        "one_prompt_ordered_pair": 7,
+        "one_prompt_equality": 16,
+        "two_prompt_both_correct": 32,
+        "two_prompt_equality": 32
+      },
+      "empirical_pair_bits": 0.06871908988863382,
+      "empirical_two_prompt_bits": 2.0,
+      "pair_bits_given_document": 0.32781953111478324,
+      "two_prompt_bits_given_document": 2.0
+    }
+  }
+}
