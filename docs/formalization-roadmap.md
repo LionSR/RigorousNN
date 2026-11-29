@@ -25,13 +25,16 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      representation of arbitrary $n$-qubit wavefunctions
      $\psi : \{0,1\}^n \to \mathbb{C}$ by real/complex FNNs.
    - Depth versus width for $\ReLU$ networks (`FNN.DepthSeparation`,
-     `FNN.PiecewiseAffine`, `FNN.DeepSquare`, `FNN.DeepProduct`, `FNN.DeepNarrow`,
-     `FNN.Memorization`): the $(m+1)^L$ linear-region bound, Telgarsky's sawtooth
-     depth separation, non-universality of width one and universality of width
-     four, Yarotsky's $O(\log(1/\varepsilon))$-size networks for $x^2$ and $xy$
-     with a bounded-depth lower bound, the identification of one-variable shallow
-     networks with piecewise-affine functions, and exact memorization of $n$
-     samples by $n$ neurons.
+     `FNN.DepthSeparationAverage`, `FNN.PiecewiseAffine`, `FNN.DeepSquare`,
+     `FNN.DeepPower`, `FNN.DeepProduct`, `FNN.DeepNarrow`, `FNN.Memorization`,
+     `FNN.NarrowMemorization`): the $(m+1)^L$ linear-region bound, Telgarsky's
+     sawtooth depth separation (uniform norm, mean absolute error, neuron count,
+     any input dimension), parity in logarithmic depth, non-universality of width
+     one and universality of width four, Yarotsky's $O(\log(1/\varepsilon))$-size
+     networks for $x^2$, $xy$, and $x^{2^j}$ with a bounded-depth lower bound, the
+     identification of one-variable shallow networks with piecewise-affine
+     functions, and exact memorization of $n$ samples by $n$ neurons in one layer
+     or by width four in $n + 1$ layers.
    - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
      `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every
      open-boundary MPS amplitude, is computed exactly on basis states by a deep

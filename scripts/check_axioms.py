@@ -65,6 +65,8 @@ DECLARATIONS = [
     "RigorousNN.FNN.exists_relu_interpolant_along",
     "RigorousNN.FNN.relu_memorization",
     "RigorousNN.FNN.symmetric_function_exact_relu",
+    "RigorousNN.FNN.exists_injective_projection",
+    "RigorousNN.FNN.relu_memorization_narrow",
     "RigorousNN.FNN.DeepFNN.alternating_labels_bound",
     "RigorousNN.FNN.IsCPWA.sawtooth_card_ge",
     "RigorousNN.FNN.sawtoothNet_linear_regions",
@@ -231,6 +233,7 @@ DECLARATIONS = [
     "RigorousNN.Autoregressive.realMat_sum",
     "RigorousNN.Autoregressive.ctrlState_openMPS",
     "RigorousNN.Autoregressive.openMPS_exact_relu",
+    "RigorousNN.Autoregressive.periodicMPS_exact_relu",
 ]
 
 

@@ -191,10 +191,10 @@ Apply Theorem~\ref{thm:graph-state-transformer} to the $L$-edge pairing graph co
 
 \begin{theorem}[Open-boundary MPS amplitudes are deep $\ReLU$ networks]
 \label{thm:mps-exact-relu}
-\lean{RigorousNN.Autoregressive.realify, RigorousNN.Autoregressive.realMat, RigorousNN.Autoregressive.realMat_sum, RigorousNN.Autoregressive.ctrlState_openMPS, RigorousNN.Autoregressive.openMPS_exact_relu}
+\lean{RigorousNN.Autoregressive.realify, RigorousNN.Autoregressive.realMat, RigorousNN.Autoregressive.realMat_sum, RigorousNN.Autoregressive.ctrlState_openMPS, RigorousNN.Autoregressive.openMPS_exact_relu, RigorousNN.Autoregressive.periodicMPS_exact_relu}
 \leanok
 \uses{thm:mps-relu, thm:mps-trnn-exact}
-Let $\psi(v) = \ell\, A_0^{v_0} A_1^{v_1} \cdots A_{n-1}^{v_{n-1}}\, r$ be an open-boundary matrix product state on $n \ge 1$ qubits with complex bond dimension $D$. There are two feedforward $\ReLU$ networks with $n$ hidden layers of width at most $n + 4D$ whose outputs on every computational basis state $v \in \{0, 1\}^n$ are exactly $\operatorname{Re}\psi(v)$ and $\operatorname{Im}\psi(v)$. The networks have $O(n(n + D)^2)$ parameters, in the spirit of the tensor-contraction networks of~\cite{Sharir2022}.
+Let $\psi(v) = \ell\, A_0^{v_0} A_1^{v_1} \cdots A_{n-1}^{v_{n-1}}\, r$ be an open-boundary matrix product state on $n \ge 1$ qubits with complex bond dimension $D$. There are two feedforward $\ReLU$ networks with $n$ hidden layers of width at most $n + 4D$ whose outputs on every computational basis state $v \in \{0, 1\}^n$ are exactly $\operatorname{Re}\psi(v)$ and $\operatorname{Im}\psi(v)$. The same holds for periodic translation-invariant MPS $\psi(v) = \operatorname{Tr}(A^{v_0} \cdots A^{v_{n-1}})$ with width at most $n + 4D^2$. The networks have $O(n(n + D)^2)$ parameters in the open-boundary case, in the spirit of the tensor-contraction networks of~\cite{Sharir2022}.
 \end{theorem}
 \begin{proof}
 \leanok

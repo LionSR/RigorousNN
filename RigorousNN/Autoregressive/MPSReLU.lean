@@ -22,6 +22,8 @@ This file connects the open-boundary matrix product states of
    of every open-boundary MPS on `r + 1` qubits with bond dimension `D` are computed
    exactly, on all basis states, by standard deep ReLU networks with `r + 1` hidden layers
    of width at most `(r + 1) + 4 D`.
+4. **Periodic MPS** (`periodicMPS_exact_relu`): the same holds for periodic
+   translation-invariant MPS, with `D` replaced by `D^2`.
 -/
 
 open scoped BigOperators Matrix
@@ -152,6 +154,26 @@ theorem openMPS_exact_relu {r D : ℕ} (mps : OpenMPS (r + 1) D) :
     exact readout_re _ _
   · rw [hIm v, ctrlState_openMPS mps v (r + 1) le_rfl]
     exact readout_im _ _
+
+/-- **Periodic matrix product states are exact deep ReLU networks.** For every periodic
+`TNLean` MPS tensor `T : MPSTensor 2 D` on `r + 1` sites there are ReLU networks with
+`r + 1` hidden layers of width at most `(r + 1) + 4 D^2` whose outputs on every
+computational basis state are exactly the real and the imaginary part of the amplitude. -/
+theorem periodicMPS_exact_relu (r D : ℕ) (T : MPSTensor 2 D) :
+    ∃ netRe netIm : DeepFNN (r + 1) 1 (r + 1),
+      netRe.maxWidth ≤ (r + 1) + ((D * D + D * D) + (D * D + D * D)) ∧
+      netIm.maxWidth ≤ (r + 1) + ((D * D + D * D) + (D * D + D * D)) ∧
+      ∀ v : Fin (r + 1) → Fin 2,
+        netRe.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 = (T.mpv v).re ∧
+        netIm.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 = (T.mpv v).im := by
+  obtain ⟨rnn, _, hrnn⟩ := periodicMPS_to_linearTensorialRNN (r + 1) D T
+  obtain ⟨netRe, netIm, hwRe, hwIm, h⟩ :=
+    openMPS_exact_relu ((openMPSLinearRNNEquiv (r + 1) (D * D)).symm rnn)
+  refine ⟨netRe, netIm, hwRe, hwIm, fun v => ?_⟩
+  have he : ((openMPSLinearRNNEquiv (r + 1) (D * D)).symm rnn).eval v = T.mpv v := by
+    rw [← openMPSLinearRNNEquiv_eval, Equiv.apply_symm_apply, hrnn v]
+  rw [← he]
+  exact h v
 
 end Autoregressive
 end RigorousNN
