@@ -1,0 +1,58 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{The Predicted Compute Exponent of Kaplan et al. (2020) and the Printed Constants}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{open-gap}{open}
+
+\section{The cited statements}
+
+Kaplan et al.~\cite{Kaplan2020} fit the loss of a Transformer language model with $N$ non-embedding parameters after $S$ steps at batch size $B$ by power laws with the printed exponents
+\begin{align}
+  \alpha_N = 0.076, \qquad \alpha_B = 0.21, \qquad \alpha_S = 0.76,
+  \tag{\path{source}}
+\end{align}
+estimate the compute by $C = 6NBS$, and state that minimizing the loss at fixed compute predicts $L(C_{\min}) = (C_c^{\min} / C_{\min})^{\alpha_C^{\min}}$ with
+\begin{align}
+  \alpha_C^{\min} = \frac{1}{1/\alpha_S + 1/\alpha_B + 1/\alpha_N} \approx 0.054,
+  \qquad
+  N(C_{\min}) \propto C_{\min}^{\alpha_C^{\min} / \alpha_N} \approx C_{\min}^{0.71} .
+\end{align}
+The measured values are $\alpha_C^{\min} = 0.050$ and $N \propto C_{\min}^{0.73}$, $B \propto C_{\min}^{0.24}$, $S \propto C_{\min}^{0.03}$.
+
+\section{The formal statements}
+
+The derivation of the formula for $\alpha_C^{\min}$ is not formalized. The formal development\footnote{Formal declarations: \leanid{RigorousNN.Scaling.Comparison.kaplan_predicted_alphaCMin}, \leanid{RigorousNN.Scaling.Comparison.kaplan_predicted_paramExponent}, \leanid{RigorousNN.Scaling.Comparison.kaplanPredictedAlphaCMin_sum}, \leanid{RigorousNN.Scaling.Comparison.kaplan_exponents_sum} in \doclink{RigorousNN/Scaling/Comparison}.} evaluates the formula on the printed constants:
+\begin{align}
+  \frac{1}{1/0.76 + 1/0.21 + 1/0.076} = 0.05198\ldots \in (0.0519, 0.0520),
+  \qquad
+  \frac{0.05198\ldots}{0.076} = 0.684\ldots \in (0.68, 0.69).
+  \tag{\path{formal}}
+\end{align}
+It also proves that the three exponents $\alpha_C^{\min}/\alpha_N$, $\alpha_C^{\min}/\alpha_B$, $\alpha_C^{\min}/\alpha_S$ given by the formula always sum to $1$, and that the measured exponents $0.73 + 0.24 + 0.03$ do.
+
+\section{Comparison}
+
+\begin{itemize}
+  \item The stated $0.054$ is not the value of the stated formula on the printed constants, which is $0.0520$. With $\alpha_N = 0.077$, the value of the joint fit of $L(N, S)$ in the same paper, the formula gives $0.0524\ldots$, also not $0.054$.
+  \item The stated exponent $0.71$ of the model size is $0.054 / 0.076 = 0.7105\ldots$ rounded; it is derived from the stated $0.054$, not from the formula evaluated on the printed constants, which gives $0.684$.
+  \item The measured $\alpha_C^{\min} = 0.050$ is closer to the recomputed $0.0520$ than to the stated $0.054$. The measured exponent $0.73$ of the model size is closer to the stated $0.71$ than to the recomputed $0.684$.
+  \item Which constants produce $0.054$ is not determined by the paper. Rounding of the printed exponents alone does not account for it: the formula is increasing in each exponent, and at the upper ends $\alpha_S = 0.765$, $\alpha_B = 0.215$, $\alpha_N = 0.0765$ of the rounding intervals it gives $0.0525\ldots$.
+\end{itemize}
+
+\section{Conclusion}
+
+The gap is between two numbers of the source and remains open: the formula and the printed constants give $0.0520$, the text states $0.054$. The formal development records the constants as printed, proves the recomputed values, and does not use the stated $0.054$ except to show where the stated $0.71$ comes from. The power-law forms and the formula for $\alpha_C^{\min}$ are not derived formally.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+\end{document}

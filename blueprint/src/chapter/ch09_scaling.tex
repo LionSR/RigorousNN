@@ -1,0 +1,158 @@
+\chapter{Scaling laws and compute budgets}
+\label{chap:scaling}
+
+A \emph{scaling law} is an empirical formula for the loss of a trained language model as a function of the number of parameters $N$, the number of training tokens $D$, or the training compute $C$. This chapter takes the functional forms proposed by Kaplan et al.~\cite{Kaplan2020} and by Hoffmann et al.~\cite{Hoffmann2022} as assumptions, proves their consequences for the allocation of a compute budget, adds a model of the compute that a cluster delivers, and compares both with numbers printed in the literature. The functional forms themselves are not derived; the approximation rates of the first chapter bound approximation errors of specific architectures and say nothing about the exponents measured in training.
+
+\section{The two-term law and its efficient frontier}
+
+\begin{definition}[Loss laws]
+\label{def:scaling-law}
+\lean{RigorousNN.Scaling.LossLaw, RigorousNN.Scaling.LossLaw.Pos, RigorousNN.Scaling.LossLaw.paramTerm, RigorousNN.Scaling.LossLaw.dataTerm, RigorousNN.Scaling.LossLaw.loss, RigorousNN.Scaling.LossLaw.paramExponent, RigorousNN.Scaling.LossLaw.dataExponent, RigorousNN.Scaling.LossLaw.lossExponent, RigorousNN.Scaling.LossLaw.frontierCoeff, RigorousNN.Scaling.LossLaw.reducibleFrontier, RigorousNN.Scaling.LossLaw.frontier, RigorousNN.Scaling.LossLaw.scale, RigorousNN.Scaling.LossLaw.optParams, RigorousNN.Scaling.LossLaw.optTokens, RigorousNN.Scaling.powerLaw, RigorousNN.Scaling.perplexity}
+\leanok
+A \emph{two-term law} has constants $E \in \R$ and $A, B, \alpha, \beta > 0$ and assigns to a model with $N$ parameters trained on $D$ tokens the loss
+\[
+  L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}} .
+\]
+Write $s = \alpha + \beta$, $a = \beta / s$, $b = \alpha / s$ and $\gamma = \alpha\beta / s$. For a budget $K = N D$ define
+\[
+  L^{\ast}(K) = E + s \Bigl(\frac{A}{\beta}\Bigr)^{a} \Bigl(\frac{B}{\alpha}\Bigr)^{b} K^{-\gamma},
+  \qquad
+  N^{\ast}(K) = G\, K^{a}, \quad D^{\ast}(K) = G^{-1} K^{b}, \quad G = \Bigl(\frac{\alpha A}{\beta B}\Bigr)^{1/s} .
+\]
+A \emph{single power law} is $x \mapsto (c / x)^{\alpha}$. Losses are cross-entropies in nats per token, and the \emph{perplexity} of a loss $L$ is $e^{L}$.
+\end{definition}
+
+\begin{theorem}[Efficient frontier of a two-term law]
+\label{thm:scaling-frontier}
+\lean{RigorousNN.Scaling.LossLaw.paramExponent_add_dataExponent, RigorousNN.Scaling.LossLaw.geomMean_eq_reducibleFrontier, RigorousNN.Scaling.LossLaw.frontier_le_loss, RigorousNN.Scaling.LossLaw.loss_eq_frontier_of_balanced, RigorousNN.Scaling.LossLaw.balanced_of_loss_eq_frontier, RigorousNN.Scaling.LossLaw.optParams_mul_optTokens, RigorousNN.Scaling.LossLaw.balanced_opt, RigorousNN.Scaling.LossLaw.loss_opt, RigorousNN.Scaling.LossLaw.loss_opt_le}
+\leanok
+\uses{def:scaling-law}
+Let $N, D > 0$ and $K = N D$.
+\begin{enumerate}
+  \item $L(N, D) \ge L^{\ast}(K)$.
+  \item Equality holds if and only if $\alpha A N^{-\alpha} = \beta B D^{-\beta}$.
+  \item $N^{\ast}(K)\, D^{\ast}(K) = K$ and $L(N^{\ast}(K), D^{\ast}(K)) = L^{\ast}(K)$. Hence the optimal model size grows as $K^{\beta/(\alpha+\beta)}$ and the optimal number of tokens as $K^{\alpha/(\alpha+\beta)}$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Put $u = A N^{-\alpha}$ and $v = B D^{-\beta}$. Since $a + b = 1$, the weighted inequality between the arithmetic and the geometric mean gives $u + v = a\,(u/a) + b\,(v/b) \ge (u/a)^{a} (v/b)^{b}$, with equality if and only if $u/a = v/b$, that is $\alpha u = \beta v$. Since $\alpha a = \beta b = \gamma$, the right-hand side equals $s (A/\beta)^{a} (B/\alpha)^{b} (N D)^{-\gamma}$. For (3), $K^{a} K^{b} = K$, and the balance condition for $(N^{\ast}, D^{\ast})$ reduces to $G^{\alpha + \beta} = \alpha A / (\beta B)$.
+\end{proof}
+
+\begin{theorem}[Cost of a lower loss]
+\label{thm:scaling-budget}
+\lean{RigorousNN.Scaling.LossLaw.reducibleFrontier_mul, RigorousNN.Scaling.LossLaw.reducibleFrontier_halve, RigorousNN.Scaling.LossLaw.reducibleFrontier_anti, RigorousNN.Scaling.powerLaw_mul, RigorousNN.Scaling.powerLaw_halve, RigorousNN.Scaling.perplexity_lt_perplexity, RigorousNN.Scaling.perplexity_sub}
+\leanok
+\uses{def:scaling-law}
+\begin{enumerate}
+  \item The reducible loss $L^{\ast}(K) - E$ on the frontier is nonincreasing in $K$; multiplying the budget by $k$ multiplies it by $k^{-\gamma}$, and halving it costs the factor $2^{1/\gamma}$.
+  \item For a single power law, multiplying the argument by $k$ multiplies the loss by $k^{-\alpha}$; for $\alpha = 1/q$ with $q$ a positive integer, halving the loss costs the factor $2^{q}$.
+  \item Perplexity is increasing in the loss, and lowering the loss by $\delta$ divides the perplexity by $e^{\delta}$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Direct computations with real powers.
+\end{proof}
+
+\section{The compute delivered by a cluster}
+
+\begin{definition}[Training compute and clusters]
+\label{def:scaling-cluster}
+\lean{RigorousNN.Scaling.trainFlops, RigorousNN.Scaling.pfDay, RigorousNN.Scaling.energy, RigorousNN.Scaling.Cluster, RigorousNN.Scaling.Cluster.rate, RigorousNN.Scaling.Cluster.flops, RigorousNN.Scaling.Cluster.budget, RigorousNN.Scaling.Cluster.tokens, RigorousNN.Scaling.Cluster.tokensPerSecond, RigorousNN.Scaling.Cluster.trainTime, RigorousNN.Scaling.Cluster.scaleDevices, RigorousNN.Scaling.Cluster.withOverhead}
+\leanok
+Training $N$ parameters on $D$ tokens is charged $6 N D$ floating-point operations~\cite{Kaplan2020}; one \emph{PF-day} is $10^{15} \cdot 24 \cdot 3600$ operations. A \emph{cluster} has $n$ identical devices of peak rate $R$ operations per second and a utilization $u$; it delivers $n R u$ operations per second, hence $n R u\, t$ operations and the budget $K = n R u\, t / 6$ in time $t$, and it trains a model with $N$ parameters on $n R u\, t / (6N)$ tokens. A run of $h$ device-hours at power $P$ per device in a data centre of power usage effectiveness $\eta$ draws the energy $h P \eta$. An \emph{overhead} $\rho$ (time not spent computing, as a multiple of the computing time) replaces $u$ by $u / (1 + \rho)$.
+\end{definition}
+
+\begin{theorem}[The best loss reachable on a cluster]
+\label{thm:scaling-cluster}
+\lean{RigorousNN.Scaling.Cluster.tokens_eq, RigorousNN.Scaling.Cluster.trainFlops_tokens, RigorousNN.Scaling.Cluster.mul_tokens, RigorousNN.Scaling.Cluster.flops_trainTime, RigorousNN.Scaling.Cluster.flops_scaleDevices, RigorousNN.Scaling.Cluster.budget_scaleDevices, RigorousNN.Scaling.Cluster.budget_withOverhead, RigorousNN.Scaling.Cluster.frontier_le_loss, RigorousNN.Scaling.Cluster.loss_opt, RigorousNN.Scaling.Cluster.reducibleFrontier_scaleDevices, RigorousNN.Scaling.Cluster.reducibleFrontier_withOverhead, RigorousNN.Scaling.standardAttention_utilization}
+\leanok
+\uses{def:scaling-cluster, thm:scaling-frontier, thm:scaling-budget, thm:attention-comm-vs-compute}
+Assume a two-term law and a cluster that delivers a positive number of operations in time $t$, with budget $K$.
+\begin{enumerate}
+  \item Every model trained on the cluster for time $t$ has loss at least $L^{\ast}(K)$, and the model with $N^{\ast}(K)$ parameters attains it.
+  \item Devices and time are interchangeable: $k$ times as many devices deliver in time $t$ what the cluster delivers in time $k t$, and multiply the reducible loss on the frontier by $k^{-\gamma}$.
+  \item An overhead $\rho$ multiplies the reducible loss on the frontier by $(1 + \rho)^{\gamma}$. It changes the constant and not the exponents $a$, $b$, $\gamma$.
+  \item For standard attention in the communication model of Theorem~\ref{thm:attention-comm-vs-compute}, the fraction of time spent in matrix products is $1 / (1 + bR/(dB))$, independently of the sequence length.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) is Theorem~\ref{thm:scaling-frontier} with $N D = K$. (2) and (3) follow from Theorem~\ref{thm:scaling-budget}, since the budget is multiplied by $k$ and by $(1 + \rho)^{-1}$. (4) is $t_m / (t_m + t_c)$ with $t_c / t_m = bR/(dB)$.
+\end{proof}
+
+\section{Comparison with published numbers}
+
+The constants, tables and cluster reports of~\cite{Kaplan2020, Hoffmann2022, Besiroglu2024, Brown2020, Touvron2023} are recorded as rational data; each entry names the place in the arXiv source it was read from. The statements below are theorems about these numbers, with no fitted constant.
+
+\begin{theorem}[Compute accounting]
+\label{thm:scaling-accounting}
+\lean{RigorousNN.Scaling.Data.GPT3.computeTable, RigorousNN.Scaling.Data.Chinchilla.frontier1, RigorousNN.Scaling.Data.Chinchilla.frontier2, RigorousNN.Scaling.Data.Chinchilla.frontier3, RigorousNN.Scaling.Data.Chinchilla.text175, RigorousNN.Scaling.Comparison.gpt3_flops, RigorousNN.Scaling.Comparison.gpt3_pfDays, RigorousNN.Scaling.Comparison.chinchilla_frontier1_flops, RigorousNN.Scaling.Comparison.chinchilla_frontier2_flops, RigorousNN.Scaling.Comparison.chinchilla_frontier3_flops, RigorousNN.Scaling.Comparison.chinchilla_frontier3_row175, RigorousNN.Scaling.Comparison.chinchilla_text175}
+\leanok
+\uses{def:scaling-cluster}
+\begin{enumerate}
+  \item In each of the $17$ rows of the training-compute table of~\cite{Brown2020}, the operations agree within $1\%$ with the tabulated operations per parameter and token times $N D$ (which is $6ND$ for the GPT-3 rows), and with the tabulated PF-days.
+  \item In the frontier tables of~\cite{Hoffmann2022} the printed compute agrees with $6ND$ within $5\%$ in all rows of Approaches~1 and~2 and in all rows of Approach~3 except the one for $175$ billion parameters, where $6ND$ is exactly ten times the printed $1.26 \times 10^{24}$.
+  \item The sentence of~\cite{Hoffmann2022} that a $175$ billion parameter model should be trained with $4.41 \times 10^{24}$ operations on $4.2$ trillion tokens satisfies $6ND$ exactly; its compute exceeds that of the corresponding row of Approach~1 by more than $14\%$ and is within $3\%$ of the row of Approach~2.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Computations with the recorded rational numbers.
+\end{proof}
+
+\begin{theorem}[Exponents]
+\label{thm:scaling-exponents}
+\lean{RigorousNN.Scaling.Comparison.lawOfRat, RigorousNN.Scaling.Comparison.chinchillaLaw, RigorousNN.Scaling.Comparison.chinchillaSourceLaw, RigorousNN.Scaling.Comparison.replicationLaw, RigorousNN.Scaling.Comparison.chinchillaLaw_pos, RigorousNN.Scaling.Comparison.chinchilla_paramExponent, RigorousNN.Scaling.Comparison.chinchilla_lossExponent, RigorousNN.Scaling.Comparison.chinchilla_paramExponent_lt_interval, RigorousNN.Scaling.Comparison.chinchillaSource_paramExponent_gt_interval, RigorousNN.Scaling.Comparison.chinchilla_approach3_point_outside, RigorousNN.Scaling.Comparison.replication_paramExponent, RigorousNN.Scaling.Comparison.kaplan_exponents_sum, RigorousNN.Scaling.Comparison.kaplanPredictedAlphaCMin, RigorousNN.Scaling.Comparison.kaplanPredictedAlphaCMin_sum, RigorousNN.Scaling.Comparison.kaplan_predicted_alphaCMin, RigorousNN.Scaling.Comparison.kaplan_predicted_paramExponent, RigorousNN.Scaling.Comparison.kaplan_dataExponent, RigorousNN.Scaling.Comparison.kaplan_dataLimitedExponent}
+\leanok
+\uses{thm:scaling-frontier}
+\begin{enumerate}
+  \item The law printed in~\cite{Hoffmann2022}, with $\alpha = 0.34$ and $\beta = 0.28$, has $a = 14/31$ and $\gamma = 119/775$. The value $14/31$ lies below the interval $(0.454, 0.455)$ printed for Approach~3; the exponents in a comment of the TeX source, $\alpha = 0.33917084$ and $\beta = 0.2849083$, give a value in $(0.455, 0.465)$, above that interval; and the printed point estimates $0.46$ and $0.54$ are themselves outside their printed intervals.
+  \item The refit of~\cite{Besiroglu2024}, with $\alpha = 0.3478$ and $\beta = 0.3658$, has $a$ inside the interval $(0.462, 0.534)$ printed for Approach~2.
+  \item The empirical exponents $0.73$, $0.24$, $0.03$ of model size, batch size and number of steps in~\cite{Kaplan2020} sum to $1$, as $C = 6NBS$ requires; the three exponents derived from the formula $\alpha_C^{\min} = 1 / (1/\alpha_S + 1/\alpha_B + 1/\alpha_N)$ always do.
+  \item With the printed $\alpha_S = 0.76$, $\alpha_B = 0.21$, $\alpha_N = 0.076$ that formula gives a value in $(0.0519, 0.0520)$, where~\cite{Kaplan2020} states $0.054$ and measures $0.050$; the derived exponent of the model size lies in $(0.68, 0.69)$, where the paper states $0.71$ (which is $0.054 / 0.076$ rounded) and measures $0.73$.
+  \item $\alpha_N / \alpha_D$ equals $4/5$ for the separately fitted exponents and rounds to the stated $0.74$ for the jointly fitted ones; $\alpha_D (1 - 0.73)$ rounds to the stated data-limited exponent $0.03$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Computations with the recorded rational numbers and the definitions of $a$ and $\gamma$.
+\end{proof}
+
+\begin{theorem}[Predictions]
+\label{thm:scaling-predictions}
+\lean{RigorousNN.Scaling.rpow_natDiv_pow, RigorousNN.Scaling.le_rpow_natDiv, RigorousNN.Scaling.rpow_natDiv_le, RigorousNN.Scaling.rpow_neg_natDiv_le, RigorousNN.Scaling.le_rpow_neg_natDiv, RigorousNN.Scaling.Comparison.kaplanComputeLaw, RigorousNN.Scaling.Comparison.kaplanComputeLaw_eq, RigorousNN.Scaling.Comparison.gpt3Fit, RigorousNN.Scaling.Comparison.gpt3Fit_eq, RigorousNN.Scaling.Comparison.kaplan_prefactor, RigorousNN.Scaling.Comparison.kaplan_at_gpt3, RigorousNN.Scaling.Comparison.gpt3_fit_at_gpt3, RigorousNN.Scaling.Comparison.kaplan_predicts_gpt3, RigorousNN.Scaling.Comparison.kaplan_special_loss, RigorousNN.Scaling.Comparison.kaplan_halving_cost, RigorousNN.Scaling.Comparison.chinchillaLaw_loss, RigorousNN.Scaling.Comparison.chinchilla_law_prefers_chinchilla, RigorousNN.Scaling.Comparison.chinchilla_halving_cost}
+\leanok
+\uses{thm:scaling-budget, thm:scaling-exponents}
+\begin{enumerate}
+  \item \emph{Kaplan et al.\ against GPT-3.} The compute law $L = (3.1 \times 10^{8} / C)^{0.050}$ of~\cite{Kaplan2020}, with $C$ in PF-days, has prefactor in $[2.65, 2.67]$ and value in $[1.76, 1.77]$ at the $3640$ PF-days of GPT-3 175B. The power law $L = 2.57\, C^{-0.048}$ fitted to the validation losses in~\cite{Brown2020} has value in $[1.73, 1.74]$ there. The earlier law exceeds the later fit by between $0.02$ and $0.04$ nats per token.
+  \item The law of~\cite{Kaplan2020} has value in $[1.67, 1.68]$ at $10^{4}$ PF-days, where the paper states about $1.7$.
+  \item \emph{Chinchilla against Gopher.} The law printed in~\cite{Hoffmann2022} assigns $70$ billion parameters trained on $1.4$ trillion tokens a loss lower by at least $0.05$ nats per token than $280$ billion parameters trained on $300$ billion tokens.
+  \item \emph{Cost of halving.} Halving the loss costs $2^{20}$ times the compute under the compute law of~\cite{Kaplan2020}; halving the reducible loss on the frontier costs between $91$ and $92$ times the compute under the law printed in~\cite{Hoffmann2022}.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+A bound $y \le x^{p/q}$ for natural $p, q$ is equivalent to $y^{q} \le x^{p}$, an inequality between rational numbers; the exponents are $0.050 = 1/20$, $0.048 = 6/125$, $0.34 = 17/50$, $0.28 = 7/25$ and $1/\gamma = 775/119$.
+\end{proof}
+
+\begin{theorem}[Clusters]
+\label{thm:scaling-clusters}
+\lean{RigorousNN.Scaling.Data.LLaMA.runs, RigorousNN.Scaling.Data.Chinchilla.models, RigorousNN.Scaling.Comparison.llama_tokens, RigorousNN.Scaling.Comparison.llama_gpuHours, RigorousNN.Scaling.Comparison.llama_throughput, RigorousNN.Scaling.Comparison.opt_gpuHours, RigorousNN.Scaling.Comparison.llama_energy, RigorousNN.Scaling.Comparison.a100Peak, RigorousNN.Scaling.Comparison.impliedUtilization, RigorousNN.Scaling.Comparison.flops_impliedUtilization, RigorousNN.Scaling.Comparison.llama_utilization, RigorousNN.Scaling.Comparison.frontier1_tokensPerParam, RigorousNN.Scaling.Comparison.models_tokensPerParam, RigorousNN.Scaling.Comparison.llama65_on_frontier, RigorousNN.Scaling.Comparison.gpt3_tokens_below_frontier}
+\leanok
+\uses{def:scaling-cluster, thm:scaling-accounting}
+\begin{enumerate}
+  \item \emph{Consistency of the LLaMA report}~\cite{Touvron2023}. The reported $380$ tokens per second and GPU on $2048$ GPUs for $21$ days give the $1.4$ trillion training tokens within $1\%$ and the tabulated GPU-hours within $1\%$; tokens divided by GPU-seconds lie between $380$ and $381$; the tabulated energies equal GPU-hours times $400$~W times $1.1$ within one megawatt-hour; and $992$ GPUs for $34$ days give exactly the GPU-hours tabulated for OPT-175B.
+  \item \emph{Utilization.} Under the $6ND$ accounting, each of the four LLaMA runs achieves between $43\%$ and $52\%$ of the peak matrix-product rate $312$~TFLOPs/s of the A100.
+  \item \emph{Tokens per parameter.} The frontier of Approach~1 of~\cite{Hoffmann2022} has between $20$ and $22.5$ tokens per parameter in every row. The five large models listed there were trained on fewer than $2$. LLaMA-65B lies in the band, and its training compute is within $5\%$ of the $67$ billion row. The frontier assigns a $175$ billion parameter model more than twelve times the $300$ billion tokens of GPT-3.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Computations with the recorded rational numbers.
+\end{proof}
+
+\begin{remark}
+The comparison supports three conclusions and no more. First, the $6ND$ accounting is used consistently by the sources, up to the misprints recorded in Theorem~\ref{thm:scaling-accounting}. Second, the printed constants of both scaling-law papers do not reproduce all the exponents derived from them in the same papers (Theorem~\ref{thm:scaling-exponents}); for~\cite{Hoffmann2022} this is the observation of~\cite{Besiroglu2024}. Third, a cluster model with one free number per machine, the utilization, accounts for the reported LLaMA runs with a utilization between $0.43$ and $0.52$; the model does not predict this number. The loss values of individual training runs are not recorded, so no theorem tests a law against measured losses other than through the fit printed in~\cite{Brown2020}; the compute in that fit excludes embedding parameters while the table value $3640$ PF-days includes them. Perplexities on a benchmark, such as the $20.5$ of GPT-3 on the Penn Tree Bank, are not comparable with losses on the training distribution and are recorded only as data.
+\end{remark}

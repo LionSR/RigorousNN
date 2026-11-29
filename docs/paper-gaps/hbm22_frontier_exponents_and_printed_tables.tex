@@ -1,0 +1,66 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{The Compute-Optimal Frontier of Hoffmann et al. (2022): Closed Form under $6ND$, and the Printed Exponents and Tables}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{local-correction}{open}
+
+\section{The cited statements}
+
+Approach~3 of~\cite{Hoffmann2022} models the final loss of a language model with $N$ parameters trained on $D$ tokens as
+\begin{align}
+  \hat L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}},
+  \tag{\path{source}}
+\end{align}
+approximates the training compute by $\mathrm{FLOPs}(N, D) \approx 6ND$, and states that the minimizer of $\hat L$ under the constraint $\mathrm{FLOPs}(N, D) = C$ is
+\begin{align}
+  N_{\mathrm{opt}}(C) = G \Bigl(\frac{C}{6}\Bigr)^{a}, \qquad
+  D_{\mathrm{opt}}(C) = G^{-1} \Bigl(\frac{C}{6}\Bigr)^{b}, \qquad
+  G = \Bigl(\frac{\alpha A}{\beta B}\Bigr)^{\frac{1}{\alpha + \beta}}, \quad
+  a = \frac{\beta}{\alpha + \beta}, \quad b = \frac{\alpha}{\alpha + \beta}.
+\end{align}
+The fitted constants are printed as $E = 1.69$, $A = 406.4$, $B = 410.7$, $\alpha = 0.34$, $\beta = 0.28$, and the table of exponents lists for this approach $a = 0.46$ with the interval $(0.454, 0.455)$ and $b = 0.54$ with the interval $(0.542, 0.543)$. Two tables list, for nine model sizes, the compute and the number of tokens that put the model on the frontier.
+
+\section{The formal statements}
+
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.Scaling.LossLaw.frontier_le_loss}, \leanid{RigorousNN.Scaling.LossLaw.loss_eq_frontier_of_balanced}, \leanid{RigorousNN.Scaling.LossLaw.balanced_of_loss_eq_frontier}, \leanid{RigorousNN.Scaling.LossLaw.loss_opt} in \doclink{RigorousNN/Scaling/Law}.} proves, for all $A, B, \alpha, \beta > 0$ and all $N, D > 0$ with $ND = K$,
+\begin{align}
+  \hat L(N, D) \;\ge\; E + (\alpha + \beta) \Bigl(\frac{A}{\beta}\Bigr)^{a} \Bigl(\frac{B}{\alpha}\Bigr)^{b} K^{-\frac{\alpha\beta}{\alpha + \beta}},
+  \tag{\path{formal}}
+\end{align}
+with equality if and only if $\alpha A N^{-\alpha} = \beta B D^{-\beta}$, and that $(G K^{a}, G^{-1} K^{b})$ satisfies the constraint and attains equality. This is the cited closed form with $K = C/6$, together with the value of the minimum and the uniqueness of the minimizer, which the source does not state. The proof is the weighted inequality between the arithmetic and the geometric mean applied to $A N^{-\alpha}$ and $B D^{-\beta}$; the source gives no proof.
+
+\section{Comparison}
+
+\begin{itemize}
+  \item \emph{Compute.} The formal constraint is $ND = K$. The source uses $6ND$ in Approach~3 and a more detailed operation count elsewhere; the formal statement covers only the former.
+  \item \emph{The exponent of Approach~3.} With the printed $\alpha = 0.34$ and $\beta = 0.28$,
+  \begin{align}
+    a = \frac{0.28}{0.62} = \frac{14}{31} = 0.4516\ldots < 0.454 .
+  \end{align}
+  With the exponents $0.33917084$ and $0.2849083$ found in a comment of the TeX source, $a = 0.4565\ldots > 0.455$. Neither value lies in the printed interval, and the printed point estimates $0.46$ and $0.54$ are outside their own intervals.\footnote{\leanid{RigorousNN.Scaling.Comparison.chinchilla_paramExponent_lt_interval}, \leanid{RigorousNN.Scaling.Comparison.chinchillaSource_paramExponent_gt_interval}, \leanid{RigorousNN.Scaling.Comparison.chinchilla_approach3_point_outside} in \doclink{RigorousNN/Scaling/Comparison}.} That the intervals are implausibly narrow and that the rounding of $\beta$ matters is the observation of~\cite{Besiroglu2024}; the refit given there has $a = 0.5126\ldots$, inside the interval printed for Approach~2.
+  \item \emph{A misprint in the frontier table of Approach~3.} The row for $175$ billion parameters prints the compute $1.26 \times 10^{24}$ and $12.0$ trillion tokens. Here
+  \begin{align}
+    6 \cdot 175 \times 10^{9} \cdot 12.0 \times 10^{12} = 1.26 \times 10^{25},
+  \end{align}
+  exactly ten times the printed compute, and the printed value is smaller than that of the preceding row ($1.71 \times 10^{24}$ for $67$ billion parameters). All other rows of the three frontier tables agree with $6ND$ within $5\%$.\footnote{\leanid{RigorousNN.Scaling.Comparison.chinchilla_frontier3_row175}, \leanid{RigorousNN.Scaling.Comparison.chinchilla_frontier3_flops}.} The intended entry is therefore $1.26 \times 10^{25}$.
+  \item \emph{A sentence that matches no table.} The text states that a $175$ billion parameter model should be trained with $4.41 \times 10^{24}$ operations on $4.2$ trillion tokens and refers to the table of Approach~1, whose row reads $3.85 \times 10^{24}$ and $3.7$ trillion. The numbers of the sentence satisfy $6ND$ exactly and are within $3\%$ of the row of Approach~2 ($4.54 \times 10^{24}$, $4.3$ trillion).\footnote{\leanid{RigorousNN.Scaling.Comparison.chinchilla_text175}.}
+  \item \emph{Not formalized.} The fitting procedure, the data, Approaches~1 and~2, and the confidence intervals. The functional form $(\path{source})$ is an assumption of the formal theorems.
+\end{itemize}
+
+\section{Conclusion}
+
+The closed-form frontier is correct as stated and is formalized with the additional information of the minimum value and of uniqueness. The discrepancies are confined to printed numbers: one frontier-table entry is off by a factor of ten, one sentence quotes numbers of a different approach than the table it cites, and the printed interval of the exponent of Approach~3 contains neither the printed point estimate nor the value implied by the printed constants. None of these affects the formal theorems, which take the constants as parameters.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+\end{document}

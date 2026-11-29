@@ -32,4 +32,6 @@ tel16   = "M. Telgarsky, Benefits of depth in neural networks, COLT 2016, PMLR 4
 yar17   = "D. Yarotsky, Error bounds for approximations with deep ReLU networks, Neural Networks 94, 103-114 (2017), arXiv:1610.01145"
 ssc22   = "O. Sharir, A. Shashua, and G. Carleo, Neural tensor contractions and the expressive power of deep neural quantum states, Phys. Rev. B 106, 205136 (2022), arXiv:2103.10293"
 dferr22 = "T. Dao, D. Y. Fu, S. Ermon, A. Rudra, and C. Re, FlashAttention: Fast and memory-efficient exact attention with IO-awareness, NeurIPS 2022, arXiv:2205.14135"
+kmh20   = "J. Kaplan, S. McCandlish, T. Henighan, et al., Scaling laws for neural language models, arXiv:2001.08361 (2020)"
+hbm22   = "J. Hoffmann, S. Borgeaud, A. Mensch, et al., Training compute-optimal large language models, NeurIPS 2022, arXiv:2203.15556"
 self    = "internal theorem-surface audit, no single external source"
