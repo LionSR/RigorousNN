@@ -28,6 +28,9 @@ This file proves that depth gives ReLU networks an exponential advantage over wi
    `(m + 1) ^ L ≤ 2 ^ k`, then no ReLU network with `L` hidden layers of width at most `m`
    approximates the depth-`(k + 1)`, width-`2` sawtooth network within `1 / 2` uniformly on
    `[0, 1]`. In particular single-hidden-layer networks need width at least `2 ^ k`.
+6. **Minimum width** (`DeepFNN.monotone_or_antitone_of_width_one`,
+   `relu_width_one_not_universal`): ReLU networks of width `1` compute monotone or antitone
+   functions at every depth, so they cannot approximate the tent map within `1 / 2`.
 -/
 
 open scoped BigOperators
@@ -71,7 +74,7 @@ lemma IsCPWA.linearCombination {n : ℕ} {g : Fin n → ℝ → ℝ} {S : Finset
   refine ⟨∑ i : Fin n, w i * c i, (∑ i : Fin n, w i * d i) + b, fun x hpx hxq => ?_⟩
   have h1 : ∑ i : Fin n, w i * g i x = ∑ i : Fin n, (w i * c i * x + w i * d i) :=
     Finset.sum_congr rfl (fun i _ => by rw [h i x hpx hxq]; ring)
-  show (∑ i : Fin n, w i * g i x) + b = _
+  change (∑ i : Fin n, w i * g i x) + b = _
   rw [h1, Finset.sum_add_distrib, Finset.sum_mul]
   ring
 
@@ -111,7 +114,7 @@ private lemma IsCPWA.exists_affine_on {f : ℝ → ℝ} {S : Finset ℝ} (hf : I
     have hqq : f q = c * q + d := hcd q hpq.le le_rfl
     have hx' : f x = c' * x + d' := hcd' x (min_le_left x p) (le_max_left x q)
     obtain ⟨h1, h2⟩ := affine_coeff_unique hpq (hpp.symm.trans hp') (hqq.symm.trans hq')
-    show f x = c * x + d
+    change f x = c * x + d
     rw [h1, h2]
     exact hx'
   · by_cases hne : ∃ p, p ∈ R
@@ -122,7 +125,7 @@ private lemma IsCPWA.exists_affine_on {f : ℝ → ℝ} {S : Finset ℝ} (hf : I
         · exact absurd ⟨x, hx, p, hp, h⟩ hpair
         · exact h
         · exact absurd ⟨p, hp, x, hx, h⟩ hpair
-      show f x = 0 * x + f p
+      change f x = 0 * x + f p
       rw [hxp]
       ring
     · exact ⟨(0, 0), fun x hx => absurd ⟨x, hx⟩ hne⟩
@@ -172,7 +175,7 @@ theorem IsCPWA.relu_comp {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S) :
     dsimp only at hfx hζ
     by_cases hc : c = 0
     · refine ⟨0, relu d, fun x hax hxb => ?_⟩
-      show relu (f x) = 0 * x + relu d
+      change relu (f x) = 0 * x + relu d
       rw [hfx x hax hxb, hc]
       simp
     · have hz0 : c * (-d / c) = -d := by
@@ -181,7 +184,7 @@ theorem IsCPWA.relu_comp {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S) :
       · rcases hζ with hz | hz
         · -- `c < 0` and the zero is left of `a`: `f ≤ 0` on `[a, b]`.
           refine ⟨0, 0, fun x hax hxb => ?_⟩
-          show relu (f x) = 0 * x + 0
+          change relu (f x) = 0 * x + 0
           have hle : c * x + d ≤ 0 := by
             have h := mul_nonneg (neg_nonneg.mpr hneg.le) (sub_nonneg.mpr (hz.trans hax))
             nlinarith [h, hz0]
@@ -189,7 +192,7 @@ theorem IsCPWA.relu_comp {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S) :
           ring
         · -- `c < 0` and the zero is right of `b`: `f ≥ 0` on `[a, b]`.
           refine ⟨c, d, fun x hax hxb => ?_⟩
-          show relu (f x) = c * x + d
+          change relu (f x) = c * x + d
           have hge : 0 ≤ c * x + d := by
             have h := mul_nonneg (neg_nonneg.mpr hneg.le) (sub_nonneg.mpr (hxb.trans hz))
             nlinarith [h, hz0]
@@ -197,14 +200,14 @@ theorem IsCPWA.relu_comp {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S) :
       · rcases hζ with hz | hz
         · -- `c > 0` and the zero is left of `a`: `f ≥ 0` on `[a, b]`.
           refine ⟨c, d, fun x hax hxb => ?_⟩
-          show relu (f x) = c * x + d
+          change relu (f x) = c * x + d
           have hge : 0 ≤ c * x + d := by
             have h := mul_nonneg hpos.le (sub_nonneg.mpr (hz.trans hax))
             nlinarith [h, hz0]
           rw [hfx x hax hxb, relu_of_nonneg hge]
         · -- `c > 0` and the zero is right of `b`: `f ≤ 0` on `[a, b]`.
           refine ⟨0, 0, fun x hax hxb => ?_⟩
-          show relu (f x) = 0 * x + 0
+          change relu (f x) = 0 * x + 0
           have hle : c * x + d ≤ 0 := by
             have h := mul_nonneg hpos.le (sub_nonneg.mpr (hxb.trans hz))
             nlinarith [h, hz0]
@@ -305,7 +308,7 @@ theorem IsCPWA.card_ge_of_alternating {g : ℝ → ℝ} {S : Finset ℝ} (hg : I
     (hhi : ∀ i : ℕ, i < N → v < g (x (2 * i + 1))) : N ≤ S.card := by
   refine card_ge_of_gaps_hit S (fun i => x (2 * i))
     (fun i j hij => hx.monotone (by omega)) N (fun i hi => ?_)
-  show ∃ s : ℝ, s ∈ S ∧ x (2 * i) < s ∧ s < x (2 * (i + 1))
+  change ∃ s : ℝ, s ∈ S ∧ x (2 * i) < s ∧ s < x (2 * (i + 1))
   have e2 : 2 * (i + 1) = 2 * i + 2 := by ring
   rw [e2]
   by_contra hcon
@@ -436,21 +439,25 @@ noncomputable def tentInLayer : AffineLayer 1 2 where
 
 lemma tentHiddenLayer_eval_zero (h : Fin 2 → ℝ) :
     tentHiddenLayer.eval h 0 = 2 * h 0 - 4 * h 1 := by
-  simp [tentHiddenLayer, AffineLayer.eval, Fin.sum_univ_two] <;> ring
+  simp [tentHiddenLayer, AffineLayer.eval, Fin.sum_univ_two]
+  ring
 
 lemma tentHiddenLayer_eval_one (h : Fin 2 → ℝ) :
     tentHiddenLayer.eval h 1 = 2 * h 0 - 4 * h 1 - 1 / 2 := by
-  simp [tentHiddenLayer, AffineLayer.eval, Fin.sum_univ_two] <;> ring
+  simp [tentHiddenLayer, AffineLayer.eval, Fin.sum_univ_two]
+  ring
 
 lemma tentOutLayer_eval (h : Fin 2 → ℝ) :
     tentOutLayer.eval h 0 = 2 * h 0 - 4 * h 1 := by
-  simp [tentOutLayer, AffineLayer.eval, Fin.sum_univ_two] <;> ring
+  simp [tentOutLayer, AffineLayer.eval, Fin.sum_univ_two]
+  ring
 
 lemma tentInLayer_eval_zero (x : ℝ) : tentInLayer.eval (fun _ => x) 0 = x := by
   simp [tentInLayer, AffineLayer.eval]
 
 lemma tentInLayer_eval_one (x : ℝ) : tentInLayer.eval (fun _ => x) 1 = x - 1 / 2 := by
-  simp [tentInLayer, AffineLayer.eval] <;> ring
+  simp [tentInLayer, AffineLayer.eval]
+  ring
 
 /-- The part of the sawtooth network after the first hidden layer. -/
 noncomputable def tentTail : (k : ℕ) → DeepFNN 2 1 k
@@ -462,7 +469,7 @@ lemma tentTail_eval (k : ℕ) : ∀ h : Fin 2 → ℝ,
   induction k with
   | zero =>
     intro h
-    show tentOutLayer.eval h 0 = 2 * h 0 - 4 * h 1
+    change tentOutLayer.eval h 0 = 2 * h 0 - 4 * h 1
     exact tentOutLayer_eval h
   | succ k ih =>
     intro h
@@ -537,7 +544,7 @@ theorem IsCPWA.sawtooth_error {g : ℝ → ℝ} {S : Finset ℝ} (hg : IsCPWA g 
       have hc := hclose _ (hgrid _ hj).1 (hgrid _ hj).2
       rw [hval] at hc
       have := (abs_lt.mp hc).1
-      show g ((2 * i : ℕ) * (1 / 2) ^ (k + 1)) < 1 / 2
+      change g ((2 * i : ℕ) * (1 / 2) ^ (k + 1)) < 1 / 2
       push_cast at this ⊢
       linarith
     · have hj : 2 * i + 1 ≤ 2 ^ (k + 1) := by omega
@@ -547,7 +554,7 @@ theorem IsCPWA.sawtooth_error {g : ℝ → ℝ} {S : Finset ℝ} (hg : IsCPWA g 
       have hc := hclose _ (hgrid _ hj).1 (hgrid _ hj).2
       rw [hval] at hc
       have := (abs_lt.mp hc).2
-      show 1 / 2 < g ((2 * i + 1 : ℕ) * (1 / 2) ^ (k + 1))
+      change 1 / 2 < g ((2 * i + 1 : ℕ) * (1 / 2) ^ (k + 1))
       push_cast at this ⊢
       linarith
   omega
@@ -580,10 +587,121 @@ theorem relu_depth_separation_shallow (k m : ℕ) (hm : m < 2 ^ k)
       1 / 2 ≤ |(sawtoothNet k).eval relu (fun _ => x) 0 - net.eval relu (fun _ => x)| := by
   obtain ⟨T, hTcard, hT⟩ :=
     (DeepFNN.ofSingleHiddenLayer net).isCPWA_scalar (DeepFNN.maxWidth_ofSingleHiddenLayer net)
+  rw [pow_one] at hTcard
   obtain ⟨x, h0, h1, hx⟩ := hT.sawtooth_error k (by omega)
   refine ⟨x, h0, h1, ?_⟩
   rw [sawtoothNet_eval, ← DeepFNN.eval_ofSingleHiddenLayer]
   exact hx
+
+/-! ## Width one is never enough -/
+
+/-- `relu` is monotone. -/
+lemma relu_monotone : Monotone relu :=
+  fun _ _ h => max_le_max h le_rfl
+
+/-- An affine image of a monotone-or-antitone function is monotone or antitone. -/
+private lemma monotone_or_antitone_affine {f : ℝ → ℝ} (hf : Monotone f ∨ Antitone f)
+    (w b : ℝ) :
+    Monotone (fun x => w * f x + b) ∨ Antitone (fun x => w * f x + b) := by
+  rcases le_total 0 w with hw | hw
+  · rcases hf with hf | hf
+    · refine Or.inl fun x y h => ?_
+      change w * f x + b ≤ w * f y + b
+      have := mul_le_mul_of_nonneg_left (hf h) hw
+      linarith
+    · refine Or.inr fun x y h => ?_
+      change w * f y + b ≤ w * f x + b
+      have := mul_le_mul_of_nonneg_left (hf h) hw
+      linarith
+  · rcases hf with hf | hf
+    · refine Or.inr fun x y h => ?_
+      change w * f y + b ≤ w * f x + b
+      have := mul_le_mul_of_nonpos_left (hf h) hw
+      linarith
+    · refine Or.inl fun x y h => ?_
+      change w * f x + b ≤ w * f y + b
+      have := mul_le_mul_of_nonpos_left (hf h) hw
+      linarith
+
+/-- An affine combination of at most one monotone-or-antitone function is monotone or
+antitone. -/
+private lemma monotone_or_antitone_linearCombination {n : ℕ} (hn : n ≤ 1)
+    {g : Fin n → ℝ → ℝ} (hg : ∀ i, Monotone (g i) ∨ Antitone (g i)) (w : Fin n → ℝ)
+    (b : ℝ) :
+    Monotone (fun x => (∑ i : Fin n, w i * g i x) + b) ∨
+      Antitone (fun x => (∑ i : Fin n, w i * g i x) + b) := by
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hn with h | h
+  · subst h
+    exact Or.inl fun x y _ => by simp
+  · subst h
+    have e : (fun x => (∑ i : Fin 1, w i * g i x) + b) = fun x => w 0 * g 0 x + b := by
+      funext x
+      rw [Fin.sum_univ_one]
+    rw [e]
+    exact monotone_or_antitone_affine (hg 0) (w 0) b
+
+/-- **Width-one networks are monotone.** Every output of a ReLU network all of whose
+layers (including the input) have width at most `1` is a monotone or antitone function of
+any monotone-or-antitone input signal, whatever the depth. -/
+theorem DeepFNN.monotone_or_antitone_of_width_one {dIn dOut L : ℕ}
+    (net : DeepFNN dIn dOut L) :
+    dIn ≤ 1 → net.maxWidth ≤ 1 → ∀ g : Fin dIn → ℝ → ℝ,
+      (∀ i, Monotone (g i) ∨ Antitone (g i)) →
+        ∀ j, Monotone (fun x => net.eval relu (fun i => g i x) j) ∨
+          Antitone (fun x => net.eval relu (fun i => g i x) j) := by
+  induction net with
+  | affine layer =>
+    intro hd _ g hg j
+    exact monotone_or_antitone_linearCombination hd hg (layer.weights j) (layer.biases j)
+  | @cons dIn dMid dOut L layer rest ih =>
+    intro hd hw g hg j
+    have hw' : max dMid rest.maxWidth ≤ 1 := hw
+    have hw1 : dMid ≤ 1 := le_trans (le_max_left _ _) hw'
+    have hw2 : rest.maxWidth ≤ 1 := le_trans (le_max_right _ _) hw'
+    have hhid : ∀ r : Fin dMid,
+        Monotone (fun x => relu (layer.eval (fun i => g i x) r)) ∨
+          Antitone (fun x => relu (layer.eval (fun i => g i x) r)) := by
+      intro r
+      rcases monotone_or_antitone_linearCombination hd hg (layer.weights r)
+        (layer.biases r) with h | h
+      · exact Or.inl (relu_monotone.comp h)
+      · exact Or.inr (relu_monotone.comp_antitone h)
+    exact ih hw1 hw2 (fun r x => relu (layer.eval (fun i => g i x) r)) hhid j
+
+/-- **Width one is never universal.** A scalar ReLU network of width `1`, of any depth,
+differs from the tent map by at least `1 / 2` somewhere on `[0, 1]`; by contrast the tent
+map itself is a width-`2` network with one hidden layer. -/
+theorem relu_width_one_not_universal {L : ℕ} (net : DeepFNN 1 1 L)
+    (hw : net.maxWidth ≤ 1) :
+    ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧ 1 / 2 ≤ |tent x - net.eval relu (fun _ => x) 0| := by
+  by_contra hcon
+  have hclose : ∀ x : ℝ, 0 ≤ x → x ≤ 1 → |tent x - net.eval relu (fun _ => x) 0| < 1 / 2 := by
+    intro x h0 h1
+    by_contra h
+    exact hcon ⟨x, h0, h1, not_lt.mp h⟩
+  have t0 : tent 0 = 0 := by
+    rw [tent_of_le_half le_rfl (by norm_num)]
+    ring
+  have t1 : tent (1 / 2) = 1 := by
+    rw [tent_of_le_half (by norm_num) le_rfl]
+    ring
+  have t2 : tent 1 = 0 := by
+    rw [tent_of_ge_half (by norm_num)]
+    ring
+  have c0 := abs_lt.mp (hclose 0 le_rfl zero_le_one)
+  have c1 := abs_lt.mp (hclose (1 / 2) (by norm_num) (by norm_num))
+  have c2 := abs_lt.mp (hclose 1 zero_le_one le_rfl)
+  rw [t0] at c0
+  rw [t1] at c1
+  rw [t2] at c2
+  rcases net.monotone_or_antitone_of_width_one le_rfl hw (fun _ x => x)
+    (fun _ => Or.inl fun _ _ h => h) 0 with hmono | hanti
+  · have h := hmono (show (1 / 2 : ℝ) ≤ 1 by norm_num)
+    have h' : net.eval relu (fun _ => (1 / 2 : ℝ)) 0 ≤ net.eval relu (fun _ => (1 : ℝ)) 0 := h
+    linarith [c1.2, c2.1]
+  · have h := hanti (show (0 : ℝ) ≤ 1 / 2 by norm_num)
+    have h' : net.eval relu (fun _ => (1 / 2 : ℝ)) 0 ≤ net.eval relu (fun _ => (0 : ℝ)) 0 := h
+    linarith [c0.1, c1.2]
 
 end FNN
 end RigorousNN
