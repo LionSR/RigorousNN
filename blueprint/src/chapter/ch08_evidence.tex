@@ -74,6 +74,29 @@ state can answer all chosen prefixes on at most a $2^{-k}$ fraction of
 inputs for $k$ separated endpoints.
 \end{proof}
 
+\begin{theorem}[One parallel gather versus a pointer-dependent read]
+\label{thm:two-hop-evidence}
+\lean{RigorousNN.Autoregressive.TwoHop.perfectFraction_le, RigorousNN.Autoregressive.TwoHop.twoRound_correct, RigorousNN.Autoregressive.TwoHop.randomized_twoHop_distortion, RigorousNN.Autoregressive.TwoHop.exists_exact_parallel}
+\leanok
+Let $B$ documents each contain $K$ independent binary labels and an
+independent uniform pointer. A free summary may have $S$ states. For each
+fixed state, preselect a total of at most $Bk$ label addresses before the
+pointers are revealed. Even after giving every decoder all pointers and
+all selected labels, the fraction of contexts on which the terminal label
+is predicted correctly for every document is at most
+$S((1+k/K)/2)^B$. Two rounds suffice to read first the pointer and then its
+label.
+\end{theorem}
+\begin{proof}
+Fix the state and let $c_i$ count the distinct selected addresses in document
+$i$. With probability $c_i/K$ its terminal value is present, and otherwise
+its terminal value remains an independent fair bit. Conditioning on the
+pointers and selected labels gives the product bound
+$\prod_i(1+c_i/K)/2^B$. The arithmetic--geometric mean inequality bounds it
+using $\sum_i c_i\leq Bk$. Sum over the candidate states. For the two-round
+construction the first reply identifies exactly which address to read.
+\end{proof}
+
 \begin{theorem}[Hybrid real-valued attention memory]
 \label{thm:hybrid-evidence-values}
 \lean{RigorousNN.Autoregressive.HybridValueMinimax.matrix_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.frozen_attention_minimax_iff}
@@ -96,4 +119,40 @@ observations. Evaluating on these two unit-ball inputs bounds the norm of
 the unrepresented component. Conversely project each target row onto the
 span of the cached rows and its chosen coordinates and evaluate the resulting
 linear combination.
+\end{proof}
+
+\begin{theorem}[One raw reread for interval queries]
+\label{thm:interval-evidence}
+\lean{RigorousNN.Autoregressive.ExactOneRead.linear_cache_suffices, RigorousNN.Autoregressive.IntervalOneRead.interval_one_read_bits, RigorousNN.Autoregressive.IntervalLayout.exists_one_read_saving, RigorousNN.Autoregressive.LocalReread.exists_interval_protocol}
+\leanok
+For a binary linear query family, any exact protocol using arbitrary prefill
+and one raw-bit read admits a linear prefill of at most the original
+cardinality. For interval parities on $n$ ordered bits with an $m$-bit
+prefill, the saving $s=\max(0,n-m)$ satisfies $s+\binom{s}{2}\le n$.
+Two raw rereads suffice with $\lfloor(n+1)/3\rfloor$ cached bits.
+\end{theorem}
+\begin{proof}
+The largest prefill fiber spans an affine space. Each query agrees on the
+fiber with a constant or an affine function of one raw bit. The resulting
+identity on its direction space yields a linear quotient cache. Restricted
+to this space, the prefix forms span its dual. Choose independent prefix
+forms from this family. The singles and distinct two-element sums require
+distinct nonzero coordinate restrictions, since each is represented by an
+interval and is answered by at most one read. For the two-read construction,
+store every third prefix parity and correct each endpoint with one raw bit.
+\end{proof}
+
+\begin{theorem}[An observable Born cut witness]
+\label{thm:evidence-born-cut}
+\lean{RigorousNN.Autoregressive.BornCopy.coarse_mass_le_rank, RigorousNN.Autoregressive.BornCopy.openMPS_conditional_mass_le, RigorousNN.Autoregressive.BornCopy.positional_attention_full_rank}
+\leanok
+For an open Born matrix-product state with cut bond dimension $D$, any
+finite panel of prefixes and any finite family of disjoint continuation
+events satisfy $\sum_y\max_x P(y\mid x)\le D$ for positive-mass prefixes.
+\end{theorem}
+\begin{proof}
+The normalized amplitude columns lie in a subspace of dimension at most
+$D$. The squared modulus in each continuation coordinate is bounded by
+the corresponding diagonal entry of the orthogonal projection onto that
+subspace. Sum within disjoint events and then sum the diagonal entries.
 \end{proof}
