@@ -1,0 +1,391 @@
+/-
+Copyright (c) 2026 RigorousNN contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: RigorousNN contributors
+-/
+import RigorousNN.NN.Activation
+
+/-!
+# Composable neural-network layers
+
+A small layer library in the style of `torch.nn`, `flax.linen` and `jax.nn`: a network is
+a term of the inductive type `Layer a b` (with `a` real inputs and `b` real outputs), its
+meaning is the function `Layer.eval`, and structural quantities such as the parameter count
+are defined by recursion on the term.
+
+| constructor | library analogue | meaning |
+|---|---|---|
+| `Layer.dense W b` | `nn.Linear`, `nn.Dense` | `x ↦ W x + b` |
+| `Layer.act σ` | `nn.ReLU`, `nn.Sigmoid`, … | `σ` applied to every coordinate |
+| `Layer.softmax` | `nn.Softmax` | `softmax` |
+| `Layer.layerNorm γ β ε` | `nn.LayerNorm` | `layerNorm` |
+| `Layer.identity` | `nn.Identity` (and `nn.Dropout` at inference) | `x ↦ x` |
+| `Layer.seq l₁ l₂` | `nn.Sequential` | `l₂ ∘ l₁` |
+| `Layer.par l₁ l₂` | two towers on a split input | `(x, y) ↦ (l₁ x, l₂ y)` |
+| `Layer.concat l₁ l₂` | DenseNet-style concatenation | `x ↦ (l₁ x, l₂ x)` |
+| `Layer.residual l` | skip connection | `x ↦ x + l x` |
+
+## Main definitions and results
+
+* `Layer.eval` — the function computed by a layer; `l₁ ⨟ l₂` is notation for `Layer.seq`.
+* `Layer.numParams`, `Layer.depth`, `Layer.width`, `Layer.numNeurons` — parameter count,
+  nonlinear depth, width and neuron count.
+* `Layer.IsReLU`, `Layer.IsReLUMLP` — ReLU architectures, with or without skip connections.
+* `Layer.shallow` — the single-hidden-layer network `Sequential(Linear, σ, Linear)`.
+* `Layer.IsContinuous`, `Layer.continuous_eval` — a layer whose activations are continuous
+  and whose normalization stabilizers are positive computes a continuous function.
+* `Layer.eval_dense_seq_dense` — two dense layers with no activation in between collapse
+  to one dense layer.
+* `Layer.relu`, `Layer.sigmoid`, `Layer.tanh`, `Layer.softplus`, `Layer.leakyRelu`,
+  `Layer.dropout`, `Layer.linear` — the usual named layers.
+-/
+
+open scoped BigOperators
+
+namespace RigorousNN
+namespace NN
+
+/-- A feedforward module with `a` real inputs and `b` real outputs. -/
+inductive Layer : ℕ → ℕ → Type
+  /-- Fully connected layer `x ↦ W x + b` (`nn.Linear`, `nn.Dense`). -/
+  | dense {a b : ℕ} (W : Fin b → Fin a → ℝ) (bias : Fin b → ℝ) : Layer a b
+  /-- Pointwise activation. -/
+  | act {a : ℕ} (σ : ℝ → ℝ) : Layer a a
+  /-- Softmax over all coordinates. -/
+  | softmax {a : ℕ} : Layer a a
+  /-- Layer normalization with gain `γ`, bias `β` and stabilizer `ε`. -/
+  | layerNorm {a : ℕ} (γ β : Fin a → ℝ) (ε : ℝ) : Layer a a
+  /-- The identity map. -/
+  | identity {a : ℕ} : Layer a a
+  /-- Sequential composition: first `l₁`, then `l₂`. -/
+  | seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) : Layer a c
+  /-- Two layers side by side on a split input. -/
+  | par {a b c d : ℕ} (l₁ : Layer a b) (l₂ : Layer c d) : Layer (a + c) (b + d)
+  /-- Two layers on the same input with concatenated outputs. -/
+  | concat {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer a c) : Layer a (b + c)
+  /-- Skip connection `x ↦ x + l x`. -/
+  | residual {a : ℕ} (l : Layer a a) : Layer a a
+
+namespace Layer
+
+@[inherit_doc] scoped infixl:65 " ⨟ " => Layer.seq
+
+/-- The function computed by a layer. -/
+noncomputable def eval : {a b : ℕ} → Layer a b → (Fin a → ℝ) → (Fin b → ℝ)
+  | _, _, .dense W bias, x => fun j => (∑ i, W j i * x i) + bias j
+  | _, _, .act σ, x => fun j => σ (x j)
+  | _, _, .softmax, x => NN.softmax x
+  | _, _, .layerNorm γ β ε, x => NN.layerNorm γ β ε x
+  | _, _, .identity, x => x
+  | _, _, .seq l₁ l₂, x => l₂.eval (l₁.eval x)
+  | _, _, .par l₁ l₂, x =>
+      Fin.append (l₁.eval fun i => x (Fin.castAdd _ i)) (l₂.eval fun i => x (Fin.natAdd _ i))
+  | _, _, .concat l₁ l₂, x => Fin.append (l₁.eval x) (l₂.eval x)
+  | _, _, .residual l, x => fun j => x j + l.eval x j
+
+@[simp] lemma eval_dense {a b : ℕ} (W : Fin b → Fin a → ℝ) (bias : Fin b → ℝ)
+    (x : Fin a → ℝ) (j : Fin b) :
+    (dense W bias).eval x j = (∑ i, W j i * x i) + bias j := rfl
+
+@[simp] lemma eval_act {a : ℕ} (σ : ℝ → ℝ) (x : Fin a → ℝ) (j : Fin a) :
+    (act σ : Layer a a).eval x j = σ (x j) := rfl
+
+@[simp] lemma eval_softmax {a : ℕ} (x : Fin a → ℝ) :
+    (softmax : Layer a a).eval x = NN.softmax x := rfl
+
+@[simp] lemma eval_layerNorm {a : ℕ} (γ β : Fin a → ℝ) (ε : ℝ) (x : Fin a → ℝ) :
+    (layerNorm γ β ε).eval x = NN.layerNorm γ β ε x := rfl
+
+@[simp] lemma eval_identity {a : ℕ} (x : Fin a → ℝ) :
+    (identity : Layer a a).eval x = x := rfl
+
+@[simp] lemma eval_seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) (x : Fin a → ℝ) :
+    (l₁ ⨟ l₂).eval x = l₂.eval (l₁.eval x) := rfl
+
+lemma eval_par {a b c d : ℕ} (l₁ : Layer a b) (l₂ : Layer c d) (x : Fin (a + c) → ℝ) :
+    (par l₁ l₂).eval x =
+      Fin.append (l₁.eval fun i => x (Fin.castAdd _ i))
+        (l₂.eval fun i => x (Fin.natAdd _ i)) := rfl
+
+/-- Side-by-side layers act independently on the two blocks of the input. -/
+@[simp] lemma eval_par_append {a b c d : ℕ} (l₁ : Layer a b) (l₂ : Layer c d)
+    (x : Fin a → ℝ) (y : Fin c → ℝ) :
+    (par l₁ l₂).eval (Fin.append x y) = Fin.append (l₁.eval x) (l₂.eval y) := by
+  rw [eval_par]
+  simp only [Fin.append_left, Fin.append_right]
+
+@[simp] lemma eval_concat {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer a c) (x : Fin a → ℝ) :
+    (concat l₁ l₂).eval x = Fin.append (l₁.eval x) (l₂.eval x) := rfl
+
+@[simp] lemma eval_residual {a : ℕ} (l : Layer a a) (x : Fin a → ℝ) (j : Fin a) :
+    (residual l).eval x j = x j + l.eval x j := rfl
+
+/-! ## Named layers -/
+
+/-- Rectified linear unit (`nn.ReLU`). -/
+def relu {a : ℕ} : Layer a a := act NN.relu
+
+/-- Leaky ReLU with negative slope `α` (`nn.LeakyReLU`). -/
+def leakyRelu {a : ℕ} (α : ℝ) : Layer a a := act (NN.leakyRelu α)
+
+/-- Logistic sigmoid (`nn.Sigmoid`). -/
+noncomputable def sigmoid {a : ℕ} : Layer a a := act Real.sigmoid
+
+/-- Hyperbolic tangent (`nn.Tanh`). -/
+noncomputable def tanh {a : ℕ} : Layer a a := act Real.tanh
+
+/-- Softplus (`nn.Softplus`). -/
+noncomputable def softplus {a : ℕ} : Layer a a := act NN.softplus
+
+/-- Dropout at inference time is the identity. -/
+def dropout {a : ℕ} : Layer a a := identity
+
+/-- A dense layer without bias. -/
+def linear {a b : ℕ} (W : Fin b → Fin a → ℝ) : Layer a b := dense W 0
+
+/-! ## Size -/
+
+/-- Number of real parameters of a layer. -/
+def numParams : {a b : ℕ} → Layer a b → ℕ
+  | a, b, .dense _ _ => b * a + b
+  | _, _, .act _ => 0
+  | _, _, .softmax => 0
+  | a, _, .layerNorm _ _ _ => 2 * a
+  | _, _, .identity => 0
+  | _, _, .seq l₁ l₂ => l₁.numParams + l₂.numParams
+  | _, _, .par l₁ l₂ => l₁.numParams + l₂.numParams
+  | _, _, .concat l₁ l₂ => l₁.numParams + l₂.numParams
+  | _, _, .residual l => l.numParams
+
+/-- Nonlinear depth: the largest number of nonlinear layers on a path from input to
+output. -/
+def depth : {a b : ℕ} → Layer a b → ℕ
+  | _, _, .dense _ _ => 0
+  | _, _, .act _ => 1
+  | _, _, .softmax => 1
+  | _, _, .layerNorm _ _ _ => 1
+  | _, _, .identity => 0
+  | _, _, .seq l₁ l₂ => l₁.depth + l₂.depth
+  | _, _, .par l₁ l₂ => max l₁.depth l₂.depth
+  | _, _, .concat l₁ l₂ => max l₁.depth l₂.depth
+  | _, _, .residual l => l.depth
+
+/-- Width: the largest number of units in a pointwise activation layer, where parallel
+towers and concatenated branches add up. -/
+def width : {a b : ℕ} → Layer a b → ℕ
+  | _, _, .dense _ _ => 0
+  | a, _, .act _ => a
+  | _, _, .softmax => 0
+  | _, _, .layerNorm _ _ _ => 0
+  | _, _, .identity => 0
+  | _, _, .seq l₁ l₂ => max l₁.width l₂.width
+  | _, _, .par l₁ l₂ => l₁.width + l₂.width
+  | _, _, .concat l₁ l₂ => l₁.width + l₂.width
+  | _, _, .residual l => l.width
+
+/-- Total number of activation units. -/
+def numNeurons : {a b : ℕ} → Layer a b → ℕ
+  | _, _, .dense _ _ => 0
+  | a, _, .act _ => a
+  | _, _, .softmax => 0
+  | _, _, .layerNorm _ _ _ => 0
+  | _, _, .identity => 0
+  | _, _, .seq l₁ l₂ => l₁.numNeurons + l₂.numNeurons
+  | _, _, .par l₁ l₂ => l₁.numNeurons + l₂.numNeurons
+  | _, _, .concat l₁ l₂ => l₁.numNeurons + l₂.numNeurons
+  | _, _, .residual l => l.numNeurons
+
+/-- The width of a layer is at most its number of activation units. -/
+lemma width_le_numNeurons {a b : ℕ} (l : Layer a b) : l.width ≤ l.numNeurons := by
+  induction l with
+  | dense W bias => exact le_rfl
+  | act σ => exact le_rfl
+  | softmax => exact le_rfl
+  | layerNorm γ β ε => exact le_rfl
+  | identity => exact le_rfl
+  | seq l₁ l₂ ih₁ ih₂ =>
+    change max l₁.width l₂.width ≤ l₁.numNeurons + l₂.numNeurons
+    omega
+  | par l₁ l₂ ih₁ ih₂ =>
+    change l₁.width + l₂.width ≤ l₁.numNeurons + l₂.numNeurons
+    omega
+  | concat l₁ l₂ ih₁ ih₂ =>
+    change l₁.width + l₂.width ≤ l₁.numNeurons + l₂.numNeurons
+    omega
+  | residual l ih => exact ih
+
+@[simp] lemma width_seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) :
+    (l₁ ⨟ l₂).width = max l₁.width l₂.width := rfl
+
+@[simp] lemma numNeurons_seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) :
+    (l₁ ⨟ l₂).numNeurons = l₁.numNeurons + l₂.numNeurons := rfl
+
+/-! ## ReLU architectures -/
+
+/-- A ReLU architecture: built from dense layers, ReLUs, identities, sequential and
+parallel composition, concatenation and skip connections. -/
+def IsReLU : {a b : ℕ} → Layer a b → Prop
+  | _, _, .dense _ _ => True
+  | _, _, .act σ => σ = NN.relu
+  | _, _, .softmax => False
+  | _, _, .layerNorm _ _ _ => False
+  | _, _, .identity => True
+  | _, _, .seq l₁ l₂ => l₁.IsReLU ∧ l₂.IsReLU
+  | _, _, .par l₁ l₂ => l₁.IsReLU ∧ l₂.IsReLU
+  | _, _, .concat l₁ l₂ => l₁.IsReLU ∧ l₂.IsReLU
+  | _, _, .residual l => l.IsReLU
+
+/-- A ReLU multilayer perceptron: built from dense layers and ReLUs by sequential and
+parallel composition only (no skip connections, concatenations or identities). -/
+def IsReLUMLP : {a b : ℕ} → Layer a b → Prop
+  | _, _, .dense _ _ => True
+  | _, _, .act σ => σ = NN.relu
+  | _, _, .softmax => False
+  | _, _, .layerNorm _ _ _ => False
+  | _, _, .identity => False
+  | _, _, .seq l₁ l₂ => l₁.IsReLUMLP ∧ l₂.IsReLUMLP
+  | _, _, .par l₁ l₂ => l₁.IsReLUMLP ∧ l₂.IsReLUMLP
+  | _, _, .concat _ _ => False
+  | _, _, .residual _ => False
+
+lemma IsReLUMLP.isReLU {a b : ℕ} {l : Layer a b} (h : l.IsReLUMLP) : l.IsReLU := by
+  induction l with
+  | dense W bias => exact trivial
+  | act σ => exact h
+  | softmax => exact h
+  | layerNorm γ β ε => exact h
+  | identity => exact trivial
+  | seq l₁ l₂ ih₁ ih₂ => exact ⟨ih₁ h.1, ih₂ h.2⟩
+  | par l₁ l₂ ih₁ ih₂ => exact ⟨ih₁ h.1, ih₂ h.2⟩
+  | concat l₁ l₂ ih₁ ih₂ => exact absurd h id
+  | residual l ih => exact absurd h id
+
+lemma isReLUMLP_dense {a b : ℕ} (W : Fin b → Fin a → ℝ) (bias : Fin b → ℝ) :
+    (dense W bias).IsReLUMLP := trivial
+
+lemma isReLUMLP_relu {a : ℕ} : (relu : Layer a a).IsReLUMLP := rfl
+
+lemma IsReLUMLP.seq {a b c : ℕ} {l₁ : Layer a b} {l₂ : Layer b c} (h₁ : l₁.IsReLUMLP)
+    (h₂ : l₂.IsReLUMLP) : (l₁ ⨟ l₂).IsReLUMLP := ⟨h₁, h₂⟩
+
+lemma IsReLUMLP.par {a b c d : ℕ} {l₁ : Layer a b} {l₂ : Layer c d} (h₁ : l₁.IsReLUMLP)
+    (h₂ : l₂.IsReLUMLP) : (Layer.par l₁ l₂).IsReLUMLP := ⟨h₁, h₂⟩
+
+/-! ## Single-hidden-layer networks -/
+
+/-- The single-hidden-layer network `Sequential(Linear, σ, Linear)` with hidden weights
+`W`, hidden biases `b` and output weights `C`. -/
+def shallow {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : Layer d k :=
+  dense W b ⨟ act σ ⨟ linear C
+
+@[simp] lemma shallow_eval {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) (x : Fin d → ℝ) (r : Fin k) :
+    (shallow σ W b C).eval x r = ∑ j, C r j * σ ((∑ i, W j i * x i) + b j) := by
+  simp [shallow, linear]
+
+lemma shallow_depth {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : (shallow σ W b C).depth = 1 := rfl
+
+lemma shallow_width {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : (shallow σ W b C).width = m := by
+  simp [shallow, linear, width]
+
+lemma shallow_isReLUMLP {d m k : ℕ} (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : (shallow NN.relu W b C).IsReLUMLP :=
+  ⟨⟨trivial, rfl⟩, trivial⟩
+
+/-! ## Continuity -/
+
+/-- All activations are continuous and all normalization stabilizers are positive. -/
+def IsContinuous : {a b : ℕ} → Layer a b → Prop
+  | _, _, .dense _ _ => True
+  | _, _, .act σ => Continuous σ
+  | _, _, .softmax => True
+  | _, _, .layerNorm _ _ ε => 0 < ε
+  | _, _, .identity => True
+  | _, _, .seq l₁ l₂ => l₁.IsContinuous ∧ l₂.IsContinuous
+  | _, _, .par l₁ l₂ => l₁.IsContinuous ∧ l₂.IsContinuous
+  | _, _, .concat l₁ l₂ => l₁.IsContinuous ∧ l₂.IsContinuous
+  | _, _, .residual l => l.IsContinuous
+
+private lemma continuous_append {X : Type*} [TopologicalSpace X] {b c : ℕ}
+    {f : X → Fin b → ℝ} {g : X → Fin c → ℝ} (hf : Continuous f) (hg : Continuous g) :
+    Continuous fun x => Fin.append (f x) (g x) := by
+  refine continuous_pi fun j => ?_
+  induction j using Fin.addCases with
+  | left i =>
+    simp only [Fin.append_left]
+    exact (continuous_apply i).comp hf
+  | right i =>
+    simp only [Fin.append_right]
+    exact (continuous_apply i).comp hg
+
+/-- A layer with continuous components computes a continuous function. -/
+theorem continuous_eval {a b : ℕ} (l : Layer a b) (h : l.IsContinuous) :
+    Continuous l.eval := by
+  induction l with
+  | dense W bias =>
+    exact continuous_pi fun j =>
+      (continuous_finsetSum _ fun i _ => continuous_const.mul (continuous_apply i)).add
+        continuous_const
+  | act σ =>
+    have hσ : Continuous σ := h
+    exact continuous_pi fun j => hσ.comp (continuous_apply j)
+  | softmax => exact continuous_softmax
+  | layerNorm γ β ε => exact continuous_layerNorm γ β h
+  | identity => exact continuous_id
+  | seq l₁ l₂ ih₁ ih₂ => exact (ih₂ h.2).comp (ih₁ h.1)
+  | par l₁ l₂ ih₁ ih₂ =>
+    exact continuous_append
+      ((ih₁ h.1).comp (continuous_pi fun i => continuous_apply _))
+      ((ih₂ h.2).comp (continuous_pi fun i => continuous_apply _))
+  | concat l₁ l₂ ih₁ ih₂ => exact continuous_append (ih₁ h.1) (ih₂ h.2)
+  | residual l ih =>
+    exact continuous_pi fun j => (continuous_apply j).add ((continuous_apply j).comp (ih h))
+
+/-! ## Algebra of layers -/
+
+/-- Sequential composition is associative on the level of functions. -/
+lemma eval_seq_assoc {a b c d : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) (l₃ : Layer c d) :
+    ((l₁ ⨟ l₂) ⨟ l₃).eval = (l₁ ⨟ (l₂ ⨟ l₃)).eval := rfl
+
+@[simp] lemma eval_identity_seq {a b : ℕ} (l : Layer a b) : (identity ⨟ l).eval = l.eval := rfl
+
+@[simp] lemma eval_seq_identity {a b : ℕ} (l : Layer a b) : (l ⨟ identity).eval = l.eval := rfl
+
+/-- **Two dense layers with no activation in between collapse to one.** -/
+theorem eval_dense_seq_dense {a b c : ℕ} (W₁ : Fin b → Fin a → ℝ) (b₁ : Fin b → ℝ)
+    (W₂ : Fin c → Fin b → ℝ) (b₂ : Fin c → ℝ) :
+    (dense W₁ b₁ ⨟ dense W₂ b₂).eval =
+      (dense (fun r i => ∑ j, W₂ r j * W₁ j i)
+        (fun r => (∑ j, W₂ r j * b₁ j) + b₂ r)).eval := by
+  funext x r
+  simp only [eval_seq, eval_dense]
+  have h : ∑ j, W₂ r j * ((∑ i, W₁ j i * x i) + b₁ j) =
+      (∑ i, (∑ j, W₂ r j * W₁ j i) * x i) + ∑ j, W₂ r j * b₁ j := by
+    simp only [mul_add, Finset.sum_add_distrib, Finset.mul_sum, Finset.sum_mul]
+    rw [Finset.sum_comm]
+    congr 1
+    exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+  rw [h]
+  ring
+
+/-- A residual block around the zero map is the identity. -/
+lemma eval_residual_zero {a : ℕ} :
+    (residual (dense (0 : Fin a → Fin a → ℝ) 0)).eval = (identity : Layer a a).eval := by
+  funext x j
+  simp
+
+/-- The parameter count of a sequential stack is additive. -/
+@[simp] lemma numParams_seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) :
+    (l₁ ⨟ l₂).numParams = l₁.numParams + l₂.numParams := rfl
+
+/-- The depth of a sequential stack is additive. -/
+@[simp] lemma depth_seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) :
+    (l₁ ⨟ l₂).depth = l₁.depth + l₂.depth := rfl
+
+end Layer
+
+end NN
+end RigorousNN

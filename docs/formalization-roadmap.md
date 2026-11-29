@@ -24,6 +24,21 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Application to finite-dimensional quantum states: exact and approximate
      representation of arbitrary $n$-qubit wavefunctions
      $\psi : \{0,1\}^n \to \mathbb{C}$ by real/complex FNNs.
+   - Depth versus width for $\ReLU$ networks (`FNN.DepthSeparation`,
+     `FNN.DepthSeparationAverage`, `FNN.PiecewiseAffine`, `FNN.DeepSquare`,
+     `FNN.DeepPower`, `FNN.DeepProduct`, `FNN.DeepNarrow`, `FNN.Memorization`,
+     `FNN.NarrowMemorization`): the $(m+1)^L$ linear-region bound, Telgarsky's
+     sawtooth depth separation (uniform norm, mean absolute error, neuron count,
+     any input dimension), parity in logarithmic depth, non-universality of width
+     one and universality of width four, Yarotsky's $O(\log(1/\varepsilon))$-size
+     networks for $x^2$, $xy$, and $x^{2^j}$ with a bounded-depth lower bound, the
+     identification of one-variable shallow networks with piecewise-affine
+     functions, and exact memorization of $n$ samples by $n$ neurons in one layer
+     or by width four in $n + 1$ layers.
+   - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
+     `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every
+     open-boundary MPS amplitude, is computed exactly on basis states by a deep
+     $\ReLU$ network with one hidden layer per site.
 
 2. **Chapter 2 — Restricted Boltzmann Machines and Universal Approximation**
    (`RigorousNN/RBM/`)
@@ -98,6 +113,36 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      system size and Trotter steps).
    - Exact DBM bond-propagator updates (`1d-3h`, `2d-6h`, `2d-4h`) for the
      Heisenberg model.
+
+7. **Chapter 7 — Autoregressive and tensor-network representations**
+   - Tensor trains, shared recurrent transitions and graph-state attention.
+     The constructive comparisons record bond dimensions, parameter sharing,
+     readout assumptions and error measured on the whole quantum state.
+
+8. **Chapter 8 — A library of composable layers** (`RigorousNN/NN/`)
+   - Feedforward networks execute as `NN.Layer` terms. Depth-indexed
+     construction data also certify the layer count and number of hidden
+     units of the resulting native network.
+   - `Layer a b`: dense layers, pointwise activations, softmax, layer
+     normalization, sequential and parallel composition, concatenation, skip
+     connections; `Layer.eval`, parameter count, depth, width, continuity.
+     The Chapter 1 class `fnnSpace` consists of `Sequential(Linear, σ, Linear)`
+     networks. The linear-region and depth-separation theorems apply to
+     arbitrary ReLU architectures.
+   - `AttentionHead` and `SeqLayer`: masked softmax and linear multi-head
+     attention, positional embeddings, Transformer blocks; autoregressive
+     property of causal stacks and permutation equivariance of unmasked stacks.
+     Chapter 7 defines causal Transformer quantum states as these attention
+     layers on one-hot embedded tokens.
+   - Not yet covered: convolution and pooling layers, batch normalization,
+     encoder–decoder cross-attention, gradients and training dynamics.
+
+9. **Chapter 9 — Attention as a computational model**
+   - Looped softmax simulates a tape machine or computes all finite-automaton
+     prefixes. Signed linear attention implements polynomial ridge solvers.
+     Separate representation bounds quantify the effects of causal masking,
+     parameter magnitude, query and key sharing, and finite streaming storage.
+     [Model assumptions and proof sources](practical-representation-literature.md)
 
 ## Milestones
 

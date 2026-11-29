@@ -77,9 +77,9 @@ a contradiction.
 \uses{def:causal-transformer-qs,thm:attention-exact-dimensions}
 On sequences of length $2n$, a scalar causal softmax head disagrees
 on a binary prefix with every affine scalar projection of $H$ unnormalized
-causal linear heads of width $r$ whenever $Hr<n$. Each linear head may
-choose its own bit-dependent keys and values, and the bias may vary with
-the query position.
+causal linear heads of width $r$ with position-dependent queries whenever
+$Hr<n$. Each query is fixed by its site. The keys and values may depend on
+both the site and its bit, and the bias may vary with the query position.
 \end{theorem}
 \begin{proof}
 For each of the last $n$ query positions, subtract the all-zero response

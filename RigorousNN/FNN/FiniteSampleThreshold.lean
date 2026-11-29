@@ -25,7 +25,7 @@ the labels are chosen, and the linear readout is uniquely determined. -/
 def FixedSampleUniversal (σ : ℝ → ℝ) (N : ℕ) : Prop :=
   ∀ (d : ℕ) (x : Fin N ↪ (Fin d → ℝ)),
     ∃ (w : Fin N → Fin d → ℝ) (b : Fin N → ℝ), ∀ y : Fin N → ℝ,
-      ∃! c : Fin N → ℝ, ∀ i, (SingleHiddenLayer.mk w b c).eval σ (x i) = y i
+      ∃! c : Fin N → ℝ, ∀ i, (NN.Layer.shallowScalar σ w b c).eval (x i) 0 = y i
 
 /-- Polynomial ridge functions supply a basis of finite label space up to
 the degree threshold, in any input dimension. -/
@@ -86,8 +86,8 @@ theorem fixed_sample_universal_iff (σ : ℝ → ℝ) (hσ : Continuous σ) (m :
       ⟨fun i _ => t i, fun _ _ h => ht.injective (congrFun h 0)⟩
     obtain ⟨w, b, hd⟩ := hall 1 x
     obtain ⟨c, hc, _⟩ := hd (fun i => (-1 : ℝ) ^ i.val)
-    let net := SingleHiddenLayer.mk w b c
-    have hfit : (fun z => net.eval σ z) ∈ fnnSpace 1 σ := ⟨_, net, fun _ => rfl⟩
+    let net := NN.Layer.shallowScalar σ w b c
+    have hfit : (fun z => net.eval z 0) ∈ fnnSpace 1 σ := ⟨_, w, b, c, fun _ => rfl⟩
     constructor
     · intro hz
       have hn := eq_zero_of_zero_activation (fun t => by simpa [hz] using hp t) hfit
@@ -95,7 +95,7 @@ theorem fixed_sample_universal_iff (σ : ℝ → ℝ) (hσ : Continuous σ) (m :
       norm_num at he
     · by_contra! hl
       obtain ⟨i, hi⟩ := polynomial_alternating_error hp hl t ht hfit
-      change 1 ≤ |(-1 : ℝ) ^ i.val - (SingleHiddenLayer.mk w b c).eval σ (x i)| at hi
+      change 1 ≤ |(-1 : ℝ) ^ i.val - (NN.Layer.shallowScalar σ w b c).eval (x i) 0| at hi
       rw [hc i, sub_self, abs_zero] at hi
       linarith
   · intro condition

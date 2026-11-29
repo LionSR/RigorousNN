@@ -20,6 +20,7 @@ bank, even if the readout is chosen without continuity constraints.
 namespace RigorousNN.Autoregressive.Attention
 
 open RigorousNN.FNN
+open RigorousNN.NN
 open scoped Matrix
 
 /-- Scalar value pooling. Row `i` is the full-context output of scalar head `i`;
@@ -34,16 +35,15 @@ def universalAfter {H n : ℕ} (A : Matrix (Fin H) (Fin n) ℝ) : Prop :=
 
 private theorem readout_comp_matrix {H n : ℕ} {σ : ℝ → ℝ} (B : Matrix (Fin n) (Fin H) ℝ)
     {f : (Fin n → ℝ) → ℝ} (hf : f ∈ fnnSpace n σ) : f ∘ B.mulVec ∈ fnnSpace H σ := by
-  obtain ⟨m, net, hnet⟩ := hf
-  let W : Matrix (Fin m) (Fin n) ℝ := Matrix.of net.weights
-  refine ⟨m, ⟨W * B, net.biases, net.outWeights⟩, fun x => ?_⟩
+  obtain ⟨m, weights, biases, outWeights, hnet⟩ := mem_fnnSpace_iff.mp hf
+  let W : Matrix (Fin m) (Fin n) ℝ := Matrix.of weights
+  refine mem_fnnSpace_iff.mpr ⟨m, W * B, biases, outWeights, fun x => ?_⟩
   rw [Function.comp_apply, ← hnet]
-  unfold SingleHiddenLayer.eval
   apply Finset.sum_congr rfl
   intro j _
   have hrow := congrFun (Matrix.mulVec_mulVec x W B) j
-  change net.outWeights j * σ (((W * B) *ᵥ x) j + net.biases j) =
-    net.outWeights j * σ ((W *ᵥ B *ᵥ x) j + net.biases j)
+  change outWeights j * σ (((W * B) *ᵥ x) j + biases j) =
+    outWeights j * σ ((W *ᵥ B *ᵥ x) j + biases j)
   rw [hrow]
 
 private theorem universalAfter_of_injective {H n : ℕ} (A : Matrix (Fin H) (Fin n) ℝ)

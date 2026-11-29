@@ -29,7 +29,7 @@ def addressedBit {k : ℕ} (pref : Fin k → Fin 2) (a : Fin (k + 1)) : Fin 2 :=
 /-- A two-coordinate standard head for any causal address schedule. Its
 positional gain is shared across sequence lengths. -/
 noncomputable def sparseAddressHead {n : ℕ} (addr : (i : Fin n) → Fin (i.val + 1)) :
-    CausalSoftmaxHead n 2 where
+    SoftmaxHeadTable n 2 where
   query i := ![2 * Real.log 7 * ((addr i).val : ℝ), Real.log 7]
   keyBOS := 0
   keyTok j _ := ![(j.val : ℝ) + 1, -((j.val : ℝ) + 1) ^ 2]
@@ -48,18 +48,18 @@ theorem sparseAddressHead_eval_eq {n : ℕ} (addr : (i : Fin n) → Fin (i.val +
   let head := sparseAddressHead addr
   let score := Attention.positionalScores (i.val + 1) (Real.log 7) (addr i)
   have hb : head.attnScoreBOS i = score 0 := by
-    simp [head, sparseAddressHead, CausalSoftmaxHead.attnScoreBOS, score,
+    simp [head, sparseAddressHead, SoftmaxHeadTable.attnScoreBOS, score,
       Attention.positionalScores, Matrix.mul_apply, Fin.sum_univ_two]
   have ht (j : Fin i) : head.attnScoreTok i ⟨j.val, j.isLt.trans i.isLt⟩ (pref j) =
       score j.succ := by
-    simp [head, sparseAddressHead, CausalSoftmaxHead.attnScoreTok, score,
+    simp [head, sparseAddressHead, SoftmaxHeadTable.attnScoreTok, score,
       Attention.positionalScores, Matrix.mul_apply, Fin.sum_univ_two]
   let e (j : Fin (i.val + 1)) := Real.exp (score j)
   let val (j : Fin (i.val + 1)) := ((addressedBit pref j).val : ℝ)
   change head.eval i pref = _
   calc
     _ = (∑ j, e j * val j) / (∑ j, e j) := by
-      simp only [CausalSoftmaxHead.eval, hb, ht, Fin.sum_univ_succ, e, val,
+      simp only [SoftmaxHeadTable.eval_eq, hb, ht, Fin.sum_univ_succ, e, val,
         addressedBit_zero, addressedBit_succ, Fin.val_zero, Nat.cast_zero, mul_zero, zero_add]
       simp [head, sparseAddressHead]
     _ = ∑ j, e j / (∑ l, e l) * val j := by
@@ -124,7 +124,7 @@ one-coordinate head with positional keys cannot directly read every requested
 bit with high mass. At some requested singleton its raw read is strictly
 below `1/(m+1)`. Keys are bit-independent, values are the input bits, and
 BOS has value zero. Other tokens may also be visible. -/
-theorem scalar_address_median_obstruction {n m : ℕ} (head : CausalSoftmaxHead n 1)
+theorem scalar_address_median_obstruction {n m : ℕ} (head : SoftmaxHeadTable n 1)
     (pos query : Fin (2 * m + 1) ↪ Fin n) (hvisible : ∀ a b, pos b < query a)
     (hkeys : ∀ j b, head.keyTok j b 0 = head.keyTok j 0 0)
     (hbos : head.valBOS = 0) (hval : ∀ j b, head.valTok j b = (b.val : ℝ)) :
@@ -140,7 +140,7 @@ theorem scalar_address_median_obstruction {n m : ℕ} (head : CausalSoftmaxHead 
   let pref := Attention.singletonPrefix i (pos a)
   let w (j : Fin i) := Real.exp (head.attnScoreTok i ⟨j.val, j.isLt.trans i.isLt⟩ (pref j))
   have ht (c : Fin (2 * m + 1)) : w (t c) = Real.exp (q * key c) := by
-    simp [w, t, CausalSoftmaxHead.attnScoreTok, hkeys, q, key]
+    simp [w, t, SoftmaxHeadTable.attnScoreTok, hkeys, q, key]
   have hle (j : Fin (m + 1)) : w (t a) ≤ w (t (rivals j)) := by
     simpa only [ht] using Real.exp_le_exp.mpr (hrivals j)
   have hsum : (∑ _j : Fin (m + 1), w (t a)) ≤ ∑ j, w j :=
@@ -157,6 +157,7 @@ theorem scalar_address_median_obstruction {n m : ℕ} (head : CausalSoftmaxHead 
       simp [hval, pref, Attention.singletonPrefix, hv]
     · simp
   refine ⟨a, ?_⟩
+  rw [SoftmaxHeadTable.eval_eq]
   change (Real.exp (head.attnScoreBOS i) * head.valBOS +
     ∑ j : Fin i, w j * head.valTok ⟨j.val, j.isLt.trans i.isLt⟩ (pref j)) /
     (Real.exp (head.attnScoreBOS i) + ∑ j, w j) < 1 / ((m : ℝ) + 1)
@@ -167,7 +168,7 @@ theorem scalar_address_median_obstruction {n m : ℕ} (head : CausalSoftmaxHead 
 /-- Three requested singleton addresses already separate the one-coordinate
 raw read from the two-coordinate head. All three addresses must be visible
 at all three queries. -/
-theorem scalar_address_three_obstruction {n : ℕ} (head : CausalSoftmaxHead n 1)
+theorem scalar_address_three_obstruction {n : ℕ} (head : SoftmaxHeadTable n 1)
     (pos query : Fin 3 ↪ Fin n) (hvisible : ∀ a b, pos b < query a)
     (hkeys : ∀ j b, head.keyTok j b 0 = head.keyTok j 0 0)
     (hbos : head.valBOS = 0) (hval : ∀ j b, head.valTok j b = (b.val : ℝ)) :

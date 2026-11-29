@@ -17,7 +17,7 @@ noncomputable section
 open Set
 open scoped BigOperators
 
-private def repeatedCell : (n : ℕ) → DeepFNN 4 4 (2*n)
+private def repeatedCell : (n : ℕ) → IndexedMLP 4 4 (2*n)
   | 0 => .affine (.fromLinear LinearMap.id)
   | n+1 => (repeatedCell n).comp splineCell
 
@@ -25,15 +25,15 @@ private theorem repeatedCell_size (n : ℕ) : (repeatedCell n).hiddenUnits = 30*
   induction n with
   | zero => rfl
   | succ n ih =>
-    rw [repeatedCell, DeepFNN.hiddenUnits_comp, ih, splineCell_hiddenUnits, Nat.mul_succ]
+    rw [repeatedCell, IndexedMLP.hiddenUnits_comp, ih, splineCell_hiddenUnits, Nat.mul_succ]
 
 private theorem repeatedCell_eval (n : ℕ) (x : Fin 4 → ℝ) :
     (repeatedCell n).eval relu x = (splineCell.eval relu)^[n] x := by
   induction n generalizing x with
-  | zero => simp [repeatedCell, DeepFNN.eval, AffineLayer.eval_fromLinear]
-  | succ n ih => rw [repeatedCell, DeepFNN.eval_comp, ih, Function.iterate_succ_apply]
+  | zero => simp [repeatedCell, IndexedMLP.eval_affine, AffineParams.eval_fromLinear]
+  | succ n ih => rw [repeatedCell, IndexedMLP.eval_comp, ih, Function.iterate_succ_apply]
 
-private def startLayer {n : ℕ} (c : SplineCode n) (word : ℝ) : AffineLayer 1 4 :=
+private def startLayer {n : ℕ} (c : SplineCode n) (word : ℝ) : AffineParams 1 4 :=
   ⟨fun i _ => ![0,1,0,(c.2.1.val:ℝ)-c.1.val] i,
     ![word, -(1/(n+1:ℝ)), 1/(n+1:ℝ), (c.1.val:ℝ)/(n+1:ℝ)]⟩
 
@@ -42,21 +42,22 @@ private lemma startLayer_eval {n : ℕ} (c : SplineCode n) (word : ℝ) (x : Fin
       ![word, x 0 - 1/(n+1:ℝ), 1/(n+1:ℝ),
         (c.1.val:ℝ)/(n+1:ℝ)+((c.2.1.val:ℝ)-c.1.val)*x 0] := by
   ext i
-  fin_cases i <;> simp [startLayer, AffineLayer.eval, sub_eq_add_neg, add_comm]
+  fin_cases i <;> simp [startLayer, AffineParams.eval_eq, sub_eq_add_neg, add_comm]
 
 /-- Unrolling the cell gives a standard ReLU network of depth `2n` containing
 exactly `30n` hidden units. The representation agrees on the entire real line. -/
 theorem splinePredict_realization {n : ℕ} (c : SplineCode n) :
-    ∃ p : DeepFNN 1 1 (2*n), p.hiddenUnits = 30*n ∧
+    ∃ p : IndexedMLP 1 1 (2*n), p.hiddenUnits = 30*n ∧
       ∀ x, p.eval relu x 0 = splinePredict c (x 0) := by
   let word := splineWord (List.ofFn c.2.2)
   let start := startLayer c word
-  let read : AffineLayer 4 1 := ⟨fun _ j => if j = 3 then 1/(n+1:ℝ) else 0, 0⟩
+  let read : AffineParams 4 1 := ⟨fun _ j => if j = 3 then 1/(n+1:ℝ) else 0, 0⟩
   obtain ⟨net, hsize, heval⟩ := ((repeatedCell n).comp (.affine start)).exists_readout read
   refine ⟨net, ?_, fun x => ?_⟩
-  · simpa [DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits, repeatedCell_size] using hsize
-  rw [heval, DeepFNN.eval_comp, DeepFNN.eval, repeatedCell_eval]
-  simp [read, AffineLayer.eval, start, startLayer_eval, splinePredict, splinePredictWith, word,
+  · simpa [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, repeatedCell_size] using hsize
+  rw [heval, IndexedMLP.eval_comp, IndexedMLP.eval_affine, repeatedCell_eval]
+  rw [AffineParams.eval_eq read]
+  simp [read, start, startLayer_eval, splinePredict, splinePredictWith, word,
     ite_mul, div_eq_mul_inv, mul_comm]
 
 private theorem weighted_realization {d L B : ℕ} (s : ℕ)
@@ -75,9 +76,9 @@ approximant. Depth and the mesh rate depend on the one-dimensional regularity.
 The cost is linear in the number of ridges and independent of the ambient
 dimension in hidden neurons. -/
 theorem smooth_ridge_sum_uat {d s : ℕ} (n : ℕ)
-    (E : Fin (s + 1) → AffineLayer d 1) (a : Fin (s + 1) → ℝ) (g : Fin (s + 1) → ℝ → ℝ)
+    (E : Fin (s + 1) → AffineParams d 1) (a : Fin (s + 1) → ℝ) (g : Fin (s + 1) → ℝ → ℝ)
     (hg : ∀ i, SmoothOnUnit 1 (g i)) (hv : ∀ i, MapsTo (g i) (Icc 0 1) (Icc 0 1)) :
-    ∃ p : DeepFNN d 1 (2*n), p.hiddenUnits ≤ 30*n*(s + 1) ∧
+    ∃ p : IndexedMLP d 1 (2*n), p.hiddenUnits ≤ 30*n*(s + 1) ∧
       ∀ x, (∀ i, (E i).eval x 0 ∈ Icc 0 1) →
       |p.eval relu x 0 - ∑ i, a i * g i ((E i).eval x 0)| ≤
         (∑ i, |a i|) * (5 / (8*(n+1:ℝ)^2)) := by
@@ -86,8 +87,8 @@ theorem smooth_ridge_sum_uat {d s : ℕ} (n : ℕ)
   have hreal (i : Fin (s + 1)) : ReLUWithBudget d (2*n) (30*n) (f i) := by
     obtain ⟨p, hp, heval⟩ := splinePredict_realization (c i)
     refine ⟨p.comp (.affine (E i)), ?_, fun x => ?_⟩
-    · simp [DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits, hp]
-    · simp [f, DeepFNN.eval_comp, DeepFNN.eval, heval]
+    · simp [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, hp]
+    · simp [f, IndexedMLP.eval_comp, IndexedMLP.eval_affine, heval]
   obtain ⟨p, hp, heval⟩ := weighted_realization s f a hreal
   refine ⟨p, hp, fun x hx => ?_⟩
   rw [heval, ← Finset.sum_sub_distrib, Finset.sum_mul]

@@ -1,8 +1,21 @@
 import RigorousNN.Basic
+import RigorousNN.NN.Activation
+import RigorousNN.NN.Layer
+import RigorousNN.NN.Attention
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
 import RigorousNN.FNN.UATVariants
+import RigorousNN.FNN.DepthSeparation
+import RigorousNN.FNN.PiecewiseAffine
+import RigorousNN.FNN.DepthSeparationAverage
+import RigorousNN.FNN.DeepSquare
+import RigorousNN.FNN.DeepPower
+import RigorousNN.FNN.DeepProduct
+import RigorousNN.FNN.DeepNarrow
+import RigorousNN.FNN.Memorization
+import RigorousNN.FNN.NarrowMemorization
+import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
 import RigorousNN.RBM.Entanglement
@@ -27,6 +40,8 @@ import RigorousNN.ConstructiveDBM.Heisenberg
 import RigorousNN.ConstructiveDBM.Strang
 import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.Transformer
+import RigorousNN.Autoregressive.TransformerOneHead
+import RigorousNN.Autoregressive.MPSReLU
 
 -- Further representation theorems, quantitative bounds and machine simulations.
 import RigorousNN.Autoregressive.AdapterCrossEntropy
@@ -53,6 +68,7 @@ import RigorousNN.Autoregressive.CausalDiagonalConditioning
 import RigorousNN.Autoregressive.CausalDiagonalDilution
 import RigorousNN.Autoregressive.CausalDiagonalSurplus
 import RigorousNN.Autoregressive.CausalFullRowPrecision
+import RigorousNN.Autoregressive.CausalHeadTables
 import RigorousNN.Autoregressive.CausalHeadWidth
 import RigorousNN.Autoregressive.CausalMaskedRows
 import RigorousNN.Autoregressive.CausalPairResolution
@@ -140,6 +156,8 @@ import RigorousNN.Autoregressive.MPSPerturbation
 import RigorousNN.Autoregressive.MinimalBond
 import RigorousNN.Autoregressive.MotionHistory
 import RigorousNN.Autoregressive.MotionPrecision
+import RigorousNN.Autoregressive.NativeCausalWidth
+import RigorousNN.Autoregressive.NativeLinearAttention
 import RigorousNN.Autoregressive.NewtonAttention
 import RigorousNN.Autoregressive.NormalizedReciprocal
 import RigorousNN.Autoregressive.OneHeadGraphState
@@ -257,6 +275,7 @@ import RigorousNN.FNN.EuclideanCurvature
 import RigorousNN.FNN.FeatureInterpolation
 import RigorousNN.FNN.FiniteSampleThreshold
 import RigorousNN.FNN.GridSpline
+import RigorousNN.FNN.IndexedMLP
 import RigorousNN.FNN.IntrinsicCubeRecovery
 import RigorousNN.FNN.LipschitzEnvelopes
 import RigorousNN.FNN.OptimalRecovery

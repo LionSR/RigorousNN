@@ -167,7 +167,7 @@ theorem one_head_eq_three (d : ℕ) (v : Fin (2 ^ d) → Fin 2) :
 amplitude of the explicit graph state exactly. -/
 theorem one_head_robust (d : ℕ)
     (y : (i : Fin (2 ^ d)) → (Fin i → Fin 2) → ℝ)
-    (hy : ∀ i p, |y i p - (oneHeadState d).context i p 0| ≤ 1 / 24)
+    (hy : ∀ i p, |y i p - (oneHeadState d).prefixContext i p 0| ≤ 1 / 24)
     (v : Fin (2 ^ d) → Fin 2) :
     computedOneHeadState (H := 3) (phase d) y v = (threeHeadState d).eval v := by
   refine (oneHeadGraphAttention_robust (phase d) earlier_neighbors_le_three

@@ -6,10 +6,12 @@ reference key and ordinary keys $0,\ldots,i$. The target adds a score
 $A>0$ to the current key and assigns score zero to all other visible keys.
 These are ordinary softmax probabilities on the visible set.
 Head width means the query and key dimension of a single dot-product head.
+On one-hot position tokens, the native masked forward pass reads exactly
+these probability rows against its value table.
 
 \begin{theorem}[Exact causal width and approximation with one coordinate]
 \label{thm:masked-self-bias-width}
-\lean{RigorousNN.Autoregressive.CausalDiagonal.learnedRows_eq, RigorousNN.Autoregressive.CausalDiagonal.causalRows_eq_iff, RigorousNN.Autoregressive.CausalDiagonal.exact_causal_width, RigorousNN.Autoregressive.CausalDiagonal.exact_window_self_bias_width, RigorousNN.Autoregressive.CausalDiagonal.exact_vs_approximate}
+\lean{RigorousNN.Autoregressive.CausalDiagonal.learnedRows_eq, RigorousNN.Autoregressive.CausalDiagonal.causalRows_eq_iff, RigorousNN.Autoregressive.CausalDiagonal.exact_causal_width, RigorousNN.Autoregressive.CausalDiagonal.native_exact_causal_width, RigorousNN.Autoregressive.CausalDiagonal.positionalHead_attend, RigorousNN.Autoregressive.CausalDiagonal.exact_window_self_bias_width, RigorousNN.Autoregressive.CausalDiagonal.exact_vs_approximate}
 The exact minimum width for these probabilities is $n$. For a window
 retaining the reference, the current site and up to $W$ previous sites,
 the exact minimum is $\min(n,W+1)$. In the full causal mask, width one

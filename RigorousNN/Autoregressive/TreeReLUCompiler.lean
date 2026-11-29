@@ -199,19 +199,19 @@ private lemma damp {ι : Type*} [Fintype ι] (x y : ι → ℂ) (δ : ℝ) (hδ 
   nlinarith [mul_le_mul_of_nonneg_left hunit hδ]
 
 /-- Uniform real outer-product error on unit cubes at a given bond dimension. -/
-def Pairwise {D d : ℕ} (U : DeepFNN ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) : Prop :=
+def Pairwise {D d : ℕ} (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) : Prop :=
   ∀ x y, (∀ i, |x i| ≤ 1) → (∀ j, |y j| ≤ 1) → ∀ i j,
     |U.eval relu (Fin.append x y) (finProdFinEquiv (i, j)) - x i * y j| ≤ η
 
-private theorem exists_merge {D d : ℕ} (U : DeepFNN ((D + D) + (D + D)) ((D + D) * (D + D)) d)
+private theorem exists_merge {D d : ℕ} (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d)
     (η : ℝ) (hη : 0 ≤ η) (hprod : Pairwise U η) (A : Fin D → Fin D → Fin D → ℂ)
     (hA : ∀ z, bondNorm (contractPairs A z) ≤ bondNorm z) :
-    ∃ P : DeepFNN ((D + D) + (D + D)) (D + D) d, P.hiddenUnits = U.hiddenUnits ∧
+    ∃ P : IndexedMLP ((D + D) + (D + D)) (D + D) d, P.hiddenUnits = U.hiddenUnits ∧
       ∀ x y, bondNorm x ≤ 1 → bondNorm y ≤ 1 →
         let z := decode (P.eval relu (Fin.append (reals x) (reals y)))
         bondNorm z ≤ 1 ∧ bondNorm (z - contractPairs A (outer x y)) ≤ 2 * (D * (4 * η)) := by
   let δ : ℝ := D * (4 * η)
-  let f := AffineLayer.fromLinear (branchRead A (1 + δ)⁻¹)
+  let f := AffineParams.fromLinear (branchRead A (1 + δ)⁻¹)
   obtain ⟨P, hs, hp⟩ := U.exists_readout f
   refine ⟨P, hs, fun x y hx hy => ?_⟩
   let u := U.eval relu (Fin.append (reals x) (reals y))
@@ -224,7 +224,7 @@ private theorem exists_merge {D d : ℕ} (U : DeepFNN ((D + D) + (D + D)) ((D + 
     apply (hA _).trans
     rw [bondNorm_outer]
     simpa using mul_le_mul hx hy (bondNorm_nonneg _) zero_le_one
-  simp only [hp, f, AffineLayer.eval_fromLinear]
+  simp only [hp, f, AffineParams.eval_fromLinear]
   change bondNorm (decode (reals _)) ≤ 1 ∧ bondNorm (decode (reals _) - _) ≤ _
   rw [decode_reals]
   exact damp _ _ δ (by dsimp [δ]; positivity) hxy he'
@@ -270,35 +270,35 @@ private lemma height_le_count {n D : ℕ} {S : Finset (Fin n)} (t : TreeTensor n
   | leaf _ _ => rfl
   | branch hd l r A hl hr => simp only [height, branchCount]; omega
 
-private theorem padded {n d L : ℕ} (P : DeepFNN n d L) (k : ℕ) :
-    ∃ Q : DeepFNN n d (L + k), Q.hiddenUnits = P.hiddenUnits + 2 * d * k ∧
+private theorem padded {n d L : ℕ} (P : IndexedMLP n d L) (k : ℕ) :
+    ∃ Q : IndexedMLP n d (L + k), Q.hiddenUnits = P.hiddenUnits + 2 * d * k ∧
       ∀ x, Q.eval relu x = P.eval relu x := by
   induction k with
   | zero => exact ⟨P, by simp, fun _ => rfl⟩
   | succ k ih =>
     obtain ⟨Q, hs, hq⟩ := ih
-    suffices ∃ V : DeepFNN n d (1 + (L + k)), V.hiddenUnits = P.hiddenUnits + 2 * d * (k + 1) ∧
+    suffices ∃ V : IndexedMLP n d (1 + (L + k)), V.hiddenUnits = P.hiddenUnits + 2 * d * (k + 1) ∧
         ∀ x, V.eval relu x = P.eval relu x by
       rwa [show 1 + (L + k) = L + (k + 1) by omega] at this
-    refine ⟨(reluId d).comp Q, ?_, fun x => ?_⟩
-    · rw [DeepFNN.hiddenUnits_comp, hs]
-      simp only [reluId, DeepFNN.hiddenUnits]
+    refine ⟨(IndexedMLP.reluId d).comp Q, ?_, fun x => ?_⟩
+    · rw [IndexedMLP.hiddenUnits_comp, hs]
+      simp only [IndexedMLP.reluId, IndexedMLP.hiddenUnits]
       ring
-    · rw [DeepFNN.eval_comp, eval_reluId, hq]
+    · rw [IndexedMLP.eval_comp, IndexedMLP.eval_reluId, hq]
 
-private theorem padTo {n d L H : ℕ} (P : DeepFNN n d L) (h : L ≤ H) :
-    ∃ Q : DeepFNN n d H, Q.hiddenUnits = P.hiddenUnits + 2 * d * (H - L) ∧
+private theorem padTo {n d L H : ℕ} (P : IndexedMLP n d L) (h : L ≤ H) :
+    ∃ Q : IndexedMLP n d H, Q.hiddenUnits = P.hiddenUnits + 2 * d * (H - L) ∧
       ∀ x, Q.eval relu x = P.eval relu x := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
   simpa using padded P k
 
-private def leafLayer {n D : ℕ} (i : Fin n) (A : Fin 2 → Fin D → ℂ) : AffineLayer n (D + D) :=
+private def leafLayer {n D : ℕ} (i : Fin n) (A : Fin 2 → Fin D → ℂ) : AffineParams n (D + D) :=
   ⟨fun j k => if k = i then reals (A 1) j - reals (A 0) j else 0, reals (A 0)⟩
 
 private lemma leafLayer_eval {n D : ℕ} (i : Fin n) (A : Fin 2 → Fin D → ℂ) (v : Fin n → Fin 2) :
     (leafLayer i A).eval (bitEmbed v) = reals (A (v i)) := by
   ext j
-  simp only [leafLayer, AffineLayer.eval, ite_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ,
+  simp only [leafLayer, AffineParams.eval_eq, ite_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ,
     ite_true, bitEmbed]
   rcases show v i = 0 ∨ v i = 1 by omega with h | h <;> simp [h]
 
@@ -316,9 +316,9 @@ private lemma sizeMerge (l r D H d u v : ℕ) (h : u + v ≤ (l + r) * d) :
 /-- Intermediate feature vectors can be approximated while preserving their
 unit-ball invariant. -/
 private theorem featureNetwork {n D d : ℕ} {S : Finset (Fin n)}
-    (U : DeepFNN ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η) (hu : Pairwise U η)
+    (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η) (hu : Pairwise U η)
     (t : TreeTensor n D S) (ht : t.Contractive) :
-    ∃ F : DeepFNN n (D + D) (t.height * d),
+    ∃ F : IndexedMLP n (D + D) (t.height * d),
       F.hiddenUnits ≤ t.branchCount * U.hiddenUnits + 4 * D * d * t.branchCount ^ 2 ∧
       ∀ v, let z := decode (F.eval relu (bitEmbed v))
            bondNorm z ≤ 1 ∧ bondNorm (z - t.features v) ≤
@@ -326,8 +326,8 @@ private theorem featureNetwork {n D d : ℕ} {S : Finset (Fin n)}
   induction t with
   | leaf i A =>
     rw [height, Nat.zero_mul]
-    refine ⟨.affine (leafLayer i A), by simp [DeepFNN.hiddenUnits, branchCount], fun v => ?_⟩
-    simp only [DeepFNN.eval, leafLayer_eval, decode_reals, features, sub_self, branchCount,
+    refine ⟨.affine (leafLayer i A), by simp [IndexedMLP.hiddenUnits, branchCount], fun v => ?_⟩
+    simp only [IndexedMLP.eval_affine, leafLayer_eval, decode_reals, features, sub_self, branchCount,
       Nat.cast_zero, zero_mul]
     exact ⟨ht (v i), by simp [bondNorm]⟩
   | @branch L R hd l r A il ir =>
@@ -340,7 +340,7 @@ private theorem featureNetwork {n D d : ℕ} {S : Finset (Fin n)}
     obtain ⟨P, hPs, hP⟩ := exists_merge U η hη hu A hA
     rw [height, Nat.add_mul, Nat.one_mul, max_mul_of_nonneg _ _ (Nat.zero_le d)]
     refine ⟨P.comp (Ql.fork Qr), ?_, fun v => ?_⟩
-    · rw [DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits_fork, hPs, hql, hqr, branchCount]
+    · rw [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits_fork, hPs, hql, hqr, branchCount]
       let u := H - l.height * d
       let w := H - r.height * d
       have hpad : u + w ≤ (l.branchCount + r.branchCount) * d := by
@@ -358,7 +358,7 @@ private theorem featureNetwork {n D d : ℕ} {S : Finset (Fin n)}
       change bondNorm x ≤ 1 ∧ _ at hx
       change bondNorm y ≤ 1 ∧ _ at hy
       have hp := hP x y hx.1 hy.1
-      simp only [DeepFNN.eval_comp, DeepFNN.eval_fork, hel, her, features_branch]
+      simp only [IndexedMLP.eval_comp, IndexedMLP.eval_fork, hel, her, features_branch]
       rw [← reals_decode (Fl.eval relu (bitEmbed v)), ← reals_decode (Fr.eval relu (bitEmbed v))]
       refine ⟨hp.1, (norm_triangle _ (contractPairs A (outer x y)) _).trans ?_⟩
       apply (add_le_add hp.2 (propagate_error A hA _ _ x y (hl.features_le_one v) hy.1)).trans
@@ -398,18 +398,18 @@ private def boundaryMap {D : ℕ} (b : Fin D → ℂ) :
 /-- Compile a contractive tree with any ReLU approximation to real outer products.
 Depth and hidden-unit costs account for running child branches in parallel. -/
 theorem exists_relu_from_outer_product {n D d : ℕ} {S : Finset (Fin n)}
-    (U : DeepFNN ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η) (hu : Pairwise U η)
+    (U : IndexedMLP ((D + D) + (D + D)) ((D + D) * (D + D)) d) (η : ℝ) (hη : 0 ≤ η) (hu : Pairwise U η)
     (t : TreeTensor n D S) (ht : t.Contractive) (b : Fin D → ℂ) :
-    ∃ F : DeepFNN n 2 (t.height * d),
+    ∃ F : IndexedMLP n 2 (t.height * d),
       F.hiddenUnits ≤ t.branchCount * U.hiddenUnits + 4 * D * d * t.branchCount ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)
            ‖(⟨out 0, out 1⟩ : ℂ) - t.eval b v‖ ≤
              bondNorm b * (t.branchCount * (2 * (D * (4 * η)))) := by
   obtain ⟨P, hs, he⟩ := featureNetwork U η hη hu t ht
-  obtain ⟨F, hsize, hF⟩ := P.exists_readout (AffineLayer.fromLinear (boundaryMap b))
+  obtain ⟨F, hsize, hF⟩ := P.exists_readout (AffineParams.fromLinear (boundaryMap b))
   refine ⟨F, hsize.trans_le hs, fun v => ?_⟩
   let z := decode (P.eval relu (bitEmbed v))
-  simp only [hF, AffineLayer.eval_fromLinear]
+  simp only [hF, AffineParams.eval_fromLinear]
   change ‖boundaryFunctional b z - boundaryFunctional b (t.features v)‖ ≤ _
   rw [show boundaryFunctional b z - boundaryFunctional b (t.features v) =
     boundaryFunctional b (z - t.features v) by
@@ -424,7 +424,7 @@ at its own tree height. For B internal vertices and resolution N, at most
 configurations and scales linearly with the root boundary norm. -/
 theorem exists_relu_approx {n D N : ℕ} {S : Finset (Fin n)} (hN : 1 ≤ N)
     (t : TreeTensor n D S) (ht : t.Contractive) (b : Fin D → ℂ) :
-    ∃ F : DeepFNN n 2 t.height,
+    ∃ F : IndexedMLP n 2 t.height,
       F.hiddenUnits ≤ 8 * t.branchCount * D ^ 2 * (N + 2) + 4 * D * t.branchCount ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)
            ‖(⟨out 0, out 1⟩ : ℂ) - t.eval b v‖ ≤
@@ -440,7 +440,7 @@ theorem exists_relu_approx {n D N : ℕ} {S : Finset (Fin n)} (hN : 1 ≤ N)
 polynomial hidden-unit bound, including a zero boundary and a single leaf. -/
 theorem exists_relu_uniform {n D : ℕ} {S : Finset (Fin n)} (t : TreeTensor n D S)
     (ht : t.Contractive) (b : Fin D → ℂ) (ε : ℝ) (hε : 0 < ε) :
-    ∃ F : DeepFNN n 2 t.height, F.hiddenUnits ≤
+    ∃ F : IndexedMLP n 2 t.height, F.hiddenUnits ≤
       8 * t.branchCount * D ^ 2 * (⌈bondNorm b * 64 * t.branchCount * D / ε⌉₊ + 3)
         + 4 * D * t.branchCount ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)

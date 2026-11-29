@@ -26,23 +26,23 @@ noncomputable section
 
 /-- The maximum hidden layer width. Affine input and output maps cost no
 hidden layer. -/
-def _root_.RigorousNN.FNN.DeepFNN.maxHiddenWidth {a b L : ℕ} : DeepFNN a b L → ℕ
+def _root_.RigorousNN.FNN.IndexedMLP.maxHiddenWidth {a b L : ℕ} : IndexedMLP a b L → ℕ
   | .affine _ => 0
   | .cons (dMid := m) _ rest => max m rest.maxHiddenWidth
 
-theorem _root_.RigorousNN.FNN.DeepFNN.maxHiddenWidth_comp {a b c L M : ℕ}
-    (p : DeepFNN b c M) (q : DeepFNN a b L) :
+theorem _root_.RigorousNN.FNN.IndexedMLP.maxHiddenWidth_comp {a b c L M : ℕ}
+    (p : IndexedMLP b c M) (q : IndexedMLP a b L) :
     (p.comp q).maxHiddenWidth = max p.maxHiddenWidth q.maxHiddenWidth := by
   induction q with
-  | affine v => cases p <;> simp [DeepFNN.comp, DeepFNN.maxHiddenWidth]
-  | cons v q ih => simp [DeepFNN.comp, DeepFNN.maxHiddenWidth, ih, max_left_comm]
+  | affine v => cases p <;> simp [IndexedMLP.comp, IndexedMLP.maxHiddenWidth]
+  | cons v q ih => simp [IndexedMLP.comp, IndexedMLP.maxHiddenWidth, ih, max_left_comm]
 
 /-- Real and imaginary coordinates of a complex row vector. -/
 private def coords {d : ℕ} (z : Fin d → ℂ) : Fin (d + d) → ℝ :=
   Fin.append (fun j => (z j).re) (fun j => (z j).im)
 
 /-- Realification of right multiplication by a rectangular complex matrix. -/
-private def realLayer {p q : ℕ} (A : Matrix (Fin p) (Fin q) ℂ) : AffineLayer (p + p) (q + q) where
+private def realLayer {p q : ℕ} (A : Matrix (Fin p) (Fin q) ℂ) : AffineParams (p + p) (q + q) where
   weights := Fin.append
     (fun i => Fin.append (fun j => (A j i).re) (fun j => -(A j i).im))
     (fun i => Fin.append (fun j => (A j i).im) (fun j => (A j i).re))
@@ -52,55 +52,55 @@ private theorem eval_realLayer {p q : ℕ} (A : Matrix (Fin p) (Fin q) ℂ) (z :
     (realLayer A).eval (coords z) = coords (z ᵥ* A) := by
   ext i
   refine Fin.addCases (fun k => ?_) (fun k => ?_) i <;>
-    simp only [AffineLayer.eval, realLayer, coords, Fin.sum_univ_add, Fin.append_left,
+    simp only [AffineParams.eval_eq, realLayer, coords, Fin.sum_univ_add, Fin.append_left,
       Fin.append_right, zero_add, Matrix.vecMul, dotProduct, Complex.re_sum, Complex.im_sum,
       Complex.mul_re, Complex.mul_im, Finset.sum_add_distrib,
       mul_neg, Finset.sum_neg_distrib, sub_eq_add_neg, mul_comm, add_comm]
 
 /-- Stack output rows of two affine layers with a common input. -/
-private def rows {d a b : ℕ} (P : AffineLayer d a) (Q : AffineLayer d b) : AffineLayer d (a + b) :=
+private def rows {d a b : ℕ} (P : AffineParams d a) (Q : AffineParams d b) : AffineParams d (a + b) :=
   ⟨Fin.append P.weights Q.weights, Fin.append P.biases Q.biases⟩
 
-private theorem eval_rows {d a b : ℕ} (P : AffineLayer d a) (Q : AffineLayer d b) (x : Fin d → ℝ) :
+private theorem eval_rows {d a b : ℕ} (P : AffineParams d a) (Q : AffineParams d b) (x : Fin d → ℝ) :
     (rows P Q).eval x = Fin.append (P.eval x) (Q.eval x) := by
   ext i
-  refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;> simp [rows, AffineLayer.eval]
+  refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;> simp [rows, AffineParams.eval_eq]
 
-private def leftInputs (n a : ℕ) : AffineLayer (n + a) n where
+private def leftInputs (n a : ℕ) : AffineParams (n + a) n where
   weights := fun i => Fin.append (fun j => if j = i then 1 else 0) (fun _ => 0)
   biases := fun _ => 0
 
 private lemma eval_leftInputs {n a : ℕ} (x : Fin n → ℝ) (z : Fin a → ℝ) :
     (leftInputs n a).eval (Fin.append x z) = x := by
   ext i
-  simp only [AffineLayer.eval, leftInputs, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
+  simp only [AffineParams.eval_eq, leftInputs, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
     ite_mul, one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true,
     Finset.sum_const_zero,
     add_zero]
 
-private def identityLayer (n : ℕ) : AffineLayer n n where
+private def identityLayer (n : ℕ) : AffineParams n n where
   weights := fun i j => if j = i then 1 else 0
   biases := fun _ => 0
 
 private lemma eval_identityLayer {n : ℕ} (x : Fin n → ℝ) : (identityLayer n).eval x = x := by
   ext i
-  simp [identityLayer, AffineLayer.eval, ite_mul]
+  simp [identityLayer, AffineParams.eval_eq, ite_mul]
 
 /-- A signed affine branch with a penalty selected by a single input bit. -/
-private def branch {n a b : ℕ} (i : Fin n) (U : AffineLayer a b) (c w e : ℝ) :
-    AffineLayer (n + a) b where
+private def branch {n a b : ℕ} (i : Fin n) (U : AffineParams a b) (c w e : ℝ) :
+    AffineParams (n + a) b where
   weights := fun j => Fin.append (fun k => if k = i then w else 0) (fun k => c * U.weights j k)
   biases := fun j => c * U.biases j + e
 
-private lemma eval_branch {n a b : ℕ} (i : Fin n) (U : AffineLayer a b)
+private lemma eval_branch {n a b : ℕ} (i : Fin n) (U : AffineParams a b)
     (c w e : ℝ) (x : Fin n → ℝ) (z : Fin a → ℝ) (j : Fin b) :
     (branch i U c w e).eval (Fin.append x z) j = c * U.eval z j + w * x i + e := by
-  simp only [branch, AffineLayer.eval, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
+  simp only [branch, AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
     ite_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, mul_assoc, ← Finset.mul_sum]
   ring
 
 /-- Add the two shifted branch values and remove their common offset. -/
-private def mergeBranches (b : ℕ) (B : ℝ) : AffineLayer (b + b) b where
+private def mergeBranches (b : ℕ) (B : ℝ) : AffineParams (b + b) b where
   weights := fun i => Fin.append (fun j => if j = i then 1 else 0)
     (fun j => if j = i then 1 else 0)
   biases := fun _ => -B
@@ -108,7 +108,7 @@ private def mergeBranches (b : ℕ) (B : ℝ) : AffineLayer (b + b) b where
 private theorem eval_mergeBranches {b : ℕ} (B : ℝ) (u v : Fin b → ℝ) :
     (mergeBranches b B).eval (Fin.append u v) = fun j => u j + v j - B := by
   ext i
-  simp only [mergeBranches, AffineLayer.eval, Fin.sum_univ_add, Fin.append_left,
+  simp only [mergeBranches, AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left,
     Fin.append_right, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ,
     ite_true, sub_eq_add_neg]
 
@@ -119,8 +119,8 @@ private theorem map_append {a b : ℕ} (f : ℝ → ℝ) (x : Fin a → ℝ) (y 
 
 /-- Bounded signed activations need only one shifted ReLU per branch.
 The same offset is subtracted after selecting either branch. -/
-private def selector {n a b : ℕ} (i : Fin n) (U V : AffineLayer a b) (B : ℝ) :
-    DeepFNN (n + a) (n + b) 1 :=
+private def selector {n a b : ℕ} (i : Fin n) (U V : AffineParams a b) (B : ℝ) :
+    IndexedMLP (n + a) (n + b) 1 :=
   .cons (rows (leftInputs n a) (rows (branch i U 1 (-(2 * B)) B) (branch i V 1 (2 * B) (-B))))
     (.affine ((identityLayer n).block (mergeBranches b B)))
 
@@ -139,7 +139,7 @@ private lemma shifted_selector (u v B : ℝ) (b : Fin 2) (hu : |u| ≤ B) (hv : 
         show relu (v + 2 * B + -B) = _ from max_eq_left (by linarith)]
     ring
 
-private theorem eval_selector {n a b : ℕ} (i : Fin n) (U V : AffineLayer a b) (B : ℝ)
+private theorem eval_selector {n a b : ℕ} (i : Fin n) (U V : AffineParams a b) (B : ℝ)
     (v : Fin n → Fin 2) (z : Fin a → ℝ)
     (hu : ∀ j, |U.eval z j| ≤ B) (hv : ∀ j, |V.eval z j| ≤ B) :
     (selector i U V B).eval relu (Fin.append (bitEmbed v) z) =
@@ -147,28 +147,28 @@ private theorem eval_selector {n a b : ℕ} (i : Fin n) (U V : AffineLayer a b) 
   have hpass : (fun j => relu (bitEmbed v j)) = bitEmbed v := by
     ext j
     exact max_eq_left (Nat.cast_nonneg _)
-  simp only [selector, DeepFNN.eval, eval_rows, eval_leftInputs, map_append, AffineLayer.eval_block,
-    eval_identityLayer, eval_mergeBranches, hpass]
+  simp only [selector, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows, eval_leftInputs,
+    map_append, AffineParams.eval_block, eval_identityLayer, eval_mergeBranches, hpass]
   congr 1
   ext j
   simp only [eval_branch, one_mul, bitEmbed]
   rw [shifted_selector _ _ _ _ (hu j) (hv j)]
   split <;> rfl
 
-private def constantLayer {a b : ℕ} (y : Fin b → ℝ) : AffineLayer a b :=
+private def constantLayer {a b : ℕ} (y : Fin b → ℝ) : AffineParams a b :=
   ⟨fun _ _ => 0, y⟩
 
 private lemma eval_constantLayer {a b : ℕ} (y : Fin b → ℝ) (x : Fin a → ℝ) :
-    (constantLayer y).eval x = y := by ext; simp [constantLayer, AffineLayer.eval]
+    (constantLayer y).eval x = y := by ext; simp [constantLayer, AffineParams.eval_eq]
 
 /-- An affine output that ignores the bit registers. -/
-private def readState {a b : ℕ} (n : ℕ) (U : AffineLayer a b) : AffineLayer (n + a) b :=
+private def readState {a b : ℕ} (n : ℕ) (U : AffineParams a b) : AffineParams (n + a) b :=
   ⟨fun j => Fin.append (fun _ => 0) (U.weights j), U.biases⟩
 
-private lemma eval_readState {n a b : ℕ} (U : AffineLayer a b) (x : Fin n → ℝ) (z : Fin a → ℝ) :
+private lemma eval_readState {n a b : ℕ} (U : AffineParams a b) (x : Fin n → ℝ) (z : Fin a → ℝ) :
     (readState n U).eval (Fin.append x z) = U.eval z := by
   ext j
-  simp [readState, AffineLayer.eval, Fin.sum_univ_add]
+  simp [readState, AffineParams.eval_eq, Fin.sum_univ_add]
 
 /-- Sum of the absolute matrix entries for both symbols at one site.
 This gives an explicit bound from the parameters, without enumerating input
@@ -227,30 +227,30 @@ private lemma coords_bound {d : ℕ} {z : Fin d → ℂ} {B : ℝ} (hz : ∀ i, 
   · simpa only [coords, Fin.append_right] using (Complex.abs_im_le_norm (z i)).trans (hz i)
 
 /-- Transport just the depth index, retaining every layer and parameter. -/
-private def castDepth {a b L M : ℕ} (h : L = M) (P : DeepFNN a b L) : DeepFNN a b M :=
+private def castDepth {a b L M : ℕ} (h : L = M) (P : IndexedMLP a b L) : IndexedMLP a b M :=
   h ▸ P
 
-private theorem eval_castDepth {a b L M : ℕ} (h : L = M) (P : DeepFNN a b L) (x : Fin a → ℝ) :
+private theorem eval_castDepth {a b L M : ℕ} (h : L = M) (P : IndexedMLP a b L) (x : Fin a → ℝ) :
     (castDepth h P).eval relu x = P.eval relu x := by subst M; rfl
 
-private theorem width_castDepth {a b L M : ℕ} (h : L = M) (P : DeepFNN a b L) :
+private theorem width_castDepth {a b L M : ℕ} (h : L = M) (P : IndexedMLP a b L) :
     (castDepth h P).maxHiddenWidth = P.maxHiddenWidth := by subst M; rfl
 
-private theorem units_castDepth {a b L M : ℕ} (h : L = M) (P : DeepFNN a b L) :
+private theorem units_castDepth {a b L M : ℕ} (h : L = M) (P : IndexedMLP a b L) :
     (castDepth h P).hiddenUnits = P.hiddenUnits := by subst M; rfl
 
-private def prefixChain {n m : ℕ} (A : AffineLayer n m) (stage : Fin n → DeepFNN m m 1) :
-    (k : ℕ) → k ≤ n → DeepFNN n m k
+private def prefixChain {n m : ℕ} (A : AffineParams n m) (stage : Fin n → IndexedMLP m m 1) :
+    (k : ℕ) → k ≤ n → IndexedMLP n m k
   | 0, _ => .affine A
   | k + 1, hk =>
     castDepth (Nat.add_comm 1 k) ((stage ⟨k, hk⟩).comp (prefixChain A stage k (by omega)))
 
-private def assemble {n m o : ℕ} (A : AffineLayer n m) (stage : Fin n → DeepFNN m m 1)
-    (out : AffineLayer m o) : DeepFNN n o n :=
-  castDepth (Nat.zero_add n) ((DeepFNN.affine out).comp (prefixChain A stage n le_rfl))
+private def assemble {n m o : ℕ} (A : AffineParams n m) (stage : Fin n → IndexedMLP m m 1)
+    (out : AffineParams m o) : IndexedMLP n o n :=
+  castDepth (Nat.zero_add n) ((IndexedMLP.affine out).comp (prefixChain A stage n le_rfl))
 
 private theorem assemble_spec {α : Type*} {n m o w : ℕ}
-    (A : AffineLayer n m) (stage : Fin n → DeepFNN m m 1) (out : AffineLayer m o)
+    (A : AffineParams n m) (stage : Fin n → IndexedMLP m m 1) (out : AffineParams m o)
     (x : α → Fin n → ℝ) (y : (k : ℕ) → k ≤ n → α → Fin m → ℝ)
     (hfirst : ∀ v, A.eval (x v) = y 0 (Nat.zero_le _) v)
     (hstage : ∀ (i : Fin n) v, (stage i).eval relu (y i.val i.isLt.le v) = y (i.val + 1) i.isLt v)
@@ -266,22 +266,22 @@ private theorem assemble_spec {α : Type*} {n m o w : ℕ}
     | succ k ih =>
       obtain ⟨hw, hs, he⟩ := ih (Nat.le_of_succ_le hk)
       refine ⟨?_, ?_, fun v => ?_⟩
-      · rw [prefixChain, width_castDepth, DeepFNN.maxHiddenWidth_comp]
+      · rw [prefixChain, width_castDepth, IndexedMLP.maxHiddenWidth_comp]
         exact max_le (hwidth _) hw
-      · rw [prefixChain, units_castDepth, DeepFNN.hiddenUnits_comp, hsize, hs, Nat.succ_mul]
+      · rw [prefixChain, units_castDepth, IndexedMLP.hiddenUnits_comp, hsize, hs, Nat.succ_mul]
         omega
-      · rw [prefixChain, eval_castDepth, DeepFNN.eval_comp, he, hstage]
+      · rw [prefixChain, eval_castDepth, IndexedMLP.eval_comp, he, hstage]
   obtain ⟨hw, hs, he⟩ := h n le_rfl
   refine ⟨?_, ?_, fun v => ?_⟩
-  · simpa only [assemble, width_castDepth, DeepFNN.maxHiddenWidth_comp, DeepFNN.maxHiddenWidth,
+  · simpa only [assemble, width_castDepth, IndexedMLP.maxHiddenWidth_comp, IndexedMLP.maxHiddenWidth,
       Nat.zero_max] using hw
-  · simpa only [assemble, units_castDepth, DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits,
+  · simpa only [assemble, units_castDepth, IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits,
       Nat.zero_add] using hs
-  · rw [assemble, eval_castDepth, DeepFNN.eval_comp, he]
+  · rw [assemble, eval_castDepth, IndexedMLP.eval_comp, he]
     rfl
 
 private def amplitudeReadout {n D : ℕ} (registers : ℕ) (R : LinearTensorialRNN n D) :
-    AffineLayer (registers + (D + D)) 2 :=
+    AffineParams (registers + (D + D)) 2 :=
   readState registers (realLayer (fun j (_ : Fin 1) => R.readout j))
 
 private theorem eval_amplitudeReadout {n D c : ℕ} (R : LinearTensorialRNN n D)
@@ -293,16 +293,16 @@ private theorem eval_amplitudeReadout {n D c : ℕ} (R : LinearTensorialRNN n D)
   ext j
   fin_cases j <;> rfl
 
-private def initialLayer {n D c : ℕ} (A : AffineLayer n c) (R : LinearTensorialRNN n D) :
-    AffineLayer n (c + (D + D)) := rows A (constantLayer (coords R.h0))
+private def initialLayer {n D c : ℕ} (A : AffineParams n c) (R : LinearTensorialRNN n D) :
+    AffineParams n (c + (D + D)) := rows A (constantLayer (coords R.h0))
 
 private def bitStage {n D : ℕ} (R : LinearTensorialRNN n D) (i : Fin n) :
-    DeepFNN (n + (D + D)) (n + (D + D)) 1 :=
+    IndexedMLP (n + (D + D)) (n + (D + D)) 1 :=
   selector i (realLayer (R.W i 0)) (realLayer (R.W i 1)) (prefixMagnitude R (i.val + 1) i.isLt)
 
 /-- An explicit ReLU parameter transformation retaining one register per input
 bit. Gate offsets are products of sums of absolute transition entries. -/
-def LinearTensorialRNN.toReLU {n D : ℕ} (R : LinearTensorialRNN n D) : DeepFNN n 2 n :=
+def LinearTensorialRNN.toReLU {n D : ℕ} (R : LinearTensorialRNN n D) : IndexedMLP n 2 n :=
   assemble (initialLayer (identityLayer n) R) (bitStage R) (amplitudeReadout n R)
 
 private theorem branchBound {n D : ℕ} (R : LinearTensorialRNN n D) (i : Fin n)
@@ -331,8 +331,8 @@ theorem LinearTensorialRNN.toReLU_spec {n D : ℕ} (R : LinearTensorialRNN n D) 
       Fin.append _ (coords (R.hiddenState v i.val i.isLt.le ᵥ* R.W i (v i)))
     rcases show v i = 0 ∨ v i = 1 by omega with hi | hi <;> simp [hi, eval_realLayer]
   obtain ⟨hw, hs, he⟩ := assemble_spec (w := n + 4 * D) _ _ (amplitudeReadout n R) _ y hfirst hstage
-    (fun _ => by simp [bitStage, selector, DeepFNN.maxHiddenWidth]; omega)
-    (fun _ => by simp [bitStage, selector, DeepFNN.hiddenUnits]; omega)
+    (fun _ => by simp [bitStage, selector, IndexedMLP.maxHiddenWidth]; omega)
+    (fun _ => by simp [bitStage, selector, IndexedMLP.hiddenUnits]; omega)
   exact ⟨hw, hs, fun v => (he v).trans (eval_amplitudeReadout R _ v)⟩
 
 /-- Every width-`D` complex linear tensorial RNN on `n` bits compiles to an
@@ -340,15 +340,15 @@ ordinary real feedforward ReLU network with `n` hidden layers, each of width
 at most `n + 4D`. The two output coordinates are the real and imaginary
 amplitudes for arbitrary complex coefficients. -/
 theorem linearTensorialRNN_exact_relu {n D : ℕ} (R : LinearTensorialRNN n D) :
-    ∃ P : DeepFNN n 2 n, P.maxHiddenWidth ≤ n + 4 * D ∧
+    ∃ P : IndexedMLP n 2 n, P.maxHiddenWidth ≤ n + 4 * D ∧
       P.hiddenUnits = n * (n + 4 * D) ∧ ∀ v, P.eval relu (bitEmbed v) =
         ![(R.eval v).re, (R.eval v).im] :=
   ⟨R.toReLU, R.toReLU_spec⟩
 
 /-- An open matrix product state has the same exact ReLU compiler and resource
 bounds as its evaluation-equivalent tensorial RNN. -/
-theorem openMPS_exact_relu {n D : ℕ} (M : OpenMPS n D) :
-    ∃ P : DeepFNN n 2 n, P.maxHiddenWidth ≤ n + 4 * D ∧
+theorem openMPS_exact_complex_relu {n D : ℕ} (M : OpenMPS n D) :
+    ∃ P : IndexedMLP n 2 n, P.maxHiddenWidth ≤ n + 4 * D ∧
       P.hiddenUnits = n * (n + 4 * D) ∧ ∀ v, P.eval relu (bitEmbed v) =
         ![(M.eval v).re, (M.eval v).im] := by
   simpa only [openMPSLinearRNNEquiv_eval] using
@@ -378,7 +378,7 @@ private theorem unread_step {n : ℕ} (v : Fin n → Fin 2) (i : Fin n) :
 
 private def digitWeight (n : ℕ) : Fin n → ℝ := fun i => 2 * (1 / 3 : ℝ) ^ i.val
 
-private def encodeBits (n : ℕ) : AffineLayer n 1 := ⟨fun _ => digitWeight n, fun _ => 0⟩
+private def encodeBits (n : ℕ) : AffineParams n 1 := ⟨fun _ => digitWeight n, fun _ => 0⟩
 
 private theorem digitCode_sum {n : ℕ} (v : Fin n → Fin 2) :
     digitCode (List.ofFn v) = ∑ i, digitWeight n i * bitEmbed v i := by
@@ -394,19 +394,19 @@ private theorem digitCode_sum {n : ℕ} (v : Fin n → Fin 2) :
 private theorem eval_encodeBits {n : ℕ} (v : Fin n → Fin 2) :
     (encodeBits n).eval (bitEmbed v) = fun _ => unread v 0 := by
   ext j
-  simp [encodeBits, AffineLayer.eval, unread, digitCode_sum]
+  simp [encodeBits, AffineParams.eval_eq, unread, digitCode_sum]
 
-private def digitFeatures (a : ℕ) : AffineLayer (1 + a) 3 where
+private def digitFeatures (a : ℕ) : AffineParams (1 + a) 3 where
   weights := fun i => Fin.append (fun _ => (![1,-1,1] : Fin 3 → ℝ) i) (fun _ => 0)
   biases := ![1,5 / 4,-7 / 4]
 
 private theorem eval_digitFeatures {a : ℕ} (c : ℝ) (z : Fin a → ℝ) :
     (digitFeatures a).eval (Fin.append (fun _ => c) z) = ![c + 1, 5 / 4 - c, c - 7 / 4] := by
   ext i
-  fin_cases i <;> simp [digitFeatures, AffineLayer.eval, Fin.sum_univ_add] <;> ring
+  fin_cases i <;> simp [digitFeatures, AffineParams.eval_eq, Fin.sum_univ_add] <;> ring
 
 /-- Decode the next digit and subtract the shared offsets from both branches. -/
-private def packedRead (b : ℕ) (B : ℝ) : AffineLayer (3 + (b + b)) (1 + b) where
+private def packedRead (b : ℕ) (B : ℝ) : AffineParams (3 + (b + b)) (1 + b) where
   weights := Fin.append (fun _ => Fin.append ![-9,-12,12] (fun _ => 0))
     (fun j => Fin.append ![0,-(4 * B),-(4 * B)] ((mergeBranches b B).weights j))
   biases := Fin.append (fun _ => 24) (fun _ => -B)
@@ -418,15 +418,15 @@ private theorem eval_packedRead {b : ℕ} (B : ℝ) (g : Fin 3 → ℝ) (u v : F
   have hadd (x : Fin b) : x.addNat b = Fin.natAdd b x := Fin.ext (Nat.add_comm ..)
   ext i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;>
-    simp [packedRead, mergeBranches, AffineLayer.eval, Fin.sum_univ_add,
+    simp [packedRead, mergeBranches, AffineParams.eval_eq, Fin.sum_univ_add,
       Fin.sum_univ_three, ite_mul]
   · ring
   · simp only [hadd, Fin.append_right, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq',
       Finset.mem_univ, ite_true]
     ring
 
-private def packedSelector {a b : ℕ} (U V : AffineLayer a b) (B : ℝ) :
-    DeepFNN (1 + a) (1 + b) 1 :=
+private def packedSelector {a b : ℕ} (U V : AffineParams a b) (B : ℝ) :
+    IndexedMLP (1 + a) (1 + b) 1 :=
   .cons (rows (digitFeatures a)
     (rows (branch 0 U 1 (-(4 * B)) (6 * B)) (branch 0 V 1 (4 * B) (-(6 * B)))))
     (.affine (packedRead b B))
@@ -464,14 +464,14 @@ private theorem packed_gates (u v B c r e : ℝ) (b : Fin 2) (hu : |u| ≤ B) (h
       ite_eq_right (by decide : (1 : Fin 2) ≠ 0)]
     constructor <;> nlinarith
 
-private theorem eval_packedSelector {a b : ℕ} (U V : AffineLayer a b) (B c r e : ℝ)
+private theorem eval_packedSelector {a b : ℕ} (U V : AffineParams a b) (B c r e : ℝ)
     (d : Fin 2) (z : Fin a → ℝ) (hB : 0 ≤ B) (hr : 0 ≤ r ∧ r ≤ 3)
     (he : |e| ≤ 1 / 4) (hc : c = 2 * (d.val : ℝ) + r / 3 + e)
     (hu : ∀ j, |U.eval z j| ≤ B) (hv : ∀ j, |V.eval z j| ≤ B) :
     (packedSelector U V B).eval relu (Fin.append (fun _ => c) z) =
       Fin.append (fun _ => r + 3 * e) (if d = 0 then U.eval z else V.eval z) := by
-  simp only [packedSelector, DeepFNN.eval, eval_rows, eval_digitFeatures, map_append,
-    eval_packedRead]
+  simp only [packedSelector, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows, eval_digitFeatures,
+    map_append, eval_packedRead]
   congr 1
   · ext j
     exact (packed_gates 0 0 B c r e d (by simpa using hB) (by simpa using hB) hr he hc).1
@@ -480,12 +480,12 @@ private theorem eval_packedSelector {a b : ℕ} (U V : AffineLayer a b) (B c r e
     exact (packed_gates _ _ B c r e d (hu j) (hv j) hr he hc).2.trans (by split <;> rfl)
 
 private def packedStage {n D : ℕ} (R : LinearTensorialRNN n D) (i : Fin n) :
-    DeepFNN (1 + (D + D)) (1 + (D + D)) 1 :=
+    IndexedMLP (1 + (D + D)) (1 + (D + D)) 1 :=
   packedSelector (realLayer (R.W i 0)) (realLayer (R.W i 1)) (prefixMagnitude R (i.val + 1) i.isLt)
 
 /-- Pack the input bits in a single real register using ternary digits, then
 consume one bit per hidden layer. -/
-def LinearTensorialRNN.toPackedReLU {n D : ℕ} (R : LinearTensorialRNN n D) : DeepFNN n 2 n :=
+def LinearTensorialRNN.toPackedReLU {n D : ℕ} (R : LinearTensorialRNN n D) : IndexedMLP n 2 n :=
   assemble (initialLayer (encodeBits n) R) (packedStage R) (amplitudeReadout 1 R)
 
 private theorem packedInference {α : Type*} {n D : ℕ} (R : LinearTensorialRNN n D)
@@ -515,8 +515,8 @@ private theorem packedInference {α : Type*} {n D : ℕ} (R : LinearTensorialRNN
     · ext j; rw [pow_succ]; ring
     · rcases show v a i = 0 ∨ v a i = 1 by omega with hi | hi <;> simp [hi, eval_realLayer]
   obtain ⟨hw, hs, he⟩ := assemble_spec (w := 4 * D + 3) _ _ (amplitudeReadout 1 R) _ y hfirst hstage
-    (fun _ => by simp [packedStage, packedSelector, DeepFNN.maxHiddenWidth]; omega)
-    (fun _ => by simp [packedStage, packedSelector, DeepFNN.hiddenUnits]; omega)
+    (fun _ => by simp [packedStage, packedSelector, IndexedMLP.maxHiddenWidth]; omega)
+    (fun _ => by simp [packedStage, packedSelector, IndexedMLP.hiddenUnits]; omega)
   exact ⟨hw, hs, fun a => (he a).trans (eval_amplitudeReadout R _ (v a))⟩
 
 /-- One ordinary ReLU layer per site and width independent of the number
@@ -536,7 +536,7 @@ private lemma encodeBits_error {n : ℕ} (v : Fin n → Fin 2) (x : Fin n → �
     simpa only [bitEmbed, Fin.val_one, Nat.cast_one, mul_one] using h
   have hdiff : (encodeBits n).eval x 0 - unread v 0 =
       ∑ j, digitWeight n j * (x j - bitEmbed v j) := by
-    simp [encodeBits, AffineLayer.eval, unread, digitCode_sum, mul_sub, Finset.sum_sub_distrib]
+    simp [encodeBits, AffineParams.eval_eq, unread, digitCode_sum, mul_sub, Finset.sum_sub_distrib]
   rw [hdiff]
   calc |∑ j, digitWeight n j * (x j - bitEmbed v j)|
       ≤ ∑ j, |digitWeight n j * (x j - bitEmbed v j)| := Finset.abs_sum_le_sum_abs _ _
@@ -566,17 +566,17 @@ theorem LinearTensorialRNN.toPackedReLU_robust {n D : ℕ} (R : LinearTensorialR
 
 /-- Coordinatewise affine shift and rescaling used for the input rounding
 layer. -/
-private def scaledIdentity (n : ℕ) (a b : ℝ) : AffineLayer n n :=
+private def scaledIdentity (n : ℕ) (a b : ℝ) : AffineParams n n :=
   ⟨fun i j => if j = i then a else 0, fun _ => b⟩
 
 private lemma eval_scaledIdentity (n : ℕ) (a b : ℝ) (x : Fin n → ℝ) :
     (scaledIdentity n a b).eval x = fun j => a * x j + b := by
   ext i
-  simp [scaledIdentity, AffineLayer.eval, ite_mul]
+  simp [scaledIdentity, AffineParams.eval_eq, ite_mul]
 
 /-- A one-hidden-layer network rounding a quarter-neighbourhood of each
 binary vertex exactly to the vertex. -/
-def roundBits (n : ℕ) : DeepFNN n n 1 :=
+def roundBits (n : ℕ) : IndexedMLP n n 1 :=
   .cons (rows (scaledIdentity n 2 (-(1 / 2))) (scaledIdentity n 2 (-(3 / 2))))
     (.affine ⟨fun i => Fin.append (fun j => if j = i then 1 else 0)
       (fun j => if j = i then -1 else 0), fun _ => 0⟩)
@@ -585,8 +585,9 @@ theorem roundBits_eval {n : ℕ} (v : Fin n → Fin 2) (x : Fin n → ℝ)
     (hx : ∀ i, |x i - bitEmbed v i| ≤ 1 / 4) : (roundBits n).eval relu x = bitEmbed v := by
   ext i
   obtain ⟨ha, hb⟩ := abs_le.mp (hx i)
-  simp only [roundBits, DeepFNN.eval, eval_rows, eval_scaledIdentity, map_append]
-  simp only [AffineLayer.eval, Fin.sum_univ_add, Fin.append_left, Fin.append_right, ite_mul,
+  simp only [roundBits, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows, eval_scaledIdentity,
+    map_append]
+  simp only [AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right, ite_mul,
     one_mul, zero_mul, neg_one_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, add_zero]
   rcases show v i = 0 ∨ v i = 1 by omega with hi | hi
   all_goals simp only [bitEmbed, hi, Fin.val_zero, Fin.val_one, Nat.cast_zero,
@@ -602,29 +603,51 @@ theorem roundBits_eval {n : ℕ} (v : Fin n → Fin 2) (x : Fin n → ℝ)
 independent of chain length or tensor coefficients. All later hidden layers
 retain the packed width. -/
 theorem LinearTensorialRNN.exists_robust_relu {n D : ℕ} (R : LinearTensorialRNN n D) :
-    ∃ P : DeepFNN n 2 (n + 1), P.maxHiddenWidth ≤ max (2 * n) (4 * D + 3) ∧
+    ∃ P : IndexedMLP n 2 (n + 1), P.maxHiddenWidth ≤ max (2 * n) (4 * D + 3) ∧
       P.hiddenUnits = 2 * n + n * (4 * D + 3) ∧ ∀ v x,
         (∀ i, |x i - bitEmbed v i| ≤ 1 / 4) → P.eval relu x = ![(R.eval v).re, (R.eval v).im] := by
   refine ⟨R.toPackedReLU.comp (roundBits n), ?_, ?_, fun v x hx => ?_⟩
-  · rw [DeepFNN.maxHiddenWidth_comp]
+  · rw [IndexedMLP.maxHiddenWidth_comp]
     exact max_le (R.toPackedReLU_spec.1.trans (le_max_right ..))
-      (by simp [roundBits, DeepFNN.maxHiddenWidth]; omega)
-  · rw [DeepFNN.hiddenUnits_comp, R.toPackedReLU_spec.2.1]
-    simp [roundBits, DeepFNN.hiddenUnits]; omega
-  · rw [DeepFNN.eval_comp, roundBits_eval v x hx, R.toPackedReLU_spec.2.2]
+      (by simp [roundBits, IndexedMLP.maxHiddenWidth]; omega)
+  · rw [IndexedMLP.hiddenUnits_comp, R.toPackedReLU_spec.2.1]
+    simp [roundBits, IndexedMLP.hiddenUnits]; omega
+  · rw [IndexedMLP.eval_comp, roundBits_eval v x hx, R.toPackedReLU_spec.2.2]
 
 /-- Every open matrix product state has a depth- and width-controlled ordinary
 real ReLU realization on binary inputs. -/
 theorem openMPS_packed_relu {n D : ℕ} (M : OpenMPS n D) :
-    ∃ P : DeepFNN n 2 n, P.maxHiddenWidth ≤ 4 * D + 3 ∧ P.hiddenUnits = n * (4 * D + 3) ∧
+    ∃ P : IndexedMLP n 2 n, P.maxHiddenWidth ≤ 4 * D + 3 ∧ P.hiddenUnits = n * (4 * D + 3) ∧
       ∀ v, P.eval relu (bitEmbed v) = ![(M.eval v).re, (M.eval v).im] := by
   let R := openMPSLinearRNNEquiv n D M
   refine ⟨R.toPackedReLU, R.toPackedReLU_spec.1, R.toPackedReLU_spec.2.1, ?_⟩
   simpa only [R, openMPSLinearRNNEquiv_eval] using R.toPackedReLU_spec.2.2
 
+/-- The activation width of the native sequential network agrees with the indexed
+representation's maximum hidden width. -/
+theorem _root_.RigorousNN.FNN.IndexedMLP.toLayer_width {a b L : ℕ}
+    (σ : ℝ → ℝ) (P : IndexedMLP a b L) : (P.toLayer σ).width = P.maxHiddenWidth := by
+  induction P with
+  | affine A => rfl
+  | cons A P ih =>
+    simp [IndexedMLP.toLayer, AffineParams.toLayer, NN.Layer.width, IndexedMLP.maxHiddenWidth, ih]
+
+/-- A single native ReLU MLP returns both components of the complex amplitude
+with hidden width independent of the number of sites. -/
+theorem openMPS_packed_layer {n D : ℕ} (M : OpenMPS n D) :
+    ∃ P : NN.Layer n 2, P.IsReLUMLP ∧ P.depth = n ∧ P.width ≤ 4 * D + 3 ∧
+      P.numNeurons = n * (4 * D + 3) ∧
+      ∀ v, P.eval (bitEmbed v) = ![(M.eval v).re, (M.eval v).im] := by
+  obtain ⟨P, hw, hs, he⟩ := openMPS_packed_relu M
+  refine ⟨P.toLayer NN.relu, P.toLayer_isReLUMLP, ?_, ?_, ?_, ?_⟩
+  · simp only [IndexedMLP.toLayer_depth]
+  · simpa only [IndexedMLP.toLayer_width] using hw
+  · simpa only [IndexedMLP.toLayer_numNeurons] using hs
+  · simpa only [IndexedMLP.toLayer_eval] using he
+
 /-- Interpret the two real outputs of an ordinary feedforward network on a
 binary vertex as a complex amplitude. -/
-def reluAmplitude {n L : ℕ} (P : DeepFNN n 2 L) (v : Fin n → Fin 2) : ℂ :=
+def reluAmplitude {n L : ℕ} (P : IndexedMLP n 2 L) (v : Fin n → Fin 2) : ℂ :=
   ⟨P.eval relu (bitEmbed v) 0, P.eval relu (bitEmbed v) 1⟩
 
 theorem LinearTensorialRNN.toPackedReLU_amplitude {n D : ℕ} (R : LinearTensorialRNN n D) :
@@ -637,7 +660,7 @@ theorem LinearTensorialRNN.toPackedReLU_amplitude {n D : ℕ} (R : LinearTensori
 /-- Any binary tensor with maximum prefix rank r is a ReLU amplitude function
 of width at most 4r + 3 and depth n. -/
 theorem exists_relu_of_prefixRank {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
-    ∃ P : DeepFNN n 2 n, P.maxHiddenWidth ≤ 4 * prefixRank ψ + 3 ∧
+    ∃ P : IndexedMLP n 2 n, P.maxHiddenWidth ≤ 4 * prefixRank ψ + 3 ∧
       P.hiddenUnits = n * (4 * prefixRank ψ + 3) ∧ reluAmplitude P = ψ := by
   obtain ⟨R, hR⟩ := (linearTensorialRNN_iff_prefixRank_le ψ).mpr (le_refl _)
   exact ⟨R.toPackedReLU, R.toPackedReLU_spec.1, R.toPackedReLU_spec.2.1,
@@ -647,7 +670,7 @@ theorem exists_relu_of_prefixRank {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
 an ordinary real ReLU network of width 4D + 3 and depth n on the binary cube. -/
 theorem exists_relu_error_le_sum_prefixTails {n D : ℕ}
     (ψ : EuclideanSpace ℂ (Fin n → Fin 2)) (hψ : ‖ψ‖ = 1) (hD : 1 ≤ D) :
-    ∃ P : DeepFNN n 2 n, P.maxHiddenWidth ≤ 4 * D + 3 ∧ P.hiddenUnits = n * (4 * D + 3) ∧
+    ∃ P : IndexedMLP n 2 n, P.maxHiddenWidth ≤ 4 * D + 3 ∧ P.hiddenUnits = n * (4 * D + 3) ∧
       WithLp.toLp 2 (reluAmplitude P) = prefixSpectralProjection D ψ ∧
       ‖WithLp.toLp 2 (reluAmplitude P) - ψ‖ ^ 2 ≤
         ∑ k ∈ Finset.Ico 1 n, schmidtTail ψ (prefixCut n k) D := by

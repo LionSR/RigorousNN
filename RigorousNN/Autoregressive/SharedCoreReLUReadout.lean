@@ -91,17 +91,17 @@ theorem hidden_integer_bound (w : List (Fin 2)) (i : Fin 5) :
   · exact ⟨1, by simp [statistics], by simp⟩
 
 
-private def counterFirst : AffineLayer 5 4 where
+private def counterFirst : AffineParams 5 4 where
   weights := !![1, 0, 0, 0, 0; -1, 0, 0, 0, 0; 0, 0, 1, 0, 0; 0, 1, 0, 1, -1]
   biases := 0
 
-private def counterSecond : AffineLayer 4 2 where
+private def counterSecond : AffineParams 4 2 where
   weights := !![-1, -1, 1, 0; 0, 0, 0, 1]
   biases := 0
 
 /-- Positive and negative parts of the center offset give its absolute value.
 The second layer accepts a unique centered marker or an all-zero even word. -/
-def counterReadout : DeepFNN 5 1 2 :=
+def counterReadout : IndexedMLP 5 1 2 :=
   .cons counterFirst (.cons counterSecond (.affine ⟨fun _ _ => 1, 0⟩))
 
 theorem counterReadout_units : counterReadout.hiddenUnits = 6 := rfl
@@ -113,8 +113,8 @@ private theorem counterReadout_eval (x : Fin 5 → ℝ) :
     rcases le_total 0 (x 0) with ha | ha
     · simp [relu, max_eq_left ha, max_eq_right (neg_nonpos.mpr ha), abs_of_nonneg ha]
     · simp [relu, max_eq_right ha, max_eq_left (neg_nonneg.mpr ha), abs_of_nonpos ha]
-  conv_lhs => simp [counterReadout, DeepFNN.eval, AffineLayer.eval, counterFirst, counterSecond,
-    Fin.sum_univ_succ]
+  conv_lhs => simp [counterReadout, IndexedMLP.eval_cons, IndexedMLP.eval_affine, AffineParams.eval_eq,
+    counterFirst, counterSecond, Fin.sum_univ_succ]
   rw [show x 1 + (x 3 + -x 4) = x 1 + x 3 - x 4 by ring, ← h]
   congr 2
   ring
@@ -187,6 +187,16 @@ theorem counter_readout_exact (w : List (Fin 2)) :
     (counterReadout.eval relu (counterCore.advance w counterCore.initial) 0 : ℂ) = amplitude w := by
   rw [counter_statistics]
   exact stats_eval w
+
+/-- The two-layer readout also realizes the all-length series in the native
+sequential layer API, with the same six hidden units. -/
+theorem counter_readout_layer :
+    ∃ P : NN.Layer 5 1, P.IsReLUMLP ∧ P.depth = 2 ∧ P.numNeurons = 6 ∧
+      ∀ w, (P.eval (counterCore.advance w counterCore.initial) 0 : ℂ) = amplitude w := by
+  refine ⟨counterReadout.toLayer NN.relu, counterReadout.toLayer_isReLUMLP, ?_, ?_, ?_⟩
+  · simp only [IndexedMLP.toLayer_depth]
+  · simpa only [IndexedMLP.toLayer_numNeurons] using counterReadout_units
+  · simpa only [IndexedMLP.toLayer_eval] using counter_readout_exact
 
 /-- Replacing the six-unit ReLU readout by any finite-dimensional shared
 linear core and a linear readout forces worst-case squared slice error one. -/

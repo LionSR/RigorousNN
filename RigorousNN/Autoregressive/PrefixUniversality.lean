@@ -3,7 +3,7 @@ Copyright (c) 2026 RigorousNN contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
-import RigorousNN.Autoregressive.Transformer
+import RigorousNN.Autoregressive.CausalHeadTables
 import RigorousNN.FNN.Defs
 
 /-!
@@ -17,10 +17,10 @@ The table can have exponentially many entries.
 
 namespace RigorousNN.Autoregressive
 
-open FNN
+open NN FNN
 
 /-- One scalar softmax head with zero logits and positional binary place values. -/
-noncomputable def uniformPrefixHead (n : ℕ) : CausalSoftmaxHead n 1 where
+noncomputable def uniformPrefixHead (n : ℕ) : SoftmaxHeadTable n 1 where
   query := 0
   keyBOS := 0
   keyTok := 0
@@ -28,7 +28,7 @@ noncomputable def uniformPrefixHead (n : ℕ) : CausalSoftmaxHead n 1 where
   valTok j b := (b.val : ℝ) * 2 ^ j.val
 
 /-- One scalar linear head with the same positional values. -/
-noncomputable def linearPrefixHead (n : ℕ) : CausalLinearHead n 1 where
+noncomputable def linearPrefixHead (n : ℕ) : LinearHeadTable n 1 where
   query := fun _ _ => 1
   keyTok := fun _ _ _ => 1
   valTok j b := (b.val : ℝ) * 2 ^ j.val
@@ -36,12 +36,12 @@ noncomputable def linearPrefixHead (n : ℕ) : CausalLinearHead n 1 where
 theorem uniformPrefixHead_eval {n : ℕ} (i : Fin n) (p : Fin i → Fin 2) :
     (uniformPrefixHead n).eval i p =
       ((finFunctionFinEquiv p).val : ℝ) / (i.val + 1) := by
-  simp [uniformPrefixHead, CausalSoftmaxHead.eval, CausalSoftmaxHead.attnScoreBOS,
-    CausalSoftmaxHead.attnScoreTok, add_comm]
+  simp [uniformPrefixHead, SoftmaxHeadTable.eval_eq, SoftmaxHeadTable.attnScoreBOS,
+    SoftmaxHeadTable.attnScoreTok, add_comm]
 
 theorem linearPrefixHead_eval {n : ℕ} (i : Fin n) (p : Fin i → Fin 2) :
     (linearPrefixHead n).eval i p = ((finFunctionFinEquiv p).val : ℝ) := by
-  simp [linearPrefixHead, CausalLinearHead.eval]
+  simp [linearPrefixHead, LinearHeadTable.eval_eq]
 
 /-- Three translated ReLU hinges giving a tent centered at the integer `k`. -/
 noncomputable def cardinalTent (k : ℕ) (t : ℝ) : ℝ :=
@@ -71,15 +71,15 @@ theorem tentTable_at {m : ℕ} (f : Fin m → ℝ) (j : Fin m) : tentTable f j.v
 
 /-- The full table is a single hidden layer of width 3m. Its input weights
 and biases are independent of the labels being interpolated. -/
-noncomputable def tableNetwork {m : ℕ} (f : Fin m → ℝ) : SingleHiddenLayer 1 (m + (m + m)) where
-  weights _ _ := 1
-  biases := Fin.append (fun j => -(j.val : ℝ) + 1)
-    (Fin.append (fun j => -(j.val : ℝ)) (fun j => -(j.val : ℝ) - 1))
-  outWeights := Fin.append f (Fin.append (fun j => -2 * f j) f)
+noncomputable def tableNetwork {m : ℕ} (f : Fin m → ℝ) (σ : ℝ → ℝ) : Layer 1 1 :=
+  Layer.shallowScalar σ (fun _ : Fin (m + (m + m)) => fun _ => 1)
+    (Fin.append (fun j : Fin m => -(j.val : ℝ) + 1)
+      (Fin.append (fun j : Fin m => -(j.val : ℝ)) (fun j : Fin m => -(j.val : ℝ) - 1)))
+    (Fin.append f (Fin.append (fun j => -2 * f j) f))
 
 theorem tableNetwork_eval {m : ℕ} (f : Fin m → ℝ) (t : ℝ) :
-    (tableNetwork f).eval relu (fun _ => t) = tentTable f t := by
-  simp only [tableNetwork, SingleHiddenLayer.eval, Fin.sum_univ_add, Fin.sum_univ_one,
+    (tableNetwork f NN.relu).eval (fun _ => t) 0 = tentTable f t := by
+  simp only [tableNetwork, Layer.shallowScalar_eval, Fin.sum_univ_add, Fin.sum_univ_one,
     Fin.append_left, Fin.append_right, one_mul, tentTable, cardinalTent]
   rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun j _ => ?_
@@ -133,7 +133,7 @@ private def conditionalTable {n : ℕ} (ar : ARState n) (i : Fin n) (j : Fin (2 
 /-- Exact compilation of an AR state with a scalar uniform softmax head. -/
 noncomputable def ARState.toUniformTransformer {n : ℕ} (ar : ARState n) :
     CausalTransformerQS n 1 1 1 where
-  heads _ := uniformPrefixHead n
+  heads _ := (uniformPrefixHead n).toHead
   outWeight _ _ := 1
   readout i y := unitTable (conditionalTable ar i) ((i.val + 1) * y 0)
   readout_norm_sq _ _ := polarPair_unit _ _
@@ -141,7 +141,7 @@ noncomputable def ARState.toUniformTransformer {n : ℕ} (ar : ARState n) :
 /-- Exact compilation with a scalar unnormalized linear head. -/
 noncomputable def ARState.toScalarLinearTransformer {n : ℕ} (ar : ARState n) :
     CausalLinearTransformerQS n 1 1 1 where
-  heads _ := linearPrefixHead n
+  heads _ := (linearPrefixHead n).toHead
   outWeight _ _ := 1
   readout i y := unitTable (conditionalTable ar i) (y 0)
   readout_norm_sq _ _ := polarPair_unit _ _
@@ -151,9 +151,14 @@ theorem ARState.toUniformTransformer_condAmp {n : ℕ} (ar : ARState n) (i : Fin
     ar.toUniformTransformer.condAmp i p = ar.cond i p := by
   funext s
   have h : (i.val : ℝ) + 1 ≠ 0 := by positivity
+  unfold CausalTransformerQS.condAmp
   change unitTable (conditionalTable ar i)
-    (((i.val : ℝ) + 1) * (∑ _ : Fin 1, 1 * (uniformPrefixHead n).eval i p)) s = _
-  rw [Fin.sum_univ_one, one_mul, uniformPrefixHead_eval,
+    (((i.val : ℝ) + 1) * ar.toUniformTransformer.context (padPrefix i p) i 0) s = _
+  rw [CausalTransformerQS.context_apply, Fin.sum_univ_one]
+  change unitTable (conditionalTable ar i)
+    (((i.val : ℝ) + 1) * (1 * (uniformPrefixHead n).toHead.attend
+      (causalMask (n + 1)) (embedSeq (padPrefix i p)) i.castSucc 0)) s = _
+  rw [one_mul, SoftmaxHeadTable.toHead_attend, prefixOf_padPrefix, uniformPrefixHead_eval,
     mul_comm ((i.val : ℝ) + 1), div_mul_cancel₀ _ h]
   rw [unitTable_at (conditionalTable ar i) (fun j => ar.cond_norm_sq i (finFunctionFinEquiv.symm j))
     (finFunctionFinEquiv p)]
@@ -163,9 +168,13 @@ theorem ARState.toScalarLinearTransformer_condAmp {n : ℕ} (ar : ARState n) (i 
     (p : Fin i → Fin 2) :
     ar.toScalarLinearTransformer.condAmp i p = ar.cond i p := by
   funext s
+  unfold CausalLinearTransformerQS.condAmp
   change unitTable (conditionalTable ar i)
-    (∑ _ : Fin 1, 1 * (linearPrefixHead n).eval i p) s = _
-  rw [Fin.sum_univ_one, one_mul, linearPrefixHead_eval,
+    (ar.toScalarLinearTransformer.context (padPrefix i p) i 0) s = _
+  rw [CausalLinearTransformerQS.context_apply, Fin.sum_univ_one]
+  change unitTable (conditionalTable ar i) (1 * (linearPrefixHead n).toHead.attendLinear
+    (causalMask (n + 1)) (embedSeq (padPrefix i p)) i.castSucc 0) s = _
+  rw [one_mul, LinearHeadTable.toHead_attendLinear, prefixOf_padPrefix, linearPrefixHead_eval,
     unitTable_at (conditionalTable ar i) (fun j => ar.cond_norm_sq i (finFunctionFinEquiv.symm j))
     (finFunctionFinEquiv p)]
   simp [conditionalTable]
@@ -179,11 +188,13 @@ theorem normalized_exact_scalar_transformers {n : ℕ} (hn : 0 < n)
   refine ⟨ar, ?_, ?_⟩
   · funext v
     rw [← har v]
-    unfold CausalTransformerQS.eval ARState.eval
+    rw [CausalTransformerQS.eval_eq_prod_condAmp]
+    unfold ARState.eval
     exact Finset.prod_congr rfl fun i _ => congrFun (ar.toUniformTransformer_condAmp i _) _
   · funext v
     rw [← har v]
-    unfold CausalLinearTransformerQS.eval ARState.eval
+    rw [CausalLinearTransformerQS.eval_eq_prod_condAmp]
+    unfold ARState.eval
     exact Finset.prod_congr rfl fun i _ => congrFun (ar.toScalarLinearTransformer_condAmp i _) _
 
 end RigorousNN.Autoregressive

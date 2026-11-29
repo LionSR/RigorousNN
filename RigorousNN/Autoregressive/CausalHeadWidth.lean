@@ -3,16 +3,17 @@ Copyright (c) 2026 RigorousNN contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
-import RigorousNN.Autoregressive.Transformer
+import RigorousNN.Autoregressive.CausalHeadTables
 import RigorousNN.Autoregressive.LinearAttention
 
 /-!
 # Causal scalar context separation on binary prefixes
 
 A common fully visible past block permits comparisons of the effect of changing
-one past bit at one time. This cancels arbitrary value offsets. Every projected
-collection of causal linear heads has a response matrix of rank bounded by its
-total feature dimension, even with token-dependent keys and scalar values.
+one past bit at one time. This cancels arbitrary value offsets. For a projected
+collection of causal linear heads with position-only queries, the rank of the
+response matrix is bounded by the total feature dimension. Keys and scalar
+values may depend on both position and token.
 One scalar softmax head attains every rank on such blocks.
 -/
 
@@ -24,13 +25,13 @@ namespace RigorousNN.Autoregressive.Attention
 def singletonPrefix {N : ℕ} (i j : Fin N) (t : Fin i) : Fin 2 :=
   if t.val = j.val then 1 else 0
 
-private theorem single_diff {N r : ℕ} (head : CausalLinearHead N r)
+private theorem single_diff {N r : ℕ} (head : LinearHeadTable N r)
     (i j : Fin N) (hji : j < i) :
     head.eval i (singletonPrefix i j) - head.eval i (fun _ => 0) =
       ∑ d, head.query i d * (head.keyTok j 1 d * head.valTok j 1 -
         head.keyTok j 0 d * head.valTok j 0) := by
   let k : Fin i := ⟨j.val, hji⟩
-  rw [CausalLinearHead.eval, CausalLinearHead.eval, ← Finset.sum_sub_distrib]
+  rw [LinearHeadTable.eval_eq, LinearHeadTable.eval_eq, ← Finset.sum_sub_distrib]
   rw [Finset.sum_eq_single k]
   · simp only [k, singletonPrefix, ↓reduceIte, Fin.eta, Finset.sum_mul, mul_sub,
       Finset.sum_sub_distrib, mul_assoc]
@@ -50,12 +51,12 @@ noncomputable def bitResponse {N m n : ℕ}
 
 /-- One scalar projection of `H` width-`r` causal linear heads with an optional
 per-query bias. Both the keys and the values of each head may depend on the bit. -/
-def projectedLinear {N H r : ℕ} (heads : Fin H → CausalLinearHead N r)
+noncomputable def projectedLinear {N H r : ℕ} (heads : Fin H → LinearHeadTable N r)
     (weight : Fin H → ℝ) (bias : Fin N → ℝ) (i : Fin N) (x : Fin i → Fin 2) : ℝ :=
   bias i + ∑ h, weight h * (heads h).eval i x
 
 /-- The effective feature budget bounds the rank of responses to past-bit flips. -/
-theorem projectedLinear_response_rank {N m n H r : ℕ} (heads : Fin H → CausalLinearHead N r)
+theorem projectedLinear_response_rank {N m n H r : ℕ} (heads : Fin H → LinearHeadTable N r)
     (weight : Fin H → ℝ) (bias : Fin N → ℝ) (query : Fin m → Fin N) (key : Fin n → Fin N)
     (hvisible : ∀ i j, key j < query i) :
     (bitResponse (projectedLinear heads weight bias) query key).rank ≤ H * r := by
@@ -74,7 +75,7 @@ theorem projectedLinear_response_rank {N m n H r : ℕ} (heads : Fin H → Causa
 
 /-- One standard-softmax head with scalar positions, a zero BOS key/value, and
 bit-valued tokens. -/
-noncomputable def scalarCausalHead (N : ℕ) : CausalSoftmaxHead N 1 where
+noncomputable def scalarCausalHead (N : ℕ) : SoftmaxHeadTable N 1 where
   query i _ := i.val
   keyBOS _ := 0
   keyTok j _ _ := j.val
@@ -97,7 +98,7 @@ private theorem scalarCausal_single {N : ℕ} (i j : Fin N) (hji : j < i) :
       have htj : t.val ≠ j.val := fun h => ht (Fin.ext h)
       simp [singletonPrefix, htj]
     · simp
-  simp [CausalSoftmaxHead.eval, CausalSoftmaxHead.attnScoreBOS, CausalSoftmaxHead.attnScoreTok,
+  simp [SoftmaxHeadTable.eval_eq, SoftmaxHeadTable.attnScoreBOS, SoftmaxHeadTable.attnScoreTok,
     scalarCausalHead, hsum, causalScale, div_eq_inv_mul]
 
 /-- On the first `n` keys and the last `n` queries of a length-`2n` sequence, one
@@ -127,7 +128,7 @@ theorem scalarCausal_response_rank (n : ℕ) :
 projection of `H` unnormalized causal heads when their total feature budget is
 below half the sequence length. -/
 theorem scalarCausal_exceeds_projectedLinear {n H r : ℕ} (hr : H * r < n)
-    (heads : Fin H → CausalLinearHead (n + n) r) (weight : Fin H → ℝ) (bias : Fin (n + n) → ℝ) :
+    (heads : Fin H → LinearHeadTable (n + n) r) (weight : Fin H → ℝ) (bias : Fin (n + n) → ℝ) :
     ∃ (i : Fin (n + n)) (x : Fin i → Fin 2),
       (scalarCausalHead (n + n)).eval i x ≠ projectedLinear heads weight bias i x := by
   by_contra! he

@@ -21,17 +21,17 @@ private abbrev Form (d : ℕ) := (Fin d → ℝ) →ₗ[ℝ] ℝ
 
 private def coord {d : ℕ} (i : Fin d) : Form d := LinearMap.proj i
 
-private def formsLayer {a b : ℕ} (L : Fin b → Form a) (bias : Fin b → ℝ) : AffineLayer a b :=
-  { AffineLayer.fromLinear (LinearMap.pi L) with biases := bias }
+private def formsLayer {a b : ℕ} (L : Fin b → Form a) (bias : Fin b → ℝ) : AffineParams a b :=
+  { AffineParams.fromLinear (LinearMap.pi L) with biases := bias }
 
 private lemma eval_formsLayer {a b : ℕ} (L : Fin b → Form a) (bias : Fin b → ℝ)
     (x : Fin a → ℝ) (i : Fin b) : (formsLayer L bias).eval x i = L i x + bias i := by
-  have h := congrFun (AffineLayer.eval_fromLinear (LinearMap.pi L) x) i
-  simpa [formsLayer, AffineLayer.eval, AffineLayer.fromLinear] using congrArg (· + bias i) h
+  have h := congrFun (AffineParams.eval_fromLinear (LinearMap.pi L) x) i
+  simpa [formsLayer, AffineParams.eval_eq, AffineParams.fromLinear] using congrArg (· + bias i) h
 
 private lemma coord_apply {d : ℕ} (i : Fin d) (v : Fin d → ℝ) : coord i v = v i := rfl
 
-private def extract : AffineLayer 4 (6 + (6 + 6)) :=
+private def extract : AffineParams 4 (6 + (6 + 6)) :=
   formsLayer
     (Fin.append ![(16 : ℝ) • coord 0, coord 1, -coord 1, coord 2, coord 3, -coord 3]
       (fun _ => (16 : ℝ) • coord 0))
@@ -55,7 +55,7 @@ private def memForm (i : Fin 6) : Form (6 + (6 + 6)) := coord (i.castAdd (6 + 6)
 private def thresholdForm (j : Fin 6) : Form (6 + (6 + 6)) :=
   (2 : ℝ) • (coord ((j.castAdd 6).natAdd 6) - coord ((j.natAdd 6).natAdd 6))
 
-private def gate : AffineLayer (6 + (6 + 6)) (6 + 6) :=
+private def gate : AffineParams (6 + (6 + 6)) (6 + 6) :=
   formsLayer (Fin.append
     ![memForm 0 - ∑ j, thresholdForm j,
       memForm 1 - memForm 2 - memForm 3, - (memForm 1 - memForm 2 - memForm 3), memForm 3,
@@ -83,7 +83,7 @@ private lemma gate_eval (v : Fin 6 → ℝ) (a b : Fin 6 → ℝ) :
   · simp only [gate, eval_formsLayer, Fin.append_right, LinearMap.add_apply, mem_apply,
       threshold_apply, sub_eq_add_neg]
 
-private def collect : AffineLayer (6 + 6) 4 :=
+private def collect : AffineParams (6 + 6) 4 :=
   formsLayer ![coord 0, coord 1 - coord 2, coord 3,
     coord 4 - coord 5 + ∑ j : Fin 6, coord (j.natAdd 6)] 0
 
@@ -94,7 +94,7 @@ private lemma collect_eval (v w : Fin 6 → ℝ) :
     Fin.append, Fin.addCases]
 
 /-- The fixed spline cell has two hidden layers of widths 18 and 12. -/
-def splineCell : DeepFNN 4 4 2 := .cons extract (.cons gate (.affine collect))
+def splineCell : IndexedMLP 4 4 2 := .cons extract (.cons gate (.affine collect))
 
 theorem splineCell_hiddenUnits : splineCell.hiddenUnits = 30 := rfl
 
@@ -173,7 +173,8 @@ theorem splineCell_extract (d : Fin 7) (r u h A : ℝ) (hr : r ∈ Set.Icc 0 (1 
     · simp [hj, relu]
     · have hu' : relu u ≤ 1 := max_le hu zero_le_one
       simp [hj, show relu (relu u - 1) = 0 from max_eq_right (by linarith)]
-  simp only [splineCell, DeepFNN.eval, extract_eval, hhead, OuterProduct.map_halves, relu_vec6,
+  simp only [splineCell, IndexedMLP.eval_affine, IndexedMLP.eval_cons, extract_eval, hhead,
+    OuterProduct.map_halves, relu_vec6,
     hrelu_head, show relu h = h from max_eq_left hh, gate_eval, threshold_value d _ hr,
     flag_sum, collect_eval]
   ext i

@@ -95,7 +95,7 @@ private theorem sparsePhaseReadout_norm {H : ℕ} (y : Fin H → ℝ) :
 are independent of adjacency; the graph determines only the addresses in the queries. -/
 noncomputable def sparseGraphAttention {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H) : CausalTransformerQS n H 2 H where
-  heads h := sparseAddressHead (graphAddress Q hdeg h)
+  heads h := (sparseAddressHead (graphAddress Q hdeg h)).toHead
   outWeight r h := if r = h then 1 else 0
   readout _ := sparsePhaseReadout
   readout_norm_sq _ := sparsePhaseReadout_norm
@@ -106,9 +106,10 @@ theorem sparseGraphAttention_readout {n H : ℕ} (Q : Fin n → Fin n → ZMod 2
 
 private theorem sparse_context {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H) (i : Fin n) (p : Fin i → Fin 2) (h : Fin H) :
-    (sparseGraphAttention Q hdeg).context i p h =
+    (sparseGraphAttention Q hdeg).prefixContext i p h =
       (sparseAddressHead (graphAddress Q hdeg h)).eval i p := by
-  simp [CausalTransformerQS.context, sparseGraphAttention, ite_mul]
+  simp [CausalTransformerQS.prefixContext, CausalTransformerQS.context_apply, sparseGraphAttention,
+    SoftmaxHeadTable.toHead_attend, prefixOf_padPrefix, ite_mul]
 
 /-- Perturbing the raw scalar average at any address by up to 1/12 leaves
 its decoded bit exact, independently of prefix length. -/
@@ -127,7 +128,7 @@ theorem sparseGraphAttention_conditional {n H : ℕ} (Q : Fin n → Fin n → ZM
       Complex.invSqrtTwo * ∏ j ∈ earlierNeighbors Q i, (-1 : ℂ) ^ ((v j).val * (v i).val) := by
   let p (j : Fin i) := v ⟨j.val, j.isLt.trans i.isLt⟩
   let S := earlierNeighbors Q i
-  have hsum : (∑ h, sparseGraphClip ((sparseGraphAttention Q hdeg).context i p h)) =
+  have hsum : (∑ h, sparseGraphClip ((sparseGraphAttention Q hdeg).prefixContext i p h)) =
       ((∑ j ∈ S, (v j).val : ℕ) : ℝ) := by
     have hclip (h : Fin H) :=
       sparseGraphClip_robust (graphAddress Q hdeg h) i p _ (by simp :
@@ -135,7 +136,7 @@ theorem sparseGraphAttention_conditional {n H : ℕ} (Q : Fin n → Fin n → ZM
           (sparseAddressHead (graphAddress Q hdeg h)).eval i p| ≤ 1 / 12)
     simp only [sparse_context, hclip]
     exact_mod_cast sum_addresses Q hdeg v i
-  change sparsePhaseReadout ((sparseGraphAttention Q hdeg).context i p) (v i) = _
+  change sparsePhaseReadout ((sparseGraphAttention Q hdeg).prefixContext i p) (v i) = _
   unfold sparsePhaseReadout
   rw [hsum, ← Nat.cast_mul, Complex.ofReal_natCast, Stabilizer.exp_nat_mul_pi_I]
   congr 1
@@ -148,7 +149,7 @@ theorem sparseGraphAttention_eval {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H) (v : Fin n → Fin 2) :
     (sparseGraphAttention Q hdeg).eval v = (quadraticPhaseTransformer Q).eval v := by
   rw [quadraticPhaseTransformer_eval]
-  unfold CausalTransformerQS.eval
+  rw [CausalTransformerQS.eval_eq_prod_condAmp]
   simp_rw [sparseGraphAttention_conditional, Finset.prod_mul_distrib]
   simp only [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
   congr 1
@@ -183,10 +184,12 @@ zero-head cases. -/
 theorem sparseGraphAttention_robust {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H)
     (y : (i : Fin n) → (Fin i → Fin 2) → Fin H → ℝ)
-    (herr : ∀ i p h, |y i p h - (sparseGraphAttention Q hdeg).context i p h| ≤ 1 / 12)
+    (herr : ∀ i p h, |y i p h - (sparseGraphAttention Q hdeg).prefixContext i p h| ≤ 1 / 12)
     (v : Fin n → Fin 2) : computedSparseState y v = (quadraticPhaseTransformer Q).eval v := by
   rw [← sparseGraphAttention_eval Q hdeg]
-  unfold computedSparseState CausalTransformerQS.eval CausalTransformerQS.condAmp
+  rw [CausalTransformerQS.eval_eq_prod_condAmp]
+  unfold computedSparseState
+  simp only [CausalTransformerQS.condAmp]
   refine Finset.prod_congr rfl fun i _ => ?_
   rw [sparseGraphAttention_readout]
   unfold sparsePhaseReadout
@@ -199,6 +202,8 @@ theorem sparseGraphAttention_robust {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
   have h₁ := sparseGraphClip_robust (graphAddress Q hdeg h) i p _ he
   have h₂ := sparseGraphClip_robust (graphAddress Q hdeg h) i p
     ((sparseAddressHead (graphAddress Q hdeg h)).eval i p) (by simp)
+  change sparseGraphClip (y i p h) =
+    sparseGraphClip ((sparseGraphAttention Q hdeg).prefixContext i p h)
   rw [sparse_context]
   exact h₁.trans h₂.symm
 

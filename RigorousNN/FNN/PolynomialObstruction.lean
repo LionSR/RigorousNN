@@ -67,12 +67,12 @@ theorem polynomial_alternating_error {σ : ℝ → ℝ} {p : ℝ[X]} (hσp : ∀
   exact ⟨i, by rwa [heval]⟩
 
 /-- The identically zero activation produces only the zero function, including
-on a sample of one point. There is no output bias in `SingleHiddenLayer`. -/
+on a sample of one point. The native shallow scalar readout is linear. -/
 theorem eq_zero_of_zero_activation {d : ℕ} {σ : ℝ → ℝ} (hσ : ∀ t, σ t = 0)
     {u : (Fin d → ℝ) → ℝ} (hu : u ∈ fnnSpace d σ) : u = 0 := by
-  obtain ⟨m, net, h⟩ := hu
+  obtain ⟨m, W, b, c, h⟩ := mem_fnnSpace_iff.mp hu
   funext x
-  simp [← h x, SingleHiddenLayer.eval, hσ]
+  simp [← h x, hσ]
 
 /-- On arbitrary increasing sites, the best attainable error is exactly one.
 The zero-activation disjunct includes the singleton sample `N = 0`. -/

@@ -278,7 +278,7 @@ at the original tree height. Both the neuron budget and the relative-to-state-
 norm coordinate error are independent of the original gauge. -/
 theorem exists_relu_of_tree {n D N : ℕ} (hN : 1 ≤ N) (t : TreeTensor n D Finset.univ)
     (b : Fin D → ℂ) :
-    ∃ F : DeepFNN n 2 t.height,
+    ∃ F : IndexedMLP n 2 t.height,
       F.hiddenUnits ≤ 8 * (n - 1) * D ^ 2 * (N + 2) + 4 * D * (n - 1) ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)
            ‖(⟨out 0, out 1⟩ : ℂ) - t.eval b v‖ ≤
@@ -297,7 +297,7 @@ approximation of polynomial size at fixed site count, bond and inverse error.
 The bound holds uniformly over tree shapes, coefficients and root gauges. -/
 theorem exists_relu_unit_tree {n D : ℕ} (t : TreeTensor n D Finset.univ) (b : Fin D → ℂ)
     (hunit : bondNorm (t.eval b) = 1) (ε : ℝ) (hε : 0 < ε) :
-    ∃ F : DeepFNN n 2 t.height,
+    ∃ F : IndexedMLP n 2 t.height,
       F.hiddenUnits ≤ 8 * (n - 1) * D ^ 2 * (⌈64 * ((n - 1 : ℕ) : ℝ) * D / ε⌉₊ + 3)
         + 4 * D * (n - 1) ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)

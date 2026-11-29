@@ -23,7 +23,7 @@ noncomputable section
 error geometrically at linear cost in the refinement count. -/
 theorem exists_relu_deep_approx {n D : ℕ} {S : Finset (Fin n)} (k : ℕ)
     (t : TreeTensor n D S) (ht : t.Contractive) (b : Fin D → ℂ) :
-    ∃ F : DeepFNN n 2 (t.height * k),
+    ∃ F : IndexedMLP n 2 (t.height * k),
       F.hiddenUnits ≤ 24 * t.branchCount * D ^ 2 * k + 4 * D * k * t.branchCount ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)
            ‖(⟨out 0, out 1⟩ : ℂ) - t.eval b v‖ ≤
@@ -38,7 +38,7 @@ bounds. Increasing k by one divides the error bound by four and adds one
 copy of each vertex's ReLU multiplication circuitry. -/
 theorem exists_relu_tree_exponential_accuracy {n D : ℕ} (k : ℕ) (t : TreeTensor n D Finset.univ)
     (b : Fin D → ℂ) :
-    ∃ F : DeepFNN n 2 (t.height * k),
+    ∃ F : IndexedMLP n 2 (t.height * k),
       F.hiddenUnits ≤ 24 * (n - 1) * D ^ 2 * k + 4 * D * k * (n - 1) ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)
            ‖(⟨out 0, out 1⟩ : ℂ) - t.eval b v‖ ≤
@@ -71,7 +71,7 @@ logarithmically on inverse uniform amplitude accuracy. -/
 theorem exists_relu_unit_tree_logarithmic {n D : ℕ} (t : TreeTensor n D Finset.univ)
     (b : Fin D → ℂ) (hunit : bondNorm (t.eval b) = 1) (ε : ℝ) (hε : 0 < ε) :
     let k := precisionDepth (n - 1) D ε
-    ∃ F : DeepFNN n 2 (t.height * k),
+    ∃ F : IndexedMLP n 2 (t.height * k),
       F.hiddenUnits ≤ 24 * (n - 1) * D ^ 2 * k + 4 * D * k * (n - 1) ^ 2 ∧
       ∀ v, let out := F.eval relu (bitEmbed v)
            ‖(⟨out 0, out 1⟩ : ℂ) - t.eval b v‖ ≤ ε := by
@@ -103,7 +103,7 @@ cube size. The bound includes the zero state. -/
 theorem exists_relu_tree_relative_l2 {n D : ℕ} (t : TreeTensor n D Finset.univ)
     (b : Fin D → ℂ) (ε : ℝ) (hε : 0 < ε) :
     let k := (n + 3) / 4 + precisionDepth (n - 1) D ε
-    ∃ F : DeepFNN n 2 (t.height * k),
+    ∃ F : IndexedMLP n 2 (t.height * k),
       F.hiddenUnits ≤ 24 * (n - 1) * D ^ 2 * k + 4 * D * k * (n - 1) ^ 2 ∧
       bondNorm (reluAmplitude F - t.eval b) ≤ bondNorm (t.eval b) * ε := by
   let j := (n + 3) / 4
@@ -120,6 +120,19 @@ theorem exists_relu_tree_relative_l2 {n D : ℕ} (t : TreeTensor n D Finset.univ
          rw [pow_add, div_pow, one_pow]
          field_simp
        _ ≤ _ := mul_le_mul_of_nonneg_left hbase hr
+
+/-- A native ReLU MLP approximates a tree tensor in relative Euclidean error
+with explicit activation depth and total neuron count. -/
+theorem exists_layer_tree_relative_l2 {n D : ℕ} (t : TreeTensor n D Finset.univ)
+    (b : Fin D → ℂ) (ε : ℝ) (hε : 0 < ε) :
+    let k := (n + 3) / 4 + precisionDepth (n - 1) D ε
+    ∃ P : NN.Layer n 2, P.IsReLUMLP ∧ P.depth = t.height * k ∧
+      P.numNeurons ≤ 24 * (n - 1) * D ^ 2 * k + 4 * D * k * (n - 1) ^ 2 ∧
+      bondNorm ((fun v => (⟨P.eval (bitEmbed v) 0, P.eval (bitEmbed v) 1⟩ : ℂ)) - t.eval b)
+        ≤ bondNorm (t.eval b) * ε := by
+  obtain ⟨P, hs, he⟩ := exists_relu_tree_relative_l2 t b ε hε
+  refine ⟨P.toLayer NN.relu, P.toLayer_isReLUMLP, P.toLayer_depth NN.relu, ?_, he⟩
+  simpa only [IndexedMLP.toLayer_numNeurons] using hs
 
 end
 end RigorousNN.Autoregressive.TreeTensor

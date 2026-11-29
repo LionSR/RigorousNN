@@ -85,7 +85,7 @@ its normalized squared overlap is at least one minus its squared error.
 
 \begin{theorem}[Exact and stable compilation of a complex tensor train to ReLU]
 \label{thm:tensor-train-relu-compiler}
-\lean{RigorousNN.Autoregressive.LinearTensorialRNN.toReLU_spec, RigorousNN.Autoregressive.LinearTensorialRNN.toPackedReLU_spec, RigorousNN.Autoregressive.openMPS_packed_relu, RigorousNN.Autoregressive.LinearTensorialRNN.toPackedReLU_robust, RigorousNN.Autoregressive.LinearTensorialRNN.exists_robust_relu, RigorousNN.Autoregressive.exists_relu_of_prefixRank, RigorousNN.Autoregressive.exists_relu_error_le_sum_prefixTails}
+\lean{RigorousNN.Autoregressive.LinearTensorialRNN.toReLU_spec, RigorousNN.Autoregressive.LinearTensorialRNN.toPackedReLU_spec, RigorousNN.Autoregressive.openMPS_exact_complex_relu, RigorousNN.Autoregressive.openMPS_packed_layer, RigorousNN.Autoregressive.openMPS_packed_relu, RigorousNN.Autoregressive.LinearTensorialRNN.toPackedReLU_robust, RigorousNN.Autoregressive.LinearTensorialRNN.exists_robust_relu, RigorousNN.Autoregressive.exists_relu_of_prefixRank, RigorousNN.Autoregressive.exists_relu_error_le_sum_prefixTails}
 \uses{thm:minimum-recurrent-width, thm:recurrent-schmidt-tail}
 A complex binary open matrix product state of bond $D$ on $n$ sites admits
 an ordinary feedforward ReLU network of depth $n$ and hidden width $4D+3$.
@@ -174,7 +174,7 @@ $4DB^2$ extra neurons.
 
 \begin{theorem}[Logarithmic accuracy cost for an arbitrary tensor tree]
 \label{thm:tensor-tree-relu-logarithmic}
-\lean{RigorousNN.FNN.exists_deep_relu_outer_product, RigorousNN.Autoregressive.TreeTensor.exists_relu_tree_exponential_accuracy, RigorousNN.Autoregressive.TreeTensor.exists_relu_unit_tree_logarithmic, RigorousNN.Autoregressive.TreeTensor.exists_relu_tree_relative_l2}
+\lean{RigorousNN.FNN.exists_deep_relu_outer_product, RigorousNN.Autoregressive.TreeTensor.exists_relu_tree_exponential_accuracy, RigorousNN.Autoregressive.TreeTensor.exists_relu_unit_tree_logarithmic, RigorousNN.Autoregressive.TreeTensor.exists_relu_tree_relative_l2, RigorousNN.Autoregressive.TreeTensor.exists_layer_tree_relative_l2}
 \uses{thm:tensor-tree-relu-compiler}
 With the notation of Theorem~\ref{thm:tensor-tree-relu-compiler}, each
 integer $k\ge0$ gives a ReLU network of depth $hk$ with at most

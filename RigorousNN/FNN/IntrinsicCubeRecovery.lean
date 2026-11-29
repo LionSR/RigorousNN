@@ -136,7 +136,7 @@ theorem vertex_hole {k m : ℕ} (hm : 0 < m) (s : Finset (Fin k → ℝ))
 bound on the cube and is globally Lipschitz in the latent coordinates. -/
 theorem center_relu_decoder {k m : ℕ} (hm : 0 < m) (K : ℝ≥0)
     (v : (Fin k → Fin m) → ℝ) :
-    ∃ net : DeepFNN k 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k)),
+    ∃ net : IndexedMLP k 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k)),
       net.hiddenUnits ≤ 48 * max 1 k * m ^ k ∧
       LipschitzWith K (fun x => net.eval relu x 0) ∧
       ∀ (g : (Fin k → ℝ) → ℝ) (η : ℝ), LipschitzOnWith K g (cube k) →
@@ -166,16 +166,16 @@ theorem center_relu_decoder {k m : ℕ} (hm : 0 < m) (K : ℝ≥0)
 /-- A known affine encoder incurs zero extra hidden units or depth. Its feature
 error is charged to the Lipschitz constant, including outside the latent cube. -/
 theorem affine_feature_recovery {d k m : ℕ} (hm : 0 < m) (K : ℝ≥0)
-    (E : AffineLayer d k) (v : (Fin k → Fin m) → ℝ) :
-    ∃ net : DeepFNN d 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k)),
+    (E : AffineParams d k) (v : (Fin k → Fin m) → ℝ) :
+    ∃ net : IndexedMLP d 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k)),
       net.hiddenUnits ≤ 48 * max 1 k * m ^ k ∧
       ∀ (g : (Fin k → ℝ) → ℝ) (η : ℝ), LipschitzOnWith K g (cube k) →
         (∀ a, |g (center a) - v a| ≤ η) → ∀ x z, z ∈ cube k →
         |net.eval relu x 0 - g z| ≤ (K : ℝ) / (2 * m) + η + K * dist (E.eval x) z := by
   obtain ⟨p, hp, hlip, heval⟩ := center_relu_decoder hm K v
   refine ⟨p.comp (.affine E), ?_, fun g η hg hv x z hz => ?_⟩
-  · simpa [DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits] using hp
-  rw [DeepFNN.eval_comp, DeepFNN.eval]
+  · simpa [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits] using hp
+  rw [IndexedMLP.eval_comp, IndexedMLP.eval_affine]
   have hl := hlip.dist_le_mul (E.eval x) z
   rw [Real.dist_eq] at hl
   have ht := abs_sub_le (p.eval relu (E.eval x) 0) (p.eval relu z 0) (g z)
@@ -247,9 +247,9 @@ nonadaptive grid uses at most the budget and achieves the exact adaptive
 worst-case error. The fitted network receives only the table of observed values. -/
 theorem intrinsic_minimax {d k m N : ℕ} (hm : 0 < m)
     (hused : m ^ k ≤ N) (hbudget : N < (m + 1) ^ k) (K : ℝ≥0) {η : ℝ} (hη : 0 ≤ η)
-    (A : Set (Fin d → ℝ)) (E : AffineLayer d k) (himage : E.eval '' A = cube k) :
+    (A : Set (Fin d → ℝ)) (E : AffineParams d k) (himage : E.eval '' A = cube k) :
     (∃ (sites : (Fin k → Fin m) → Fin d → ℝ)
-       (fit : ((Fin k → Fin m) → ℝ) → DeepFNN d 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k))),
+       (fit : ((Fin k → Fin m) → ℝ) → IndexedMLP d 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k))),
        Fintype.card (Fin k → Fin m) ≤ N ∧ Function.Injective sites ∧
        (∀ a, sites a ∈ A) ∧ ∀ v, (fit v).hiddenUnits ≤ 48 * max 1 k * m ^ k ∧
        ∀ g, LipschitzOnWith K g (cube k) → (∀ a, |g (E.eval (sites a)) - v a| ≤ η) →

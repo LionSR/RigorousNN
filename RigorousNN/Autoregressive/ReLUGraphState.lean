@@ -17,20 +17,20 @@ of this integer. All maps are affine layers or ordinary ReLUs.
 namespace RigorousNN.FNN
 
 /-- Count the nonzero weights and biases of an affine layer in sparse storage. -/
-noncomputable def AffineLayer.nonzeroParameters {a b : ℕ} (L : AffineLayer a b) : ℕ := by
+noncomputable def AffineParams.nonzeroParameters {a b : ℕ} (L : AffineParams a b) : ℕ := by
   classical
   exact (∑ j, (Finset.univ.filter fun i => L.weights j i ≠ 0).card) +
     (Finset.univ.filter fun j => L.biases j ≠ 0).card
 
 /-- Total number of nonzero trainable coefficients, including all affine biases. -/
-noncomputable def DeepFNN.nonzeroParameters {a b h : ℕ} : DeepFNN a b h → ℕ
+noncomputable def IndexedMLP.nonzeroParameters {a b h : ℕ} : IndexedMLP a b h → ℕ
   | .affine L => L.nonzeroParameters
   | .cons L rest => L.nonzeroParameters + rest.nonzeroParameters
 
-theorem AffineLayer.nonzeroParameters_le {a b : ℕ} (L : AffineLayer a b) :
+theorem AffineParams.nonzeroParameters_le {a b : ℕ} (L : AffineParams a b) :
     L.nonzeroParameters ≤ b * a + b := by
   classical
-  unfold AffineLayer.nonzeroParameters
+  unfold AffineParams.nonzeroParameters
   apply Nat.add_le_add
   · calc
       _ ≤ ∑ _j : Fin b, a := Finset.sum_le_sum fun _ _ =>
@@ -43,6 +43,7 @@ end RigorousNN.FNN
 namespace RigorousNN.Autoregressive
 
 open FNN
+open NN (ramp ramp_eq_one_of_one_le ramp_eq_zero_of_le_zero)
 
 /-- Edges in the strictly upper triangle used by the quadratic phase. -/
 def phaseEdges {n : ℕ} (Q : Fin n → Fin n → ZMod 2) : Finset (Fin n × Fin n) :=
@@ -90,7 +91,7 @@ private theorem phase_eq_pow_occupied {n : ℕ} (Q : Fin n → Fin n → ZMod 2)
   · simp [hij]
 
 private noncomputable def edgeLayer {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
-    AffineLayer n (phaseEdges Q).card where
+    AffineParams n (phaseEdges Q).card where
   weights k i := (if i = (edgePair Q k).1 then 1 else 0) +
     (if i = (edgePair Q k).2 then 1 else 0)
   biases _ := -1
@@ -101,7 +102,7 @@ private theorem edgeLayer_sum {n : ℕ} (Q : Fin n → Fin n → ZMod 2) (v : Fi
   push_cast
   apply Finset.sum_congr rfl
   intro k _
-  simp only [AffineLayer.eval, edgeLayer, add_mul, Finset.sum_add_distrib, ite_mul,
+  simp only [AffineParams.eval_eq, edgeLayer, add_mul, Finset.sum_add_distrib, ite_mul,
     one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, bitEmbed]
   generalize v (edgePair Q k).1 = a
   generalize v (edgePair Q k).2 = b
@@ -137,18 +138,18 @@ private theorem parity_spline {e j : ℕ} (hj : j ≤ e) :
     omega
   rw [hf, sum_jumps]
 
-private noncomputable def thresholdLayer (e : ℕ) : AffineLayer e (e + e) where
+private noncomputable def thresholdLayer (e : ℕ) : AffineParams e (e + e) where
   weights _ _ := 1
   biases := Fin.append (fun k : Fin e => -(k.val : ℝ)) (fun k : Fin e => -(k.val : ℝ) - 1)
 
-private noncomputable def parityLayer (e : ℕ) (c : ℝ) : AffineLayer (e + e) 1 where
+private noncomputable def parityLayer (e : ℕ) (c : ℝ) : AffineParams (e + e) 1 where
   weights _ := Fin.append (fun k : Fin e => c * jump k.val) (fun k : Fin e => -(c * jump k.val))
   biases _ := c
 
 private theorem eval_parity_layers {e : ℕ} (c : ℝ) (x : Fin e → ℝ) :
     (parityLayer e c).eval (fun k => relu ((thresholdLayer e).eval x k)) 0 =
       c * (1 + ∑ k : Fin e, jump k.val * ramp ((∑ i, x i) - k.val)) := by
-  simp only [AffineLayer.eval, parityLayer, thresholdLayer, Fin.sum_univ_add, Fin.append_left,
+  simp only [AffineParams.eval_eq, parityLayer, thresholdLayer, Fin.sum_univ_add, Fin.append_left,
     Fin.append_right, one_mul, ramp, mul_add, mul_one, Finset.mul_sum, mul_sub,
     Finset.sum_sub_distrib,
     neg_mul, Finset.sum_neg_distrib, ← mul_assoc, ← sub_eq_add_neg]
@@ -156,21 +157,21 @@ private theorem eval_parity_layers {e : ℕ} (c : ℝ) (x : Fin e → ℝ) :
 
 /-- Two ordinary ReLU hidden layers, of widths E and 2E for E active edges.
 The final affine map includes the graph-state normalization. -/
-noncomputable def graphReLUNet {n : ℕ} (Q : Fin n → Fin n → ZMod 2) : DeepFNN n 1 2 :=
+noncomputable def graphReLUNet {n : ℕ} (Q : Fin n → Fin n → ZMod 2) : IndexedMLP n 1 2 :=
   .cons (edgeLayer Q) (.cons (thresholdLayer (phaseEdges Q).card)
     (.affine (parityLayer (phaseEdges Q).card ((Real.sqrt 2)⁻¹ ^ n))))
 
 /-- Exact hidden unit count, including the zero-width case of an edgeless graph. -/
 theorem graphReLUNet_hiddenUnits {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
     (graphReLUNet Q).hiddenUnits = 3 * (phaseEdges Q).card := by
-  simp only [graphReLUNet, DeepFNN.hiddenUnits]
+  simp only [graphReLUNet, IndexedMLP.hiddenUnits]
   omega
 
 /-- Every graph-state amplitude agrees on Boolean inputs with this scalar real network. -/
 theorem graphReLUNet_eval {n : ℕ} (Q : Fin n → Fin n → ZMod 2) (v : Fin n → Fin 2) :
     ((graphReLUNet Q).eval relu (bitEmbed v) 0 : ℂ) = (quadraticPhaseTransformer Q).eval v := by
-  simp only [graphReLUNet, DeepFNN.eval, eval_parity_layers, edgeLayer_sum Q v,
-    parity_spline (occupiedEdges_le Q v), phase_eq_pow_occupied Q v]
+  simp only [graphReLUNet, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_parity_layers,
+    edgeLayer_sum Q v, parity_spline (occupiedEdges_le Q v), phase_eq_pow_occupied Q v]
   simp [Complex.invSqrt]
 
 /-- The graph compiler uses at most three hidden units per possible edge. -/
@@ -184,11 +185,11 @@ theorem graphReLUNet_hiddenUnits_le {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
     exact hp.1
   simpa [Fintype.card_product_filter_lt] using Finset.card_le_card h
 
-private noncomputable def sumEdgeLayer (e : ℕ) : AffineLayer e 1 where
+private noncomputable def sumEdgeLayer (e : ℕ) : AffineParams e 1 where
   weights _ _ := 1
   biases _ := 0
 
-private noncomputable def sharedThresholdLayer (e : ℕ) : AffineLayer 1 (e + e) where
+private noncomputable def sharedThresholdLayer (e : ℕ) : AffineParams 1 (e + e) where
   weights _ _ := 1
   biases := (thresholdLayer e).biases
 
@@ -214,12 +215,12 @@ private theorem edgeLayer_parameter_bound {n : ℕ} (Q : Fin n → Fin n → ZMo
       (phaseEdges Q).card * 2 := by simpa [e] using hs
   have hb' : (Finset.univ.filter fun k => (edgeLayer Q).biases k ≠ 0).card ≤
       (phaseEdges Q).card := by simpa using hb
-  unfold AffineLayer.nonzeroParameters
+  unfold AffineParams.nonzeroParameters
   exact (Nat.add_le_add hs' hb').trans (by omega)
 
 /-- Share the occupied-edge sum across all parity hinges. The hidden widths
 are E, 1, and 2E. Sparse storage now uses a linear number of coefficients. -/
-noncomputable def sparseGraphReLUNet {n : ℕ} (Q : Fin n → Fin n → ZMod 2) : DeepFNN n 1 3 :=
+noncomputable def sparseGraphReLUNet {n : ℕ} (Q : Fin n → Fin n → ZMod 2) : IndexedMLP n 1 3 :=
   .cons (edgeLayer Q) (.cons (sumEdgeLayer (phaseEdges Q).card)
     (.cons (sharedThresholdLayer (phaseEdges Q).card)
       (.affine (parityLayer (phaseEdges Q).card ((Real.sqrt 2)⁻¹ ^ n)))))
@@ -230,29 +231,41 @@ theorem sparseGraphReLUNet_eval {n : ℕ} (Q : Fin n → Fin n → ZMod 2) (v : 
   rw [← graphReLUNet_eval]
   apply congrArg Complex.ofReal
   unfold sparseGraphReLUNet graphReLUNet
-  simp only [DeepFNN.eval]
+  simp only [IndexedMLP.eval_cons, IndexedMLP.eval_affine]
   congr 1
   funext k
   let x := fun i => relu ((edgeLayer Q).eval (bitEmbed v) i)
   change relu ((sharedThresholdLayer _).eval (fun t => relu ((sumEdgeLayer _).eval x t)) k) =
     relu ((thresholdLayer _).eval x k)
   have hx : 0 ≤ ∑ i, x i := Finset.sum_nonneg fun i _ => le_max_right _ _
-  simp only [AffineLayer.eval, sharedThresholdLayer, sumEdgeLayer, thresholdLayer, one_mul,
+  simp only [AffineParams.eval_eq, sharedThresholdLayer, sumEdgeLayer, thresholdLayer, one_mul,
     add_zero,
     Finset.univ_unique, Finset.sum_singleton]
   rw [show relu (∑ i, x i) = ∑ i, x i from max_eq_left hx]
 
 theorem sparseGraphReLUNet_hiddenUnits {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
     (sparseGraphReLUNet Q).hiddenUnits = 3 * (phaseEdges Q).card + 1 := by
-  simp only [sparseGraphReLUNet, DeepFNN.hiddenUnits]
+  simp only [sparseGraphReLUNet, IndexedMLP.hiddenUnits]
   omega
+
+/-- The graph-state compiler realizes the entire amplitude in a native sequential
+ReLU layer with one shared edge-count neuron. -/
+theorem sparseGraphReLUNet_layer {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
+    ∃ P : NN.Layer n 1, P.IsReLUMLP ∧ P.depth = 3 ∧
+      P.numNeurons = 3 * (phaseEdges Q).card + 1 ∧
+      ∀ v, (P.eval (bitEmbed v) 0 : ℂ) = (quadraticPhaseTransformer Q).eval v := by
+  let P := sparseGraphReLUNet Q
+  refine ⟨P.toLayer NN.relu, P.toLayer_isReLUMLP, ?_, ?_, ?_⟩
+  · simp only [IndexedMLP.toLayer_depth]
+  · simpa only [IndexedMLP.toLayer_numNeurons] using sparseGraphReLUNet_hiddenUnits Q
+  · simpa only [IndexedMLP.toLayer_eval] using sparseGraphReLUNet_eval Q
 
 /-- Sparse coefficient count for the complete scalar-output network, including normalization. -/
 theorem sparseGraphReLUNet_parameters {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
     (sparseGraphReLUNet Q).nonzeroParameters ≤ 10 * (phaseEdges Q).card + 1 := by
   let e := (phaseEdges Q).card
   have hsum : (sumEdgeLayer e).nonzeroParameters = e := by
-    simp [AffineLayer.nonzeroParameters, sumEdgeLayer]
+    simp [AffineParams.nonzeroParameters, sumEdgeLayer]
   have h₁ := edgeLayer_parameter_bound Q
   have h₂ := (sharedThresholdLayer e).nonzeroParameters_le
   have h₃ := (parityLayer e ((Real.sqrt 2)⁻¹ ^ n)).nonzeroParameters_le
@@ -265,7 +278,7 @@ theorem sparseGraphReLUNet_parameters {n : ℕ} (Q : Fin n → Fin n → ZMod 2)
 /-- A polynomial-size ordinary real ReLU network whose normalized amplitudes
 have large squared error against every order of every bond-D open MPS. -/
 theorem exists_relu_order_robust_error {m r : ℕ} (hr : r ≤ m) (h : 2 * m + 2 < (m - r) ^ 2) :
-    ∃ net : DeepFNN (2 * m) 1 2,
+    ∃ net : IndexedMLP (2 * m) 1 2,
       net.hiddenUnits ≤ 3 * (2 * m).choose 2 ∧
       (∑ v : Fin (2 * m) → Fin 2, ‖net.eval relu (bitEmbed v) 0‖ ^ 2 = 1) ∧
       ∀ (π : Equiv.Perm (Fin (2 * m))) (D : ℕ) (A : OpenMPS (2 * m) D),
@@ -280,7 +293,7 @@ theorem exists_relu_order_robust_error {m r : ℕ} (hr : r ≤ m) (h : 2 * m + 2
 /-- On 128 sites, every ordering of every MPS of bond at most 2^52 incurs
 squared error at least one half for one network of at most 24,384 hidden units. -/
 theorem exists_relu_128_half_error :
-    ∃ net : DeepFNN 128 1 2,
+    ∃ net : IndexedMLP 128 1 2,
       net.hiddenUnits ≤ 24384 ∧
       (∑ v : Fin 128 → Fin 2, ‖net.eval relu (bitEmbed v) 0‖ ^ 2 = 1) ∧
       ∀ (π : Equiv.Perm (Fin 128)) (D : ℕ) (A : OpenMPS 128 D), D ≤ 2 ^ 52 →

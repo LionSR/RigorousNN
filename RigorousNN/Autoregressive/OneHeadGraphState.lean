@@ -106,7 +106,7 @@ private theorem oneHeadGraphReadout_norm (H targets : ℕ) (y : Fin 1 → ℝ) :
 counting circuit. At degree H the query/key dimension is 2H. -/
 noncomputable def oneHeadGraphAttention {n H : ℕ} (Q : Fin n → Fin n → ZMod 2) :
     CausalTransformerQS n 1 (2 * H) 1 where
-  heads _ := centeredSubsetHead H (graphTargetSet Q) graphSubsetGain
+  heads _ := (centeredSubsetHead H (graphTargetSet Q) graphSubsetGain).toHead
   outWeight _ _ := 1
   readout i := oneHeadGraphReadout H (graphTargetSet Q i).card
   readout_norm_sq _ := oneHeadGraphReadout_norm _ _
@@ -114,7 +114,7 @@ noncomputable def oneHeadGraphAttention {n H : ℕ} (Q : Fin n → Fin n → ZMo
 private theorem headCount_estimate {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H) (v : Fin n → Fin 2) (i : Fin n) :
     |((graphTargetSet Q i).card : ℝ) *
-      (oneHeadGraphAttention (H := H) Q).context i (fun j => v ⟨j.val, j.isLt.trans i.isLt⟩) 0 -
+      (oneHeadGraphAttention (H := H) Q).prefixContext i (prefixOf v i) 0 -
         ((∑ j ∈ earlierNeighbors Q i, (v j).val : ℕ) : ℝ)| ≤ 1 / 8 := by
   let S := graphTargetSet Q i
   let p (j : Fin i) := v ⟨j.val, j.isLt.trans i.isLt⟩
@@ -126,11 +126,13 @@ private theorem headCount_estimate {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
   have hs : ∑ j ∈ S, x j = ((∑ j ∈ earlierNeighbors Q i, (v j).val : ℕ) : ℝ) := by
     dsimp only [x, p, S]
     exact_mod_cast graphTargetSet_sum Q v i
-  have hctx : (oneHeadGraphAttention (H := H) Q).context i p 0 =
+  have hctx : (oneHeadGraphAttention (H := H) Q).prefixContext i p 0 =
       softmaxAverage (sparseSubsetScore S graphSubsetGain) x := by
-    simp only [CausalTransformerQS.context, oneHeadGraphAttention, one_mul, Fin.sum_univ_one]
+    simp only [CausalTransformerQS.prefixContext, CausalTransformerQS.context_apply,
+      oneHeadGraphAttention, SoftmaxHeadTable.toHead_attend, prefixOf_padPrefix,
+      one_mul, Fin.sum_univ_one]
     exact centeredSubsetHead_eval_eq H (graphTargetSet Q) graphSubsetGain i p hsize
-  change |(S.card : ℝ) * (oneHeadGraphAttention (H := H) Q).context i p 0 - _| ≤ _
+  change |(S.card : ℝ) * (oneHeadGraphAttention (H := H) Q).prefixContext i p 0 - _| ≤ _
   rw [hctx, ← hs]
   by_cases hS : S.Nonempty
   · exact (subset_scaled_average_error_of_mass S _ x hh hx).trans (graphSubsetGain_mass S hS)
@@ -163,7 +165,7 @@ theorem oneHeadGraphAttention_eval {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H) (v : Fin n → Fin 2) :
     (oneHeadGraphAttention (H := H) Q).eval v = (quadraticPhaseTransformer Q).eval v := by
   rw [← sparseGraphAttention_eval Q hdeg]
-  unfold CausalTransformerQS.eval
+  simp only [CausalTransformerQS.eval_eq_prod_condAmp]
   refine Finset.prod_congr rfl fun i _ => ?_
   rw [sparseGraphAttention_conditional]
   apply phase_from_count
@@ -184,18 +186,19 @@ An empty neighbor set has zero multiplier and permits arbitrary head error. -/
 theorem oneHeadGraphAttention_robust_scaled {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H) (y : (i : Fin n) → (Fin i → Fin 2) → ℝ)
     (hy : ∀ i p, ((graphTargetSet Q i).card : ℝ) *
-      |y i p - (oneHeadGraphAttention (H := H) Q).context i p 0| ≤ 1 / 8)
+      |y i p - (oneHeadGraphAttention (H := H) Q).prefixContext i p 0| ≤ 1 / 8)
     (v : Fin n → Fin 2) :
     computedOneHeadState (H := H) Q y v = (quadraticPhaseTransformer Q).eval v := by
   rw [← sparseGraphAttention_eval Q hdeg]
-  unfold computedOneHeadState CausalTransformerQS.eval
+  rw [CausalTransformerQS.eval_eq_prod_condAmp]
+  unfold computedOneHeadState
   refine Finset.prod_congr rfl fun i _ => ?_
   rw [sparseGraphAttention_conditional]
   apply phase_from_count
   apply subsetCountRound_exact_quarter H _ (neighbor_count_le Q hdeg v i)
   let c : ℝ := (graphTargetSet Q i).card
   let p (j : Fin i) := v ⟨j.val, j.isLt.trans i.isLt⟩
-  let z := (oneHeadGraphAttention (H := H) Q).context i p 0
+  let z := (oneHeadGraphAttention (H := H) Q).prefixContext i p 0
   let target : ℝ := (∑ j ∈ earlierNeighbors Q i, (v j).val : ℕ)
   change |c * y i p - target| ≤ _
   have hnoise : |c * y i p - c * z| ≤ 1 / 8 := by
@@ -209,7 +212,7 @@ simultaneously at every prefix, preserves every normalized graph amplitude. -/
 theorem oneHeadGraphAttention_robust {n H : ℕ} (Q : Fin n → Fin n → ZMod 2)
     (hdeg : ∀ i, (earlierNeighbors Q i).card ≤ H) (hH : 0 < H)
     (y : (i : Fin n) → (Fin i → Fin 2) → ℝ)
-    (hy : ∀ i p, |y i p - (oneHeadGraphAttention (H := H) Q).context i p 0| ≤
+    (hy : ∀ i p, |y i p - (oneHeadGraphAttention (H := H) Q).prefixContext i p 0| ≤
       1 / (8 * (H : ℝ))) (v : Fin n → Fin 2) :
     computedOneHeadState (H := H) Q y v = (quadraticPhaseTransformer Q).eval v := by
   refine oneHeadGraphAttention_robust_scaled Q hdeg y ?_ v

@@ -30,7 +30,7 @@ theorem tree_error_of_balanced_rank {n k r : ℕ} (hk : 0 < k) (hn : 3 * k ≤ n
 /-- Dense near-maximal balanced cut rank separates a two-layer ordinary ReLU network
 from all binary tree tensor networks of the specified bond dimension. -/
 theorem exists_relu_all_tree_error {m r : ℕ} (hr : r ≤ 2 * m) (h : 6 * m + 2 < (2 * m - r) ^ 2) :
-    ∃ net : FNN.DeepFNN (6 * m) 1 2, net.hiddenUnits ≤ 3 * (6 * m).choose 2 ∧
+    ∃ net : FNN.IndexedMLP (6 * m) 1 2, net.hiddenUnits ≤ 3 * (6 * m).choose 2 ∧
       (∑ v : Fin (6 * m) → Fin 2, ‖net.eval FNN.relu (FNN.bitEmbed v) 0‖ ^ 2 = 1) ∧
       ∀ (D : ℕ) (t : TreeTensor (6 * m) D Finset.univ) (b : Fin D → ℂ),
         1 - (D : ℝ) / 2 ^ (r + 1) ≤ ∑ v,
@@ -51,7 +51,7 @@ theorem exists_relu_all_tree_error {m r : ℕ} (hr : r ≤ 2 * m) (h : 6 * m + 2
 /-- On 6m sites a quadratic-size ReLU network enforces a nearly maximal
 balanced-cut obstruction uniformly over tree topology and leaf labeling. -/
 theorem exists_relu_all_tree_near_maximal {m : ℕ} (hm : 2 ≤ m) :
-    ∃ net : FNN.DeepFNN (6 * m) 1 2, net.hiddenUnits ≤ 3 * (6 * m).choose 2 ∧
+    ∃ net : FNN.IndexedMLP (6 * m) 1 2, net.hiddenUnits ≤ 3 * (6 * m).choose 2 ∧
       (∑ v : Fin (6 * m) → Fin 2, ‖net.eval FNN.relu (FNN.bitEmbed v) 0‖ ^ 2 = 1) ∧
       ∀ (D : ℕ) (t : TreeTensor (6 * m) D Finset.univ) (b : Fin D → ℂ),
         1 - (D : ℝ) / 2 ^ (2 * m - 2) ≤ ∑ v,
@@ -68,7 +68,7 @@ theorem exists_relu_all_tree_near_maximal {m : ℕ} (hm : 2 ≤ m) :
 suffice for a real ReLU network whose normalized amplitudes incur squared error
 at least 1/2 against every binary tree tensor network of bond at most 2^u. -/
 theorem exists_sparse_relu_all_tree_error (u : ℕ) (hu : 0 < u) :
-    ∃ net : FNN.DeepFNN (288 * u) 1 3,
+    ∃ net : FNN.IndexedMLP (288 * u) 1 3,
       net.hiddenUnits ≤ 10368 * u + 1 ∧ net.nonzeroParameters ≤ 34560 * u + 1 ∧
       (∑ v : Fin (288 * u) → Fin 2, ‖net.eval FNN.relu (FNN.bitEmbed v) 0‖ ^ 2 = 1) ∧
       ∀ (D : ℕ) (t : TreeTensor (288 * u) D Finset.univ) (b : Fin D → ℂ),

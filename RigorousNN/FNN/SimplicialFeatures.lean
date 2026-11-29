@@ -26,24 +26,25 @@ def node {k : ℕ} {m : Fin k → ℕ} (z : Nodes k m) (i : Fin k) : ℝ := (z i
 
 private theorem affine_coord {k : ℕ} (i : Fin k) (a b : ℝ) :
     ReLUWithBudget k 0 0 (fun x => a*x i + b) := by
-  let A : AffineLayer k 1 := ⟨fun _ j => if j = i then a else 0, fun _ => b⟩
-  exact ⟨.affine A, le_rfl, fun x => by simp [DeepFNN.eval, A, AffineLayer.eval, ite_mul]⟩
+  let A : AffineParams k 1 := ⟨fun _ j => if j = i then a else 0, fun _ => b⟩
+  exact ⟨.affine A, le_rfl, fun x => by simp [IndexedMLP.eval_affine, A, AffineParams.eval_eq, ite_mul]⟩
 
 private theorem affine_const {k : ℕ} (b : ℝ) : ReLUWithBudget k 0 0 (fun _ => b) := by
-  let A : AffineLayer k 1 := ⟨0, fun _ => b⟩
-  exact ⟨.affine A, le_rfl, fun x => by simp [DeepFNN.eval, A, AffineLayer.eval]⟩
+  let A : AffineParams k 1 := ⟨0, fun _ => b⟩
+  exact ⟨.affine A, le_rfl, fun x => by simp [IndexedMLP.eval_affine, A, AffineParams.eval_eq]⟩
 
 private theorem positive_part {k L B : ℕ} {f : (Fin k → ℝ) → ℝ} (hf : ReLUWithBudget k L B f) :
     ReLUWithBudget k (L+1) (B+1) (fun x => max (f x) 0) := by
   obtain ⟨p, hp, heval⟩ := hf
-  let one : AffineLayer 1 1 := .fromLinear LinearMap.id
-  let hinge : DeepFNN 1 1 1 := .cons one (.affine one)
+  let one : AffineParams 1 1 := .fromLinear LinearMap.id
+  let hinge : IndexedMLP 1 1 1 := .cons one (.affine one)
   suffices ReLUWithBudget k (1+L) (B+1) (fun x => max (f x) 0) by
     simpa [Nat.add_comm 1 L] using this
   refine ⟨hinge.comp p, ?_, fun x => ?_⟩
-  · simp only [DeepFNN.hiddenUnits_comp, hinge, DeepFNN.hiddenUnits, add_zero]
+  · simp only [IndexedMLP.hiddenUnits_comp, hinge, IndexedMLP.hiddenUnits, add_zero]
     omega
-  · simp [DeepFNN.eval_comp, hinge, one, DeepFNN.eval, AffineLayer.eval_fromLinear, heval, relu]
+  · simp [IndexedMLP.eval_comp, hinge, one, IndexedMLP.eval_affine, IndexedMLP.eval_cons,
+      AffineParams.eval_fromLinear, heval, relu]
 
 private theorem tree_bound (k : ℕ) :
     ReLUWithBudget.treeUnits 0 (Nat.clog 2 (k+1)) +
@@ -83,9 +84,9 @@ private theorem realize_hat {k : ℕ} (m : Fin k → ℕ) (z : Nodes k m) :
   obtain ⟨p, hp, heval⟩ := h
   exact ⟨p, hp.trans (tree_bound k), heval⟩
 
-private theorem assemble {d L B : ℕ} (n : ℕ) (p : Fin (n + 1) → DeepFNN d 1 L)
+private theorem assemble {d L B : ℕ} (n : ℕ) (p : Fin (n + 1) → IndexedMLP d 1 L)
     (hp : ∀ i, (p i).hiddenUnits ≤ B) :
-    ∃ Q : DeepFNN d (n+1) L, Q.hiddenUnits ≤ B*(n+1) ∧
+    ∃ Q : IndexedMLP d (n+1) L, Q.hiddenUnits ≤ B*(n+1) ∧
       ∀ x i, Q.eval relu x i = (p i).eval relu x 0 := by
   induction n with
   | zero =>
@@ -93,16 +94,16 @@ private theorem assemble {d L B : ℕ} (n : ℕ) (p : Fin (n + 1) → DeepFNN d 
   | succ n ih =>
     obtain ⟨q, hq, heq⟩ := ih (fun i => p i.castSucc) (fun i => hp i.castSucc)
     refine ⟨q.fork (p (Fin.last (n+1))), ?_, fun x i => ?_⟩
-    · rw [DeepFNN.hiddenUnits_fork, Nat.mul_succ]
+    · rw [IndexedMLP.hiddenUnits_fork, Nat.mul_succ]
       exact Nat.add_le_add hq (hp _)
-    · rw [DeepFNN.eval_fork]
+    · rw [IndexedMLP.eval_fork]
       refine Fin.lastCases ?_ (fun j => ?_) i
       · exact Fin.append_right _ _ 0
       · exact (Fin.append_left _ _ j).trans (heq x j)
 
-private theorem assemble_positive {d L B N : ℕ} (hN : 0 < N) (p : Fin N → DeepFNN d 1 L)
+private theorem assemble_positive {d L B N : ℕ} (hN : 0 < N) (p : Fin N → IndexedMLP d 1 L)
     (hp : ∀ i, (p i).hiddenUnits ≤ B) :
-    ∃ Q : DeepFNN d N L, Q.hiddenUnits ≤ B*N ∧
+    ∃ Q : IndexedMLP d N L, Q.hiddenUnits ≤ B*N ∧
       ∀ x i, Q.eval relu x i = (p i).eval relu x 0 := by
   cases N with
   | zero => omega
@@ -111,9 +112,9 @@ private theorem assemble_positive {d L B N : ℕ} (hN : 0 < N) (p : Fin N → De
 /-- All nodal functions are outputs of one fixed ReLU feature extractor.
 The input encoder is absorbed into the first affine layer, and all mesh
 resolutions influence the number of outputs but leave the depth unchanged. -/
-theorem fixed_simplicial_features {d k : ℕ} (m : Fin k → ℕ) (E : AffineLayer d k) :
+theorem fixed_simplicial_features {d k : ℕ} (m : Fin k → ℕ) (E : AffineParams d k) :
     ∃ (idx : Nodes k m ≃ Fin (∏ i, (m i + 1)))
-      (P : DeepFNN d (∏ i, (m i+1)) (Nat.clog 2 (k+1)+1)),
+      (P : IndexedMLP d (∏ i, (m i+1)) (Nat.clog 2 (k+1)+1)),
       P.hiddenUnits ≤ 12*(k+1)*(∏ i, (m i+1)) ∧ ∀ x z,
         P.eval relu x (idx z) = hat z (meshCoordinates m (E.eval x)) := by
   classical
@@ -123,8 +124,8 @@ theorem fixed_simplicial_features {d k : ℕ} (m : Fin k → ℕ) (E : AffineLay
   have hN : 0 < N := Finset.prod_pos (fun i _ => Nat.succ_pos _)
   obtain ⟨Q, hQ, hs⟩ := assemble_positive hN (fun i => p (idx.symm i)) (fun i => hp _)
   refine ⟨idx, Q.comp (.affine E), ?_, fun x z => ?_⟩
-  · simpa [DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits] using hQ
-  · simp [DeepFNN.eval_comp, DeepFNN.eval, hs, heval]
+  · simpa [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits] using hQ
+  · simp [IndexedMLP.eval_comp, IndexedMLP.eval_affine, hs, heval]
 
 end
 end RigorousNN.FNN.SimplicialGrid

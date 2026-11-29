@@ -53,7 +53,7 @@ theorem bipartite_graphReLUNet_hiddenUnits_le {N d : ℕ} (f : Fin N → Fin d �
 /-- Linear hidden units and linear nonzero parameters versus exponential bond
 dimension, with a squared-error obstruction valid for every MPS ordering. -/
 theorem exists_sparse_relu_order_robust_error (u : ℕ) (hu : 0 < u) :
-    ∃ net : FNN.DeepFNN (80 * u) 1 3,
+    ∃ net : FNN.IndexedMLP (80 * u) 1 3,
       net.hiddenUnits ≤ 1200 * u + 1 ∧ net.nonzeroParameters ≤ 4000 * u + 1 ∧
       (∑ v : Fin (80 * u) → Fin 2, ‖net.eval FNN.relu (FNN.bitEmbed v) 0‖ ^ 2 = 1) ∧
       ∀ (π : Equiv.Perm (Fin (80 * u))) (D : ℕ) (A : OpenMPS (80 * u) D),

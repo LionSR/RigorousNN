@@ -153,7 +153,7 @@ private theorem table_card {k m : ℕ} (hm : 0 < m) :
 targets at error `1/m`. The code stores one initial level and a ternary step
 per additional center. The network budget holds for every codeword. -/
 theorem compressed_relu_codebook {k m : ℕ} (hm : 0 < m) :
-    ∃ book : Finset (DeepFNN k 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k))),
+    ∃ book : Finset (IndexedMLP k 1 (1 + Nat.clog 2 k + Nat.clog 2 (m ^ k))),
       book.card ≤ (m + 1) * 3 ^ (m ^ k - 1) ∧
       (∀ p ∈ book, p.hiddenUnits ≤ 48 * max 1 k * m ^ k ∧
         LipschitzWith 1 (fun x => p.eval relu x 0)) ∧

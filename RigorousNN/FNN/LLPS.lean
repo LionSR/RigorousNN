@@ -54,6 +54,8 @@ open MeasureTheory
 namespace RigorousNN
 namespace FNN
 
+open RigorousNN.NN
+
 section PolynomialNotUniversal
 
 /-- Composing a polynomial of degree `≤ k` with an affine map and scaling preserves
@@ -81,12 +83,12 @@ with activation `σ` agrees with a polynomial of degree `≤ p.natDegree`. -/
 lemma exists_poly_of_mem_fnnSpace_poly {σ : ℝ → ℝ} {p : ℝ[X]}
     (hσp : ∀ t : ℝ, σ t = p.eval t) {u : (Fin 1 → ℝ) → ℝ} (hu : u ∈ fnnSpace 1 σ) :
     ∃ q : ℝ[X], q.natDegree ≤ p.natDegree ∧ ∀ t : ℝ, u (fun _ => t) = q.eval t := by
-  rcases hu with ⟨m, net, hnet⟩
+  obtain ⟨m, W, b, c, hnet⟩ := mem_fnnSpace_iff.mp hu
   choose qj hdeg_j heval_j using fun j : Fin m =>
-    exists_poly_affine_comp p (net.outWeights j) (net.weights j 0) (net.biases j)
+    exists_poly_affine_comp p (c j) (W j 0) (b j)
   refine ⟨∑ j : Fin m, qj j, ?_, fun t => ?_⟩
   · exact Polynomial.natDegree_sum_le_of_forall_le Finset.univ qj (fun j _ => hdeg_j j)
-  · rw [← hnet (fun _ => t), SingleHiddenLayer.eval, Polynomial.eval_finsetSum]
+  · rw [← hnet (fun _ => t), Polynomial.eval_finsetSum]
     refine Finset.sum_congr rfl fun j _ => ?_
     simp only [Fin.sum_univ_one, hσp]
     exact heval_j j t
@@ -809,20 +811,17 @@ state with explicit width bound `m = |supp(ψ)| ≤ 2^n`. Each computational bas
 `u ∈ supp(ψ)` is isolated by one Hamming-distance spike `ReLU (1 - d_H(v, u))`. -/
 theorem relu_quantum_state_exact {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
     let m := (Finset.univ.filter fun u : Fin n → Fin 2 => ψ u ≠ 0).card
-    ∃ (netRe netIm : SingleHiddenLayer n m),
+    ∃ (W : Fin m → Fin n → ℝ) (β : Fin m → ℝ) (C : Fin 2 → Fin m → ℝ),
       m ≤ 2 ^ n ∧
       ∀ v : Fin n → Fin 2,
-        ψ v = (netRe.eval relu (bitEmbed v) : ℂ) +
-              (netIm.eval relu (bitEmbed v) : ℂ) * Complex.I := by
+        ψ v = ((Layer.shallow relu W β C).eval (bitEmbed v) 0 : ℂ) +
+              ((Layer.shallow relu W β C).eval (bitEmbed v) 1 : ℂ) * Complex.I := by
   let S : Finset (Fin n → Fin 2) := Finset.univ.filter fun u => ψ u ≠ 0
   let e : Fin S.card ≃ S := (Fintype.equivFinOfCardEq (Fintype.card_coe S)).symm
   let w : Fin S.card → Fin n → ℝ := fun j i => if (e j).1 i = 0 then -1 else 1
   let b : Fin S.card → ℝ := fun j =>
     1 - ∑ i : Fin n, if (e j).1 i = 0 then (0 : ℝ) else 1
-  let netRe : SingleHiddenLayer n S.card :=
-    { weights := w, biases := b, outWeights := fun j => (ψ (e j).1).re }
-  let netIm : SingleHiddenLayer n S.card :=
-    { weights := w, biases := b, outWeights := fun j => (ψ (e j).1).im }
+  let C : Fin 2 → Fin S.card → ℝ := ![fun j => (ψ (e j).1).re, fun j => (ψ (e j).1).im]
   have hspike : ∀ (u v : Fin n → Fin 2),
       relu ((∑ i : Fin n, (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i) +
         (1 - ∑ i : Fin n, if u i = 0 then (0 : ℝ) else 1)) =
@@ -889,19 +888,21 @@ theorem relu_quantum_state_exact {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
       refine Finset.sum_eq_zero fun u hu => ?_
       have hne : v ≠ u := fun h => hv (h ▸ hu)
       simp [hne]
-  refine ⟨netRe, netIm, ?_, ?_⟩
+  refine ⟨w, b, C, ?_, ?_⟩
   · calc
       S.card ≤ (Finset.univ : Finset (Fin n → Fin 2)).card := Finset.card_le_univ S
       _ = 2 ^ n := by simp [Fintype.card_fin]
   · intro v
-    have hre : netRe.eval relu (bitEmbed v) = (ψ v).re := by
+    have hre : (Layer.shallow relu w b C).eval (bitEmbed v) 0 = (ψ v).re := by
+      rw [Layer.shallow_eval]
       change (∑ j : Fin S.card, (ψ (e j).1).re *
         relu ((∑ i : Fin n, w j i * bitEmbed v i) + b j)) = (ψ v).re
       rw [heval_fn (fun u => (ψ u).re) v]
       by_cases hv : ψ v = 0
       · simp [S, hv]
       · simp [S, hv]
-    have him : netIm.eval relu (bitEmbed v) = (ψ v).im := by
+    have him : (Layer.shallow relu w b C).eval (bitEmbed v) 1 = (ψ v).im := by
+      rw [Layer.shallow_eval]
       change (∑ j : Fin S.card, (ψ (e j).1).im *
         relu ((∑ i : Fin n, w j i * bitEmbed v i) + b j)) = (ψ v).im
       rw [heval_fn (fun u => (ψ u).im) v]
@@ -1096,9 +1097,13 @@ theorem llps_quantum_state_exact_iff {σ : ℝ → ℝ} (hσ : Continuous σ) :
     let n : ℕ := p.natDegree + 1
     let ψ : (Fin n → Fin 2) → ℂ := fun v =>
       (((∏ i : Fin n, bitEmbed v i : ℝ)) : ℂ)
-    rcases hexact n ψ with ⟨uRe, ⟨m, net, hnet⟩, _, _, hψ⟩
+    rcases hexact n ψ with ⟨uRe, huRe, _, _, hψ⟩
+    obtain ⟨m, W, b, c, hnet⟩ := mem_fnnSpace_iff.mp huRe
+    let netEval : (Fin n → ℝ) → ℝ := fun x =>
+      ∑ j : Fin m, c j * σ ((∑ i : Fin n, W j i * x i) + b j)
+    have hnet : ∀ x, netEval x = uRe x := hnet
     have hre : ∀ v : Fin n → Fin 2,
-        net.eval σ (bitEmbed v) = ∏ i : Fin n, bitEmbed v i := by
+        netEval (bitEmbed v) = ∏ i : Fin n, bitEmbed v i := by
       intro v
       have hv := congrArg Complex.re (hψ v)
       rw [← hnet (bitEmbed v)] at hv
@@ -1120,22 +1125,22 @@ theorem llps_quantum_state_exact_iff {σ : ℝ → ℝ} (hσ : Continuous σ) :
           Finset.prod_eq_zero (Finset.mem_univ i₀) (by simp [bitEmbed, hv0])
         simp [hzero]
       · intro h; exact absurd (Finset.mem_univ _) h
-    have hnet_sum : hypercubeAltSum (fun v : Fin n → Fin 2 => net.eval σ (bitEmbed v)) = 0 := by
+    have hnet_sum : hypercubeAltSum (fun v : Fin n → Fin 2 => netEval (bitEmbed v)) = 0 := by
       have heval_poly : ∀ v : Fin n → Fin 2,
-          net.eval σ (bitEmbed v) =
-          ∑ j : Fin m, net.outWeights j *
+          netEval (bitEmbed v) =
+          ∑ j : Fin m, c j *
             ∑ r ∈ Finset.range (p.natDegree + 1),
-              p.coeff r * (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r := by
+              p.coeff r * (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r := by
         intro v
-        unfold SingleHiddenLayer.eval
+        dsimp only [netEval]
         refine Finset.sum_congr rfl fun j _ => ?_
         congr 1
         rw [hp, Polynomial.eval_eq_sum_range]
-      have hstep : hypercubeAltSum (fun v : Fin n → Fin 2 => net.eval σ (bitEmbed v)) =
+      have hstep : hypercubeAltSum (fun v : Fin n → Fin 2 => netEval (bitEmbed v)) =
           ∑ v : Fin n → Fin 2, (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) *
-            (∑ j : Fin m, net.outWeights j *
+            (∑ j : Fin m, c j *
               ∑ r ∈ Finset.range (p.natDegree + 1),
-                p.coeff r * (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r) := by
+                p.coeff r * (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r) := by
         unfold hypercubeAltSum
         exact Finset.sum_congr rfl fun v _ => by dsimp only; rw [heval_poly v]
       rw [hstep]
@@ -1147,16 +1152,16 @@ theorem llps_quantum_state_exact_iff {σ : ℝ → ℝ} (hσ : Continuous σ) :
       have hr_lt : r < n := Finset.mem_range.mp hr
       have hpull : (∑ v : Fin n → Fin 2,
           (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) *
-            (net.outWeights j *
-              (p.coeff r * (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r))) =
-          net.outWeights j * p.coeff r *
+            (c j *
+              (p.coeff r * (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r))) =
+          c j * p.coeff r *
             hypercubeAltSum (fun v =>
-              (∑ i : Fin n, net.weights j i * bitEmbed v i + net.biases j) ^ r) := by
+              (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r) := by
         unfold hypercubeAltSum
         rw [Finset.mul_sum]
         refine Finset.sum_congr rfl fun v _ => by ring
       rw [hpull, hypercubeAltSum_affine_pow_eq_zero hr_lt, mul_zero]
-    have heq : hypercubeAltSum (fun v : Fin n → Fin 2 => net.eval σ (bitEmbed v)) =
+    have heq : hypercubeAltSum (fun v : Fin n → Fin 2 => netEval (bitEmbed v)) =
         hypercubeAltSum (fun v : Fin n → Fin 2 => ∏ i : Fin n, bitEmbed v i) := by
       unfold hypercubeAltSum
       exact Finset.sum_congr rfl fun v _ => by dsimp only; rw [hre v]

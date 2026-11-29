@@ -181,7 +181,7 @@ theorem fixed_grid_uniform_lower {k : ℕ} {m : Fin k → ℕ} (hm : ∀ i, 0 < 
 Lipschitz-gradient class, with one common ReLU feature extractor. -/
 theorem euclidean_grid_minimax {k : ℕ} {m : Fin k → ℕ} (hm : ∀ i, 0 < m i)
     (K : ℝ≥0) {η : ℝ} (hη : 0 ≤ η) :
-    (∀ v : Nodes k m → ℝ, ∃ p : DeepFNN k 1 (Nat.clog 2 (k+1)+1),
+    (∀ v : Nodes k m → ℝ, ∃ p : IndexedMLP k 1 (Nat.clog 2 (k+1)+1),
       p.hiddenUnits ≤ 12*(k+1)*(∏ i, (m i+1)) ∧
       ∀ f, EuclideanSmoothOn (CubeRecovery.cube k) K f → (∀ z, |v z - f (node z)| ≤ η) →
       ∀ x ∈ CubeRecovery.cube k,
@@ -192,12 +192,12 @@ theorem euclidean_grid_minimax {k : ℕ} {m : Fin k → ℕ} (hm : ∀ i, 0 < m 
       η + varianceError m (fun _ => (K:ℝ)) x ≤ |predict 0 x - f x|) := by
   constructor
   · intro v
-    let E : AffineLayer k k := AffineLayer.fromLinear LinearMap.id
+    let E : AffineParams k k := AffineParams.fromLinear LinearMap.id
     obtain ⟨P, hs, hdec⟩ := fixed_simplicial_decoder m E
     obtain ⟨A, _, hA⟩ := hdec v
     obtain ⟨p, hp, hP⟩ := P.exists_readout A
     refine ⟨p, hp.trans_le hs, fun f hf hv x hx => ?_⟩
-    have hI : E.eval x = x := by simp [E, AffineLayer.eval_fromLinear]
+    have hI : E.eval x = x := by simp [E, AffineParams.eval_fromLinear]
     rw [hP, hA, hI]
     exact nodal_error hm (hf.diagonalRemainder (convex_Icc 0 1)) v hv hx
   · intro predict x hx

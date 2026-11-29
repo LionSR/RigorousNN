@@ -39,15 +39,15 @@ theorem span_sampled_ridges {ι : Type*} [Finite ι] {d : ℕ}
   intro ε hε
   let target := Function.extend x y (fun _ => 0)
   have hfinite := Set.finite_range x
-  obtain ⟨u, ⟨m, net, hnet⟩, hu⟩ := uat_of_oneDim
+  obtain ⟨u, ⟨m, w, b, c, hnet⟩, hu⟩ := uat_of_oneDim
     (fun a b g hg _ hδ => llps_oneDim_uat hσ hnp a b g hg hδ)
     hfinite.isCompact target (hfinite.continuousOn _) hε
   refine ⟨fun i => u (x i), ?_, (dist_pi_lt_iff hε).2 (fun i => ?_)⟩
   · have hsum : (fun i => u (x i)) =
-        ∑ k, net.outWeights k • ridge (net.weights k, net.biases k) := by
+        ∑ k, c k • ridge (w k, b k) := by
       ext i
       rw [← hnet]
-      simp [SingleHiddenLayer.eval, ridge, Finset.sum_apply]
+      simp [NN.Layer.shallowScalar_eval, ridge, Finset.sum_apply]
     rw [hsum]
     exact S.sum_mem fun k _ => S.smul_mem _ (subset_span ⟨_, rfl⟩)
   · simpa [Real.dist_eq, target, x.injective.extend_apply] using hu (x i) (mem_range_self i)
@@ -60,7 +60,7 @@ theorem exact_interpolation_of_span {ι : Type*} [Fintype ι] {d : ℕ}
       σ ((∑ j, p.1 j * x i j) + p.2))) = ⊤) :
     ∃ (w : Fin (Fintype.card ι) → Fin d → ℝ) (b : Fin (Fintype.card ι) → ℝ),
       ∀ y : ι → ℝ, ∃! c : Fin (Fintype.card ι) → ℝ, ∀ i,
-        (SingleHiddenLayer.mk w b c).eval σ (x i) = y i := by
+        (NN.Layer.shallowScalar σ w b c).eval (x i) 0 = y i := by
   classical
   let ridge := fun p : (Fin d → ℝ) × ℝ => fun i : ι => σ ((∑ j, p.1 j * x i j) + p.2)
   change span ℝ (range ridge) = ⊤ at hspan
@@ -72,12 +72,12 @@ theorem exact_interpolation_of_span {ι : Type*} [Fintype ι] {d : ℕ}
   obtain ⟨c, hc⟩ := (LinearMap.range_eq_top.mp
     ((Fintype.range_linearCombination ℝ F).trans htop)) y
   refine ⟨c, fun i => ?_, fun other hother => ?_⟩
-  · simpa [SingleHiddenLayer.eval, Fintype.linearCombination_apply, Finset.sum_apply,
+  · simpa [NN.Layer.shallowScalar_eval, Fintype.linearCombination_apply, Finset.sum_apply,
       ← hp, ridge] using congrFun hc i
   · apply linearIndependent_iff_injective_fintypeLinearCombination.mp hind
     rw [hc]
     ext i
-    simpa [SingleHiddenLayer.eval, Fintype.linearCombination_apply, Finset.sum_apply,
+    simpa [NN.Layer.shallowScalar_eval, Fintype.linearCombination_apply, Finset.sum_apply,
       ← hp, ridge] using hother i
 
 /-- One fixed hidden layer of exactly `card ι` neurons admits a readout for
@@ -88,7 +88,7 @@ theorem exact_interpolation_fixed_features {ι : Type*} [Fintype ι] {d : ℕ}
     (x : ι ↪ (Fin d → ℝ)) :
     ∃ (w : Fin (Fintype.card ι) → Fin d → ℝ) (b : Fin (Fintype.card ι) → ℝ),
       ∀ y : ι → ℝ, ∃! c : Fin (Fintype.card ι) → ℝ, ∀ i,
-        (SingleHiddenLayer.mk w b c).eval σ (x i) = y i :=
+        (NN.Layer.shallowScalar σ w b c).eval (x i) 0 = y i :=
   exact_interpolation_of_span σ x (span_sampled_ridges hσ hnp x)
 
 /-- Any fixed width-`m` feature map with a linear readout needs `m ≥ card ι`

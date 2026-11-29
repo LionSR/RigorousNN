@@ -78,7 +78,7 @@ theorem subsetPolynomial_degree {m : ℕ} (S : Finset (Fin m)) :
 /-- Positive powers of a slot index are its key coordinates. The query uses
 the matching coefficients of the row-dependent target polynomial. -/
 noncomputable def centeredSubsetHead {n : ℕ} (k : ℕ)
-    (S : (i : Fin n) → Finset (Fin (i.val + 1))) (g : ℝ) : CausalSoftmaxHead n (2 * k) where
+    (S : (i : Fin n) → Finset (Fin (i.val + 1))) (g : ℝ) : SoftmaxHeadTable n (2 * k) where
   query i k := -g * (subsetPolynomial (S i)).coeff (k.val + 1)
   keyBOS := 0
   keyTok j _ k := ((j.val : ℝ) + 1) ^ (k.val + 1)
@@ -120,7 +120,7 @@ theorem centeredSubsetHead_eval_eq {n : ℕ} (k : ℕ)
   let c := g * (subsetPolynomial (S i)).eval 0
   let s (j : Fin (i.val + 1)) := sparseSubsetScore (S i) g j + c
   have hb : (centeredSubsetHead k S g).attnScoreBOS i = s 0 := by
-    simp [CausalSoftmaxHead.attnScoreBOS, centeredSubsetHead, s, c, sparseSubsetScore,
+    simp [SoftmaxHeadTable.attnScoreBOS, centeredSubsetHead, s, c, sparseSubsetScore,
       subsetPolynomial_eval]
   have ht (j : Fin i) (b : Fin 2) :
       (centeredSubsetHead k S g).attnScoreTok i ⟨j.val, j.isLt.trans i.isLt⟩ b = s j.succ := by
@@ -132,7 +132,7 @@ theorem centeredSubsetHead_eval_eq {n : ℕ} (k : ℕ)
     ring
   rw [← softmaxAverage_row_shift (sparseSubsetScore (S i) g) _ c]
   change _ = softmaxAverage s _
-  simp only [CausalSoftmaxHead.eval, softmaxAverage, hb, Fin.sum_univ_succ, ht,
+  simp only [SoftmaxHeadTable.eval_eq, softmaxAverage, hb, Fin.sum_univ_succ, ht,
     addressedBit_zero, addressedBit_succ, Fin.val_zero, Nat.cast_zero, mul_zero, zero_add]
   simp [centeredSubsetHead]
 

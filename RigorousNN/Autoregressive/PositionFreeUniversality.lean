@@ -17,6 +17,7 @@ independently of all labels.
 namespace RigorousNN.Autoregressive.PositionFreeEncoding
 
 open RigorousNN.FNN
+open RigorousNN.NN
 
 private theorem relu_nonpolynomial : ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, relu t = p.eval t := by
   rintro ⟨p,hp⟩
@@ -30,8 +31,8 @@ Only the output weights vary between labelings. -/
 theorem exact_finite_readout {S : Type*} [Fintype S] (words : S ↪ List Bool) :
     ∃ (w : Fin (Fintype.card S) → Fin 1 → ℝ) (b : Fin (Fintype.card S) → ℝ),
       ∀ y : S → ℝ, ∃! c : Fin (Fintype.card S) → ℝ, ∀ i,
-        (SingleHiddenLayer.mk w b c).eval relu
-          (fun _ => read (firstSoftmax (liouvilleNumber 2)) (words i)) = y i := by
+        (Layer.shallowScalar relu w b c).eval
+          (fun _ => read (firstSoftmax (liouvilleNumber 2)) (words i)) 0 = y i := by
   apply exact_interpolation_fixed_features continuous_relu relu_nonpolynomial
     (x := ⟨_, ?_⟩)
   intro i j h

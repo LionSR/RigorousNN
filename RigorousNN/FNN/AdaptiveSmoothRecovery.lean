@@ -87,10 +87,10 @@ for every deterministic adaptive competitor below the next grid budget.
 Both smoothness errors decay as `m⁻²` at fixed intrinsic dimension. -/
 theorem adaptive_smooth_rate {d k m N : ℕ} (hm : 0 < m)
     (hused : (m + 1) ^ k ≤ N) (hbudget : N < (m + 2) ^ k) (K : ℝ≥0)
-    {η : ℝ} (hη : 0 ≤ η) (A : Set (Fin d → ℝ)) (E : AffineLayer d k)
+    {η : ℝ} (hη : 0 ≤ η) (A : Set (Fin d → ℝ)) (E : AffineParams d k)
     (himage : E.eval '' A = cube k) :
     (∃ (sites : (Fin k → Fin (m+1)) → Fin d → ℝ)
-       (fit : ((Fin k → Fin (m+1)) → ℝ) → DeepFNN d 1 (Nat.clog 2 (k+1)+1)),
+       (fit : ((Fin k → Fin (m+1)) → ℝ) → IndexedMLP d 1 (Nat.clog 2 (k+1)+1)),
        Fintype.card (Fin k → Fin (m+1)) ≤ N ∧ (∀ a, sites a ∈ A) ∧
        ∀ v, (fit v).hiddenUnits ≤ 12*(k+1)*(m+1)^k ∧
        ∀ f, EuclideanSmoothOn (cube k) K f → (∀ a, |v a - f (E.eval (sites a))| ≤ η) →

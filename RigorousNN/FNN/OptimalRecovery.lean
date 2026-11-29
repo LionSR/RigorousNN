@@ -3,7 +3,7 @@ Copyright (c) 2026 RigorousNN contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
-import RigorousNN.FNN.UATVariants
+import RigorousNN.FNN.IndexedMLP
 import RigorousNN.FNN.LipschitzEnvelopes
 
 /-!
@@ -20,27 +20,27 @@ open scoped BigOperators NNReal
 noncomputable section
 
 /-- Put two affine layers side by side, with zero weights between branches. -/
-def AffineLayer.block {a b c d : ℕ} (u : AffineLayer a b) (v : AffineLayer c d) :
-    AffineLayer (a + c) (b + d) where
+def AffineParams.block {a b c d : ℕ} (u : AffineParams a b) (v : AffineParams c d) :
+    AffineParams (a + c) (b + d) where
   weights := Fin.append (fun j => Fin.append (u.weights j) (fun _ => 0))
     (fun j => Fin.append (fun _ => 0) (v.weights j))
   biases := Fin.append u.biases v.biases
 
-lemma AffineLayer.eval_block {a b c d : ℕ} (u : AffineLayer a b) (v : AffineLayer c d)
+lemma AffineParams.eval_block {a b c d : ℕ} (u : AffineParams a b) (v : AffineParams c d)
     (x : Fin a → ℝ) (y : Fin c → ℝ) :
     (u.block v).eval (Fin.append x y) = Fin.append (u.eval x) (v.eval y) := by
   ext j
   refine Fin.addCases (fun i => ?_) (fun i => ?_) j <;>
-    simp [AffineLayer.eval, AffineLayer.block, Fin.sum_univ_add]
+    simp [AffineParams.eval_eq, AffineParams.block, Fin.sum_univ_add]
 
 /-- Evaluate two networks of equal depth in parallel. -/
-def DeepFNN.block {a b c d L : ℕ} :
-    DeepFNN a b L → DeepFNN c d L → DeepFNN (a + c) (b + d) L
+def IndexedMLP.block {a b c d L : ℕ} :
+    IndexedMLP a b L → IndexedMLP c d L → IndexedMLP (a + c) (b + d) L
   | .affine u, .affine v => .affine (u.block v)
   | .cons u p, .cons v q => .cons (u.block v) (p.block q)
 
-lemma DeepFNN.eval_block {a b c d L : ℕ} (σ : ℝ → ℝ)
-    (p : DeepFNN a b L) (q : DeepFNN c d L) (x : Fin a → ℝ) (y : Fin c → ℝ) :
+lemma IndexedMLP.eval_block {a b c d L : ℕ} (σ : ℝ → ℝ)
+    (p : IndexedMLP a b L) (q : IndexedMLP c d L) (x : Fin a → ℝ) (y : Fin c → ℝ) :
     (p.block q).eval σ (Fin.append x y) = Fin.append (p.eval σ x) (q.eval σ y) := by
   induction L generalizing a b c d with
   | zero =>
@@ -53,14 +53,14 @@ lemma DeepFNN.eval_block {a b c d L : ℕ} (σ : ℝ → ℝ)
     | cons u p =>
       cases q with
       | cons v q =>
-        simp only [DeepFNN.block, DeepFNN.eval, AffineLayer.eval_block]
+        simp only [IndexedMLP.block, IndexedMLP.eval_cons, AffineParams.eval_block]
         rw [← ih p q]
         congr 1
         ext j
         refine Fin.addCases (fun i => ?_) (fun i => ?_) j <;> simp
 
 /-- A single affine layer can duplicate all its input coordinates. -/
-private def duplicate (d : ℕ) : AffineLayer d (d + d) where
+private def duplicate (d : ℕ) : AffineParams d (d + d) where
   weights := Fin.append (fun j i => if i = j then 1 else 0)
     (fun j i => if i = j then 1 else 0)
   biases := fun _ => 0
@@ -69,21 +69,16 @@ private lemma eval_duplicate {d : ℕ} (x : Fin d → ℝ) :
     (duplicate d).eval x = Fin.append x x := by
   ext j
   refine Fin.addCases (fun i => ?_) (fun i => ?_) j <;>
-    simp only [duplicate, AffineLayer.eval, Fin.append_left, Fin.append_right, ite_mul,
+    simp only [duplicate, AffineParams.eval_eq, Fin.append_left, Fin.append_right, ite_mul,
       one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, add_zero]
 
-/-- Number of hidden neurons, including units with zero outgoing weights. -/
-def DeepFNN.hiddenUnits {a b L : ℕ} : DeepFNN a b L → ℕ
-  | .affine _ => 0
-  | .cons (dMid := m) _ rest => m + rest.hiddenUnits
-
-theorem DeepFNN.hiddenUnits_comp {a b c L M : ℕ} (p : DeepFNN b c M) (q : DeepFNN a b L) :
+theorem IndexedMLP.hiddenUnits_comp {a b c L M : ℕ} (p : IndexedMLP b c M) (q : IndexedMLP a b L) :
     (p.comp q).hiddenUnits = p.hiddenUnits + q.hiddenUnits := by
   induction q with
-  | affine v => cases p <;> simp [DeepFNN.comp, DeepFNN.hiddenUnits]
-  | cons v q ih => simp [DeepFNN.comp, DeepFNN.hiddenUnits, ih]; omega
+  | affine v => cases p <;> simp [IndexedMLP.comp, IndexedMLP.hiddenUnits]
+  | cons v q ih => simp [IndexedMLP.comp, IndexedMLP.hiddenUnits, ih]; omega
 
-theorem DeepFNN.hiddenUnits_block {a b c d L : ℕ} (p : DeepFNN a b L) (q : DeepFNN c d L) :
+theorem IndexedMLP.hiddenUnits_block {a b c d L : ℕ} (p : IndexedMLP a b L) (q : IndexedMLP c d L) :
     (p.block q).hiddenUnits = p.hiddenUnits + q.hiddenUnits := by
   induction L generalizing a b c d with
   | zero => cases p; cases q; rfl
@@ -91,61 +86,70 @@ theorem DeepFNN.hiddenUnits_block {a b c d L : ℕ} (p : DeepFNN a b L) (q : Dee
     cases p with
     | cons u p =>
       cases q with
-      | cons v q => simp [DeepFNN.block, DeepFNN.hiddenUnits, ih]; omega
+      | cons v q => simp [IndexedMLP.block, IndexedMLP.hiddenUnits, ih]; omega
 
 /-- Two equal-depth branches can read the same input. -/
-def DeepFNN.fork {a b c L : ℕ} (p : DeepFNN a b L) (q : DeepFNN a c L) :
-    DeepFNN a (b + c) L := (p.block q).comp (.affine (duplicate a))
+def IndexedMLP.fork {a b c L : ℕ} (p : IndexedMLP a b L) (q : IndexedMLP a c L) :
+    IndexedMLP a (b + c) L := (p.block q).comp (.affine (duplicate a))
 
-theorem DeepFNN.eval_fork {a b c L : ℕ} (p : DeepFNN a b L) (q : DeepFNN a c L)
+theorem IndexedMLP.eval_fork {a b c L : ℕ} (p : IndexedMLP a b L) (q : IndexedMLP a c L)
     (x : Fin a → ℝ) : (p.fork q).eval relu x = Fin.append (p.eval relu x) (q.eval relu x) := by
-  rw [DeepFNN.fork, DeepFNN.eval_comp, DeepFNN.eval, eval_duplicate, DeepFNN.eval_block]
+  rw [IndexedMLP.fork, IndexedMLP.eval_comp, IndexedMLP.eval_affine, eval_duplicate, IndexedMLP.eval_block]
 
-theorem DeepFNN.hiddenUnits_fork {a b c L : ℕ} (p : DeepFNN a b L) (q : DeepFNN a c L) :
+theorem IndexedMLP.hiddenUnits_fork {a b c L : ℕ} (p : IndexedMLP a b L) (q : IndexedMLP a c L) :
     (p.fork q).hiddenUnits = p.hiddenUnits + q.hiddenUnits := by
-  simp [DeepFNN.fork, DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits_block, DeepFNN.hiddenUnits]
+  simp [IndexedMLP.fork, IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits_block, IndexedMLP.hiddenUnits]
 
 /-- Exact scalar realization at a specified depth with a hidden-unit budget. -/
 def ReLUWithBudget (d L B : ℕ) (f : (Fin d → ℝ) → ℝ) : Prop :=
-  ∃ net : DeepFNN d 1 L, net.hiddenUnits ≤ B ∧ ∀ x, net.eval relu x 0 = f x
+  ∃ net : IndexedMLP d 1 L, net.hiddenUnits ≤ B ∧ ∀ x, net.eval relu x 0 = f x
 
 namespace ReLUWithBudget
 
 variable {d L B C : ℕ} {f g : (Fin d → ℝ) → ℝ}
 
+/-- Every indexed realization yields an ordinary native ReLU MLP with the
+same depth, neuron budget and scalar output. -/
+theorem native_realization (hf : ReLUWithBudget d L B f) :
+    ∃ p : NN.Layer d 1, p.IsReLUMLP ∧ p.depth = L ∧ p.numNeurons ≤ B ∧
+      ∀ x, p.eval x 0 = f x := by
+  obtain ⟨p, hsize, hp⟩ := hf
+  exact ⟨p.toLayer relu, p.toLayer_isReLUMLP, p.toLayer_depth relu,
+    (p.toLayer_numNeurons relu).trans_le hsize, hp⟩
+
 /-- A readout rescaling and shift cost no hidden neurons. -/
 theorem affine₁ (hf : ReLUWithBudget d L B f) (a b : ℝ) :
     ReLUWithBudget d L B (fun x => a * f x + b) := by
   obtain ⟨p, hsize, hp⟩ := hf
-  let out : AffineLayer 1 1 := ⟨fun _ _ => a, fun _ => b⟩
+  let out : AffineParams 1 1 := ⟨fun _ _ => a, fun _ => b⟩
   suffices ReLUWithBudget d (0 + L) B (fun x => a * f x + b) by simpa using this
-  refine ⟨(DeepFNN.affine out).comp p, ?_, fun x => ?_⟩
-  · simpa only [DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits, zero_add] using hsize
-  · simp [DeepFNN.eval_comp, DeepFNN.eval, AffineLayer.eval, out, hp]
+  refine ⟨(IndexedMLP.affine out).comp p, ?_, fun x => ?_⟩
+  · simpa only [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, zero_add] using hsize
+  · simp [IndexedMLP.eval_comp, IndexedMLP.eval_affine, AffineParams.eval_eq, out, hp]
 
 /-- An affine readout of two parallel branches adds their hidden-unit counts. -/
 theorem affine₂ (hf : ReLUWithBudget d L B f) (hg : ReLUWithBudget d L C g) (a b c : ℝ) :
     ReLUWithBudget d L (B + C) (fun x => a * f x + b * g x + c) := by
   obtain ⟨p, hsp, hp⟩ := hf
   obtain ⟨q, hsq, hq⟩ := hg
-  let out : AffineLayer (1+1) 1 := ⟨fun _ => Fin.append (fun _ => a) (fun _ => b), fun _ => c⟩
+  let out : AffineParams (1+1) 1 := ⟨fun _ => Fin.append (fun _ => a) (fun _ => b), fun _ => c⟩
   suffices ReLUWithBudget d (0 + L) (B + C) (fun x => a * f x + b * g x + c) by simpa using this
-  refine ⟨(DeepFNN.affine out).comp (p.fork q), ?_, fun x => ?_⟩
-  · simpa only [DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits, DeepFNN.hiddenUnits_fork, zero_add]
+  refine ⟨(IndexedMLP.affine out).comp (p.fork q), ?_, fun x => ?_⟩
+  · simpa only [IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, IndexedMLP.hiddenUnits_fork, zero_add]
       using Nat.add_le_add hsp hsq
-  · rw [DeepFNN.eval_comp, DeepFNN.eval, DeepFNN.eval_fork]
-    simp only [out, AffineLayer.eval, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
+  · rw [IndexedMLP.eval_comp, IndexedMLP.eval_affine, IndexedMLP.eval_fork]
+    simp only [out, AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
       Fin.sum_univ_one, hp, hq]
 
-private def maximumGate : SingleHiddenLayer 2 3 where
-  weights := ![![1, -1], ![0, 1], ![0, -1]]
-  biases := fun _ => 0
-  outWeights := ![1, 1, -1]
+private def maximumGate : IndexedMLP 2 1 1 :=
+  .cons ⟨![![1, -1], ![0, 1], ![0, -1]], fun _ => 0⟩
+    (.affine ⟨fun _ => ![1, 1, -1], fun _ => 0⟩)
 
 private theorem eval_maximumGate (x : Fin 2 → ℝ) :
-    maximumGate.eval relu x = max (x 0) (x 1) := by
+    maximumGate.eval relu x 0 = max (x 0) (x 1) := by
   suffices relu (x 0 + -x 1) + relu (x 1) + -relu (-x 1) = max (x 0) (x 1) by
-    simpa [maximumGate, SingleHiddenLayer.eval, Fin.sum_univ_two, Fin.sum_univ_three] using this
+    simpa [maximumGate, IndexedMLP.eval_affine, IndexedMLP.eval_cons, AffineParams.eval_eq,
+      Fin.sum_univ_two, Fin.sum_univ_three] using this
   have h (z : ℝ) : relu z - relu (-z) = z := by
     rcases le_total 0 z with hz | hz
     · simp [relu, max_eq_left hz, max_eq_right (neg_nonpos.mpr hz)]
@@ -163,11 +167,11 @@ theorem max (hf : ReLUWithBudget d L B f) (hg : ReLUWithBudget d L C g) :
   obtain ⟨q, hsq, hq⟩ := hg
   suffices ReLUWithBudget d (1 + L) (B + C + 3) (fun x => Max.max (f x) (g x)) by
     rwa [Nat.add_comm L 1]
-  refine ⟨(DeepFNN.ofSingleHiddenLayer maximumGate).comp (p.fork q), ?_, fun x => ?_⟩
-  · simp only [DeepFNN.hiddenUnits_comp, DeepFNN.ofSingleHiddenLayer, DeepFNN.hiddenUnits,
-      DeepFNN.hiddenUnits_fork]
+  refine ⟨maximumGate.comp (p.fork q), ?_, fun x => ?_⟩
+  · simp only [IndexedMLP.hiddenUnits_comp, maximumGate, IndexedMLP.hiddenUnits,
+      IndexedMLP.hiddenUnits_fork]
     omega
-  · rw [DeepFNN.eval_comp, DeepFNN.eval_ofSingleHiddenLayer, eval_maximumGate, DeepFNN.eval_fork]
+  · rw [IndexedMLP.eval_comp, eval_maximumGate, IndexedMLP.eval_fork]
     change Max.max (p.eval relu x 0) (q.eval relu x 0) = _
     rw [hp, hq]
 
@@ -267,23 +271,23 @@ theorem distPoint (a : Fin d → ℝ) :
   classical
   cases d with
   | zero =>
-    let z : DeepFNN 0 1 1 := .cons (dMid := 0) ⟨Fin.elim0, Fin.elim0⟩
+    let z : IndexedMLP 0 1 1 := .cons (dMid := 0) ⟨Fin.elim0, Fin.elim0⟩
       (.affine ⟨fun _ => Fin.elim0, fun _ => 0⟩)
     have h : ReLUWithBudget 0 1 3 (fun x => dist x a) := by
       refine ⟨z, by decide, fun x => ?_⟩
-      simp [z, DeepFNN.eval, AffineLayer.eval, Subsingleton.elim x a]
+      simp [z, IndexedMLP.eval_affine, IndexedMLP.eval_cons, AffineParams.eval_eq, Subsingleton.elim x a]
     simpa [treeUnits] using h
   | succ n =>
     have hcoord (i : Fin (n + 1)) :
         ReLUWithBudget (n + 1) 1 3 (fun x => |x i - a i|) := by
-      let pos : AffineLayer (n+1) 1 := ⟨fun _ j => if j = i then 1 else 0, fun _ => -a i⟩
-      let neg : AffineLayer (n+1) 1 := ⟨fun _ j => if j = i then -1 else 0, fun _ => a i⟩
+      let pos : AffineParams (n+1) 1 := ⟨fun _ j => if j = i then 1 else 0, fun _ => -a i⟩
+      let neg : AffineParams (n+1) 1 := ⟨fun _ j => if j = i then -1 else 0, fun _ => a i⟩
       have hp : ReLUWithBudget (n+1) 0 0 (fun x => x i - a i) :=
         ⟨.affine pos, le_rfl,
-         by simp [pos, DeepFNN.eval, AffineLayer.eval, ite_mul, sub_eq_add_neg]⟩
+         by simp [pos, IndexedMLP.eval_affine, AffineParams.eval_eq, ite_mul, sub_eq_add_neg]⟩
       have hn : ReLUWithBudget (n+1) 0 0 (fun x => -(x i - a i)) :=
         ⟨.affine neg, le_rfl,
-         by simp [neg, DeepFNN.eval, AffineLayer.eval, ite_mul, sub_eq_add_neg, add_comm]⟩
+         by simp [neg, IndexedMLP.eval_affine, AffineParams.eval_eq, ite_mul, sub_eq_add_neg, add_comm]⟩
       simpa [abs_eq_max_neg] using hp.max hn
     have h := finiteSup Finset.univ_nonempty (fun i x => |x i - a i|)
       (fun i _ => hcoord i)
@@ -348,7 +352,7 @@ private lemma padded_card_le (n : ℕ) : 2 ^ Nat.clog 2 n ≤ 2 * Max.max 1 n :=
 /-- A single network selected from the sites, observations and Lipschitz
 constant works simultaneously for every compatible target and every query. -/
 theorem optimal_relu_recovery (hs : s.Nonempty) (K : ℝ≥0) (v : (Fin d → ℝ) → ℝ) :
-    ∃ net : DeepFNN d 1 (1 + Nat.clog 2 d + Nat.clog 2 s.card),
+    ∃ net : IndexedMLP d 1 (1 + Nat.clog 2 d + Nat.clog 2 s.card),
       net.hiddenUnits ≤ 48 * Max.max 1 d * s.card ∧
       LipschitzWith K (fun x => net.eval relu x 0) ∧
       ∀ (f : (Fin d → ℝ) → ℝ) (η : ℝ), LipschitzWith K f →
@@ -370,7 +374,7 @@ the target is only Lipschitz on that region. -/
 theorem finite_cover_uat {A : Set (Fin d → ℝ)} (hs : s.Nonempty) (hsub : (s : Set _) ⊆ A)
     {r : ℝ} (hcover : ∀ x ∈ A, ∃ a ∈ s, dist x a ≤ r)
     (K : ℝ≥0) (v : (Fin d → ℝ) → ℝ) :
-    ∃ net : DeepFNN d 1 (1 + Nat.clog 2 d + Nat.clog 2 s.card),
+    ∃ net : IndexedMLP d 1 (1 + Nat.clog 2 d + Nat.clog 2 s.card),
       net.hiddenUnits ≤ 48 * Max.max 1 d * s.card ∧
       LipschitzWith K (fun x => net.eval relu x 0) ∧
       ∀ (f : (Fin d → ℝ) → ℝ) (η : ℝ), LipschitzOnWith K f A →

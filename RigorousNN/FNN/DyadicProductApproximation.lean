@@ -18,20 +18,20 @@ open OuterProduct
 open scoped BigOperators
 noncomputable section
 
-private def diagAffine (K : ℕ) (a b : ℝ) : AffineLayer K K :=
+private def diagAffine (K : ℕ) (a b : ℝ) : AffineParams K K :=
   ⟨fun i j => if j = i then a else 0, fun _ => b⟩
 
 private lemma eval_diag {K : ℕ} (a b : ℝ) (x : Fin K → ℝ) :
     (diagAffine K a b).eval x = fun i => a * x i + b := by
-  ext i; simp [diagAffine, AffineLayer.eval, ite_mul]
+  ext i; simp [diagAffine, AffineParams.eval_eq, ite_mul]
 
-private def pile {a b c : ℕ} (P : AffineLayer a b) (Q : AffineLayer a c) : AffineLayer a (b + c) :=
+private def pile {a b c : ℕ} (P : AffineParams a b) (Q : AffineParams a c) : AffineParams a (b + c) :=
   ⟨Fin.append P.weights Q.weights, Fin.append P.biases Q.biases⟩
 
-private lemma eval_pile {a b c : ℕ} (P : AffineLayer a b) (Q : AffineLayer a c) (x : Fin a → ℝ) :
+private lemma eval_pile {a b c : ℕ} (P : AffineParams a b) (Q : AffineParams a c) (x : Fin a → ℝ) :
     (pile P Q).eval x = Fin.append (P.eval x) (Q.eval x) := by
   ext i; refine Fin.addCases (fun _ => ?_) (fun _ => ?_) i <;>
-    simp only [pile, AffineLayer.eval, Fin.append_left, Fin.append_right]
+    simp only [pile, AffineParams.eval_eq, Fin.append_left, Fin.append_right]
 
 /-- The triangular fold maps [0,1] to itself. -/
 private def tent (x : ℝ) := 2 * x - 4 * relu (x - 1 / 2)
@@ -45,7 +45,7 @@ private lemma tent_spec (x : ℝ) (hx : 0 ≤ x ∧ x ≤ 1) :
   · rw [tent, show relu (x - 1 / 2) = _ from max_eq_left (by linarith)]
     exact ⟨⟨by linarith, by linarith⟩, by ring⟩
 
-private def tentRead (K : ℕ) (a : ℝ) : AffineLayer (K + (K + K)) (K + K) where
+private def tentRead (K : ℕ) (a : ℝ) : AffineParams (K + (K + K)) (K + K) where
   weights := Fin.append
     (fun i => Fin.append (fun j => if i = j then 1 else 0)
       (Fin.append (fun j => if i = j then -(2 * a) else 0) (fun j => if i = j then 4 * a else 0)))
@@ -53,7 +53,7 @@ private def tentRead (K : ℕ) (a : ℝ) : AffineLayer (K + (K + K)) (K + K) whe
       (Fin.append (fun j => if i = j then 2 else 0) (fun j => if i = j then -4 else 0)))
   biases := fun _ => 0
 
-private def tentLayer (K : ℕ) (a : ℝ) : DeepFNN (K + K) (K + K) 1 :=
+private def tentLayer (K : ℕ) (a : ℝ) : IndexedMLP (K + K) (K + K) 1 :=
   .cons ((diagAffine K 1 0).block (pile (diagAffine K 1 0) (diagAffine K 1 (-(1 / 2)))))
     (.affine (tentRead K a))
 
@@ -61,11 +61,12 @@ private lemma eval_tentLayer {K : ℕ} (a : ℝ) (s t : Fin K → ℝ)
     (hs : ∀ i, 0 ≤ s i) (ht : ∀ i, 0 ≤ t i) :
     (tentLayer K a).eval relu (Fin.append s t) =
       Fin.append (fun i => s i - a * tent (t i)) (fun i => tent (t i)) := by
-  simp only [tentLayer, DeepFNN.eval, AffineLayer.eval_block, eval_pile, eval_diag, map_halves,
+  simp only [tentLayer, IndexedMLP.eval_affine, IndexedMLP.eval_cons, AffineParams.eval_block,
+    eval_pile, eval_diag, map_halves,
     one_mul, add_zero]
   ext i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;>
-    simp only [tentRead, AffineLayer.eval, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
+    simp only [tentRead, AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
       ite_mul, one_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ite_true, zero_add, add_zero,
       Finset.sum_const_zero, tent, sub_eq_add_neg] <;>
     rw [show relu (t _) = _ from max_eq_left (ht _)] <;>
@@ -78,33 +79,33 @@ private lemma mesh_step (k : ℕ) : mesh (k + 1) = mesh k / 4 := by
 
 /-- After k folds, the square residual is exactly 16·4⁻ᵏ·t(1−t). -/
 private theorem squareBank (K k : ℕ) :
-    ∃ P : DeepFNN K (K + K) k, P.hiddenUnits = 3 * K * k ∧ ∀ x, (∀ i, |x i| ≤ 2) →
+    ∃ P : IndexedMLP K (K + K) k, P.hiddenUnits = 3 * K * k ∧ ∀ x, (∀ i, |x i| ≤ 2) →
       ∃ s t : Fin K → ℝ, P.eval relu x = Fin.append s t ∧ ∀ i,
         (0 ≤ t i ∧ t i ≤ 1) ∧ s i = (x i) ^ 2 + 16 * mesh k * t i * (1 - t i) := by
   induction k with
   | zero =>
     refine ⟨.affine (pile (diagAffine K 0 4) (diagAffine K (1 / 4) (1 / 2))),
-      by simp [DeepFNN.hiddenUnits],
+      by simp [IndexedMLP.hiddenUnits],
       fun x hx => ⟨fun _ => 4, fun i => 1 / 4 * x i + 1 / 2, ?_, fun i => ?_⟩⟩
-    · simp only [DeepFNN.eval, eval_pile, eval_diag, zero_mul, zero_add]
+    · simp only [IndexedMLP.eval_affine, eval_pile, eval_diag, zero_mul, zero_add]
     · have hi := abs_le.mp (hx i)
       exact ⟨⟨by linarith, by linarith⟩, by simp [mesh]; ring⟩
   | succ k ih =>
     obtain ⟨Q, hQ, h⟩ := ih
-    suffices ∃ P : DeepFNN K (K + K) (1 + k), P.hiddenUnits = 3 * K * (k + 1) ∧
+    suffices ∃ P : IndexedMLP K (K + K) (1 + k), P.hiddenUnits = 3 * K * (k + 1) ∧
         ∀ x, (∀ i, |x i| ≤ 2) →
         ∃ s t : Fin K → ℝ, P.eval relu x = Fin.append s t ∧ ∀ i,
           (0 ≤ t i ∧ t i ≤ 1) ∧ s i = (x i) ^ 2 + 16 * mesh (k + 1) * t i * (1 - t i) by
       rwa [Nat.add_comm 1 k] at this
     refine ⟨(tentLayer K (16 * mesh (k + 1))).comp Q, ?_, fun x hx => ?_⟩
-    · simp only [DeepFNN.hiddenUnits_comp, tentLayer, DeepFNN.hiddenUnits, hQ]; ring
+    · simp only [IndexedMLP.hiddenUnits_comp, tentLayer, IndexedMLP.hiddenUnits, hQ]; ring
     · obtain ⟨s, t, he, hi⟩ := h x hx
       have hs (i) : 0 ≤ s i := by
         rw [(hi i).2]
         have hm : 0 ≤ mesh k := by unfold mesh; positivity
         positivity [(hi i).1.1, sub_nonneg.mpr (hi i).1.2]
       refine ⟨fun i => s i - 16 * mesh (k + 1) * tent (t i), fun i => tent (t i),
-        (DeepFNN.eval_comp ..).trans ?_, fun i => ⟨(tent_spec _ (hi i).1).1, ?_⟩⟩
+        (IndexedMLP.eval_comp ..).trans ?_, fun i => ⟨(tent_spec _ (hi i).1).1, ?_⟩⟩
       · rw [he, eval_tentLayer _ _ _ hs (fun i => (hi i).1.1)]
       · dsimp only
         rw [(hi i).2, mesh_step]
@@ -114,24 +115,24 @@ private theorem squareBank (K k : ℕ) :
 /-- Deep tent-map square approximation computes every pairwise real product
 with exponentially decreasing error in the number of hidden layers. -/
 theorem exists_deep_relu_outer_product (p q k : ℕ) :
-    ∃ P : DeepFNN (p + q) (p * q) k, P.hiddenUnits = 6 * p * q * k ∧
+    ∃ P : IndexedMLP (p + q) (p * q) k, P.hiddenUnits = 6 * p * q * k ∧
       ∀ x y, (∀ i, |x i| ≤ 1) → (∀ j, |y j| ≤ 1) → ∀ i j,
         |P.eval relu (Fin.append x y) (finProdFinEquiv (i, j)) - x i * y j| ≤
           2 * (1 / 4 : ℝ) ^ k := by
   let m := p * q
   let K := m + m
   obtain ⟨B, hB, h⟩ := squareBank K k
-  let extract : AffineLayer (K + K) K := ⟨fun i => Fin.append (fun j => if i = j then 1 else 0)
+  let extract : AffineParams (K + K) K := ⟨fun i => Fin.append (fun j => if i = j then 1 else 0)
     (fun _ => 0), fun _ => 0⟩
   have hread (s t : Fin K → ℝ) : extract.eval (Fin.append s t) = s := by
     ext i
-    simp only [extract, AffineLayer.eval, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
+    simp only [extract, AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
       ite_mul, one_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ite_true,
       Finset.sum_const_zero, add_zero]
-  let Z := B.comp (DeepFNN.affine (pairForms p q))
+  let Z := B.comp (IndexedMLP.affine (pairForms p q))
   obtain ⟨P, hP, hp⟩ := Z.exists_readout ((polarize m).comp extract)
   refine ⟨P, ?_, fun x y hx hy i j => ?_⟩
-  · simp only [hP, Z, DeepFNN.hiddenUnits_comp, DeepFNN.hiddenUnits, hB, K, m]; ring
+  · simp only [hP, Z, IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, hB, K, m]; ring
   · let z := (pairForms p q).eval (Fin.append x y)
     have hz (i : Fin K) : |z i| ≤ 2 := by
       refine Fin.addCases (m := p * q) (n := p * q) (fun u => ?_) (fun u => ?_) i <;>
@@ -148,8 +149,8 @@ theorem exists_deep_relu_outer_product (p q k : ℕ) :
         positivity [sub_nonneg.mpr h1])]
       have hm : 0 ≤ mesh k := by unfold mesh; positivity
       nlinarith [mul_nonneg hm (sq_nonneg (t i - 1 / 2))]
-    rw [hp, AffineLayer.eval_comp, show Z.eval relu (Fin.append x y) = B.eval relu z from
-      DeepFNN.eval_comp ..]
+    rw [hp, AffineParams.eval_comp, show Z.eval relu (Fin.append x y) = B.eval relu z from
+      IndexedMLP.eval_comp ..]
     rw [he, hread]
     have hsplit : s = Fin.append (fun u => s (u.castAdd m)) (fun u => s (Fin.natAdd m u)) := by
       ext u

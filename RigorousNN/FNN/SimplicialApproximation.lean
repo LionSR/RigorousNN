@@ -131,17 +131,18 @@ theorem nodal_error {k : ℕ} {m : Fin k → ℕ} (hm : ∀ i, 0 < m i)
 /-- For fixed features and mesh, the hidden layers realize all shape functions
 independently of the table. Every choice of scalar nodal values is a linear
 readout of this same extractor. -/
-theorem fixed_simplicial_decoder {d k : ℕ} (m : Fin k → ℕ) (E : AffineLayer d k) :
-    ∃ P : DeepFNN d (∏ i, (m i+1)) (Nat.clog 2 (k+1)+1),
+theorem fixed_simplicial_decoder {d k : ℕ} (m : Fin k → ℕ) (E : AffineParams d k) :
+    ∃ P : IndexedMLP d (∏ i, (m i+1)) (Nat.clog 2 (k+1)+1),
       P.hiddenUnits ≤ 12*(k+1)*(∏ i, (m i+1)) ∧
-      ∀ v : Nodes k m → ℝ, ∃ A : AffineLayer (∏ i, (m i+1)) 1,
+      ∀ v : Nodes k m → ℝ, ∃ A : AffineParams (∏ i, (m i+1)) 1,
         (∀ i, A.biases i = 0) ∧ ∀ x, A.eval (P.eval relu x) 0 = interpolate m v (E.eval x) := by
   classical
   obtain ⟨idx, P, hP, hs⟩ := fixed_simplicial_features m E
   refine ⟨P, hP, fun v => ?_⟩
-  let A : AffineLayer (∏ i, (m i+1)) 1 := ⟨fun _ i => v (idx.symm i), 0⟩
+  let A : AffineParams (∏ i, (m i+1)) 1 := ⟨fun _ i => v (idx.symm i), 0⟩
   refine ⟨A, fun _ => rfl, fun x => ?_⟩
-  simp only [A, AffineLayer.eval, Pi.zero_apply, add_zero, interpolate]
+  rw [AffineParams.eval_eq A]
+  simp only [A, Pi.zero_apply, add_zero, interpolate]
   rw [← idx.sum_comp]
   simp [hs, mul_comm]
 
@@ -149,8 +150,8 @@ theorem fixed_simplicial_decoder {d k : ℕ} (m : Fin k → ℕ) (E : AffineLaye
 features. Depth is independent of the resolutions and hidden size is linear
 in the number of grid points times the feature dimension. -/
 theorem smooth_simplicial_uat {d k : ℕ} {m : Fin k → ℕ} (hm : ∀ i, 0 < m i)
-    (E : AffineLayer d k) (v : Nodes k m → ℝ) :
-    ∃ p : DeepFNN d 1 (Nat.clog 2 (k+1)+1), p.hiddenUnits ≤ 12*(k+1)*(∏ i, (m i+1)) ∧
+    (E : AffineParams d k) (v : Nodes k m → ℝ) :
+    ∃ p : IndexedMLP d 1 (Nat.clog 2 (k+1)+1), p.hiddenUnits ≤ 12*(k+1)*(∏ i, (m i+1)) ∧
       ∀ K : Fin k → ℝ, (∀ i, 0 ≤ K i) → ∀ f, DiagonalRemainder (CubeRecovery.cube k) K f →
       ∀ η, (∀ z, |v z - f (node z)| ≤ η) → ∀ x, E.eval x ∈ CubeRecovery.cube k →
       |p.eval relu x 0 - f (E.eval x)| ≤ η + (∑ i, K i / (m i:ℝ)^2) / 8 := by

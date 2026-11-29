@@ -1,7 +1,9 @@
 \section{Solving a regression problem with tied attention}
 
 We use the signed, unnormalized dot-product head $H(Q,K,V)=QK^{\mathsf T}V$.
-The examples are matrix rows, so a square $d$-dimensional work matrix
+Fixed coordinate projections of packed tokens realize this product in the
+native unnormalized attention layer, including rectangular query and key
+tables. The examples are matrix rows, so a square $d$-dimensional work matrix
 uses $d^2$ real coordinates. A round includes a dense matrix product.
 The results count shared rounds and give approximation errors in exact
 arithmetic, with a separate normwise model for arithmetic perturbations.
@@ -10,7 +12,7 @@ inversion appear in \cite{VonOswaldEtAl2023,FuEtAl2024}.
 
 \begin{theorem}[Sufficient statistics and affine iteration]
 \label{thm:direct-ridge-head}
-\lean{RigorousNN.Autoregressive.ParallelIteration.rawHead_eq_linearMixer, RigorousNN.Autoregressive.ParallelIteration.tied_head_affine_power, RigorousNN.Autoregressive.ParallelIteration.gradient_read, RigorousNN.Autoregressive.ParallelIteration.sufficient_statistics_read, RigorousNN.Autoregressive.ParallelIteration.ridgeLoss_excess, RigorousNN.Autoregressive.ParallelIteration.tied_ridge_power}
+\lean{RigorousNN.Autoregressive.ParallelIteration.rawHead_eq_linearMixer, RigorousNN.Autoregressive.ParallelIteration.attendLinear_eq_rawHead, RigorousNN.Autoregressive.ParallelIteration.rectangular_native_read, RigorousNN.Autoregressive.ParallelIteration.tied_native_square, RigorousNN.Autoregressive.ParallelIteration.tied_head_affine_power, RigorousNN.Autoregressive.ParallelIteration.gradient_read, RigorousNN.Autoregressive.ParallelIteration.sufficient_statistics_read, RigorousNN.Autoregressive.ParallelIteration.ridgeLoss_excess, RigorousNN.Autoregressive.ParallelIteration.tied_ridge_power}
 For data $X,y$, a raw head with query $(w,-1)$, keys $(x_i,y_i)$ and
 values $x_i$ returns $X^{\mathsf T}(Xw-y)$. A bank of basis queries
 reads the normal equations in one pass. Fix a penalty $\lambda>0$ and
