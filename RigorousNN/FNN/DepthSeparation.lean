@@ -92,7 +92,7 @@ private lemma affine_coeff_unique {c d c' d' p q : ℝ} (hpq : p < q)
 
 /-- A continuous piecewise-affine function is given by a single affine formula on any set
 no two points of which are separated by a breakpoint. -/
-private lemma IsCPWA.exists_affine_on {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S)
+lemma IsCPWA.exists_affine_on {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S)
     (R : Set ℝ) (hR : ∀ x ∈ R, ∀ y ∈ R, x < y → ∀ s ∈ S, s ≤ x ∨ y ≤ s) :
     ∃ cd : ℝ × ℝ, ∀ x ∈ R, f x = cd.1 * x + cd.2 := by
   by_cases hpair : ∃ p ∈ R, ∃ q ∈ R, p < q

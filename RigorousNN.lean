@@ -4,6 +4,7 @@ import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
 import RigorousNN.FNN.UATVariants
 import RigorousNN.FNN.DepthSeparation
+import RigorousNN.FNN.PiecewiseAffine
 import RigorousNN.FNN.DeepSquare
 import RigorousNN.FNN.DeepProduct
 import RigorousNN.FNN.Memorization
@@ -32,3 +33,4 @@ import RigorousNN.ConstructiveDBM.Heisenberg
 import RigorousNN.ConstructiveDBM.Strang
 import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.Transformer
+import RigorousNN.Autoregressive.MPSReLU

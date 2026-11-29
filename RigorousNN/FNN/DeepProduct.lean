@@ -10,8 +10,8 @@ import RigorousNN.FNN.DeepSquare
 
 1. **Combinators**: side-by-side composition of affine layers and of deep networks of equal
    depth (`AffineLayer.prod`, `DeepFNN.parallel`, `DeepFNN.parallel_eval`,
-   `DeepFNN.parallel_maxWidth`), and pre-/post-composition of a deep network with an
-   affine map without changing its depth or width (`DeepFNN.mapInput`, `DeepFNN.mapOutput`).
+   `DeepFNN.parallel_maxWidth`), and composition of a deep network with an affine
+   map on either side without changing its depth or width (`DeepFNN.mapInput`, `DeepFNN.mapOutput`).
 2. **Multiplication** (`relu_product_approx`): by the polarization identity
    `x y = 2 ((x + y) / 2)^2 - x^2 / 2 - y^2 / 2`, three copies of the square network give a
    ReLU network with `k + 1` hidden layers of width at most `9` that approximates
@@ -57,11 +57,11 @@ theorem DeepFNN.parallel_eval {a b c d L : ℕ} (σ : ℝ → ℝ) (n₁ : DeepF
     (n₂ : DeepFNN c d L) (x : Fin a → ℝ) (y : Fin c → ℝ) :
     (n₁.parallel n₂).eval σ (Fin.append x y) =
       Fin.append (n₁.eval σ x) (n₂.eval σ y) := by
-  cases n₁ with
+  induction n₁ generalizing c with
   | affine l₁ =>
     cases n₂ with
     | affine l₂ => exact AffineLayer.prod_eval l₁ l₂ x y
-  | cons l₁ r₁ =>
+  | cons l₁ r₁ ih =>
     cases n₂ with
     | cons l₂ r₂ =>
       have hmid : (fun j => σ ((l₁.prod l₂).eval (Fin.append x y) j)) =
@@ -75,20 +75,20 @@ theorem DeepFNN.parallel_eval {a b c d L : ℕ} (σ : ℝ → ℝ) (n₁ : DeepF
         Fin.append (r₁.eval σ (fun j => σ (l₁.eval x j)))
           (r₂.eval σ (fun j => σ (l₂.eval y j)))
       rw [hmid]
-      exact DeepFNN.parallel_eval σ r₁ r₂ _ _
+      exact ih r₂ _ _
 
 /-- The width of side-by-side networks is at most the sum of the widths. -/
 theorem DeepFNN.parallel_maxWidth {a b c d L : ℕ} (n₁ : DeepFNN a b L)
     (n₂ : DeepFNN c d L) :
     (n₁.parallel n₂).maxWidth ≤ n₁.maxWidth + n₂.maxWidth := by
-  cases n₁ with
+  induction n₁ generalizing c with
   | affine l₁ =>
     cases n₂ with
     | affine l₂ => exact Nat.zero_le _
-  | cons l₁ r₁ =>
+  | cons l₁ r₁ ih =>
     cases n₂ with
     | cons l₂ r₂ =>
-      have ih := DeepFNN.parallel_maxWidth r₁ r₂
+      have h0 := ih r₂
       have h1 : (DeepFNN.cons l₁ r₁).maxWidth = max _ r₁.maxWidth := rfl
       have h2 : (DeepFNN.cons l₂ r₂).maxWidth = max _ r₂.maxWidth := rfl
       have h3 : ((DeepFNN.cons l₁ r₁).parallel (DeepFNN.cons l₂ r₂)).maxWidth =
@@ -165,23 +165,27 @@ lemma prodInLayer_eval (x : Fin 2 → ℝ) :
   funext r
   induction r using Fin.addCases with
   | left i =>
-    simp [prodInLayer, AffineLayer.eval, Fin.sum_univ_two]
+    simp only [prodInLayer, AffineLayer.eval, Fin.append_left, Fin.append_right,
+      Fin.sum_univ_two]
+    simp
   | right q =>
     induction q using Fin.addCases with
     | left i =>
-      simp [prodInLayer, AffineLayer.eval, Fin.sum_univ_two]
+      simp only [prodInLayer, AffineLayer.eval, Fin.append_left, Fin.append_right,
+        Fin.sum_univ_two]
+      simp
     | right i =>
-      simp [prodInLayer, AffineLayer.eval, Fin.sum_univ_two]
-      first
-        | done
-        | ring
+      simp only [prodInLayer, AffineLayer.eval, Fin.append_left, Fin.append_right,
+        Fin.sum_univ_two]
+      ring
 
 lemma prodOutLayer_eval (u v w : Fin 1 → ℝ) :
     prodOutLayer.eval (Fin.append u (Fin.append v w)) 0 = 2 * w 0 - u 0 / 2 - v 0 / 2 := by
-  simp [prodOutLayer, AffineLayer.eval, Fin.sum_univ_add]
-  first
-    | done
-    | ring
+  change (∑ q : Fin (1 + (1 + 1)),
+    prodOutLayer.weights 0 q * Fin.append u (Fin.append v w) q) + prodOutLayer.biases 0 = _
+  rw [Fin.sum_univ_add (a := 1) (b := 1 + 1), Fin.sum_univ_add (a := 1) (b := 1)]
+  simp only [prodOutLayer, Fin.append_left, Fin.append_right, Fin.sum_univ_one]
+  ring
 
 /-- The product network: three square networks side by side between the two affine maps
 of the polarization identity. -/

@@ -257,6 +257,22 @@ Every function $\R \to \R$ computed by a $\ReLU$ network with $L$ hidden layers 
 Suppose the inputs of a hidden layer of width $m' \le m$ are continuous piecewise affine with a common breakpoint set $S$. Each pre-activation is an affine combination of the inputs, so it has breakpoints in $S$, and by Lemma~\ref{lem:relu-breakpoints} each of the $m'$ neurons adds at most $|S| + 1$ breakpoints. The outputs of the layer therefore share a breakpoint set $S'$ with $|S'| + 1 \le (m + 1)(|S| + 1)$. The input $x \mapsto x$ has no breakpoints, and induction over the $L$ hidden layers gives $|S| + 1 \le (m + 1)^L$ at the output.
 \end{proof}
 
+\begin{theorem}[Shallow $\ReLU$ networks are exactly the piecewise-affine functions]
+\label{thm:cpwa-shallow}
+\lean{RigorousNN.FNN.IsCPWA.add, RigorousNN.FNN.IsCPWA.exists_shallow_relu, RigorousNN.FNN.isCPWA_affine_add_shallow, RigorousNN.FNN.isCPWA_iff_shallow_relu}
+\leanok
+\uses{thm:linear-regions}
+A function $f : \R \to \R$ is continuous piecewise affine with at most $n$ breakpoints if and only if
+\[
+  f(x) = a x + b + \sum_{j=1}^{m} c_j\, \ReLU(w_j x + \beta_j)
+\]
+for some $m \le n$ and real $a, b, c_j, w_j, \beta_j$. For a breakpoint set $S$ one may take $m = |S|$ and the neurons $\ReLU(x - t)$, $t \in S$.
+\end{theorem}
+\begin{proof}
+\leanok
+If $t$ is the largest breakpoint, $f$ has one slope $c_1$ on the piece ending at $t$ and one slope $c_2$ on $[t, \infty)$, and $f - (c_2 - c_1)\,\ReLU(x - t)$ is continuous piecewise affine with breakpoints in $S \setminus \{t\}$; induction on $|S|$ gives the representation, the case $S = \emptyset$ being an affine function. The converse is Theorem~\ref{thm:linear-regions} with $L = 1$.
+\end{proof}
+
 \begin{lemma}[Oscillations force breakpoints]
 \label{lem:oscillation}
 \lean{RigorousNN.FNN.card_ge_of_gaps_hit, RigorousNN.FNN.IsCPWA.card_ge_of_alternating}

@@ -186,3 +186,18 @@ For every $L \in \N$, there exists an explicit one-layer, \textbf{2-head} standa
 \leanok
 Apply Theorem~\ref{thm:graph-state-transformer} to the $L$-edge pairing graph connecting site $r$ to site $L + r$ ($1 \le r \le L$). The resulting $1$-layer, $2$-head standard-softmax Transformer evaluates to $2^{-L} \Psi_{\mathrm{vol},L}(v)$, whose half-chain bipartition matrix is a nonzero scalar multiple of the $2^L \times 2^L$ Walsh--Hadamard matrix from Theorem~\ref{thm:rbm-volume-law-mps} and therefore has Schmidt rank $2^L$. Combining this rank equality with the periodic MPS upper bound $D^2$ (Theorem~\ref{thm:rbm-volume-law-mps}) and the one-dimensional linear tensorial RNN upper bound $D$ (Theorem~\ref{thm:trnn-tightness-2d}) yields both unconditional separations.
 \end{proof}
+
+\section{Matrix product states as exact deep $\ReLU$ networks}
+
+\begin{theorem}[Open-boundary MPS amplitudes are deep $\ReLU$ networks]
+\label{thm:mps-exact-relu}
+\lean{RigorousNN.Autoregressive.realify, RigorousNN.Autoregressive.realMat, RigorousNN.Autoregressive.realMat_sum, RigorousNN.Autoregressive.ctrlState_openMPS, RigorousNN.Autoregressive.openMPS_exact_relu}
+\leanok
+\uses{thm:mps-relu, thm:mps-trnn-exact}
+Let $\psi(v) = \ell\, A_0^{v_0} A_1^{v_1} \cdots A_{n-1}^{v_{n-1}}\, r$ be an open-boundary matrix product state on $n \ge 1$ qubits with complex bond dimension $D$. There are two feedforward $\ReLU$ networks with $n$ hidden layers of width at most $n + 4D$ whose outputs on every computational basis state $v \in \{0, 1\}^n$ are exactly $\operatorname{Re}\psi(v)$ and $\operatorname{Im}\psi(v)$. The networks have $O(n(n + D)^2)$ parameters, in the spirit of the tensor-contraction networks of~\cite{Sharir2022}.
+\end{theorem}
+\begin{proof}
+\leanok
+Store a complex row vector $c \in \C^D$ as $(\operatorname{Re} c, \operatorname{Im} c) \in \R^{2D}$; right multiplication by a complex matrix becomes a real $2D \times 2D$ matrix. The prefix vectors $\ell A_0^{v_0} \cdots A_{k-1}^{v_{k-1}}$ then satisfy the bit-controlled real recurrence of Theorem~\ref{thm:mps-relu} with $W_k = A_k^{0}$ and $\Delta_k = A_k^{1} - A_k^{0}$, and $\operatorname{Re}\psi$, $\operatorname{Im}\psi$ are two real linear readouts of the final prefix vector.
+\end{proof}
+

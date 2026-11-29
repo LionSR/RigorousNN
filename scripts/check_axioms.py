@@ -60,6 +60,9 @@ DECLARATIONS = [
     "RigorousNN.FNN.exists_relu_interpolant_along",
     "RigorousNN.FNN.relu_memorization",
     "RigorousNN.FNN.DeepFNN.alternating_labels_bound",
+    "RigorousNN.FNN.IsCPWA.exists_shallow_relu",
+    "RigorousNN.FNN.isCPWA_affine_add_shallow",
+    "RigorousNN.FNN.isCPWA_iff_shallow_relu",
     "RigorousNN.FNN.DeepFNN.parallel_eval",
     "RigorousNN.FNN.DeepFNN.parallel_maxWidth",
     "RigorousNN.FNN.DeepFNN.mapInput_eval",
@@ -207,6 +210,9 @@ DECLARATIONS = [
     "RigorousNN.Autoregressive.transformer_volumeLaw_schmidtRank",
     "RigorousNN.Autoregressive.transformer_volumeLaw_exceeds_mps",
     "RigorousNN.Autoregressive.transformer_volumeLaw_exceeds_linearRNN",
+    "RigorousNN.Autoregressive.realMat_sum",
+    "RigorousNN.Autoregressive.ctrlState_openMPS",
+    "RigorousNN.Autoregressive.openMPS_exact_relu",
 ]
 
 
