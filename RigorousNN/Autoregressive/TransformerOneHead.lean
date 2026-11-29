@@ -29,6 +29,8 @@ This file sharpens the head counts of `RigorousNN.Autoregressive.Transformer`.
 5. **Stabilizer states with one head and the parity-and-phase readout**
    (`stabilizer_exact_oneHead_parityPhase_transformer`): one head carries both causal
    `𝔽₂` functionals of the stabilizer normal form in different digits of its output.
+   The same holds for one linear-attention head
+   (`stabilizer_exact_oneHead_linear_transformer`).
 -/
 
 open scoped BigOperators
@@ -411,6 +413,53 @@ lemma stabilizerHead_eval {n : ℕ} (A B : Fin n → Fin n → ZMod 2) (i : Fin 
   rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun j _ => by ring
 
+/-- A causal `𝔽₂` functional of a prefix of length `i < n` is smaller than `n`. -/
+private lemma causal_sum_lt {n : ℕ} (A : Fin n → Fin n → ZMod 2) (i : Fin n)
+    (pref : Fin i → Fin 2) :
+    (∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val * (pref j : ℕ)) < n := by
+  have hle : (∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val * (pref j : ℕ)) ≤
+      ∑ _j : Fin i, 1 := by
+    refine Finset.sum_le_sum fun j _ => ?_
+    exact le_trans (Nat.mul_le_mul (Nat.lt_succ_iff.mp (ZMod.val_lt _))
+      (Nat.lt_succ_iff.mp (pref j).isLt)) (by norm_num)
+  have hcard : (∑ _j : Fin i, 1) = i.val := by simp
+  have := i.isLt
+  omega
+
+/-- **Digit decoding.** The parity-and-phase readout cannot distinguish the context
+`(h, h / (2 n))` with `h = a + 2 n · b + 4 n · w` and `a < n` from the context `(a, b)`. -/
+lemma parityPhaseReadout_digits {n : ℕ} (isPivot : Fin n → Bool)
+    (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4) (phase₀ : ℂ) (i : Fin n) (s : Fin 2)
+    {a b w : ℕ} (ha : a < n) {y : Fin 2 → ℝ}
+    (hy0 : y 0 = (a : ℝ) + 2 * (n : ℝ) * (b : ℝ) + 4 * (n : ℝ) * (w : ℝ))
+    (hy1 : y 1 =
+      ((a : ℝ) + 2 * (n : ℝ) * (b : ℝ) + 4 * (n : ℝ) * (w : ℝ)) / (2 * (n : ℝ))) :
+    parityPhaseReadout isPivot pivotConst lin phase₀ i y s =
+      parityPhaseReadout isPivot pivotConst lin phase₀ i ![(a : ℝ), (b : ℝ)] s := by
+  have hnpos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast i.pos
+  have hn0 : (n : ℝ) ≠ 0 := hnpos.ne'
+  apply parityPhaseReadout_congr
+  · refine ⟨n * b + 2 * n * w, ?_⟩
+    rw [hy0]
+    change _ = (a : ℝ) + _
+    push_cast
+    ring
+  · refine ⟨(w : ℤ), ?_⟩
+    rw [hy1]
+    change Int.floor (_ + 1 / 2) = Int.floor ((b : ℝ) + 1 / 2) + 2 * (w : ℤ)
+    rw [floor_natCast_add_half, Int.floor_eq_iff]
+    have hX : ((a : ℝ) + 2 * (n : ℝ) * (b : ℝ) + 4 * (n : ℝ) * (w : ℝ)) / (2 * (n : ℝ)) =
+        (a : ℝ) / (2 * (n : ℝ)) + (b : ℝ) + 2 * (w : ℝ) := by
+      field_simp
+      ring
+    have h0 : 0 ≤ (a : ℝ) / (2 * (n : ℝ)) := by positivity
+    have h1 : (a : ℝ) / (2 * (n : ℝ)) < 1 / 2 := by
+      rw [div_lt_iff₀ (by linarith)]
+      have : (a : ℝ) < (n : ℝ) := by exact_mod_cast ha
+      linarith
+    rw [hX]
+    constructor <;> push_cast <;> linarith
+
 /-- **One head with the parity-and-phase readout for every stabilizer state.** Every
 `n`-qubit Pauli stabilizer state is realized identically by a 1-layer, **1-head**
 standard-softmax Causal Transformer whose readout is the `O(n)`-parameter
@@ -461,19 +510,12 @@ theorem stabilizer_exact_oneHead_parityPhase_transformer {n : ℕ} (C : Clifford
     beta_reduce at hev
     generalize ha : (∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
       (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) = a at hev ⊢
-    generalize hb : (∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+    generalize (∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
       (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) = b at hev ⊢
     generalize (∑ j : Fin i, (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) = w at hev
     have ha_lt : a < n := by
-      have hle : a ≤ ∑ _j : Fin i, 1 := by
-        rw [← ha]
-        refine Finset.sum_le_sum fun j _ => ?_
-        exact le_trans (Nat.mul_le_mul (Nat.lt_succ_iff.mp (ZMod.val_lt _))
-          (Nat.lt_succ_iff.mp (v _).isLt)) (by norm_num)
-      have hcard : (∑ _j : Fin i, 1) = i.val := by simp
-      have := i.isLt
-      omega
-    have hnpos : (0 : ℝ) < (n : ℝ) := by positivity
+      rw [← ha]
+      exact causal_sum_lt A i _
     have hctx0 : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
         (a : ℝ) + 2 * (n : ℝ) * (b : ℝ) + 4 * (n : ℝ) * (w : ℝ) := by
       unfold CausalTransformerQS.context
@@ -488,27 +530,96 @@ theorem stabilizer_exact_oneHead_parityPhase_transformer {n : ℕ} (C : Clifford
       change Z / (2 * (n : ℝ)) * (stabilizerHead A B).eval i _ = _
       rw [div_mul_eq_mul_div]
       exact congrArg (· / (2 * (n : ℝ))) hev
-    apply parityPhaseReadout_congr
-    · refine ⟨n * b + 2 * n * w, ?_⟩
-      rw [hctx0]
-      simp only [Matrix.cons_val_zero]
-      push_cast
-      ring
-    · refine ⟨(w : ℤ), ?_⟩
-      rw [hctx1]
-      change Int.floor (_ + 1 / 2) = Int.floor ((b : ℝ) + 1 / 2) + 2 * (w : ℤ)
-      rw [floor_natCast_add_half, Int.floor_eq_iff]
-      have hX : ((a : ℝ) + 2 * (n : ℝ) * (b : ℝ) + 4 * (n : ℝ) * (w : ℝ)) / (2 * (n : ℝ)) =
-          (a : ℝ) / (2 * (n : ℝ)) + (b : ℝ) + 2 * (w : ℝ) := by
-        field_simp
-        ring
-      have h0 : 0 ≤ (a : ℝ) / (2 * (n : ℝ)) := by positivity
-      have h1 : (a : ℝ) / (2 * (n : ℝ)) < 1 / 2 := by
-        rw [div_lt_iff₀ (by positivity)]
-        have : (a : ℝ) < (n : ℝ) := by exact_mod_cast ha_lt
-        linarith
-      rw [hX]
-      constructor <;> push_cast <;> linarith
+    exact parityPhaseReadout_digits _ _ _ _ i (v i) ha_lt hctx0 hctx1
+
+/-- The single linear-attention head used for stabilizer states: its query at site `i` is
+`A i · + 2 n · B i ·` against one-hot positional keys. -/
+noncomputable def stabilizerLinearHead {n : ℕ} (A B : Fin n → Fin n → ZMod 2) :
+    CausalLinearHead n n where
+  query i d := ((A i d).val : ℝ) + 2 * (n : ℝ) * ((B i d).val : ℝ)
+  keyTok j _ d := if d = j then 1 else 0
+  valTok _ b := (b.val : ℝ)
+
+/-- Closed form of the linear stabilizer head: `a + 2 n · b`. -/
+lemma stabilizerLinearHead_eval {n : ℕ} (A B : Fin n → Fin n → ZMod 2) (i : Fin n)
+    (pref : Fin i → Fin 2) :
+    (stabilizerLinearHead A B).eval i pref =
+      ((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val * (pref j : ℕ) : ℕ) : ℝ) +
+        2 * (n : ℝ) *
+          ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val * (pref j : ℕ) : ℕ) : ℝ) := by
+  unfold CausalLinearHead.eval stabilizerLinearHead
+  simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
+  push_cast
+  rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun j _ => by ring
+
+/-- **One linear-attention head for every stabilizer state.** Every `n`-qubit Pauli
+stabilizer state is realized identically by a 1-layer, **1-head** causal linear-attention
+Transformer with key dimension `n`, feature dimension `2` and the `parityPhaseReadout`. -/
+theorem stabilizer_exact_oneHead_linear_transformer {n : ℕ} (C : CliffordCircuit n) :
+    ∃ (isPivot : Fin n → Bool) (pivotConst : Fin n → ZMod 2) (lin : Fin n → ZMod 4)
+      (phase₀ : ℂ) (tr : CausalLinearTransformerQS n 1 n 2),
+      tr.readout = parityPhaseReadout isPivot pivotConst lin phase₀ ∧
+      ∀ v : Fin n → Fin 2, tr.eval v = C.eval v := by
+  classical
+  cases n with
+  | zero =>
+    let tr0 : CausalLinearTransformerQS 0 1 0 2 :=
+      { heads := fun _ => stabilizerLinearHead (fun _ _ => 0) (fun _ _ => 0)
+        outWeight := 0
+        readout := parityPhaseReadout (fun _ => false) (fun _ => 0) (fun _ => 0) 1
+        readout_norm_sq := parityPhaseReadout_norm_sq _ _ _ norm_one }
+    refine ⟨fun _ => false, fun _ => 0, fun _ => 0, 1, tr0, rfl, fun v => ?_⟩
+    cases C with
+    | nil =>
+      simp [CausalLinearTransformerQS.eval, CliffordCircuit.eval, plusState]
+    | cons g _ =>
+      cases g with
+      | H q => exact Fin.elim0 q
+      | S q => exact Fin.elim0 q
+      | CZ q _ _ => exact Fin.elim0 q
+  | succ m =>
+    obtain ⟨A, B, isPivot, pivotConst, lin, phase₀, hph, hprod⟩ :=
+      stabilizer_parity_phase_readout C
+    let n : ℕ := m + 1
+    let tr : CausalLinearTransformerQS n 1 n 2 :=
+      { heads := fun _ => stabilizerLinearHead A B
+        outWeight := ![fun _ => 1, fun _ => 1 / (2 * (n : ℝ))]
+        readout := parityPhaseReadout isPivot pivotConst lin phase₀
+        readout_norm_sq := parityPhaseReadout_norm_sq _ _ _ hph }
+    refine ⟨isPivot, pivotConst, lin, phase₀, tr, rfl, fun v => ?_⟩
+    rw [← hprod v]
+    unfold CausalLinearTransformerQS.eval CausalLinearTransformerQS.condAmp
+    refine Finset.prod_congr rfl fun i _ => ?_
+    change parityPhaseReadout isPivot pivotConst lin phase₀ i
+      (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)) (v i) = _
+    have hev := stabilizerLinearHead_eval A B i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+    beta_reduce at hev
+    generalize ha : (∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
+      (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) = a at hev ⊢
+    generalize (∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
+      (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) = b at hev ⊢
+    have hev' : (stabilizerLinearHead A B).eval i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) =
+        (a : ℝ) + 2 * (n : ℝ) * (b : ℝ) := hev
+    have ha_lt : a < n := by
+      rw [← ha]
+      exact causal_sum_lt A i _
+    have hctx0 : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
+        (a : ℝ) + 2 * (n : ℝ) * (b : ℝ) + 4 * (n : ℝ) * ((0 : ℕ) : ℝ) := by
+      unfold CausalLinearTransformerQS.context
+      dsimp only [tr]
+      simp only [Finset.univ_unique, Finset.sum_singleton]
+      change 1 * (stabilizerLinearHead A B).eval i _ = _
+      rw [one_mul, hev', Nat.cast_zero, mul_zero, add_zero]
+    have hctx1 : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 1 =
+        ((a : ℝ) + 2 * (n : ℝ) * (b : ℝ) + 4 * (n : ℝ) * ((0 : ℕ) : ℝ)) /
+          (2 * (n : ℝ)) := by
+      unfold CausalLinearTransformerQS.context
+      dsimp only [tr]
+      simp only [Finset.univ_unique, Finset.sum_singleton]
+      change 1 / (2 * (n : ℝ)) * (stabilizerLinearHead A B).eval i _ = _
+      rw [hev', Nat.cast_zero, mul_zero, add_zero, one_div_mul_eq_div]
+    exact parityPhaseReadout_digits _ _ _ _ i (v i) ha_lt hctx0 hctx1
 
 /-- **One head for every stabilizer state (decoding readout).** With an unrestricted
 readout, key dimension `0` and a one-dimensional context already suffice; this follows from
