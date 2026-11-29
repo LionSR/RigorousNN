@@ -108,20 +108,22 @@ and the output is $a / \ell$. In~\cite{Dao2022} the reference logit is the runni
 
 \begin{theorem}[FlashAttention is exact]
 \label{thm:flash-attention-exact}
-\lean{RigorousNN.NN.FlashState.represents_init, RigorousNN.NN.FlashState.Represents.step, RigorousNN.NN.FlashState.Represents.output_eq, RigorousNN.NN.flashFold_represents, RigorousNN.NN.flashFold_output, RigorousNN.NN.AttentionHead.attend_eq_div, RigorousNN.NN.AttentionHead.flashAttend_eq_attend, RigorousNN.NN.AttentionHead.flashAttend_eq_attend_causal, RigorousNN.NN.FlashState.exp_le_one_of_ref_ge, RigorousNN.NN.FlashState.Represents.norm_le_card, RigorousNN.NN.FlashState.Represents.one_le_norm}
+\lean{RigorousNN.NN.FlashState.represents_init, RigorousNN.NN.FlashState.Represents.step, RigorousNN.NN.FlashState.Represents.output_eq, RigorousNN.NN.flashFold_represents, RigorousNN.NN.flashFold_output, RigorousNN.NN.AttentionHead.attend_eq_div, RigorousNN.NN.AttentionHead.flashAttend_eq_attend, RigorousNN.NN.AttentionHead.flashAttend_eq_attend_causal, RigorousNN.NN.FlashState.exp_le_one_of_ref_ge, RigorousNN.NN.FlashState.Represents.norm_le_card, RigorousNN.NN.FlashState.Represents.one_le_norm, RigorousNN.NN.softAvg, RigorousNN.NN.logSumExp, RigorousNN.NN.FlashState.Represents.output_eq_softAvg, RigorousNN.NN.FlashState.Represents.ref_add_log_norm, RigorousNN.NN.logSumExp_biUnion, RigorousNN.NN.softAvg_biUnion, RigorousNN.NN.AttentionHead.attend_eq_softAvg, RigorousNN.NN.AttentionHead.attend_eq_split}
 \leanok
 \uses{def:flash-attention,def:nn-attention}
 \begin{enumerate}
   \item After processing pairwise disjoint blocks with union $P$, for \emph{any} choice of reference logits, the state satisfies $\ell = \sum_{j \in P} e^{s_j - m}$ and $a = \sum_{j \in P} e^{s_j - m} v_j$.
   \item Consequently, for every attention head, every mask, and every tiling of each mask $M_t$ into pairwise disjoint blocks processed in any order, the blockwise pass returns exactly $\mathrm{Attn}(X)_t$ of Definition~\ref{def:nn-attention}; in particular this holds for the causal mask.
   \item If each new reference logit dominates the previous one and the scores of the new block, every exponential evaluated by the update is at most $1$. If moreover the reference logit is attained by a processed score, then $1 \le \ell \le |P|$.
+  \item \emph{Log-sum-exp.} For $P \ne \emptyset$, $m + \log \ell = \log \sum_{j \in P} e^{s_j}$.
+  \item \emph{Split keys.} Let the keys be split into pairwise disjoint nonempty sets $P_1, \dots, P_k$, processed independently with outputs $O_i$ and log-sum-exps $L_i = \log\sum_{j \in P_i} e^{s_j}$, and let $L = \log \sum_i e^{L_i}$. Then $L$ is the log-sum-exp over all keys and $\sum_i e^{L_i - L}\, O_i$ is the attention output over all keys.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-(1) is an induction over the blocks: $e^{m - m'} e^{s_j - m} = e^{s_j - m'}$ rescales the old sums to the new reference logit, and the sum over $P \cup B$ splits because $P$ and $B$ are disjoint. For (2), $a/\ell = \sum_{j} e^{s_j} v_j / \sum_j e^{s_j}$ after cancelling $e^{-m}$, which is the quotient form of softmax attention. (3) holds because all exponents are nonpositive, and one of them is nonnegative.
+(1) is an induction over the blocks: $e^{m - m'} e^{s_j - m} = e^{s_j - m'}$ rescales the old sums to the new reference logit, and the sum over $P \cup B$ splits because $P$ and $B$ are disjoint. For (2), $a/\ell = \sum_{j} e^{s_j} v_j / \sum_j e^{s_j}$ after cancelling $e^{-m}$, which is the quotient form of softmax attention. (3) holds because all exponents are nonpositive, and one of them is nonnegative. (4) follows from (1) by taking logarithms. For (5), $e^{L_i} = Z_i := \sum_{j \in P_i} e^{s_j}$ and $e^{L} = \sum_i Z_i$, so $e^{L_i - L} O_i = (\sum_{j \in P_i} e^{s_j} v_j)/\sum_i Z_i$, and the sum over $i$ is the quotient over all keys.
 \end{proof}
 
 \begin{remark}
-Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. The operation and memory counts of that theorem, the input/output complexity $\Theta(N^2 d^2 M^{-1})$ of its Theorem~2 in a two-level memory model, the matching lower bound of its Proposition~3, the backward pass, and floating-point rounding are not formalized.
+Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, the input/output complexity $\Theta(N^2 d^2 M^{-1})$ of its Theorem~2 in a two-level memory model, the matching lower bound of its Proposition~3, the backward pass, and floating-point rounding are not formalized.
 \end{remark}

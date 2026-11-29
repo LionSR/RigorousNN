@@ -36,6 +36,12 @@ This file formalizes that algorithm over `ℝ` and proves that it is **exact**.
   maximum: every exponential the algorithm evaluates is then at most `1`, and the normalizer
   stays in `[1, number of keys]`.
 
+* `FlashState.Represents.ref_add_log_norm` — the log-sum-exp `m + log ℓ` that the reference
+  implementation returns alongside the output.
+* `softAvg_biUnion`, `AttentionHead.attend_eq_split` — the split-key combination used at
+  inference time is exact: partial outputs over disjoint key sets are recombined with the
+  weights `exp (lse_i - lse)`.
+
 The memory-hierarchy cost model of the paper (its input/output complexity bound and lower
 bound) and floating-point rounding are not formalized here.
 -/
@@ -54,6 +60,15 @@ structure FlashState (dv : ℕ) where
   norm : ℝ
   /-- Accumulator `∑ exp (s_j - m) v_j` over the keys processed so far. -/
   acc : Fin dv → ℝ
+
+/-- The softmax-weighted average of the values `v` over the keys in `P` with scores `s`. -/
+noncomputable def softAvg {ι : Type*} {dv : ℕ} (s : ι → ℝ) (v : ι → Fin dv → ℝ)
+    (P : Finset ι) : Fin dv → ℝ :=
+  fun r => (∑ j ∈ P, Real.exp (s j) * v j r) / ∑ j ∈ P, Real.exp (s j)
+
+/-- The log-sum-exp of the scores `s` over the keys in `P`. -/
+noncomputable def logSumExp {ι : Type*} (s : ι → ℝ) (P : Finset ι) : ℝ :=
+  Real.log (∑ j ∈ P, Real.exp (s j))
 
 namespace FlashState
 
@@ -120,6 +135,27 @@ theorem Represents.output_eq {st : FlashState dv} {P : Finset ι} {s : ι → �
     rw [Finset.sum_mul]
     exact Finset.sum_congr rfl fun j _ => by ring
   rw [hnum, ← Finset.sum_mul, mul_div_mul_right _ _ hne]
+
+/-- The output of a state representing `P` is `softAvg` over `P`. -/
+theorem Represents.output_eq_softAvg {st : FlashState dv} {P : Finset ι} {s : ι → ℝ}
+    {v : ι → Fin dv → ℝ} (h : st.Represents P s v) : st.output = softAvg s v P :=
+  funext fun r => h.output_eq r
+
+/-- **Log-sum-exp from the state.** For a nonempty set of processed keys, the reference
+logit plus the logarithm of the normalizer is the log-sum-exp of the scores. This is the
+quantity `row_max + log row_sum` returned by the reference implementation. -/
+theorem Represents.ref_add_log_norm {st : FlashState dv} {P : Finset ι} {s : ι → ℝ}
+    {v : ι → Fin dv → ℝ} (h : st.Represents P s v) (hne : P.Nonempty) :
+    st.ref + Real.log st.norm = logSumExp s P := by
+  have hsplit : ∀ x : ℝ, Real.exp (x - st.ref) = Real.exp (-st.ref) * Real.exp x := fun x => by
+    rw [← Real.exp_add]
+    ring_nf
+  have hZ : 0 < ∑ j ∈ P, Real.exp (s j) := Finset.sum_pos (fun _ _ => Real.exp_pos _) hne
+  unfold logSumExp
+  rw [h.1]
+  simp only [hsplit]
+  rw [← Finset.mul_sum, Real.log_mul (Real.exp_pos _).ne' hZ.ne', Real.log_exp]
+  ring
 
 /-! ### Why the reference logit is the running maximum -/
 
@@ -213,6 +249,55 @@ theorem flashFold_output [DecidableEq ι] (s : ι → ℝ) (v : ι → Fin dv �
 
 end Fold
 
+/-! ## Combining independent passes over disjoint key sets -/
+
+section Split
+
+variable {ι κ : Type*} {dv : ℕ}
+
+/-- Log-sum-exp is compatible with disjoint unions of nonempty key sets. -/
+theorem logSumExp_biUnion [DecidableEq ι] (s : ι → ℝ) (splits : Finset κ) (P : κ → Finset ι)
+    (hne : ∀ i ∈ splits, (P i).Nonempty) (hdis : (splits : Set κ).PairwiseDisjoint P) :
+    Real.log (∑ i ∈ splits, Real.exp (logSumExp s (P i))) = logSumExp s (splits.biUnion P) := by
+  unfold logSumExp
+  rw [Finset.sum_biUnion hdis]
+  congr 1
+  refine Finset.sum_congr rfl fun i hi => ?_
+  exact Real.exp_log (Finset.sum_pos (fun _ _ => Real.exp_pos _) (hne i hi))
+
+/-- **Split-key combination is exact.** If the keys are split into pairwise disjoint
+nonempty sets processed independently, each returning its softmax-weighted average and its
+log-sum-exp, then weighting the partial outputs by `exp (lse_i - lse)`, where `lse` is the
+log-sum-exp of the partial log-sum-exps, gives the softmax-weighted average over all keys.
+This is the combination step used when one query attends to a long key sequence. -/
+theorem softAvg_biUnion [DecidableEq ι] (s : ι → ℝ) (v : ι → Fin dv → ℝ) (splits : Finset κ)
+    (P : κ → Finset ι) (hne : ∀ i ∈ splits, (P i).Nonempty)
+    (hdis : (splits : Set κ).PairwiseDisjoint P) (r : Fin dv) :
+    ∑ i ∈ splits,
+        Real.exp (logSumExp s (P i) -
+          Real.log (∑ i' ∈ splits, Real.exp (logSumExp s (P i')))) * softAvg s v (P i) r =
+      softAvg s v (splits.biUnion P) r := by
+  have hZi : ∀ i ∈ splits, 0 < ∑ j ∈ P i, Real.exp (s j) := fun i hi =>
+    Finset.sum_pos (fun _ _ => Real.exp_pos _) (hne i hi)
+  have hexp : ∀ i ∈ splits, Real.exp (logSumExp s (P i)) = ∑ j ∈ P i, Real.exp (s j) :=
+    fun i hi => Real.exp_log (hZi i hi)
+  have hZ : ∑ i ∈ splits, Real.exp (logSumExp s (P i)) =
+      ∑ j ∈ splits.biUnion P, Real.exp (s j) := by
+    rw [Finset.sum_biUnion hdis]
+    exact Finset.sum_congr rfl hexp
+  have hN : ∑ j ∈ splits.biUnion P, Real.exp (s j) * v j r =
+      ∑ i ∈ splits, ∑ j ∈ P i, Real.exp (s j) * v j r := Finset.sum_biUnion hdis
+  unfold softAvg
+  rw [hZ, hN, Finset.sum_div]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  have hpos : 0 < ∑ j ∈ splits.biUnion P, Real.exp (s j) := by
+    rw [← hZ]
+    exact Finset.sum_pos (fun i' _ => Real.exp_pos _) ⟨i, hi⟩
+  rw [Real.exp_sub, Real.exp_log hpos, hexp i hi]
+  field_simp [(hZi i hi).ne', hpos.ne']
+
+end Split
+
 /-! ## FlashAttention equals attention -/
 
 namespace AttentionHead
@@ -256,6 +341,30 @@ theorem flashAttend_eq_attend_causal (h : AttentionHead d dk dv)
     (hcover : ∀ t, blockUnion (blocks t) = Finset.Iic t) (X : Fin T → Fin d → ℝ) :
     h.flashAttend blocks X = h.attend (causalMask T) X :=
   h.flashAttend_eq_attend (causalMask T) blocks hdis hcover X
+
+/-- Softmax attention is the `softAvg` of the value vectors with the attention scores. -/
+lemma attend_eq_softAvg (h : AttentionHead d dk dv) (mask : Fin T → Finset (Fin T))
+    (X : Fin T → Fin d → ℝ) (t : Fin T) :
+    h.attend mask X t =
+      softAvg (fun j => h.score (X t) (X j)) (fun j => h.value (X j)) (mask t) :=
+  funext fun r => h.attend_eq_div mask X t r
+
+/-- **Split-key attention is exact.** Splitting the keys of a query into pairwise disjoint
+nonempty sets, running attention on each set separately, and combining the partial outputs
+with the weights `exp (lse_i - lse)` computes exactly the attention over all keys. -/
+theorem attend_eq_split {κ : Type*} (h : AttentionHead d dk dv)
+    (mask : Fin T → Finset (Fin T)) (X : Fin T → Fin d → ℝ) (t : Fin T) (splits : Finset κ)
+    (P : κ → Finset (Fin T)) (hne : ∀ i ∈ splits, (P i).Nonempty)
+    (hdis : (splits : Set κ).PairwiseDisjoint P) (hcover : splits.biUnion P = mask t)
+    (r : Fin dv) :
+    h.attend mask X t r =
+      ∑ i ∈ splits,
+        Real.exp (logSumExp (fun j => h.score (X t) (X j)) (P i) -
+          Real.log (∑ i' ∈ splits,
+            Real.exp (logSumExp (fun j => h.score (X t) (X j)) (P i')))) *
+          softAvg (fun j => h.score (X t) (X j)) (fun j => h.value (X j)) (P i) r := by
+  rw [attend_eq_softAvg, ← hcover]
+  exact (softAvg_biUnion _ _ splits P hne hdis r).symm
 
 end AttentionHead
 
