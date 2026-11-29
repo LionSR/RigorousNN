@@ -20,7 +20,10 @@ bounds from below the size needed to do so.
 3. **Memorization** (`relu_memorization`): any `n` distinct points of `ℝ^d` with arbitrary
    real labels are fitted exactly by a single-hidden-layer ReLU network of width `n`
    (Zhang, Bengio, Hardt, Recht and Vinyals).
-4. **Capacity bound** (`DeepFNN.alternating_labels_bound`): a scalar ReLU network with `L`
+4. **Symmetric functions** (`symmetric_function_exact_relu`): every function of the Hamming
+   weight of `n` bits is computed exactly by a single-hidden-layer ReLU network of width
+   `n + 1`.
+5. **Capacity bound** (`DeepFNN.alternating_labels_bound`): a scalar ReLU network with `L`
    hidden layers of width at most `m` that fits the alternating labels `0, 1, 0, 1, …` on
    the `2 N + 1` points `0, 1, …, 2 N` satisfies `N + 1 ≤ (m + 1) ^ L`.
 -/
@@ -153,6 +156,30 @@ theorem relu_memorization {d n : ℕ} (x : Fin n → Fin d → ℝ) (hx : Functi
   rw [hnet (x i), hu (∑ k : Fin d, a k * x i k)
     (Finset.mem_image.mpr ⟨i, Finset.mem_univ i, rfl⟩)]
   exact hz.extend_apply y _ i
+
+/-- **Permutation-symmetric functions of `n` bits need only `n + 1` neurons.** Every
+function of the Hamming weight, in particular the amplitudes of every real symmetric
+`n`-qubit state (`W`, GHZ, Dicke states and their superpositions), is computed exactly on
+`{0, 1}^n` by a single-hidden-layer ReLU network of width `n + 1`. -/
+theorem symmetric_function_exact_relu (n : ℕ) (f : ℕ → ℝ) :
+    ∃ net : SingleHiddenLayer n (n + 1), ∀ v : Fin n → Fin 2,
+      net.eval relu (fun i => ((v i : ℕ) : ℝ)) = f (∑ i : Fin n, (v i : ℕ)) := by
+  classical
+  obtain ⟨m, hm, net, u, hnet, hu⟩ := exists_relu_interpolant_along (d := n) (fun _ => 1)
+    (Function.extend (Nat.cast : ℕ → ℝ) f fun _ => 0)
+    ((Finset.range (n + 1)).image (Nat.cast : ℕ → ℝ))
+  have hmn : m = n + 1 := by
+    rw [hm, Finset.card_image_of_injective _ Nat.cast_injective, Finset.card_range]
+  subst hmn
+  refine ⟨net, fun v => ?_⟩
+  have hle : ∑ i : Fin n, (v i : ℕ) ≤ n :=
+    (Finset.sum_le_sum fun i _ => Nat.le_of_lt_succ (v i).isLt).trans (by simp)
+  have h1 := hnet (fun i => ((v i : ℕ) : ℝ))
+  simp only [one_mul] at h1
+  rw [← Nat.cast_sum] at h1
+  rw [h1, hu _ (Finset.mem_image.mpr
+    ⟨_, Finset.mem_range.mpr (Nat.lt_succ_of_le hle), rfl⟩)]
+  exact Nat.cast_injective.extend_apply f _ _
 
 /-! ## Capacity bound -/
 

@@ -181,5 +181,18 @@ theorem relu_depth_separation_average (k : ℕ) {L m : ℕ} (net : DeepFNN 1 1 L
   rw [hN] at hsum
   linarith
 
+/-- **Mean absolute error exceeds `1 / 4`.** If `2 (m + 1) ^ L ≤ 2 ^ k`, the total absolute
+error on the `2 ^ (k + 1) + 1` dyadic points is at least `2 ^ k / 2 + 1`, which is more
+than a quarter of the number of points. -/
+theorem relu_depth_separation_mean (k : ℕ) {L m : ℕ} (net : DeepFNN 1 1 L)
+    (hw : net.maxWidth ≤ m) (hsize : 2 * (m + 1) ^ L ≤ 2 ^ k) :
+    (2 : ℝ) ^ k / 2 + 1 ≤
+      ∑ j ∈ Finset.range (2 * 2 ^ k + 1),
+        |net.eval relu (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 -
+          tent^[k + 1] ((j : ℝ) * (1 / 2) ^ (k + 1))| := by
+  have h := relu_depth_separation_average k net hw
+  have hc : (2 : ℝ) * ((m : ℝ) + 1) ^ L ≤ 2 ^ k := by exact_mod_cast hsize
+  linarith
+
 end FNN
 end RigorousNN

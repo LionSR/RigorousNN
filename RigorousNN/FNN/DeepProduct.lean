@@ -19,6 +19,8 @@ import RigorousNN.FNN.DeepSquare
 3. **Depth separation in every input dimension** (`relu_depth_separation_multiDim`):
    restricting a network on `ℝ^d` to a coordinate line does not change its depth or width,
    so the sawtooth separation holds on the unit cube of every dimension.
+4. **Parity** (`relu_parity_log_depth`): the parity of `n ≤ 2 ^ (k + 1)` bits is computed
+   exactly by a ReLU network with `k + 1` hidden layers of width `2`.
 -/
 
 open scoped BigOperators
@@ -285,6 +287,39 @@ theorem relu_depth_separation_multiDim (e k L m : ℕ) (hsize : (m + 1) ^ L ≤ 
       · exact ⟨le_rfl, zero_le_one⟩
     · rw [DeepFNN.mapInput_eval, firstCoordLayer_lineEmbed, sawtoothNet_eval]
       exact ht
+
+/-! ## Parity with logarithmic depth -/
+
+/-- The affine map `x ↦ q · ∑ i, x i`. -/
+noncomputable def scaledSumLayer (n : ℕ) (q : ℝ) : AffineLayer n 1 where
+  weights := fun _ _ => q
+  biases := fun _ => 0
+
+lemma scaledSumLayer_eval (n : ℕ) (q : ℝ) (x : Fin n → ℝ) :
+    (scaledSumLayer n q).eval x = fun _ => (∑ i : Fin n, x i) * q := by
+  funext r
+  change (∑ i : Fin n, q * x i) + 0 = (∑ i : Fin n, x i) * q
+  rw [add_zero, ← Finset.mul_sum, mul_comm]
+
+/-- **Parity with logarithmic depth and constant width.** The parity of `n ≤ 2 ^ (k + 1)`
+bits is computed exactly by a ReLU network with `k + 1` hidden layers of width `2`: the
+first layer reads the Hamming weight and the sawtooth network folds it. By
+`DeepFNN.alternating_labels_bound`, a network with `L` hidden layers of width at most `m`
+that computes parity from the Hamming weight needs `(m + 1) ^ L ≥ ⌊n / 2⌋ + 1`. -/
+theorem relu_parity_log_depth (n k : ℕ) (hn : n ≤ 2 ^ (k + 1)) :
+    ∃ net : DeepFNN n 1 (k + 1), net.maxWidth ≤ 2 ∧
+      ∀ v : Fin n → Fin 2,
+        net.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 =
+          (((∑ i : Fin n, (v i : ℕ)) % 2 : ℕ) : ℝ) := by
+  refine ⟨(sawtoothNet k).mapInput (scaledSumLayer n ((1 / 2) ^ (k + 1))), ?_, fun v => ?_⟩
+  · rw [DeepFNN.mapInput_maxWidth]
+    exact sawtoothNet_maxWidth k
+  · have hle : ∑ i : Fin n, (v i : ℕ) ≤ n :=
+      (Finset.sum_le_sum fun i _ => Nat.le_of_lt_succ (v i).isLt).trans (by simp)
+    have hcast : (∑ i : Fin n, ((v i : ℕ) : ℝ)) = ((∑ i : Fin n, (v i : ℕ) : ℕ) : ℝ) :=
+      (Nat.cast_sum Finset.univ fun i => (v i : ℕ)).symm
+    rw [DeepFNN.mapInput_eval, scaledSumLayer_eval, sawtoothNet_eval, hcast]
+    exact tent_iterate_dyadic (k + 1) _ (hle.trans hn)
 
 end FNN
 end RigorousNN

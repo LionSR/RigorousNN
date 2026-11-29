@@ -201,3 +201,7 @@ Let $\psi(v) = \ell\, A_0^{v_0} A_1^{v_1} \cdots A_{n-1}^{v_{n-1}}\, r$ be an op
 Store a complex row vector $c \in \C^D$ as $(\operatorname{Re} c, \operatorname{Im} c) \in \R^{2D}$; right multiplication by a complex matrix becomes a real $2D \times 2D$ matrix. The prefix vectors $\ell A_0^{v_0} \cdots A_{k-1}^{v_{k-1}}$ then satisfy the bit-controlled real recurrence of Theorem~\ref{thm:mps-relu} with $W_k = A_k^{0}$ and $\Delta_k = A_k^{1} - A_k^{0}$, and $\operatorname{Re}\psi$, $\operatorname{Im}\psi$ are two real linear readouts of the final prefix vector.
 \end{proof}
 
+\begin{remark}[Higher-dimensional tensor networks]
+The recurrence of Theorem~\ref{thm:mps-relu} is not specific to one dimension. Contracting a projected entangled-pair state on an $\ell \times W$ strip site by site keeps a boundary tensor with at most $W + 1$ open virtual legs, that is, a vector in a space of dimension at most $D^{W+1}$, and each site applies a linear map selected by the bit of that site. Theorem~\ref{thm:mps-relu} then yields exact $\ReLU$ networks with $n$ hidden layers of width at most $n + 4 D^{W+1}$: polynomial in $D$ for fixed strip width $W$, and exponential in $W$, as expected from the hardness of contracting two-dimensional networks. This instance is not formalized here.
+\end{remark}
+

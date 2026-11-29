@@ -125,6 +125,46 @@ realizations on a compact set $K \subset \mathbb{R}^d$ is a real linear subspace
        5. Corollary for complex-valued functions $C(K, \mathbb{C})$ and
           $n$-qubit quantum states $\psi : \{0,1\}^n \to \mathbb{C}$!
 
+### 1b. Depth versus width for $\ReLU$ networks (Telgarsky 2016; Yarotsky 2017; Zhang et al. 2017)
+
+The reusable mechanism is a *breakpoint calculus* for functions of one variable.
+
+- **Definition.** $f : \mathbb{R} \to \mathbb{R}$ is continuous piecewise affine with
+  breakpoints in a finite set $S$ if $f$ is affine on every $[a,b]$ whose interior avoids
+  $S$. No ordering of $S$ and no enumeration of pieces is used: sums need no bookkeeping,
+  and the only nontrivial closure step is composition with $\ReLU$.
+- **$\ReLU$ step.** The breakpoint-free regions are indexed by their left end (an element
+  of $S$, or $-\infty$); on each region $f$ has one formula $cx + d$, and adding the zero
+  $-d/c$ of each formula gives a set $Z$ with $|Z| \le |S| + 1$ such that $\ReLU \circ f$
+  has breakpoints in $S \cup Z$. Inducting over layers gives $|S| + 1 \le (m+1)^L$.
+- **Lower bounds by counting gaps.** If each of $N$ consecutive gaps of a monotone
+  sequence contains a point of $S$, then $|S| \ge N$. An affine function cannot realize
+  the pattern below/above/below a level on three ordered points (uniform separation), and
+  on three *equally spaced* points it has weighted $\ell^1$ distance at least $1$ from the
+  pattern $0, 1, 0$ (mean separation). The same gap count gives the lower bound
+  $(n+1)^{-2} \le 8\varepsilon$ for $x^2$ from the second difference
+  $p^2 + q^2 - 2\bigl(\tfrac{p+q}{2}\bigr)^2 = \tfrac12 (q-p)^2$.
+- **Tent map.** With $T(x) = 2\ReLU(x) - 4\ReLU(x - \tfrac12)$, $T^k(j/2^k) = j \bmod 2$
+  for $0 \le j \le 2^k$ (induction on $k$, parity preserved by $j \mapsto 2^{k+1} - j$).
+  This single identity yields the sawtooth separation, parity in logarithmic depth, and,
+  through $q(y) = \tfrac14\bigl(T(y) + q(T(y))\bigr)$ for $q(y) = y - y^2$, Yarotsky's
+  exact remainder $x - \sum_{s \le m} T^s(x)/4^s - x^2 = q(T^m(x))/4^m$.
+- **Invariants for recursively defined networks.** Each deep network is defined by a
+  tail recursion carrying a stage index, and its correctness is an invariant on the hidden
+  vector (which coordinates hold which nonnegative quantities). Quantities that must pass
+  through $\ReLU$ unchanged are kept nonnegative: partial sums of the Yarotsky series
+  dominate $x^2$; positive and negative parts of a shallow network are accumulated
+  separately; states of a matrix-product recurrence are shifted by a bound $K$ valid on
+  the finite set $\{0,1\}^n$.
+- **Gating.** For a bit $\beta \in \{0,1\}$ and $|u| \le K$,
+  $\beta u = \ReLU(u - K + 2K\beta) - K\beta$. This turns the bit-controlled recurrence
+  $s_{k+1} = s_k W_k + x_k\, s_k \Delta_k$ (an MPS with $W_k = A_k^0$,
+  $\Delta_k = A_k^1 - A_k^0$) into an exact $\ReLU$ network of width $n + 2D$.
+- **Memorization.** A linear functional separating finitely many points is found by
+  perturbing along one coordinate and avoiding finitely many values; the projected points
+  are then fitted in increasing order, each new neuron $\ReLU(\langle a, x\rangle - b)$
+  vanishing on all earlier points.
+
 ## 2. Classical and Quantum RBM Universal Approximation (Le Roux & Bengio 2008; Carleo & Troyer 2017)
 
 - **Binary $\{0,1\}$ RBM** (`RigorousNN/RBM/Defs.lean`):

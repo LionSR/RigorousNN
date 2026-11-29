@@ -303,7 +303,7 @@ On $[0, 1]$ the tent map sends $j / 2^{k+1}$ to $j / 2^k$ for $j \le 2^k$ and to
 
 \begin{theorem}[Depth separation in mean absolute error]
 \label{thm:depth-separation-average}
-\lean{RigorousNN.FNN.affine_triple_error, RigorousNN.FNN.sum_triples_le, RigorousNN.FNN.card_le_of_gaps_hit_on, RigorousNN.FNN.IsCPWA.alternating_sum_ge, RigorousNN.FNN.relu_depth_separation_average}
+\lean{RigorousNN.FNN.affine_triple_error, RigorousNN.FNN.sum_triples_le, RigorousNN.FNN.card_le_of_gaps_hit_on, RigorousNN.FNN.IsCPWA.alternating_sum_ge, RigorousNN.FNN.relu_depth_separation_average, RigorousNN.FNN.relu_depth_separation_mean}
 \leanok
 \uses{thm:depth-separation}
 Let $g$ be a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$, and let $x_j = j / 2^{k+1}$ for $0 \le j \le 2^{k+1}$. Then
@@ -357,16 +357,28 @@ Consequently, for every $k \ge 0$ there is a $\ReLU$ network with $k + 1$ hidden
 The function $q(y) = y - y^2$ satisfies $q(y) = \tfrac{1}{4}\bigl(T(y) + q(T(y))\bigr)$ on $[0, 1]$, as one checks on $[0, \tfrac{1}{2}]$ and $[\tfrac{1}{2}, 1]$ separately. Iterating this identity $m$ times gives the displayed formula, and $0 \le q \le \tfrac{1}{4}$ on $[0, 1]$ gives the bound. The network keeps three neurons per layer: two compute the next iterate of $T$ as in Theorem~\ref{thm:depth-separation}, and the third carries the partial sum, which is nonnegative on $[0, 1]$ and therefore passes through $\ReLU$ unchanged.
 \end{proof}
 
+\begin{theorem}[Deep $\ReLU$ approximation of high-degree monomials]
+\label{thm:deep-monomial}
+\lean{RigorousNN.FNN.DeepFNN.comp_maxWidth_le, RigorousNN.FNN.yarotskySum_le_self, RigorousNN.FNN.relu_pow_two_pow_approx}
+\leanok
+\uses{thm:yarotsky-square}
+For all $j, k \ge 0$ there is a $\ReLU$ network with $(k + 1) j$ hidden layers of width at most $3$ that maps $[0, 1]$ into $[0, 1]$ and approximates the monomial $x^{2^j}$ on $[0, 1]$ within $(2^j - 1)\, 4^{-(k+2)}$. A monomial of degree $N = 2^j$ is thus approximated within $\delta$ using $O\bigl(\log N \,(\log N + \log(1/\delta))\bigr)$ neurons.
+\end{theorem}
+\begin{proof}
+\leanok
+The network $s_k$ of Theorem~\ref{thm:yarotsky-square} satisfies $y^2 \le s_k(y) \le \min\{y,\, y^2 + \varepsilon\}$ on $[0, 1]$ with $\varepsilon = 4^{-(k+2)}$, so it maps $[0, 1]$ into itself and can be composed with itself. If $\tilde y \in [0, 1]$ approximates $y = x^{2^j}$ within $e_j$, then $|s_k(\tilde y) - y^2| \le \varepsilon + |\tilde y - y|\,|\tilde y + y| \le \varepsilon + 2 e_j$, whence $e_j \le (2^j - 1)\varepsilon$ by induction. Composition does not increase the width.
+\end{proof}
+
 \begin{theorem}[Bounded depth cannot match the deep rate for the square]
 \label{thm:square-separation}
-\lean{RigorousNN.FNN.sq_affine_gap, RigorousNN.FNN.IsCPWA.square_error, RigorousNN.FNN.DeepFNN.square_error_lower_bound, RigorousNN.FNN.relu_square_shallow_lower_bound, RigorousNN.FNN.relu_square_depth_separation}
+\lean{RigorousNN.FNN.sq_affine_gap, RigorousNN.FNN.IsCPWA.square_error, RigorousNN.FNN.DeepFNN.square_error_lower_bound, RigorousNN.FNN.relu_square_shallow_lower_bound, RigorousNN.FNN.DeepFNN.square_error_lower_bound_neurons, RigorousNN.FNN.squareNet_numNeurons, RigorousNN.FNN.relu_never_exact_square, RigorousNN.FNN.relu_square_depth_separation}
 \leanok
 \uses{thm:linear-regions, thm:yarotsky-square}
 If a continuous piecewise-affine function with $n$ breakpoints is within $\varepsilon$ of $x^2$ on $[0, 1]$, then $1 \le 8 \varepsilon (n + 1)^2$. Hence a $\ReLU$ network with $L$ hidden layers of width at most $m$ that is within $\varepsilon$ of $x^2$ on $[0, 1]$ satisfies
 \[
   (m + 1)^{2L} \ge \frac{1}{8 \varepsilon},
 \]
-and if $(m + 1)^L \le 2^k$ then no such network reaches the accuracy $4^{-(k+2)}$ attained by the network of Theorem~\ref{thm:yarotsky-square} with $k + 1$ hidden layers of width $3$.
+and if $(m + 1)^L \le 2^k$ then no such network reaches the accuracy $4^{-(k+2)}$ attained by the network of Theorem~\ref{thm:yarotsky-square} with $k + 1$ hidden layers of width $3$. In terms of neurons: the deep network uses $3(k + 1)$ hidden neurons for accuracy $4^{-(k+2)}$, i.e. $O(\log(1/\varepsilon))$, whereas $L$ hidden layers with $N$ neurons in total require $(N + 1)^{2L} \ge 1/(8\varepsilon)$, i.e. $N \ge (8\varepsilon)^{-1/(2L)} - 1$. In particular no $\ReLU$ network equals $x^2$ on $[0, 1]$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -387,14 +399,14 @@ By the polarization identity $x y = 2\bigl(\tfrac{x+y}{2}\bigr)^2 - \tfrac{1}{2}
 
 \begin{theorem}[Finite-sample expressivity: memorization and its cost]
 \label{thm:memorization}
-\lean{RigorousNN.FNN.exists_separating_direction, RigorousNN.FNN.exists_relu_interpolant_along, RigorousNN.FNN.relu_memorization, RigorousNN.FNN.DeepFNN.alternating_labels_bound}
+\lean{RigorousNN.FNN.exists_separating_direction, RigorousNN.FNN.exists_relu_interpolant_along, RigorousNN.FNN.relu_memorization, RigorousNN.FNN.symmetric_function_exact_relu, RigorousNN.FNN.DeepFNN.alternating_labels_bound, RigorousNN.FNN.relu_parity_log_depth}
 \leanok
 \uses{thm:linear-regions, lem:oscillation}
-For any $n$ distinct points $x_1, \dots, x_n \in \R^d$ and any labels $y_1, \dots, y_n \in \R$ there is a single-hidden-layer $\ReLU$ network $u$ of width $n$ with $u(x_i) = y_i$ for all $i$~\cite{Zhang2017}. Conversely, a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$ that takes the values $0, 1, 0, 1, \dots, 0$ at the points $0, 1, \dots, 2N$ satisfies $(m + 1)^L \ge N + 1$.
+For any $n$ distinct points $x_1, \dots, x_n \in \R^d$ and any labels $y_1, \dots, y_n \in \R$ there is a single-hidden-layer $\ReLU$ network $u$ of width $n$ with $u(x_i) = y_i$ for all $i$~\cite{Zhang2017}. Every function of the Hamming weight of $n$ bits, in particular the amplitudes of every real permutation-symmetric $n$-qubit state, is computed exactly on $\{0, 1\}^n$ by a single-hidden-layer $\ReLU$ network of width $n + 1$. Conversely, a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$ that takes the values $0, 1, 0, 1, \dots, 0$ at the points $0, 1, \dots, 2N$ satisfies $(m + 1)^L \ge N + 1$. For example, the parity of $n \le 2^{k+1}$ bits, which is this alternating pattern in the Hamming weight, is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$, while a network of depth $L$ and width $m$ reading the Hamming weight needs $(m + 1)^L \ge \lfloor n/2 \rfloor + 1$.
 \end{theorem}
 \begin{proof}
 \leanok
-Finitely many nonzero vectors $x_i - x_j$ admit a vector $a$ with $\langle a, x_i - x_j \rangle \ne 0$ for all $i \ne j$: adding a vector to the list, one perturbs $a$ along a coordinate direction by an amount avoiding finitely many values. The projections $z_i = \langle a, x_i \rangle$ are then distinct. Processing them in increasing order, the neuron $\ReLU(\langle a, x \rangle - b)$ with $b$ between the previous projection and $z_i$ vanishes at all earlier points and is positive at $x_i$, so its output weight can be chosen to fit $y_i$ without disturbing the earlier fits. The converse is Lemma~\ref{lem:oscillation} with $v = \tfrac{1}{2}$ combined with Theorem~\ref{thm:linear-regions}.
+Finitely many nonzero vectors $x_i - x_j$ admit a vector $a$ with $\langle a, x_i - x_j \rangle \ne 0$ for all $i \ne j$: adding a vector to the list, one perturbs $a$ along a coordinate direction by an amount avoiding finitely many values. The projections $z_i = \langle a, x_i \rangle$ are then distinct. Processing them in increasing order, the neuron $\ReLU(\langle a, x \rangle - b)$ with $b$ between the previous projection and $z_i$ vanishes at all earlier points and is positive at $x_i$, so its output weight can be chosen to fit $y_i$ without disturbing the earlier fits. The converse is Lemma~\ref{lem:oscillation} with $v = \tfrac{1}{2}$ combined with Theorem~\ref{thm:linear-regions}. For parity, the first layer computes the Hamming weight divided by $2^{k+1}$ and the sawtooth network of Theorem~\ref{thm:depth-separation} maps $j / 2^{k+1}$ to the parity of $j$.
 \end{proof}
 
 \begin{theorem}[Exact deep $\ReLU$ networks for matrix-product recurrences]

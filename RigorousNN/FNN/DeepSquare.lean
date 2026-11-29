@@ -209,6 +209,21 @@ theorem squareNet_eval (k : ℕ) {x : ℝ} (h0 : 0 ≤ x) (h1 : x ≤ 1) :
 theorem squareNet_maxWidth (k : ℕ) : (squareNet k).maxWidth ≤ 3 :=
   max_le le_rfl (sqTail_maxWidth k 0)
 
+lemma sqTail_numNeurons (k : ℕ) : ∀ s : ℕ, (sqTail s k).numNeurons = 3 * k := by
+  induction k with
+  | zero => exact fun _ => rfl
+  | succ k ih =>
+    intro s
+    change 3 + (sqTail (s + 1) k).numNeurons = 3 * (k + 1)
+    rw [ih (s + 1)]
+    ring
+
+/-- The square network has `3 (k + 1)` hidden neurons. -/
+theorem squareNet_numNeurons (k : ℕ) : (squareNet k).numNeurons = 3 * (k + 1) := by
+  change 3 + (sqTail 0 k).numNeurons = 3 * (k + 1)
+  rw [sqTail_numNeurons]
+  ring
+
 /-- **Deep ReLU approximation of the square (Yarotsky).** A ReLU network with `k + 1`
 hidden layers of width `3` approximates `x ^ 2` on `[0, 1]` within `4^{-(k+2)}`: accuracy
 `ε` costs only `O(log (1 / ε))` neurons. -/
@@ -315,6 +330,15 @@ theorem DeepFNN.square_error_lower_bound {L m : ℕ} (net : DeepFNN 1 1 L)
   have hmul := mul_le_mul_of_nonneg_left hsq hq
   linarith
 
+/-- **Lower bound for the square by neuron count.** A ReLU network with `L` hidden layers
+and at most `N` hidden neurons that is within `ε` of `x ^ 2` on `[0, 1]` satisfies
+`1 ≤ 8 ε (N + 1)^{2L}`. -/
+theorem DeepFNN.square_error_lower_bound_neurons {L N : ℕ} (net : DeepFNN 1 1 L)
+    (hN : net.numNeurons ≤ N) {ε : ℝ}
+    (hε : ∀ x : ℝ, 0 ≤ x → x ≤ 1 → |net.eval relu (fun _ => x) 0 - x ^ 2| ≤ ε) :
+    1 ≤ 8 * ε * (((N : ℝ) + 1) ^ L) ^ 2 :=
+  net.square_error_lower_bound (net.maxWidth_le_numNeurons.trans hN) hε
+
 /-- **Shallow lower bound for the square.** A single-hidden-layer ReLU network of width `m`
 within `ε` of `x ^ 2` on `[0, 1]` satisfies `1 ≤ 8 ε (m + 1)^2`, so its width is at least
 `1 / √(8 ε) - 1`. -/
@@ -326,6 +350,20 @@ theorem relu_square_shallow_lower_bound {m : ℕ} (net : SingleHiddenLayer 1 m) 
     (fun x h0 h1 => by rw [DeepFNN.eval_ofSingleHiddenLayer]; exact hε x h0 h1)
   rw [pow_one] at h
   exact h
+
+/-- **No ReLU network computes the square exactly.** Every ReLU network, of any depth and
+width, differs from `x ^ 2` somewhere on `[0, 1]`: approximation is unavoidable. -/
+theorem relu_never_exact_square {L : ℕ} (net : DeepFNN 1 1 L) :
+    ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧ net.eval relu (fun _ => x) 0 ≠ x ^ 2 := by
+  by_contra hcon
+  have hε : ∀ x : ℝ, 0 ≤ x → x ≤ 1 → |net.eval relu (fun _ => x) 0 - x ^ 2| ≤ 0 := by
+    intro x h0 h1
+    have hx : net.eval relu (fun _ => x) 0 = x ^ 2 := by
+      by_contra h
+      exact hcon ⟨x, h0, h1, h⟩
+    exact le_of_eq (by rw [hx, sub_self, abs_zero])
+  have h := net.square_error_lower_bound (le_refl net.maxWidth) hε
+  norm_num at h
 
 private lemma two_pow_sq_mul_quarter_pow (k : ℕ) : ((2 : ℝ) ^ k) ^ 2 * (1 / 4) ^ k = 1 := by
   induction k with
