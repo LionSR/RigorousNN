@@ -62,7 +62,8 @@ private theorem ValueTree.run_zeroPath {I : Type*} [DecidableEq I] {r : ℕ}
     simp only [run, hi]
     exact ih 0 (fun j hj => h j (Finset.mem_insert_of_mem hj))
 
-private theorem exists_sum_tree {I : Type*} (S : Finset I)
+/-- A fixed set of probed coordinates evaluates an affine weighted sum for every payload. -/
+theorem exists_sum_tree {I : Type*} (S : Finset I)
     (w : I → ℝ) (b : ℝ) (r : ℕ) (hr : S.card ≤ r) :
     ∃ t : ValueTree I r, ∀ v : I → ℝ, t.run v = b + ∑ i ∈ S, w i * v i := by
   classical

@@ -1,171 +1,75 @@
-\section{Questions revealed after prefill}
+\section{Representation after the query is revealed}
+\label{sec:post-query-evidence}
 
-Let the context contain independent fair bits. A query specifies either a
-set of payloads to copy or the parity of a set of payloads. Public metadata
-can include fixed routing tables. A point read reveals one addressed value.
-Subsequent addresses may depend on earlier replies.
+A context $x$ is encoded before the query $q$ is known. All queries must use
+the same encoding. An optional read of an original coordinate can depend on
+$q$, on the encoding and on earlier replies. We ask which functions of
+$(x,q)$ this interface represents. The relevant resources depend on the
+representation: dimension of a shared real subspace, cardinality of a binary
+cache, or bond dimension at a tensor cut. Each theorem fixes its own
+interface and quantifies over all inputs of the stated type.
 
-\begin{theorem}[Evidence coverage and hidden state]
-\label{thm:evidence-coverage}
-\lean{RigorousNN.Autoregressive.ReadCoverage.twice_correct_incomplete_eq_incomplete, RigorousNN.Autoregressive.ReadCoverage.joint_copy_inverse_weight_le, RigorousNN.Autoregressive.ReadCoverage.joint_copy_moment_le_cache}
+\begin{theorem}[Exact cache dimension for scalar-query softmax]
+\label{thm:scalar-softmax-evidence}
+\lean{RigorousNN.Autoregressive.HybridValueMinimax.scalar_softmax_coordinate_rank_iff, RigorousNN.Autoregressive.HybridValueMinimax.scalar_softmax_static_completion_iff, RigorousNN.Autoregressive.HybridValueMinimax.ScalarComparison.linear_and_softmax_cache_laws}
 \leanok
-Fix a set of required coordinates. Without a payload-dependent prefill
-state, an adaptive parity decoder is correct on exactly half the inputs on
-which some required coordinate is unread. For exact copying, if $U$ counts
-unread required bits and $C$ denotes the event that every output is correct,
-then $\Pr(C)\leq\mathbb E[2^{-U}]$. With $S$ possible prefill states,
-$\mathbb E[\mathbf 1_C 2^U]\leq S$.
+Fix the scalar keys $0,\ldots,n-1$ and any infinite set of distinct real
+queries. A shared linear cache $Ax$ and at most $r$ adaptive coordinate
+reads can reproduce every normalized softmax output on $\|x\|_2\le1$ if
+and only if $\operatorname{rank}(A)+r\ge n$. The native softmax head
+satisfies the criterion on arbitrary real values. On the same tokens,
+projections and mask its unnormalized linear head requires only the one
+scalar $\sum_j jx_j$.
 \end{theorem}
 \begin{proof}
-On an incomplete parity path, flip the first unread required bit. This
-involution preserves both the trace and the answer produced by the algorithm
-and reverses the target. For copying, every assignment of the unobserved
-coordinates extends the same trace. At most one assignment to the $U$
-unobserved required bits agrees with all the predictions. For a prefill
-state, count successful inputs against the fixed tree for that state, then
-sum the resulting upper bounds over all states.
+Every $n$ distinct queries yield independent rows by the Vandermonde
+determinant at the exponentials of the queries. On the zero input some
+address set recurs for infinitely many queries. Exactness forces every
+corresponding row into the sum of the cache row space and those coordinate
+axes. Hence that sum is the full space. Conversely, extend the cache row
+space to the full space with coordinate axes and read the chosen entries.
+The linear head outputs the cached scalar multiplied by the query.
 \end{proof}
 
-\begin{theorem}[A public dictionary with one noisy address]
-\label{thm:public-dictionary-radius}
-\lean{RigorousNN.Autoregressive.DictionaryAlignment.sign_recovery, RigorousNN.Autoregressive.DictionaryCounting.conditional_count, RigorousNN.Autoregressive.DictionaryBall.collision_card, RigorousNN.Autoregressive.DictionaryRadius.independent_plan_count, RigorousNN.Autoregressive.DictionaryRadius.radius_one_fraction, RigorousNN.Autoregressive.DictionaryRadius.recover_all_hops}
+\begin{theorem}[Uniform approximation from a bounded-score moment cache]
+\label{thm:bounded-score-value-cache}
+\lean{RigorousNN.Autoregressive.Attention.exists_uniform_moment_cache, RigorousNN.Autoregressive.Attention.bounded_scalar_softmax_taylor_error}
 \leanok
-Sample an ordered dictionary of $n$ distinct $d$-bit keys uniformly, with
-$d\geq 1$ and $n\leq 2^d$. For $k$ requested rows, independently of the
-dictionary fix each row index and the coordinate of its one-bit address
-error. Exact lookup followed on a miss by a radius-one search recovers all
-requested rows and their subsequent clean pointer hops with probability at least
-\[
-  1-\frac{k(n-1)d}{2^d-1}.
-\]
-The request indices may repeat. A learned map that produces the required
-signed coordinates can be certified separately.
+For every $\varepsilon>0$ one width $w$ suffices at every sequence length
+to approximate scalar softmax with $|t k_i|\le1$ and $|x_i|\le1$ within
+$\varepsilon$. The reader uses only the query and the first $w$ key and
+key--value moments, with no post-query raw reads.
 \end{theorem}
 \begin{proof}
-The received word and its $d$ single-bit neighbors include the target.
-Removing the target leaves $d$ possible competitors. Conditional on the
-target key, any other specified row is uniform on the $2^d-1$ remaining
-words, by swapping those words in the dictionary. Sum the resulting collision
-bound over rows and requests. When no competitor is present the noisy lookup
-recovers its unique target, and injectivity resolves every later clean key.
+Cache the sums of $k_i^a$ and of $k_i^a x_i$ for $0\le a<w$. The
+normalized Taylor mixer is the ratio of the corresponding contractions
+with $(t^a/a!)_{a<w}$. Its bounded-logit error estimate $12/w!$ tends
+to zero independently of length.
 \end{proof}
 
-\begin{theorem}[Logical lookup capacity of the full-key decoder]
-\label{thm:public-dictionary-logical-capacity}
-\lean{RigorousNN.Autoregressive.DictionaryRadius.initial_hit_count, RigorousNN.Autoregressive.DictionaryRadius.logical_64_rejected, RigorousNN.Autoregressive.DictionaryRadius.logical_65_accepted, RigorousNN.Autoregressive.DictionaryRadius.logical_above_64, RigorousNN.Autoregressive.DictionaryRadius.singletonOps_66, RigorousNN.Autoregressive.DictionaryRadius.initialHit_of_singletonOps_67}
+\begin{theorem}[A finite workload with a uniform approximation obstruction]
+\label{thm:scalar-panel-evidence}
+\lean{RigorousNN.Autoregressive.HybridValueMinimax.finite_panel_forces_completion, RigorousNN.Autoregressive.HybridValueMinimax.scalar_softmax_bounded_query_error_floor}
 \leanok
-Take $8192$ distinct $32$-bit keys, one initial flipped bit per request,
-three clean pointer hops, at most $2400$ logical key operations and $1500$
-value visits. Charge one key operation for each exact dictionary lookup,
-including misses, and one for each candidate score. The largest workload
-with joint exact recovery probability at least $95\%$ under both caps is
-$\lfloor 2400/(32+3+2)\rfloor=64$. If a unique neighbor is accepted directly,
-the corresponding cutoff is $\lfloor 2400/(32+3+1)\rfloor=66$. Physical
-hash-table slot inspections depend on the table layout and load.
+Fix $n$ and $r<n$. There is a finite panel of scalar queries in $[0,1)$
+and an $\eta_{n,r}>0$ such that every $A$ of rank less than $n-r$
+and every adaptive $r$-read decoder have error greater than $\eta_{n,r}$
+on some panel query and some value vector in the Euclidean unit ball.
+The panel may be chosen so that every scalar logit has absolute value at most one.
 \end{theorem}
 \begin{proof}
-With no competitor, a request uses one initial miss, $32$ neighbor
-lookups, one score, three later lookups and four value visits. At 64
-requests this costs 2368 logical key operations and 256 value visits.
-The failure probability is at most $16{,}775{,}168/(2^{32}-1)$.
-At 65 requests the ordinary miss path costs at least 2405 operations.
-Meeting the cap therefore requires that a corrupted address be the exact
-key of some other row, an event of probability at most
-$532{,}415/(2^{32}-1)$. Up through 375 requests this same bound with
-$k(n-1)$ in the numerator is below one in a thousand. Further requests
-exceed the value-visit cap. If the decoder directly accepts a singleton
-candidate after a miss, it saves one score per collision-free request.
-With this rule 66 requests take 2376 logical operations and 264 value visits. At 67, reaching the cap again
-requires an initial exact hit because the ordinary miss path costs 2412.
-The same singleton-word union bound applies to all larger workloads.
-\end{proof}
-
-\begin{theorem}[Coverage by disjoint address blocks]
-\label{thm:post-query-clean-subkey}
-\lean{RigorousNN.Autoregressive.DictionaryRadius.exists_clean_subkey}
-\leanok
-When fewer coordinates are damaged than there are disjoint indexed blocks,
-at least one block of the requested key matches in full.
-\end{theorem}
-\begin{proof}\leanok
-The image of the damaged coordinates under the block assignment has at most
-as many elements as the damaged set. Choose a block outside that image.
-\end{proof}
-
-\begin{theorem}[Late parity and adaptive point reads]
-\label{thm:post-query-parity}
-\lean{RigorousNN.Autoregressive.Evidence.summary_probe_rank_le, RigorousNN.Autoregressive.Evidence.adaptive_parity_bound, RigorousNN.Autoregressive.Evidence.exact_parity_states, RigorousNN.Autoregressive.HammingRead.oneRead}
-\leanok
-Let $n$ be the number of context bits, $S$ the number of possible free
-summaries, and $L$ the number of question-independent binary cells.
-The cells may hold arbitrary functions of the context.
-For an independent uniform mask and at most $r$ adaptive point reads, the
-uniform probability of a correct parity answer satisfies
-\[
- p \leq \frac12+\frac12\sqrt{S\sum_{j=0}^r {L\choose j}/2^n}.
-\]
-With $L=n$ original bits and one read, the exact minimum number of binary
-summary slots for correctness on every input is
-$n-\lfloor\log_2(n+1)\rfloor$.
-\end{theorem}
-\begin{proof}
-For each fixed state and query the decision tree is a linear combination of
-square-free bit monomials of degree at most $r$. Multiplying the dictionary
-by the indicators of the summary states bounds the rank of the signed
-prediction table by $S\sum_{j\leq r}{L\choose j}$. The Walsh target has
-orthogonal rows. The trace overlap with a matrix of rank $d$ bounds the
-mean signed correlation by $\sqrt{d/2^n}$. At one read, exactness requires
-$2^n\leq S(n+1)$. On a block of length $2^s-1$, a Hamming parity-check
-matrix contains every nonzero $s$-bit syndrome as a column. Correct the
-requested mask by at most one unit vector and answer its codeword part
-from a basis of cached parities. Store the remaining coordinates verbatim.
-\end{proof}
-
-\begin{theorem}[Exact prefix queries]
-\label{thm:prefix-evidence}
-\lean{RigorousNN.Autoregressive.LocalReread.prefix_state_lower_bound, RigorousNN.Autoregressive.LocalReread.exists_prefix_protocol}
-\leanok
-For all prefix parities on $n$ ordered input bits, the minimum binary
-cache size with $r$ raw rereads is $\lfloor(n+r)/(2r+1)\rfloor$.
-\end{theorem}
-\begin{proof}
-Cache prefix parities at evenly spaced checkpoints. A request can move from
-a nearest checkpoint using at most $r$ extra bits, including at the two
-ends. For the converse choose separated prefix endpoints. The symmetric
-difference of every $j$ of the chosen query masks contains more than $rj$
-positions. For a fixed cache state, flipping a coordinate outside the
-combined traces shows that every nonempty parity of the joint prediction
-errors is balanced. Thus all error patterns are equally frequent, and a
-state can answer all chosen prefixes on at most a $2^{-k}$ fraction of
-inputs for $k$ separated endpoints.
-\end{proof}
-
-\begin{theorem}[One parallel gather versus a pointer-dependent read]
-\label{thm:two-hop-evidence}
-\lean{RigorousNN.Autoregressive.TwoHop.perfectFraction_le, RigorousNN.Autoregressive.TwoHop.twoRound_correct, RigorousNN.Autoregressive.TwoHop.randomized_twoHop_distortion, RigorousNN.Autoregressive.TwoHop.exists_exact_parallel}
-\leanok
-Let $B$ documents each contain $K$ independent binary labels and an
-independent uniform pointer. A free summary may have $S$ states. For each
-fixed state, preselect a total of at most $Bk$ label addresses before the
-pointers are revealed. Even after giving every decoder all pointers and
-all selected labels, the fraction of contexts on which the terminal label
-is predicted correctly for every document is at most
-$S((1+k/K)/2)^B$. Two rounds suffice to read first the pointer and then its
-label.
-\end{theorem}
-\begin{proof}
-Fix the state and let $c_i$ count the distinct selected addresses in document
-$i$. With probability $c_i/K$ its terminal value is present, and otherwise
-its terminal value remains an independent fair bit. Conditioning on the
-pointers and selected labels gives the product bound
-$\prod_i(1+c_i/K)/2^B$. The arithmetic--geometric mean inequality bounds it
-using $\sum_i c_i\leq Bk$. Sum over the candidate states. For the two-round
-construction the first reply identifies exactly which address to read.
+\uses{thm:scalar-softmax-evidence}
+Every $n$ rows in the panel are independent and stay so under a sufficiently
+small perturbation. A finite minimum gives a positive perturbation radius.
+Choose more than $(n-1)$ times the number of admissible read sets in panel
+rows. Some $n$ of the zero-input transcripts visit the same set. Their
+projections into the corresponding measurement space cannot be independent
+if its dimension is less than $n$.
 \end{proof}
 
 \begin{theorem}[Hybrid real-valued attention memory]
 \label{thm:hybrid-evidence-values}
-\lean{RigorousNN.Autoregressive.HybridValueMinimax.matrix_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.frozen_attention_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.restricted_router_error}
+\lean{RigorousNN.Autoregressive.HybridValueMinimax.matrix_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.frozen_attention_minimax_iff}
 \leanok
 Let $P$ be a fixed attention weight matrix and let the real-valued payload
 vector range over the Euclidean unit ball. Given a linear summary $Ax$ and
@@ -184,40 +88,12 @@ row space and the probed coordinate axes, and its negative, give the same
 observations. Evaluating on these two unit-ball inputs bounds the norm of
 the unrepresented component. Conversely project each target row onto the
 span of the cached rows and its chosen coordinates and evaluate the resulting
-linear combination. For a router estimating the row by $\hat p$ and
-selecting a span $W$, orthogonality gives
-$\lVert p-P_W\hat p\rVert^2=\lVert p-P_Wp\rVert^2+
-\lVert P_W(p-\hat p)\rVert^2$, separating address and coefficient errors.
-\end{proof}
-
-\begin{theorem}[Adding omitted attention mass to selected values]
-\label{thm:uniform-value-residual}
-\lean{RigorousNN.Autoregressive.UniformValueResidual.error_eq, RigorousNN.Autoregressive.UniformValueResidual.error_le, RigorousNN.Autoregressive.UniformValueResidual.projected_error_le, RigorousNN.Autoregressive.UniformValueResidual.oracle_improves_iff}
-\leanok
-Let $p_i\geq0$ be attention weights and $V_i$ their value vectors. A reader
-retains the original contributions on selected positions $S$. Write $b$
-for their arithmetic mean, $m$ for the omitted mass, and $a$ for the
-weighted mean of the omitted values, taking $a=0$ at $m=0$. Adding
-$\hat m b$ to the retained contribution gives the exact error
-\[
-  y-\hat y=m(a-b)+(m-\hat m)b.
-\]
-For any linear output map $L$, the projected error norm is at most
-$m\lVert La-Lb\rVert+|m-\hat m|\lVert Lb\rVert$. When $\hat m=m>0$,
-the correction improves on the original selected contribution exactly when
-$\lVert La-Lb\rVert<\lVert La\rVert$.
-\end{theorem}
-\begin{proof}
-Partition the weighted sum into selected and omitted terms. The omitted
-terms sum to $ma$, also at zero mass because their weights are nonnegative.
-Subtract the readout, collect coefficients, apply $L$, and use the
-triangle inequality. At exact positive mass the two errors have norms
-$m\lVert La-Lb\rVert$ and $m\lVert La\rVert$, respectively.
+linear combination.
 \end{proof}
 
 \begin{theorem}[One raw reread for interval queries]
 \label{thm:interval-evidence}
-\lean{RigorousNN.Autoregressive.ExactOneRead.linear_cache_suffices, RigorousNN.Autoregressive.IntervalOneRead.interval_one_read_bits, RigorousNN.Autoregressive.IntervalOneRead.one_read_interval_saving_iff, RigorousNN.Autoregressive.IntervalLayout.exists_one_read_saving, RigorousNN.Autoregressive.LocalReread.exists_optimal_even_interval_protocol, RigorousNN.Autoregressive.LocalReread.interval_state_lower_bound}
+\lean{RigorousNN.Autoregressive.ExactOneRead.linear_cache_suffices, RigorousNN.Autoregressive.IntervalOneRead.interval_one_read_bits, RigorousNN.Autoregressive.IntervalOneRead.one_read_interval_saving_iff, RigorousNN.Autoregressive.IntervalLayout.exists_one_read_saving, RigorousNN.Autoregressive.LocalReread.exists_optimal_even_interval_protocol, RigorousNN.Autoregressive.LocalReread.interval_state_lower_bound, RigorousNN.Autoregressive.IntervalOneRead.extra_reads_cache_fraction}
 \leanok
 For a binary linear query family, any exact protocol using arbitrary prefill
 and one raw-bit read admits a linear prefill of at most the original
@@ -228,7 +104,9 @@ exactly when
   {s+1\choose 2}+(s\bmod 2)\lfloor (s-1)/2 \rfloor\le n ,
 \]
 with the correction defined to be zero at $s=0$.
-For every even reread budget $r$, the exact minimum is $\lfloor n/(r+1)\rfloor$ cached bits.
+Writing $C_r(n)$ for the minimum cache length, every even budget satisfies
+$C_r(n)=\lfloor n/(r+1)\rfloor$. For fixed $d\ge1$,
+$(C_1(n)-C_{2d}(n))/n\to 2d/(2d+1)$.
 \end{theorem}
 \begin{proof}
 The largest prefill fiber spans an affine space. Each query agrees on the
@@ -246,7 +124,29 @@ walk of the stated length gives the required prefix classes and cache.
 For even budgets, group endpoints into blocks of length at most $r+1$,
 cache the center parities relative to the first center, and correct each end
 using at most $r/2$ raw bits. Disjoint blocks of $r+1$ raw positions give
-the matching lower bound.
+the matching lower bound. For one read the square of the number of saved
+bits is at most $2n$, which yields the limit.
+\end{proof}
+
+\begin{theorem}[Comparing two consecutive words]
+\label{thm:paired-equality-representations}
+\lean{RigorousNN.Autoregressive.Evidence.PairedEquality.local_one_head_compares, RigorousNN.Autoregressive.Evidence.PairedEquality.local_softmax_compares, RigorousNN.Autoregressive.Evidence.PairedEquality.openMPS_iff, RigorousNN.Autoregressive.Evidence.PairedEquality.openMPS_copy_deficit}
+\leanok
+Label a length-$2k$ binary input by whether its consecutive halves agree.
+Each token has a public pair label and its own bit. A single full-mask
+linear or uniform-softmax head followed by a ReLU readout computes the label.
+An open MPS in the same physical order represents its scalar amplitude
+exactly if and only if $D\ge 2^k$. For a Born readout whose mean
+probability of copying the first half into the second is at least
+$1-\delta$, the middle bond satisfies $D\ge (1-\delta)2^k$.
+\end{theorem}
+\begin{proof}
+Use the head to count bits in each pair. Two ReLU features per pair
+detect a singleton, and the final ReLU tests absence of disagreements.
+Across the middle cut the equality amplitude is an identity matrix.
+Every other prefix cut has a smaller side of at most $k$ binary sites,
+so the prefix-rank construction attains $2^k$. For the Born bound, sum
+the diagonal recovery probabilities using the rank of the cut matrix.
 \end{proof}
 
 \begin{theorem}[An observable Born cut witness]
@@ -267,56 +167,136 @@ the corresponding diagonal entry of the orthogonal projection onto that
 subspace. Sum within disjoint events and then sum the diagonal entries.
 \end{proof}
 
-
-\begin{theorem}[A paired counterfactual reader audit]
-\label{thm:paired-evidence-audit}
-\lean{RigorousNN.Autoregressive.CounterfactualPairs.total_signed_score, RigorousNN.Autoregressive.CounterfactualPairs.total_le_response}
+\begin{theorem}[Independent conditional readouts and optimal copying at a cut]
+\label{thm:independent-born-reads}
+\lean{RigorousNN.Autoregressive.BornCopy.distinguishability_independent, RigorousNN.Autoregressive.BornCopy.independent_readout_bond_lower_of_meanTV, RigorousNN.Autoregressive.BornCopy.uniform_copy_through_bond_iff, RigorousNN.Autoregressive.BornCopy.uniform_copy_TV_iff}
 \leanok
-On $N$ pairs of prompts with opposite binary targets, let $F$ count pairs
-on which both predictions are correct and $R$ count pairs on which both
-predictions are wrong. The total number of correct answers equals
-$N+F-R$. For a deterministic reader only observable edits can contribute
-to $F$ or $R$. If the reader changes its answer on $M$ pairs, the total
-correct count is at most $N+M$.
+Put $L(P)=\sum_y\max_x P(y\mid x)$. A Born MPS whose decoded suffix
+realizes a product of independent finite channels $P_i$ across a single
+cut must have bond at least $\prod_iL(P_i)$. For normalized columns,
+a sum $b$ of conditional total variation errors weakens this bound by $b$.
+For $1\le D\le N$, the largest possible worst-case copy probability on an
+$N$-symbol alphabet through a rank-at-most-$D$ amplitude matrix is $D/N$.
 \end{theorem}
 \begin{proof}
-An unchanged prediction is correct exactly once. A changed binary prediction
-matches either the two targets in their specified order or both in reversed
-order. Summing the three cases gives the identity and the bound.
+\uses{thm:evidence-born-cut}
+The maximizing input for a product can be selected coordinatewise, and
+a stochastic postprocessing of the suffix cannot increase $L$. A
+perturbation increases $L$ by at most the total positive discrepancy.
+For the copy construction take $D$ columns $F$ of the discrete Fourier
+matrix of order $N$. The matrix $FF^*$ has rank $D$, and its normalized
+squared diagonal probability in each column is $D/N$.
 \end{proof}
 
+\begin{theorem}[Approximation of independent noisy copies at one cut]
+\label{thm:born-noisy-copy}
+\lean{RigorousNN.Autoregressive.BornCopy.noisyCopy_rankOne_softmax, RigorousNN.Autoregressive.BornCopy.noisyCopy_ball_mass, RigorousNN.Autoregressive.BornCopy.noisyCopy_bond_lower}
+\leanok
+Consider $m$ independent binary symmetric channels with common crossover
+probability $e$. If a Born MPS with bond $D$ at the chosen cut and
+positive-mass encoded prefixes reproduces this channel after stochastic
+suffix decoding to mean conditional total variation at most $\delta$, then
+for every Hamming radius $a$,
+\[
+ D\sum_{j=0}^a {m\choose j}
+ \ge 2^m\bigl(\Pr[\mathrm{Bin}(m,e)\le a]-\delta\bigr).
+\]
+For $0<e<1$ the target uses independent draws from a single scalar
+query/key softmax channel shared across all positions.
+\end{theorem}
+\begin{proof}
+\uses{thm:independent-born-reads}
+One output's radius-$a$ list has size $\sum_{j\le a}{m\choose j}$.
+Count the Born mass over the list using the cut projection bound.
+Each matched bit contributes $1-e$ and each mismatch contributes $e$
+in the target distribution. Group by the number of mismatches and
+subtract the variation budget.
+\end{proof}
 
-\begin{theorem}[Copying from a permutation-equivariant loop]
+\begin{theorem}[Exactly representable observables in a permutation-equivariant loop]
 \label{thm:loop-collision-evidence}
-\lean{RigorousNN.Autoregressive.Evidence.CollisionStack.query_state_eq, RigorousNN.Autoregressive.Evidence.CollisionStack.native_stack_copy_count_le}
+\lean{RigorousNN.Autoregressive.Evidence.CollisionStack.query_state_eq, RigorousNN.Autoregressive.Evidence.HistogramRepresentation.native_observable_iff, RigorousNN.Autoregressive.Evidence.HistogramRepresentation.native_fixed_dictionary, RigorousNN.Autoregressive.Evidence.HistogramRepresentation.common_features_width_lower, RigorousNN.Autoregressive.Evidence.HistogramRepresentation.softCountLayer_state}
 \leanok
-Let $n_g$ binary records in class $g$ use the same input encoding map.
-An arbitrary number of iterations of a tied permutation-equivariant
-sequence layer, with a distinguished query slot, can return the entire
-ordered document correctly on at most $\prod_g(n_g+1)$ inputs.
+Let $n_g$ binary records in class $g$ share an embedding for a given
+payload. A scalar function is realizable at a distinguished query by a
+tied, permutation-equivariant sequence layer of some width and loop count
+with a native output layer if and only if it depends only on the class
+histograms. A common feature map followed by linear readouts for all such
+functions requires and admits precisely $\prod_g(n_g+1)$ features.
 \end{theorem}
 \begin{proof}
-Two inputs with identical per-class counts are related by within-class
-permutations fixing the distinguished query. Equivariance is preserved
-by iteration. Thus the query state depends only on these counts, and
-at most one document per possible count vector can be reconstructed.
+Within-class permutations relate any two inputs with the same histograms
+and preserve the query state through every iteration. Conversely, one
+explicit full-mask linear attention head sums the class indicators.
+A bank of shallow ReLU features interpolates all functions of the count
+vector. The histogram map is surjective, so the space of labelings has
+dimension equal to the number of count vectors.
 \end{proof}
 
-
-\begin{theorem}[Nested copy-width tests]
-\label{thm:evidence-bandwidth-inversion}
-\lean{RigorousNN.Autoregressive.BandwidthFrontier.success_nested, RigorousNN.Autoregressive.BandwidthFrontier.failure_count_le_two_tails}
+\begin{theorem}[Simulating a dense head with binary reads]
+\label{thm:dense-probe-simulation}
+\lean{RigorousNN.Autoregressive.Evidence.Dense.parityActivation_eq, RigorousNN.Autoregressive.Evidence.Dense.resources_of_uniform_simulation, RigorousNN.Autoregressive.Evidence.Dense.resources_of_approximate_simulation, RigorousNN.Autoregressive.Evidence.Dense.optimal_one_read_regression}
 \leanok
-For nested ordered copy queries and nondecreasing costs, whole-copy success
-under hard cost limits is nonincreasing in width. For a true maximum width
-$b$, let $L_k,U_k$ be observed bounds, each nonincreasing in $k$.
-With a fixed target $t$, any erroneous inclusion above $b$ requires
-$L_{b+1}\ge t$, and any erroneous exclusion at or below $b$ requires $U_b<t$.
-The number of sample outcomes failing either condition is bounded by the
-sum of the sizes of those two tail events.
+A linear head of key dimension $n$ followed by a width-two ReLU network
+of logarithmic depth computes parity on any query-selected subset of $n$
+bits. Any simulator with $S$ states, $L$ precomputed binary cells, and $r$
+adaptive reads achieving pointwise error below $1/2$ must satisfy
+$S\sum_{j=0}^r {L\choose j}\ge 2^n$. For one read, no free state,
+and uniform values and masks, the minimum mean squared error is
+$\max(2^n-L-1,0)/(4\cdot2^n)$.
 \end{theorem}
 \begin{proof}
-All entries of a shorter prefix appear in the longer one, and both of its
-costs are smaller. Monotonicity of the bounds gives the two event inclusions,
-followed by the union bound.
+The head sums selected bits and the sawtooth network gives parity on
+the integer counts. Threshold a simulator at the midpoint. Each
+fixed-state decision tree yields a multilinear polynomial of degree at
+most $r$ in the precomputed cells. The products of at most $r$ cells
+over all states span a space containing every Walsh parity; those
+$2^n$ functions are independent. For squared error, center the scalar
+outputs and use the orthogonality of those characters. Storing distinct
+nonzero parities and returning the midpoint on uncovered masks attains
+the one-read lower bound.
+\end{proof}
+
+\begin{theorem}[One parallel gather versus a pointer-dependent read]
+\label{thm:two-hop-evidence}
+\lean{RigorousNN.Autoregressive.TwoHop.perfectFraction_le, RigorousNN.Autoregressive.TwoHop.twoRound_correct, RigorousNN.Autoregressive.TwoHop.randomized_twoHop_distortion}
+\leanok
+Let $B$ documents each contain $K$ independent binary labels and an
+independent uniform pointer. A free summary may have $S$ states. For each
+fixed state, preselect a total of at most $Bk$ label addresses before the
+pointers are revealed. Even after giving every decoder all pointers and
+all selected labels, the fraction of contexts on which the terminal label
+is predicted correctly for every document is at most
+$S((1+k/K)/2)^B$. Two rounds suffice to read first the pointer and then its
+label.
+\end{theorem}
+\begin{proof}
+Fix the state and let $c_i$ count the distinct selected addresses in document
+$i$. With probability $c_i/K$ its terminal value is present, and otherwise
+its terminal value remains an independent fair bit. Conditioning on the
+pointers and selected labels gives the product bound
+$\prod_i(1+c_i/K)/2^B$. The arithmetic--geometric mean inequality bounds it
+using $\sum_i c_i\leq Bk$. Sum over the candidate states. For the two-round
+construction the first reply identifies exactly which address to read.
+\end{proof}
+
+\begin{theorem}[Evidence coverage and hidden state]
+\label{thm:evidence-coverage}
+\lean{RigorousNN.Autoregressive.ReadCoverage.twice_correct_incomplete_eq_incomplete, RigorousNN.Autoregressive.ReadCoverage.joint_copy_inverse_weight_le, RigorousNN.Autoregressive.ReadCoverage.joint_copy_moment_le_cache}
+\leanok
+Fix a set of required coordinates. Without a payload-dependent prefill
+state, an adaptive parity decoder is correct on exactly half the inputs on
+which some required coordinate is unread. For exact copying, if $U$ counts
+unread required bits and $C$ denotes the event that every output is correct,
+then $\Pr(C)\leq\mathbb E[2^{-U}]$. With $S$ possible prefill states,
+$\mathbb E[\mathbf 1_C 2^U]\leq S$.
+\end{theorem}
+\begin{proof}
+On an incomplete parity path, flip the first unread required bit. This
+involution preserves both the trace and the answer produced by the algorithm
+and reverses the target. For copying, every assignment of the unobserved
+coordinates extends the same trace. At most one assignment to the $U$
+unobserved required bits agrees with all the predictions. For a prefill
+state, count successful inputs against the fixed tree for that state, then
+sum the resulting upper bounds over all states.
 \end{proof}
