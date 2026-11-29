@@ -118,6 +118,29 @@ theorem conditional_mass_stable [Fintype X] [DecidableEq X] (A : Matrix Y X ℂ)
     _ = _ + _ := Finset.sum_add_distrib
     _ ≤ _ := add_le_add (conditional_mass_le_rank A owner) excess
 
+/-- A panel of prefixes and disjoint observable events lower-bounds the bond required
+for uniform conditional total-variation approximation. For normalized columns total
+positive discrepancy equals total variation. An experiment can choose the panel
+after observing the target distributions. -/
+theorem coarse_uniform_stability [Fintype X] {Z : Type*} [Fintype Z]
+    [DecidableEq Z] (A : Matrix Y X ℂ) (target : Y → X → ℝ) (group : Y → Z)
+    (owner : Z → X) (δ : ℝ) (hδ : 0 ≤ δ)
+    (h : ∀ x, (∑ y, max (target y x - conditionalProb A y x) 0) ≤ δ) :
+    (∑ z, ∑ y, if group y = z then target y (owner z) else 0) ≤
+      A.rank + (Fintype.card X : ℝ) * δ := by
+  classical
+  let winner (y : Y) := owner (group y)
+  calc
+    _ = ∑ y, target y (winner y) := by
+      rw [Finset.sum_comm]
+      simp [winner]
+    _ ≤ A.rank + ∑ x ∈ Finset.univ.image winner, δ :=
+      conditional_mass_stable A target winner (fun _ => δ) h
+    _ ≤ _ := by
+      rw [Finset.sum_const, nsmul_eq_mul]
+      exact add_le_add le_rfl (mul_le_mul_of_nonneg_right
+        (by exact_mod_cast Finset.card_le_univ (Finset.univ.image winner)) hδ)
+
 /-- Under uniformly weighted labels, the total negative log likelihood of
 the correct, distinct continuations is bounded below by `n*log(n/D)` for any
 bond budget `D`. Positivity excludes the infinite-loss case. -/

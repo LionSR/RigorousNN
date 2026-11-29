@@ -159,6 +159,68 @@ theorem exists_interval_protocol (n d : ℕ) :
   rw [fromCheckpoint_correct x _ (nearest_mono (by omega)),
     fromCheckpoint_correct x _ (nearest_mono (by omega)), intervalMask, sub_dotProduct]
 
+private def blockMid (d j : ℕ) := j * (2 * d + 1) + d
+
+private theorem midpoint_gap_card (n d t : ℕ) :
+    (gap n t (blockMid d (t / (2 * d + 1)))).card ≤ d := by
+  apply (gap_card _ _ _).trans
+  have eqt := Nat.mod_add_div t (2 * d + 1)
+  have bound := Nat.mod_lt t (show 0 < 2 * d + 1 by omega)
+  dsimp [blockMid]
+  rw [Nat.mul_comm (2 * d + 1)] at eqt
+  omega
+
+/-- Cache pairwise differences of block midpoints relative to the first one.
+Every interval then needs at most `2*d` raw cells using exactly
+`floor(n/(2*d+1))` bits, which matches the disjoint-block converse for all n. -/
+theorem exists_optimal_even_interval_protocol (n d : ℕ) :
+    ∃ (cache : (Fin n → ZMod 2) →ₗ[ZMod 2] (Fin (n / (2 * d + 1)) → ZMod 2))
+      (p : (Fin (n / (2 * d + 1)) → ZMod 2) → Fin (n + 1) → Fin (n + 1) →
+        Tree (Fin n) (ZMod 2) (ZMod 2) (2 * d)),
+      ∀ x a b, (p (cache x) a b).eval x = intervalMask a.val b.val ⬝ᵥ x := by
+  let k := n / (2 * d + 1)
+  let group (t : ℕ) := t / (2 * d + 1)
+  let ref (t : ℕ) := blockMid d (group t)
+  let cache : (Fin n → ZMod 2) →ₗ[ZMod 2] (Fin k → ZMod 2) :=
+    LinearMap.pi fun j => dotProductEquiv _ _ (prefixMask (blockMid d (j.val + 1)) - prefixMask d)
+  have access (x : Fin n → ZMod 2) (j : ℕ) (hj : j ≤ k) :
+      checkpoint (cache x) j = (prefixMask (blockMid d j) - prefixMask d) ⬝ᵥ x := by
+    cases j with
+    | zero => simp [checkpoint, blockMid]
+    | succ j =>
+      have hi : j < k := by omega
+      simp [checkpoint, hi, cache]
+  let adjust (z : Fin k → ZMod 2) (t : ℕ) (x : Fin n → ZMod 2) :=
+    checkpoint z (group t) + (prefixMask t - prefixMask (ref t)) ⬝ᵥ x
+  have eqv (x : Fin n → ZMod 2) (t : Fin (n + 1)) :
+      adjust (cache x) t.val x = prefixMask t.val ⬝ᵥ x - prefixMask d ⬝ᵥ x := by
+    have ht : group t.val ≤ k := Nat.div_le_div_right (by omega)
+    simp only [adjust, access _ _ ht, sub_dotProduct, ref]
+    abel
+  have make (z : Fin k → ZMod 2) (a b : Fin (n + 1)) :
+      ∃ p : Tree (Fin n) (ZMod 2) (ZMod 2) (2 * d),
+        ∀ x, p.eval x = adjust z b.val x - adjust z a.val x := by
+    let ga := gap n a.val (ref a.val)
+    let gb := gap n b.val (ref b.val)
+    have cap : (ga ∪ gb).card ≤ 2 * d := by
+      have ha : ga.card ≤ d := midpoint_gap_card n d a.val
+      have hb : gb.card ≤ d := midpoint_gap_card n d b.val
+      exact (Finset.card_union_le ga gb).trans (by omega)
+    obtain ⟨p, hp⟩ := Tree.compile_finset (ga ∪ gb) (fun x =>
+      adjust z b.val x - adjust z a.val x) (by
+        intro x y h
+        have ha := correction_depends x y (a := a.val) (b := ref a.val)
+          (fun i hi => h i (Finset.mem_union_left gb hi))
+        have hb := correction_depends x y (a := b.val) (b := ref b.val)
+          (fun i hi => h i (Finset.mem_union_right ga hi))
+        simp only [adjust, ha, hb])
+    obtain ⟨p', hp'⟩ := p.exists_of_le cap
+    exact ⟨p', fun x => (hp' x).trans (hp x)⟩
+  choose p hp using make
+  refine ⟨cache, p, fun x a b => ?_⟩
+  rw [hp, eqv, eqv, intervalMask, sub_dotProduct]
+  abel
+
 private def flat {n b k : ℕ} (hfit : k * b ≤ n) (p : Fin k × Fin b) : Fin n :=
   ⟨p.1.val * b + p.2.val, by
     have h := Nat.mul_le_mul_right b (Nat.succ_le_of_lt p.1.isLt)

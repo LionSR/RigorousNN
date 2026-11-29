@@ -126,25 +126,23 @@ private theorem prefix_spans {n : ℕ} (H : Submodule (ZMod 2) (V n)) :
   rw [rep]
   exact Submodule.sum_mem U (fun i _ => U.smul_mem _ (mem i))
 
-/-- Every exact one-probe interval index has a hidden linear direction of dimension
-`d` and can save at most a triangular number's inverse in cache bits. -/
-theorem interval_one_read_card {n : ℕ} {S : Type*} [Fintype S]
+/-- Restricting the prefix forms to the direction space of a largest cache fiber gives
+a spanning walk. Every pair difference occurs on a physical step or vanishes. -/
+theorem exists_interval_direction_walk {n : ℕ} {S : Type*} [Fintype S]
     (encode : (Fin n → ZMod 2) → S)
     (p : S → Fin (n + 1) → Fin (n + 1) → Tree (Fin n) (ZMod 2) (ZMod 2) 1)
     (h : ∀ x a b, (p (encode x) a b).eval x = intervalMask a.val b.val ⬝ᵥ x) :
-    ∃ d ≤ n, d + d.choose 2 ≤ n ∧ 2 ^ (n - d) ≤ Fintype.card S := by
+    ∃ (H : Submodule (ZMod 2) (Fin n → ZMod 2))
+      (v : Fin (n + 1) → Module.Dual (ZMod 2) H),
+      Nat.card ((Fin n → ZMod 2) ⧸ H) ≤ Fintype.card S ∧
+      Submodule.span (ZMod 2) (Set.range v) = ⊤ ∧ v 0 = 0 ∧
+      ∀ a b, v a + v b = 0 ∨ ∃ i : Fin n,
+        v a + v b = v i.castSucc + v i.succ := by
   classical
   let q (j : Fin (n + 1) × Fin (n + 1)) :=
     dotProductEquiv (ZMod 2) (Fin n) (intervalMask j.1.val j.2.val)
   obtain ⟨H, hsize, rep⟩ := exists_direction encode q (fun s j => p s j.1 j.2)
     (fun x j => h x j.1 j.2)
-  let d := Module.finrank (ZMod 2) H
-  have dim := H.finrank_quotient_add_finrank
-  rw [Module.finrank_pi, Fintype.card_fin] at dim
-  have hd : d ≤ n := by dsimp [d]; omega
-  have qdim : Module.finrank (ZMod 2) ((Fin n → ZMod 2) ⧸ H) = n - d := by
-    dsimp [d]
-    omega
   have hz : pref H (0 : Fin (n + 1)) = 0 := by
     ext v
     change prefixMask 0 ⬝ᵥ v.val = 0
@@ -167,7 +165,33 @@ theorem interval_one_read_card {n : ℕ} {S : Type*} [Fintype S]
       refine ⟨i, ?_⟩
       ext v
       exact (pform v).trans (ho v.val v.property)
-  have cnt := pair_sum_count (pref H) (coord H) (prefix_spans H) ⟨0, hz⟩ pair
+  refine ⟨H, pref H, hsize, prefix_spans H, hz, fun a b => ?_⟩
+  rcases pair a b with z | ⟨i, hh⟩
+  · exact Or.inl z
+  · refine Or.inr ⟨i, ?_⟩
+    rw [hh]
+    ext v
+    change v.val i = prefixMask i.val ⬝ᵥ v.val + prefixMask (i.val + 1) ⬝ᵥ v.val
+    rw [(by decide : ∀ x y : ZMod 2, x + y = y - x) _ _, ← sub_dotProduct,
+      prefix_succ, single_dotProduct, one_mul]
+
+/-- Every exact one-probe interval index has a hidden linear direction of dimension
+`d` and can save at most a triangular number's inverse in cache bits. -/
+theorem interval_one_read_card {n : ℕ} {S : Type*} [Fintype S]
+    (encode : (Fin n → ZMod 2) → S)
+    (p : S → Fin (n + 1) → Fin (n + 1) → Tree (Fin n) (ZMod 2) (ZMod 2) 1)
+    (h : ∀ x a b, (p (encode x) a b).eval x = intervalMask a.val b.val ⬝ᵥ x) :
+    ∃ d ≤ n, d + d.choose 2 ≤ n ∧ 2 ^ (n - d) ≤ Fintype.card S := by
+  classical
+  obtain ⟨H, v, hsize, span, hz, pair⟩ := exists_interval_direction_walk encode p h
+  let d := Module.finrank (ZMod 2) H
+  have dim := H.finrank_quotient_add_finrank
+  rw [Module.finrank_pi, Fintype.card_fin] at dim
+  have hd : d ≤ n := by dsimp [d]; omega
+  have qdim : Module.finrank (ZMod 2) ((Fin n → ZMod 2) ⧸ H) = n - d := by
+    dsimp [d]
+    omega
+  have cnt := pair_sum_count v (fun i : Fin n => v i.castSucc + v i.succ) span ⟨0, hz⟩ pair
   rw [Module.finrank_linearMap_self, Fintype.card_fin] at cnt
   refine ⟨d, hd, cnt, ?_⟩
   rw [Module.natCard_eq_pow_finrank (K := ZMod 2), qdim, Nat.card_eq_fintype_card,

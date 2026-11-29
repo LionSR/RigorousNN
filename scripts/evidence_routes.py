@@ -208,7 +208,7 @@ def main():
     orientation = signs(fit_rng.standard_normal(args.width))
     weight = fit_alignment(fit_rng, args.width, permutation, orientation, args.steps, args.train_length)
     writer = csv.writer(sys.stdout)
-    writer.writerow(("seed", "length", "document", "flips", "reader", "hops", "exact_address_code",
+    writer.writerow(("seed", "length", "document", "flips", "facts", "reader", "hops", "exact_address_code",
                      "bit", "all_bits", "xor", "oracle_xor", "terminal_rows_cover_all_evidence",
                      "value_rows_per_question", "key_scores_per_question"))
     for length in args.lengths:
@@ -223,7 +223,7 @@ def main():
             for name in ("dense softmax", "linear", "least squares", "indexed softmax", "expanding index"):
                 reader = Reader(name, doc, weight, args.bucket_target, args.radius)
                 for row in evaluate(reader, doc, starts, initial, set(args.depths)):
-                    writer.writerow((args.seed, length, index, args.flips, name, *row))
+                    writer.writerow((args.seed, length, index, args.flips, args.facts, name, *row))
 
 
 if __name__ == "__main__":

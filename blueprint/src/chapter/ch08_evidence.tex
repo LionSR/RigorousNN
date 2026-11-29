@@ -99,7 +99,7 @@ construction the first reply identifies exactly which address to read.
 
 \begin{theorem}[Hybrid real-valued attention memory]
 \label{thm:hybrid-evidence-values}
-\lean{RigorousNN.Autoregressive.HybridValueMinimax.matrix_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.frozen_attention_minimax_iff}
+\lean{RigorousNN.Autoregressive.HybridValueMinimax.matrix_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.frozen_attention_minimax_iff, RigorousNN.Autoregressive.HybridValueMinimax.restricted_router_error}
 \leanok
 Let $P$ be a fixed attention weight matrix and let the real-valued payload
 vector range over the Euclidean unit ball. Given a linear summary $Ax$ and
@@ -118,18 +118,26 @@ row space and the probed coordinate axes, and its negative, give the same
 observations. Evaluating on these two unit-ball inputs bounds the norm of
 the unrepresented component. Conversely project each target row onto the
 span of the cached rows and its chosen coordinates and evaluate the resulting
-linear combination.
+linear combination. For a router estimating the row by $\hat p$ and
+selecting a span $W$, orthogonality gives
+$\lVert p-P_W\hat p\rVert^2=\lVert p-P_Wp\rVert^2+
+\lVert P_W(p-\hat p)\rVert^2$, separating address and coefficient errors.
 \end{proof}
 
 \begin{theorem}[One raw reread for interval queries]
 \label{thm:interval-evidence}
-\lean{RigorousNN.Autoregressive.ExactOneRead.linear_cache_suffices, RigorousNN.Autoregressive.IntervalOneRead.interval_one_read_bits, RigorousNN.Autoregressive.IntervalLayout.exists_one_read_saving, RigorousNN.Autoregressive.LocalReread.exists_interval_protocol}
+\lean{RigorousNN.Autoregressive.ExactOneRead.linear_cache_suffices, RigorousNN.Autoregressive.IntervalOneRead.interval_one_read_bits, RigorousNN.Autoregressive.IntervalOneRead.one_read_interval_saving_iff, RigorousNN.Autoregressive.IntervalLayout.exists_one_read_saving, RigorousNN.Autoregressive.LocalReread.exists_optimal_even_interval_protocol, RigorousNN.Autoregressive.LocalReread.interval_state_lower_bound}
 \leanok
 For a binary linear query family, any exact protocol using arbitrary prefill
 and one raw-bit read admits a linear prefill of at most the original
 cardinality. For interval parities on $n$ ordered bits with an $m$-bit
-prefill, the saving $s=\max(0,n-m)$ satisfies $s+\binom{s}{2}\le n$.
-Two raw rereads suffice with $\lfloor(n+1)/3\rfloor$ cached bits.
+prefill of $m=n-s$ bits, $0\le s\le n$, a correct one-read protocol exists
+exactly when
+\[
+  {s+1\choose 2}+(s\bmod 2)\lfloor (s-1)/2 \rfloor\le n ,
+\]
+with the correction defined to be zero at $s=0$.
+For every even reread budget $r$, the exact minimum is $\lfloor n/(r+1)\rfloor$ cached bits.
 \end{theorem}
 \begin{proof}
 The largest prefill fiber spans an affine space. Each query agrees on the
@@ -138,21 +146,67 @@ identity on its direction space yields a linear quotient cache. Restricted
 to this space, the prefix forms span its dual. Choose independent prefix
 forms from this family. The singles and distinct two-element sums require
 distinct nonzero coordinate restrictions, since each is represented by an
-interval and is answered by at most one read. For the two-read construction,
-store every third prefix parity and correct each endpoint with one raw bit.
+interval and is answered by at most one read. For the sharp correction,
+the successive prefix restrictions give a walk. If there are only zero
+and basis restrictions, this walk covers every edge on the $s+1$ vertices.
+Degree parity forces the extra steps when $s$ is odd. Additional restrictions
+force at least the same number of extra directions. Conversely, a covering
+walk of the stated length gives the required prefix classes and cache.
+For even budgets, group endpoints into blocks of length at most $r+1$,
+cache the center parities relative to the first center, and correct each end
+using at most $r/2$ raw bits. Disjoint blocks of $r+1$ raw positions give
+the matching lower bound.
 \end{proof}
 
 \begin{theorem}[An observable Born cut witness]
 \label{thm:evidence-born-cut}
-\lean{RigorousNN.Autoregressive.BornCopy.coarse_mass_le_rank, RigorousNN.Autoregressive.BornCopy.openMPS_conditional_mass_le, RigorousNN.Autoregressive.BornCopy.positional_attention_full_rank}
+\lean{RigorousNN.Autoregressive.BornCopy.coarse_mass_le_rank, RigorousNN.Autoregressive.BornCopy.coarse_uniform_stability, RigorousNN.Autoregressive.BornCopy.openMPS_conditional_mass_le, RigorousNN.Autoregressive.BornCopy.positional_attention_full_rank}
 \leanok
 For an open Born matrix-product state with cut bond dimension $D$, any
 finite panel of prefixes and any finite family of disjoint continuation
 events satisfy $\sum_y\max_x P(y\mid x)\le D$ for positive-mass prefixes.
+If a target distribution $T$ is approximated within conditional total
+variation $\delta$ on every member of a $k$-prefix panel, then
+$D\ge\sum_y\max_x T(y\mid x)-k\delta$.
 \end{theorem}
 \begin{proof}
 The normalized amplitude columns lie in a subspace of dimension at most
 $D$. The squared modulus in each continuation coordinate is bounded by
 the corresponding diagonal entry of the orthogonal projection onto that
 subspace. Sum within disjoint events and then sum the diagonal entries.
+\end{proof}
+
+
+\begin{theorem}[A paired counterfactual reader audit]
+\label{thm:paired-evidence-audit}
+\lean{RigorousNN.Autoregressive.CounterfactualPairs.total_signed_score, RigorousNN.Autoregressive.CounterfactualPairs.total_le_response}
+\leanok
+On $N$ pairs of prompts with opposite binary targets, let $F$ count pairs
+on which both predictions are correct and $R$ count pairs on which both
+predictions are wrong. The total number of correct answers equals
+$N+F-R$. For a deterministic reader only observable edits can contribute
+to $F$ or $R$. If the reader changes its answer on $M$ pairs, the total
+correct count is at most $N+M$.
+\end{theorem}
+\begin{proof}
+An unchanged prediction is correct exactly once. A changed binary prediction
+matches either the two targets in their specified order or both in reversed
+order. Summing the three cases gives the identity and the bound.
+\end{proof}
+
+
+\begin{theorem}[Copying from a permutation-equivariant loop]
+\label{thm:loop-collision-evidence}
+\lean{RigorousNN.Autoregressive.Evidence.CollisionStack.query_state_eq, RigorousNN.Autoregressive.Evidence.CollisionStack.native_stack_copy_count_le}
+\leanok
+Let $n_g$ binary records in class $g$ use the same input encoding map.
+An arbitrary number of iterations of a tied permutation-equivariant
+sequence layer, with a distinguished query slot, can return the entire
+ordered document correctly on at most $\prod_g(n_g+1)$ inputs.
+\end{theorem}
+\begin{proof}
+Two inputs with identical per-class counts are related by within-class
+permutations fixing the distinguished query. Equivariance is preserved
+by iteration. Thus the query state depends only on these counts, and
+at most one document per possible count vector can be reconstructed.
 \end{proof}

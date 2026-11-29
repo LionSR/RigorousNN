@@ -105,6 +105,8 @@ import RigorousNN.Autoregressive.DeltaWidth
 import RigorousNN.Autoregressive.DiscountedCache
 import RigorousNN.Autoregressive.Evidence.AdaptiveRead
 import RigorousNN.Autoregressive.Evidence.BornCopy
+import RigorousNN.Autoregressive.Evidence.CollisionStack
+import RigorousNN.Autoregressive.Evidence.CounterfactualPairs
 import RigorousNN.Autoregressive.Evidence.Dense
 import RigorousNN.Autoregressive.Evidence.ExactOneRead
 import RigorousNN.Autoregressive.Evidence.FourierBound
@@ -112,6 +114,7 @@ import RigorousNN.Autoregressive.Evidence.HybridValueMinimax
 import RigorousNN.Autoregressive.Evidence.IntervalLayout
 import RigorousNN.Autoregressive.Evidence.IntervalOneRead
 import RigorousNN.Autoregressive.Evidence.IntervalReread
+import RigorousNN.Autoregressive.Evidence.IntervalSharp
 import RigorousNN.Autoregressive.Evidence.IntervalTour
 import RigorousNN.Autoregressive.Evidence.LinearReread
 import RigorousNN.Autoregressive.Evidence.LocalReread
@@ -121,6 +124,7 @@ import RigorousNN.Autoregressive.Evidence.PrefixSeparation
 import RigorousNN.Autoregressive.Evidence.Protocol
 import RigorousNN.Autoregressive.Evidence.ReadConstruction
 import RigorousNN.Autoregressive.Evidence.ReadCoverage
+import RigorousNN.Autoregressive.Evidence.RouterErrorBudget
 import RigorousNN.Autoregressive.Evidence.StructuredQueries
 import RigorousNN.Autoregressive.Evidence.TwoHopCover
 import RigorousNN.Autoregressive.Evidence.TwoHopRound

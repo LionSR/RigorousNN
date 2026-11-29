@@ -100,7 +100,7 @@ def cylinder_bound(levels, alphabet):
     return float(lower.sum())
 
 
-def greedy_tv_witness(labels, probabilities, tolerances):
+def greedy_panels(labels, probabilities, tolerances):
     """Select a panel of prompts giving a witness for uniform conditional TV error.
 
     Distinct strings in each row are disjoint events. Omitted probabilities
@@ -113,6 +113,7 @@ def greedy_tv_witness(labels, probabilities, tolerances):
     heap = [(-float(p.sum()), i) for i, p in enumerate(probabilities)]
     heapq.heapify(heap)
     frontier = [(0, 0.0)]
+    order = []
     while heap:
         _, row = heapq.heappop(heap)
         gain = float(np.maximum(0.0, probabilities[row] - best[columns[row]]).sum())
@@ -121,24 +122,50 @@ def greedy_tv_witness(labels, probabilities, tolerances):
         if heap and gain < -heap[0][0]:
             heapq.heappush(heap, (-gain, row))
             continue
+        order.append(row)
         best[columns[row]] = np.maximum(best[columns[row]], probabilities[row])
         frontier.append((len(frontier), float(best.sum())))
-    results = []
+    panels = []
     for delta in tolerances:
-        k, score = max(frontier, key=lambda point: point[1] - delta * point[0])
-        lower = score - k * delta
-        results.append({"conditional_tv": delta, "selected_prompts": k, "witness_mass": score,
-                        "dimension_lower": lower, "necessary_bond": math.ceil(lower)})
-    return results
+        k, _ = max(frontier, key=lambda point: point[1] - delta * point[0])
+        panels.append(order[:k])
+    return panels
+
+
+def robust_bonds(sparse, alphabet, tolerances, horizons):
+    """Certify the best retained cylinder witness on several greedily selected panels."""
+    arrays = []
+    for h in range(1, max(horizons) + 1):
+        ids, mass = zip(*sparse[h])
+        arrays.append((np.concatenate(ids), np.concatenate(mass)))
+    panels = []
+    for h in horizons:
+        panels.extend(greedy_panels(*arrays[h - 1], tolerances))
+    panels = sorted({tuple(p) for p in panels if p})
+    results = {h: [] for h in horizons}
+    for panel in panels:
+        positions = np.asarray(panel)
+        levels = [probability_maxima(ids[positions], mass[positions]) for ids, mass in arrays]
+        for h in horizons:
+            results[h].append((len(panel), cylinder_bound(levels[:h], alphabet)))
+    report = {}
+    for h, examples in results.items():
+        report[h] = []
+        for delta in tolerances:
+            k, score = max(examples, key=lambda e: e[1] - delta * e[0])
+            lower = score - k * delta
+            report[h].append({"conditional_tv": delta, "selected_prompts": k, "witness_mass": score,
+                              "dimension_lower": lower, "necessary_bond": math.ceil(lower)})
+    return report
 
 
 def measure(model, tokens, width=8, steps=6, batch_size=32, tolerances=(), kept_per_row=64):
     chunks = [[] for _ in range(steps)]
-    sparse = {h: [] for h in (1, 3, 6)}
+    sparse = {h: [] for h in range(1, steps + 1)}
     for start in range(0, len(tokens), batch_size):
         for level, (ids, mass) in enumerate(beam_levels(model, tokens[start : start + batch_size], width, steps)):
             chunks[level].append(probability_maxima(ids, mass))
-            if tolerances and level + 1 in sparse:
+            if tolerances:
                 take = min(kept_per_row, ids.shape[1])
                 order = np.argsort(-mass, axis=1, kind="stable")[:, :take]
                 sparse[level + 1].append((np.take_along_axis(ids, order, axis=1),
@@ -154,10 +181,10 @@ def measure(model, tokens, width=8, steps=6, batch_size=32, tolerances=(), kept_
             score = cylinder_bound(levels, model.vocab_size)
             report.append({"output_chars": horizon, "full_string_mass_lower": float(level[1].sum()),
                            "prefix_cylinder_mass_lower": score, "necessary_bond": math.ceil(score)})
-            if tolerances:
-                ids, mass = zip(*sparse[horizon])
-                report[-1]["tv_witnesses"] = greedy_tv_witness(np.concatenate(ids), np.concatenate(mass),
-                                                               tolerances)
+    if tolerances:
+        robust = robust_bonds(sparse, model.vocab_size, tolerances, [r["output_chars"] for r in report])
+        for r in report:
+            r["tv_witnesses"] = robust[r["output_chars"]]
     return report
 
 

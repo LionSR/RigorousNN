@@ -2,6 +2,12 @@
 
 The next experiment worth running on a long-context decoder is a **shared linear value cache plus a few query-dependent rereads**. Choose the allocation per layer on calibration documents. At a fixed cache size and measured decode traffic, test whether the router can recover every piece of evidence a new question needs. Give the reader the correct terminal records in a paired control. This distinguishes an address-selection failure from an error made with the evidence already present.
 
+## A bandwidth definition with a testable unit
+
+Fix a workload, context length, model, resident cache limit $S$, per-question traffic limit $b$, and allowable whole-answer error $\varepsilon$. After prefill, sample an unseen question requesting $k$ fresh independent bits in order. Define **copy bandwidth** as the largest tested $k$ whose probability of returning the entire ordered payload exceeds or equals $1-\varepsilon$ under those limits. Report the tested grid, its uncertainty and whether $b$ limits each request, its mean or a latency/traffic quantile. When the maximum tested $k$ passes, the measurement gives a lower bound on this capacity. Sampling uniformly from $q$ independent symbols gives $k\log_2 q$ requested bits. A complete answer can fail even when most individual symbols are correct.
+
+Also report the information in the terminal output, $I(Z;\hat Z\mid Q,M)$, where $Q$ is the question and $M$ the public document metadata. With balanced counterfactual assignments on a fixed document, the conditional distribution can be enumerated directly. Pair this quantity with literal correctness. An invertible but systematically wrong labeling can retain every bit. Compute equality or parity on the same operands and give an oracle reader their exact values. Those controls determine whether failure occurred in selection, copying or aggregation.
+
 ## What a trace can certify
 
 Assign independent fair tags to public records. Freeze the payload-dependent cache, then reveal the question. Count every channel through which a tag can reach the answer. A public index can guide reads. An index built from the hidden tags itself carries payload information.
@@ -14,16 +20,16 @@ The question family changes the answer. With one raw-bit reread, perfect answers
 
 ### An extra read can change the storage requirement
 
-Suppose the query names *any contiguous interval* and demands its exact XOR. With one raw reread and an arbitrary nonlinear cache of $m$ bits, saving $s=n-m$ bits requires $s(s+1)/2\le n$ when $m\le n$. A constructive walk on the $s+1$ vertices of a complete graph attains this saving whenever $n\ge s(s+1)/2+(s\bmod 2)\lfloor(s-1)/2\rfloor$ for $s\ge1$. Each traversed edge identifies one raw coordinate. Two raw rereads admit the simpler construction that stores the parity of every third prefix and corrects each endpoint. [One-read converse](../RigorousNN/Autoregressive/Evidence/IntervalOneRead.lean) · [One-read construction](../RigorousNN/Autoregressive/Evidence/IntervalTour.lean) · [Two-read construction](../RigorousNN/Autoregressive/Evidence/IntervalReread.lean)
+Suppose the query names *any contiguous interval* and demands its exact XOR. With one raw reread and an arbitrary nonlinear cache of $n-s$ bits, the exact feasibility threshold is $n\ge s(s+1)/2+(s\bmod 2)\lfloor(s-1)/2\rfloor$ for $1\le s\le n$. Saving zero bits is always feasible. A walk on the $s+1$ vertices of a complete graph constructs a matching cache. At $s=3$, six edges exist but an open walk needs seven steps to cover them. This accounts for the first parity correction. Each traversed edge identifies one raw coordinate. For **every even** reread budget $r$, the exact minimum is $\lfloor n/(r+1)\rfloor$. Group prefix endpoints in blocks of at most $r+1$, cache differences between block-center parities, and correct both endpoints within $r$ reads. [Exact all-length theorem](../RigorousNN/Autoregressive/Evidence/IntervalSharp.lean) · [One-read construction](../RigorousNN/Autoregressive/Evidence/IntervalTour.lean) · [Two-read construction](../RigorousNN/Autoregressive/Evidence/IntervalReread.lean)
 
-| Independent context bits | Exact minimum cache bits with one raw reread | Exact minimum cache bits with two raw rereads at these lengths |
+| Independent context bits | Exact minimum cache bits with one raw reread | Exact minimum cache bits with two raw rereads |
 |---:|---:|---:|
 | 64 | 54 | 21 |
 | 256 | 234 | 85 |
 | 1,024 | 980 | 341 |
 | 4,096 | 4,006 | 1,365 |
 
-The two-read lower bound is $\lfloor n/3\rfloor$, which agrees with the construction at all four displayed lengths. These lengths illustrate the formulas. The one-read converse allows arbitrary computation between reads. It uses the fact that a one-read binary decision is affine on each prefill fiber for every requested linear form. The approximate and exact questions differ even on four bits, where a nonlinear cache can improve average accuracy. [Linearization proof](../RigorousNN/Autoregressive/Evidence/ExactOneRead.lean) · [Jukna and Schnitger, Remark 1](https://eccc.weizmann.ac.il/report/2009/008/download/)
+At $n=65$, the two-read optimum is 21 bits as well. Storing absolute parity checkpoints would use one more bit because the common offset cancels in an interval. These lengths illustrate the formulas. The one-read converse allows arbitrary computation between reads. It uses the fact that a one-read binary decision is affine on each prefill fiber for every requested linear form. The approximate and exact questions differ even on four bits, where a nonlinear cache can improve average accuracy. [Linearization proof](../RigorousNN/Autoregressive/Evidence/ExactOneRead.lean) · [Jukna and Schnitger, Remark 1](https://eccc.weizmann.ac.il/report/2009/008/download/)
 
 ## Retrieval of annotated evidence
 
@@ -37,6 +43,16 @@ Each EntailmentBank Task 2 question has a published proof with named leaf statem
 | Pooled corpus | 128 bits | 8 | 34.4% | 8.0% | 54.0% |
 
 The two coverage columns are observations on human-annotated proofs. The last column is an analytical ceiling for fresh private tags under the listed routing policy. The oracle knows which of the retrieved facts belong to the target proof. Alternate valid proofs and parametric knowledge can influence ordinary science answers. The pooled corpus is a retrieval index. Only selected evidence would be supplied to a downstream reader.
+
+We also fit a router from the training proofs. It scores a fixed number of high-ranked facts as anchors and uses their training co-occurrences to rerank the remaining positions. At exactly eight delivered facts, the official-candidate complete counts were 74/339 for BM25, 88/339 for BM25 plus tuned training frequency, and 95/339 with co-occurrence. On the shared corpus they were 17, 16 and 22. Excluding the 16 cases whose entire normalized set of evidence texts had appeared in training, the latter two policies scored **78 vs 81 of 323 locally and 15 vs 15 of 323 in the shared corpus**. The pooled gain depends on familiar evidence combinations. A predictor reading only question ID, stem and public candidates reproduced the complete ordered selections. Graph lookups add routing work even with eight final reads. [Metadata-only predictor](../scripts/evidence_complement.py) · [Prior work on explanatory relevance](https://aclanthology.org/2021.eacl-main.15/)
+
+## Does a frozen reader use the retrieved facts?
+
+We run FLAN-T5-base without training on the test set. For science questions we compare no context, eight official distractors, eight BM25 facts from either candidate pool, and an eight-fact oracle that inserts proof leaves first. The reader generates up to 16 new tokens greedily. Normalized exact match and token F1 measure free answers to the stem; EntailmentBank ordinarily supplies its hypothesis when assessing a proof. On 26 questions the annotated proof has more than eight distinct leaves, so even the eight-fact oracle cannot supply the entire proof. Some answers can also be elicited from pretrained knowledge. [EntailmentBank paper](https://aclanthology.org/2021.emnlp-main.585/) · [FLAN-T5-base model card](https://huggingface.co/google/flan-t5-base)
+
+For 338 questions with at least two distinct proof leaves, the evaluator chooses two operand texts after retrieval. Each fact receives a red or blue marker. The reader is told the two fact texts and decides whether the markers match. We flip one marker in each pair of trials. When an operand is missing, the invisible marker is flipped; the reader gets the identical prompt with the opposite truth and scores exactly 50% on those pairs. The strongest oracle gives just the two marker values. On visible pairs an unchanged prediction still gets one of two instances correct. A change in the correct or reversed direction scores two or zero. This finite-sample decomposition applies even when different prompts share a document. [Paired audit theorem](../RigorousNN/Autoregressive/Evidence/CounterfactualPairs.lean) · [Reader script](../scripts/evidence_reader.py)
+
+We also generated tables of distinct box IDs with random red/blue values. Each length has eight independently sampled documents, each tested with all four assignments to two fixed positions. The reader sees **every record**. Compare asking about equality directly with asking about each color separately and computing equality externally. The latter costs two encoder passes. A separate single-prompt task selects the highest-probability ordered two-color prefix by summing the two token log probabilities under the Hugging Face FLAN-T5 convention. The original question names the earlier position first. At two records, reversing only the two ID mentions in the equality question takes the same model from 32/32 to 16/32, illustrating the importance of prompt-order controls. [Controlled-length script](../scripts/evidence_reader_length.py)
 
 ## A trained attention head with a shared value cache
 
@@ -54,11 +70,42 @@ We tested a public three-layer character decoder with 12 heads and a 32-characte
 
 The first layer accounts for much of the aggregate gain. At a total budget of two, the hybrid actual-output RMSE was 49.28%, compared with 48.77% for two raw reads. Sequence length, layer and access budget are therefore experimental variables. This test holds keys and queries fixed and measures one head's prefix contribution. Next-token effects require an end-to-end evaluation.
 
+### Charging the router for its information
+
+We repeated the comparison without exposing the true attention row to the router. The most restricted route gets only the character ID and position at each visible slot, including the current query. Position-and-character prototypes for deeper-layer keys and queries are fitted on the calibration text; all held-out Q and K activations can be erased before routing. Every method receives four value vectors per head and fits unrestricted real least-squares coefficients, which may be signed. The four-raw rule takes the four largest estimated coordinates in magnitude. This evaluates a replacement head readout. These values are the frozen model's actual, contextualized layer values.
+
+| Value allocation with the same token-ID router | Relative RMSE on actual prefix outputs | Resident value vectors across 12 heads | Value vectors read per head and query |
+|---|---:|---:|---:|
+| Four raw | 52.08% | 288 | 4 |
+| Two cached, two raw | 39.15% | 312 | 4 |
+| Per-head split chosen on development windows | **36.77%** | **280** | 4 |
+| Four cached | 49.86% | 48 | 4 |
+
+We reserved 57 of the 285 calibration windows for choosing the split per head, then refit on all 285 before the original 31-window evaluation. One head chose an all-cache allocation, which permits discarding its raw value buffer. The selected layout needs 35,840 resident value bytes vs 36,864 for four raw reads in native float64. Both consume 512 logical value bytes per head and query. The router also consults a mean of 28.5 one-byte token IDs and 3,776 bytes of shared query/key prototypes per head and query. These are distinct from index lookup time, coefficient computation, prefill work and physical device traffic. The experiment compares reconstruction at frozen heads. End-to-end decode quality and accelerator latency are open measurements.
+
+We then froze the same allocation and calibration on a second text. The panel contains 1,024 disjoint 32-character windows, 256 from each chronological quarter. Each window's nine contiguous 24-character substrings are absent from the checkpoint's supplied text. Across 98,304 head-query rows, the token-ID-only errors were 51.00% for raw values, 37.92% for two plus two, **35.29%** for the original per-head allocation, and 47.94% for cached values. The locked allocation reduced the sum of actual squared output errors against raw-only on all 1,024 windows. Against the fixed two-plus-two rule it improved 1,009 windows. Both panels are character-level English literary text and share the same frozen checkpoint. [External-panel script](../scripts/evidence_router_transfer.py)
+
+If the full query is given for free and keys still use token-ID lookup, the same four allocations give 48.70%, 34.76%, 31.92%, and 47.16%. A different control using only the current query and its position gives 69.52% at two cached plus two raw values. The projection theorem separates squared error from the read addresses chosen and from estimating the coefficients on those addresses. [Restricted-key experiment](../scripts/evidence_key_routing.py) · [Allocation validation](../scripts/evidence_router_allocation.py) · [Error decomposition](../RigorousNN/Autoregressive/Evidence/RouterErrorBudget.lean)
+
 ## Repeated reads and routing errors
 
 A controlled NumPy experiment trains a bilinear key/query alignment on 32-record single-hop problems. It freezes that map, repeatedly applies the same head to fresh permuted pointer tables, and requests the parity of four distinct terminal bits. A public hash index groups bipolar keys. An expanding index also visits neighboring buckets when the first bucket has no nearby public key. Each test seed uses disjoint synthetic documents. The terminal-address oracle supplies the exact addresses for the same four targets.
 
 With 8,192 records, three pointer hops, one random flipped coordinate in each starting 32-coordinate key, and 1,152 questions across 72 documents and three fitted maps, a single-bucket softmax scored 60.4% and covered every terminal payload on 23.1% of questions. The expanding index and full softmax both scored 100% on these draws. They used means of 246 and 131,072 participating value rows per four-target question respectively, including the intermediate steps. Public hash construction, key-score computations, duplicate visits and HBM byte traffic have different costs. The script reports key scores and repeated logical value-row visits separately. Earlier hops update pointers independently of the payload bits, so the terminal value supports identify the possible payload dependencies in this particular circuit.
+
+The number of flipped address coordinates matters. With zero flips, both index policies copied all four payloads on every trial. With two flips the expanding index produced an exact ordered copy on 83.0% and dense softmax on 98.3%, although dense attention touched every terminal row. The 32-by-33 linear associative state and its least-squares variant, which use their precomputed state without rereading raw records, copied all four correctly on 8.8% and 6.1% with one flip. These last figures benchmark the two explicit feature maps in the simulator.
+
+Varying the number of independent terminal payloads in the same 8,192-record workload gives a copy-width curve. Each entry averages 1,152 questions across the same 72 documents; question sets at different widths are sampled separately. Per-bit accuracy of the narrow index stays between 83.8% and 85.0%.
+
+| Requested bits | Narrow index, whole answer correct | Expanding index, whole answer correct | Expanding index, mean participating value rows | Expanding index, mean keys scored |
+|---:|---:|---:|---:|---:|
+| 1 | 85.0% | 100% | 60.0 | 95.8 |
+| 2 | 70.0% | 100% | 123.8 | 195.3 |
+| 4 | 49.8% | 100% | 246.1 | 389.9 |
+| 8 | 25.6% | 100% | 494.4 | 779.2 |
+| 16 | 5.7% | 99.9% | 976.1 | 1,547.1 |
+
+At a 95% whole-copy target, 16 bits passed in this expanding-index simulation with a budget of 1,000 *mean logical value-row visits*. It also consumed the reported key scores and used the public index. At width 16 the narrow index spent 566.8 value-row visits. Its probability of getting all bits correct fell despite individual-bit accuracy of 84.4%.
 
 This controlled setting grants a public address codebook. A router scoring contextualized keys may consume information that already encodes the answer. For a precise round comparison, give each of $B$ documents $K$ independent labels and a uniform pointer. In one round the policy may preselect $k$ raw labels per document. It learns the pointers after that selection and may pool the replies. With $S$ joint prefill states, the fraction of contexts on which **all $B$ possible document requests** succeed is at most $S((1+k/K)/2)^B$. Two sequential reads can follow a pointer and then fetch its label. A separate distortion theorem treats mean single-request error. The general upper construction uses a fixed codebook whose preprocessing can be expensive. An unrestricted dense head can inspect the context when assigning its weights. [Two-round result](../RigorousNN/Autoregressive/Evidence/TwoHopRound.lean) · [QUEST](https://proceedings.mlr.press/v235/tang24l.html) · [SCBench](https://proceedings.iclr.cc/paper_files/paper/2025/hash/a540b17fb2295c736d5afd6c507acf66-Abstract-Conference.html)
 
@@ -66,7 +113,19 @@ This controlled setting grants a public address codebook. A router scoring conte
 
 Suppose a Born matrix-product model with bond dimension $D$ divides its sequence between a prefix and a continuation. For any finite prefix panel, the sum over disjoint continuation events of the maximum conditional probability over prefixes is at most $D$. This gives a certificate from output probabilities even when the phases of the amplitude representation are unknown. Sampling the most likely token alone can conceal the requirement. [Born cut proof](../RigorousNN/Autoregressive/Evidence/BornCopy.lean)
 
-On the same public trained decoder, 4,096 distinct 27-character prefixes from a separate public text were checked to be absent from the text supplied with the checkpoint. The observed lower bounds on the required cut dimension were 28, 73 and 83 for one, three and six continuation characters. The computation uses model probabilities and disjoint prefix events, retaining valid events when the beam does not expand them. The Lean theorem certifies the mathematical implication. Checkpoint probabilities were evaluated numerically. This is a second research direction with a concrete measurement on a short-context model. [Replication script](../scripts/evidence_born_cut.py) · [Pinned probe text](https://github.com/karpathy/char-rnn/blob/6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e/data/tinyshakespeare/input.txt)
+On the same public trained decoder, 4,096 distinct 27-character prefixes from a separate public text were checked to be absent from the text supplied with the checkpoint. The observed lower bounds on the required cut dimension were 28, 73 and 83 for one, three and six continuation characters. The computation uses model probabilities and disjoint prefix events, retaining the probability of every valid unexpanded prefix event. The Lean theorem certifies the mathematical implication. Checkpoint probabilities were evaluated numerically. This is a second research direction with a concrete measurement on a short-context model. [Replication script](../scripts/evidence_born_cut.py) · [Pinned probe text](https://github.com/karpathy/char-rnn/blob/6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e/data/tinyshakespeare/input.txt)
+
+The guarantee also covers approximation. On $k$ chosen prefixes a measured disjoint-event score $W$ implies $D\ge W-k\delta$ for a uniform conditional total-variation budget $\delta$. At six continuation characters, a 210-prefix panel yields $W=63.5984$. Every Born model within TV 0.05 on all these prefixes therefore needs **bond at least 54**. With TV 0.10 a 132-prefix witness gives **at least 45**. Panels may be chosen after evaluating the target because this is a deterministic representational condition. Numerical evaluation uses stored floating-point probabilities. [Stability theorem](../RigorousNN/Autoregressive/Evidence/BornCopy.lean)
+
+## Universal approximation and looped computation
+
+For a normalized document embedding and a normalized query embedding with a dot-product readout, $L$ distinct Walsh-parity questions under uniform documents can have common signed margin at most $1/\sqrt L$. A feature for each question attains it; even unlimited embedding dimension leaves this norm budget intact. Increasing width can represent the signs exactly while still giving small margins. This is a robustness question for a particular late-query readout. A general decoder with additional access to stored records has a different interface. [Margin theorem and attaining embeddings](../RigorousNN/Autoregressive/Evidence/Margin.lean) · [Existing UAT results](../RigorousNN/FNN/UATVariants.lean)
+
+For a looped Transformer, resource claims require explicit writable state, precision and new addresses per round. The repository's Turing simulation parametrizes its rollout horizon. Its stack representation also quantifies the separation between signals differing deep in the stack. Comparing a fixed sequence of reads with pointer-dependent reads at equal total cost connects this simulation question to a trained model. [Looped scalar interpreter](../RigorousNN/Autoregressive/LoopedScalarInterpreter.lean) · [Stack precision](../RigorousNN/Autoregressive/StackPrecision.lean) · [Two-hop evidence theorem](../RigorousNN/Autoregressive/Evidence/TwoHopRound.lean)
+
+A second obstruction applies to a full-mask, permutation-equivariant loop with writable records. If $n_g$ binary records in each metadata class $g$ share the same encoding map, the query output can distinguish at most $\prod_g(n_g+1)$ histograms at any number of tied iterations. Consequently at most that many binary documents can be reconstructed in full. Distinct positional features and directional masks can distinguish records inside a class. [Native loop theorem](../RigorousNN/Autoregressive/Evidence/CollisionStack.lean)
+
+The earlier 65,536-site tensor example instantiates a separate theorem at $d=16$, hence $n=2^{16}$. The graph-state family is parameterized by $d\ge2$. The displayed length makes its certified error and bond-dimension exponents concrete. It is independent of a language model's context window. [Parameterized theorem and numerical corollary](../RigorousNN/Autoregressive/DeBruijnState.lean)
 
 ## Reproduction
 
@@ -84,21 +143,54 @@ python3 scripts/evidence_entailmentbank.py --train "$data_root/dataset/task_2/tr
 git clone https://github.com/batuhne/transformer-from-scratch.git attention-model
 git -C attention-model checkout --detach d72624da3b5f858c59a7dc688d0550dbd0de660e
 OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_hybrid_rows.py attention-model > value-rows.json
+OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_key_routing.py attention-model > key-routing.json
+OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_router_allocation.py attention-model > head-allocations.json
 
 git clone https://github.com/karpathy/char-rnn.git character-probes
 git -C character-probes checkout --detach 6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e
-OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_born_cut.py attention-model character-probes > born-cut.json
+OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_router_transfer.py attention-model character-probes > transfer.json
+OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_born_cut.py attention-model character-probes --tv 0.01 0.05 0.10 0.20 > born-cut.json
 
 for seed in 113 119 127; do
   for noise in 0 1 2; do
     OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_routes.py --seed "$seed" --flips "$noise" \
       --documents 24 --queries 16 --lengths 32 128 512 2048 8192 > "routes-$seed-$noise.csv"
   done
+  for count in 1 2 4 8 16; do
+    OPENBLAS_NUM_THREADS=1 python3 scripts/evidence_routes.py --seed "$seed" --flips 1 \
+      --documents 24 --queries 16 --lengths 8192 --depths 3 --facts "$count" > "width-$seed-$count.csv"
+  done
 done
 ```
 
-The natural-text coverage experiment uses the standard library. The two model experiments use NumPy. For i.i.d. randomized copy trials with fresh payloads and questions from a fixed workload, the auditor accepts an `all_correct,unread_bits` CSV and a prespecified maximum number of requested bits. It requires SciPy. [Cache audit](../scripts/evidence_cache_audit.py)
+The frozen reader accepts the official TorchText FLAN-T5-base weights and converts parameter names to Hugging Face's T5 implementation at load time. All tensors are checked during loading. The checkpoint SHA-256 is `6138776ddfd940be37e54de8de7d2aee19f658fb267565d8b67e2f11ee7ac786`. The tokenizer SHA-256 is `d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86`. Evaluations used CPU PyTorch 2.7.1, Transformers 4.53.3 and SentencePiece. On a calibration prompt the converted one-step logits agreed with native TorchText to a maximum absolute difference of $1.7\times10^{-6}$ after accounting for its positive logit scale. Single-token argmax is invariant to that scale. The joint score uses the Hugging Face convention and compares two-token prefixes before EOS.
+
+```sh
+curl -fLO https://download.pytorch.org/models/text/t5.flan.base.generation.pt
+curl -fLO https://download.pytorch.org/models/text/t5_tokenizer_base.model
+ckpt=t5.flan.base.generation.pt
+sp=t5_tokenizer_base.model
+python3 scripts/evidence_complement.py --train "$data_root/dataset/task_2/train.jsonl" \
+  --eval-public "$data_root/dataset/task_2/test.jsonl" \
+  --corpus "$data_root/supporting_data/worldtree_corpus_sentences_extended.json" --out graph-manifest.json
+python3 scripts/evidence_reader.py --checkpoint "$ckpt" --sentencepiece "$sp" \
+  --eval "$data_root/dataset/task_2/test.jsonl" \
+  --corpus "$data_root/supporting_data/worldtree_corpus_sentences_extended.json" --output reader.csv
+python3 scripts/evidence_reader.py --checkpoint "$ckpt" --sentencepiece "$sp" \
+  --eval "$data_root/dataset/task_2/test.jsonl" --graph-manifest graph-manifest.json \
+  --corpus "$data_root/supporting_data/worldtree_corpus_sentences_extended.json" --output graph-reader.csv
+python3 scripts/evidence_reader_length.py --checkpoint "$ckpt" --sentencepiece "$sp" --output boxes.csv
+python3 scripts/evidence_reader_length.py --checkpoint "$ckpt" --sentencepiece "$sp" \
+  --lengths 2 --tasks two --reverse --output reversed-equality.csv
+python3 scripts/evidence_reader_summary.py --reader reader.csv graph-reader.csv --boxes boxes.csv
+```
+
+The text coverage and metadata-only graph predictor use the standard library. The character-decoder and synthetic routing experiments use NumPy. For i.i.d. randomized copy trials with fresh payloads and questions from a fixed workload, the auditor accepts an `all_correct,unread_bits` CSV and a prespecified maximum number of requested bits. It requires SciPy. [Cache audit](../scripts/evidence_cache_audit.py)
 
 ## Decision for a long-context model
+
+Current systems already combine query-aware sparsity, key projection, subspace compression or sparse reconstruction. The research contribution to test is whether a byte-matched design preserves *the specific combination of independent evidence named by a late question*. An exact scalar head error and an end-to-end decoding success rate are different measurements. [QUEST](https://proceedings.mlr.press/v235/tang24l.html) · [ShadowKV](https://arxiv.org/abs/2410.21465) · [S⁴R](https://arxiv.org/abs/2608.00528)
+
+A positive result should survive a new-context, new-proof-pattern split and a router that pays for keys, positions and score computation. Record per-query prefill reuse, resident bytes, device-memory read bytes, and elapsed decode time at specified context and batch sizes. Report the endpoint oracle and the effect of swapping the order of two semantically interchangeable operands. These controls test whether an apparent gain travels from address selection through aggregation to a correct answer.
 
 Compare dense attention, a fixed-size linear state, raw top-$k$ retrieval and shared linear measurements plus selective raw rereads. Match resident cache bytes and measured per-query K/V traffic, and account separately for the routing index and score computation. Use the same fresh questions and counterfactual edits in each condition. Measure whole-answer accuracy, complete evidence coverage, oracle-endpoint performance, and decode latency. If providing the exact terminal evidence closes the gap, improve the read policy. If the reader still fails with that evidence, test the aggregation or recurrent computation itself. This experiment can identify which model change would help on a particular workload. [RULER](https://arxiv.org/abs/2404.06654) · [FlashAttention](https://arxiv.org/abs/2205.14135) · [Copying mechanisms](https://proceedings.mlr.press/v235/jelassi24a.html)
