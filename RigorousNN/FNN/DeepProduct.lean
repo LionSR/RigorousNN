@@ -165,8 +165,7 @@ lemma prodInLayer_eval (x : Fin 2 → ℝ) :
   funext r
   induction r using Fin.addCases with
   | left i =>
-    simp only [prodInLayer, AffineLayer.eval, Fin.append_left, Fin.append_right,
-      Fin.sum_univ_two]
+    simp only [prodInLayer, AffineLayer.eval, Fin.append_left, Fin.sum_univ_two]
     simp
   | right q =>
     induction q using Fin.addCases with
@@ -175,8 +174,7 @@ lemma prodInLayer_eval (x : Fin 2 → ℝ) :
         Fin.sum_univ_two]
       simp
     | right i =>
-      simp only [prodInLayer, AffineLayer.eval, Fin.append_left, Fin.append_right,
-        Fin.sum_univ_two]
+      simp only [prodInLayer, AffineLayer.eval, Fin.append_right, Fin.sum_univ_two]
       ring
 
 lemma prodOutLayer_eval (u v w : Fin 1 → ℝ) :

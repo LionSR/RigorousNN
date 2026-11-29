@@ -7,6 +7,7 @@ import RigorousNN.FNN.DepthSeparation
 import RigorousNN.FNN.PiecewiseAffine
 import RigorousNN.FNN.DeepSquare
 import RigorousNN.FNN.DeepProduct
+import RigorousNN.FNN.DeepNarrow
 import RigorousNN.FNN.Memorization
 import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.RBM.Defs

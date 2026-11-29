@@ -82,7 +82,7 @@ theorem IsCPWA.exists_shallow_relu (S : Finset ℝ) : ∀ f : ℝ → ℝ, IsCPW
       · exact Or.inl (by rw [h]; exact hx)
       · exact Or.inl ((hmax s h).le.trans hx))
     have ht₁ : f t = cd₁.1 * t + cd₁.2 := h₁ t ⟨le_rfl, fun s hs => (hmax s hs).le⟩
-    have ht₂ : f t = cd₂.1 * t + cd₂.2 := h₂ t le_rfl
+    have ht₂ : f t = cd₂.1 * t + cd₂.2 := h₂ t (show t ≤ t from le_refl t)
     have hcont : cd₁.1 * t + cd₁.2 = cd₂.1 * t + cd₂.2 := ht₁.symm.trans ht₂
     -- Removing the kink at `t` leaves a function with breakpoints in `S`.
     have hg : IsCPWA (fun x => f x - (cd₂.1 - cd₁.1) * relu (x - t)) S := by

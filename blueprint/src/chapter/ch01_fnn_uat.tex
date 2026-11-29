@@ -287,14 +287,14 @@ An affine function cannot be below $v$ at $x_{2i}$, above $v$ at $x_{2i+1}$, and
 
 \begin{theorem}[Depth separation for $\ReLU$ networks]
 \label{thm:depth-separation}
-\lean{RigorousNN.FNN.tent, RigorousNN.FNN.tent_iterate_dyadic, RigorousNN.FNN.sawtoothNet, RigorousNN.FNN.sawtoothNet_eval, RigorousNN.FNN.sawtoothNet_maxWidth, RigorousNN.FNN.IsCPWA.sawtooth_error, RigorousNN.FNN.relu_depth_separation, RigorousNN.FNN.relu_depth_separation_shallow}
+\lean{RigorousNN.FNN.tent, RigorousNN.FNN.tent_iterate_dyadic, RigorousNN.FNN.sawtoothNet, RigorousNN.FNN.sawtoothNet_eval, RigorousNN.FNN.sawtoothNet_maxWidth, RigorousNN.FNN.IsCPWA.sawtooth_error, RigorousNN.FNN.IsCPWA.sawtooth_card_ge, RigorousNN.FNN.sawtoothNet_linear_regions, RigorousNN.FNN.relu_depth_separation, RigorousNN.FNN.relu_depth_separation_shallow}
 \leanok
 \uses{thm:linear-regions, lem:oscillation}
 Let $T(x) = 2\,\ReLU(x) - 4\,\ReLU(x - \tfrac{1}{2})$ be the tent map. For every $k \ge 0$, the iterate $T^{k+1}$ is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$. If $(m + 1)^L \le 2^k$, then every $\ReLU$ network $g$ with $L$ hidden layers of width at most $m$ satisfies
 \[
   \sup_{x \in [0, 1]} \bigl| T^{k+1}(x) - g(x) \bigr| \ge \tfrac{1}{2}.
 \]
-In particular, every single-hidden-layer $\ReLU$ network of width $m < 2^k$ has uniform error at least $\tfrac{1}{2}$~\cite{Telgarsky2016}.
+In particular, every single-hidden-layer $\ReLU$ network of width $m < 2^k$ has uniform error at least $\tfrac{1}{2}$~\cite{Telgarsky2016}. Moreover every breakpoint set of $T^{k+1}$ has at least $2^k$ points, so the bound of Theorem~\ref{thm:linear-regions} is attained up to the base of the exponential: the sawtooth network has between $2^k$ and $3^{k+1} - 1$ breakpoints.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -311,6 +311,18 @@ A $\ReLU$ network $\R \to \R$ of width $1$ computes a monotone or antitone funct
 \begin{proof}
 \leanok
 Affine maps of one variable and $\ReLU$ are monotone or antitone, and these classes are closed under composition. A monotone or antitone function cannot be below $\tfrac{1}{2}$ at $0$ and $1$ and above $\tfrac{1}{2}$ at $\tfrac{1}{2}$.
+\end{proof}
+
+\begin{theorem}[Deep narrow universal approximation]
+\label{thm:deep-narrow}
+\lean{RigorousNN.FNN.shallowSum, RigorousNN.FNN.narrowNet, RigorousNN.FNN.narrowNet_eval, RigorousNN.FNN.narrowNet_maxWidth, RigorousNN.FNN.relu_deep_narrow_of_shallow, RigorousNN.FNN.relu_deep_narrow_uat}
+\leanok
+\uses{thm:width-one, thm:relu-uat}
+Every single-hidden-layer $\ReLU$ network $\R \to \R$ of width $m$ agrees on a half-line $[a, \infty)$ with a $\ReLU$ network with $m + 1$ hidden layers of width at most $4$. Consequently every continuous function on a compact interval $[a, b]$ is uniformly approximated by $\ReLU$ networks of width at most $4$, whereas by Theorem~\ref{thm:width-one} width $1$ does not suffice at any depth.
+\end{theorem}
+\begin{proof}
+\leanok
+Process the neurons $c_j\,\ReLU(w_j x + \beta_j)$ one per layer. Each hidden layer holds four nonnegative numbers: the shifted input $x - a$, the current neuron $\ReLU(w_j x + \beta_j)$, and the partial sums of the neurons already processed with positive and with negative output weight, the latter with its sign removed. All four pass through $\ReLU$ unchanged, the next layer computes its neuron from $x - a$, and the output layer returns the difference of the two partial sums. The approximation statement follows from the one-dimensional case of Theorem~\ref{thm:relu-uat}.
 \end{proof}
 
 \begin{theorem}[Deep $\ReLU$ approximation of the square]

@@ -24,6 +24,18 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Application to finite-dimensional quantum states: exact and approximate
      representation of arbitrary $n$-qubit wavefunctions
      $\psi : \{0,1\}^n \to \mathbb{C}$ by real/complex FNNs.
+   - Depth versus width for $\ReLU$ networks (`FNN.DepthSeparation`,
+     `FNN.PiecewiseAffine`, `FNN.DeepSquare`, `FNN.DeepProduct`, `FNN.DeepNarrow`,
+     `FNN.Memorization`): the $(m+1)^L$ linear-region bound, Telgarsky's sawtooth
+     depth separation, non-universality of width one and universality of width
+     four, Yarotsky's $O(\log(1/\varepsilon))$-size networks for $x^2$ and $xy$
+     with a bounded-depth lower bound, the identification of one-variable shallow
+     networks with piecewise-affine functions, and exact memorization of $n$
+     samples by $n$ neurons.
+   - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
+     `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every
+     open-boundary MPS amplitude, is computed exactly on basis states by a deep
+     $\ReLU$ network with one hidden layer per site.
 
 2. **Chapter 2 — Restricted Boltzmann Machines and Universal Approximation**
    (`RigorousNN/RBM/`)

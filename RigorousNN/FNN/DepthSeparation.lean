@@ -558,6 +558,28 @@ theorem IsCPWA.sawtooth_error {g : ℝ → ℝ} {S : Finset ℝ} (hg : IsCPWA g 
       linarith
   omega
 
+/-- **Exponentially many linear regions.** Every breakpoint set of the `(k + 1)`-fold tent
+map has at least `2 ^ k` points. -/
+theorem IsCPWA.sawtooth_card_ge {T : Finset ℝ} (k : ℕ) (hT : IsCPWA (tent^[k + 1]) T) :
+    2 ^ k ≤ T.card := by
+  by_contra hlt
+  obtain ⟨x, _, _, hx⟩ := hT.sawtooth_error k (not_le.mp hlt)
+  rw [sub_self, abs_zero] at hx
+  norm_num at hx
+
+/-- The sawtooth network with `k + 1` hidden layers of width `2` has between `2 ^ k` and
+`3 ^ (k + 1) - 1` breakpoints: the number of linear regions of a ReLU network can grow
+exponentially with depth, and no faster. -/
+theorem sawtoothNet_linear_regions (k : ℕ) :
+    ∃ T : Finset ℝ, IsCPWA (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) T ∧
+      2 ^ k ≤ T.card ∧ T.card + 1 ≤ 3 ^ (k + 1) := by
+  obtain ⟨T, hTcard, hT⟩ := (sawtoothNet k).isCPWA_scalar (sawtoothNet_maxWidth k)
+  have e : (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) = tent^[k + 1] :=
+    funext fun x => sawtoothNet_eval k x
+  refine ⟨T, hT, ?_, hTcard⟩
+  rw [e] at hT
+  exact hT.sawtooth_card_ge k
+
 /-- **Depth separation for ReLU networks (Telgarsky).** For all `k`, `L`, `m` with
 `(m + 1) ^ L ≤ 2 ^ k`, there is a ReLU network with `k + 1` hidden layers of width `2`
 (the sawtooth network) such that every ReLU network with `L` hidden layers of width at most
