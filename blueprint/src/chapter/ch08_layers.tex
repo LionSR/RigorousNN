@@ -162,5 +162,28 @@ All counts are sums of constants over the loop ranges. (2) holds because Algorit
 \end{proof}
 
 \begin{remark}
-The closed forms in (1) make the constants of the bounds $\Theta(Nd + N^2)$ and $\Theta(N^2 d^2 M^{-1})$ of Theorem~2 of~\cite{Dao2022} explicit for given block sizes ($T_c = N/B_c$ with $B_c$ proportional to $M/d$); the statement in terms of the fast-memory size $M$ and the lower bound are not formalized. The model charges every block load to slow memory, has no cache between the two memory levels, does not let communication overlap with computation, and omits the non-matrix-product work of the softmax. With the constants quoted for the A100 ($R = 312 \cdot 10^{12}$, $B = 1.5 \cdot 10^{12}$, $b = 2$) the ratios are $6.5$ for standard attention at $d = 64$ and $1.625$ for the blocked pass at $B_r = 128$. Compared with the published throughput (see \texttt{benchmarks/flash\_attention}), the first is below the measured overhead and reproduces its $1/d$ dependence, while the second \emph{exceeds} the measured total overhead: the published kernels do not pay the full slow-memory cost for every block load.
+The closed forms in (1) make the constants of the bounds $\Theta(Nd + N^2)$ and $\Theta(N^2 d^2 M^{-1})$ of Theorem~2 of~\cite{Dao2022} explicit for given block sizes ($T_c = N/B_c$ with $B_c$ proportional to $M/d$); the statement in terms of the fast-memory size $M$ and the lower bound are not formalized. The model charges every block load to slow memory, has no cache between the two memory levels, does not let communication overlap with computation, and omits the non-matrix-product work of the softmax. The comparison with published measurements is Theorem~\ref{thm:attention-cost-vs-data}.
+\end{remark}
+
+\begin{theorem}[The model against published throughput]
+\label{thm:attention-cost-vs-data}
+\lean{RigorousNN.Benchmarks.FlashAttention.SpeedFigure, RigorousNN.Benchmarks.FlashAttention.SeqTable, RigorousNN.Benchmarks.FlashAttention.speedFigures, RigorousNN.Benchmarks.FlashAttention.overhead, RigorousNN.Benchmarks.FlashAttention.standardRatio, RigorousNN.Benchmarks.FlashAttention.blockedRatio, RigorousNN.Benchmarks.FlashAttention.machine, RigorousNN.Benchmarks.FlashAttention.standardRatio_eq, RigorousNN.Benchmarks.FlashAttention.blockedRatio_eq, RigorousNN.Benchmarks.FlashAttention.standard_model_le_overhead_hd64, RigorousNN.Benchmarks.FlashAttention.standard_model_le_overhead_hd128, RigorousNN.Benchmarks.FlashAttention.standard_overhead_inverse_headDim, RigorousNN.Benchmarks.FlashAttention.blocked_model_gt_overhead_hd64, RigorousNN.Benchmarks.FlashAttention.blocked_model_gt_overhead_hd128, RigorousNN.Benchmarks.FlashAttention.flash_memory_doubles, RigorousNN.Benchmarks.FlashAttention.flash_runtime_quadruples, RigorousNN.Benchmarks.FlashAttention.fa3Ablation_consistent}
+\leanok
+\uses{thm:attention-comm-vs-compute}
+The published tables of FlashAttention and the bar labels of the speed figures of FlashAttention-2 and FlashAttention-3 are recorded as data. For a measured throughput $v$ on a machine with peak matrix-product rate $R$, call $R/v - 1$ the \emph{overhead}. With the constants quoted for the A100 ($R = 312$~TFLOPs/s, bandwidth between $1.5$ and $2$~TB/s, $16$-bit storage) and no fitted parameter, for the forward pass without causal mask:
+\begin{enumerate}
+  \item \emph{Standard attention.} The largest predicted communication ratio, $13/2$ for $d = 64$ and $13/4$ for $d = 128$, is at most the overhead of every recorded measurement of the PyTorch implementation.
+  \item \emph{The $1/d$ law.} The predicted ratio halves when $d$ doubles; at the longest recorded sequence the measured overheads for $d = 64$ and $d = 128$ have ratio within $1/25$ of $2$.
+  \item \emph{The blocked pass.} The smallest predicted communication ratio, $39/32$ for $B_r = 128$, exceeds the overhead of every recorded measurement of FlashAttention-2 for $d = 64$ and $d = 128$.
+  \item \emph{Scaling.} In the tables of FlashAttention the recorded memory doubles exactly, and the recorded forward runtime grows by a factor between $3.99$ and $4.01$, when the sequence length doubles (from $1024$ and $8192$ on, respectively).
+  \item \emph{Consistency.} The three throughputs of the FlashAttention-3 ablation agree with $4\,N^2 d \cdot \mathrm{heads} \cdot \mathrm{batch} / \mathrm{time}$ to within half a TFLOP/s.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Each item is a computation with the recorded rational numbers.
+\end{proof}
+
+\begin{remark}
+Items (1) and (2) say that the model explains a part of the overhead of standard attention and its dependence on the head dimension. Item (3) refutes the model for the blocked pass: charging every block load to slow memory at the quoted bandwidth, with no cache and no overlap with computation, predicts more communication than the whole measured overhead. The query-block size $B_r = 128$ is read from the current reference implementation, which may differ from the benchmarked version.
 \end{remark}
