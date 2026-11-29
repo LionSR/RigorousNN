@@ -1,0 +1,52 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Uniform-Norm, One-Dimensional Form of the Depth Separation of Telgarsky (2016)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{scope-restriction}{open}
+
+\section{The cited theorem}
+
+The main theorem of~\cite{Telgarsky2016} exhibits, for every $k \ge 1$ and every input dimension $d \ge 1$, a function $f : \R^d \to \R$ computed by a $\operatorname{ReLU}$ network with $\Theta(k^3)$ layers and a bounded number of nodes per layer, and proves a lower bound
+\begin{align}
+  \inf_{g \in \mathcal C_k} \int_{[0,1]^d} |f(x) - g(x)| \, dx \ge c
+  \tag{\path{source}}
+\end{align}
+with an absolute constant $c > 0$, where $\mathcal C_k$ contains all networks with at most $k$ layers and at most $2^k$ nodes built from a general class of piecewise-polynomial (semi-algebraic) gates. The numerical constants of the source are not reproduced in this note.
+
+\section{The formal theorem}
+
+Let $T(x) = 2\max(x, 0) - 4\max(x - \tfrac{1}{2}, 0)$ be the tent map. The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.relu_depth_separation}, \leanid{RigorousNN.FNN.relu_depth_separation_shallow}, \leanid{RigorousNN.FNN.DeepFNN.isCPWA_scalar}, and \leanid{RigorousNN.FNN.IsCPWA.sawtooth_error} in \doclink{RigorousNN/FNN/DepthSeparation}.} proves that $T^{k+1}$ is computed by a $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $2$, and that for all $k, L, m$ with $(m + 1)^L \le 2^k$ every $\operatorname{ReLU}$ network $g : \R \to \R$ with $L$ hidden layers of width at most $m$ satisfies
+\begin{align}
+  \sup_{x \in [0,1]} |T^{k+1}(x) - g(x)| \ge \tfrac{1}{2}.
+  \tag{\path{formal}}
+\end{align}
+
+\section{Comparison}
+
+The formal theorem uses the same two mechanisms as the source: a network with $L$ layers of width $m$ computes a piecewise-affine function with at most $(m + 1)^L$ pieces, and the iterated tent map oscillates $2^k$ times. It differs from the source in four respects.
+\begin{align}
+  \text{norm:}\quad & \|\cdot\|_{L^\infty([0,1])} \text{ instead of } \|\cdot\|_{L^1([0,1]^d)},\\
+  \text{dimension:}\quad & d = 1 \text{ only},\\
+  \text{gates:}\quad & \operatorname{ReLU} \text{ only},\\
+  \text{size measure:}\quad & (m + 1)^L \le 2^k \text{ in terms of the width } m \text{ and depth } L.
+\end{align}
+A lower bound in $L^1([0,1])$ implies the same lower bound in the uniform norm, so the source inequality is stronger in the choice of norm; the formal inequality has the sharp uniform constant $\tfrac{1}{2}$, attained by the constant function $\tfrac{1}{2}$. The formal size condition is a statement about the product structure of depth and width and applies to every depth $L$, including $L = 1$, where it gives the width bound $m \ge 2^k$ for single-hidden-layer networks.
+
+\section{Conclusion}
+
+The formal theorem is a scope restriction of the cited theorem to one input dimension, $\operatorname{ReLU}$ gates, and the uniform norm. The integral ($L^1$) lower bound, the extension to $[0,1]^d$, and semi-algebraic gates are not formalized.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

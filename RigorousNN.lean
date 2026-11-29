@@ -5,6 +5,7 @@ import RigorousNN.FNN.LLPS
 import RigorousNN.FNN.UATVariants
 import RigorousNN.FNN.DepthSeparation
 import RigorousNN.FNN.DeepSquare
+import RigorousNN.FNN.DeepProduct
 import RigorousNN.FNN.Memorization
 import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.RBM.Defs

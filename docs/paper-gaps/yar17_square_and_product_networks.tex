@@ -1,0 +1,53 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{The Square and Product Networks of Yarotsky (2017) without the Sobolev-Class Theorems}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{scope-restriction}{open}
+
+\section{The cited results}
+
+In~\cite{Yarotsky2017} the function $x \mapsto x^2$ on $[0,1]$ is approximated within $\varepsilon$ by a $\operatorname{ReLU}$ network whose depth and number of weights are $O(\log(1/\varepsilon))$, using the series
+\begin{align}
+  x^2 = x - \sum_{s=1}^{\infty} \frac{T^{s}(x)}{4^{s}},
+  \tag{\path{source}}
+\end{align}
+where $T$ is the tent map. Multiplication is then obtained from a polarization identity, and these two networks are the building blocks of the main theorems of the source: upper bounds for approximating functions in Sobolev balls, and lower bounds on the number of weights of fixed-depth networks approximating a nonlinear $C^2$ function.
+
+\section{The formal results}
+
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.FNN.DeepFNN.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} in \doclink{RigorousNN/FNN/DeepProduct}.} proves the exact remainder formula
+\begin{align}
+  x - \sum_{s=1}^{m} \frac{T^{s}(x)}{4^{s}} - x^2 = \frac{T^{m}(x) - T^{m}(x)^2}{4^{m}} \in \bigl[0, 4^{-(m+1)}\bigr]
+  \qquad (0 \le x \le 1),
+  \tag{\path{formal}}
+\end{align}
+and from it three statements. A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $3$ approximates $x^2$ on $[0,1]$ within $4^{-(k+2)}$. A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width at most $9$ approximates $x y$ on $[0,1]^2$ within $2 \cdot 4^{-(k+2)}$. A $\operatorname{ReLU}$ network with $L$ hidden layers of width at most $m$ that is within $\varepsilon$ of $x^2$ on $[0,1]$ satisfies $(m + 1)^{2L} \ge 1/(8\varepsilon)$.
+
+\section{Comparison}
+
+The remainder formula is proved through the self-similarity $q(y) = \tfrac{1}{4}\bigl(T(y) + q(T(y))\bigr)$ of $q(y) = y - y^2$ rather than through piecewise-linear interpolation on dyadic grids; the two routes give the same partial sums. The product network uses
+\begin{align}
+  x y = 2\Bigl(\frac{x + y}{2}\Bigr)^2 - \frac{x^2}{2} - \frac{y^2}{2},
+\end{align}
+whose three squares have arguments in $[0,1]$ when $x, y \in [0,1]$, so no rescaling to a larger box is needed; the source treats $|x|, |y| \le M$.
+
+The formal lower bound is stated only for the function $x^2$ and is expressed through the width $m$ and depth $L$, not through the number of weights, and the formal development contains no statement about Sobolev classes.
+
+\section{Conclusion}
+
+The formal statements cover the square and product gadgets of the cited article on the unit interval and unit square, together with a depth--width lower bound for the square. The approximation theorems for Sobolev balls and the general lower bound for nonlinear $C^2$ functions are not formalized.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

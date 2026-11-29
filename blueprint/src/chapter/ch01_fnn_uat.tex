@@ -329,6 +329,18 @@ and if $(m + 1)^L \le 2^k$ then no such network reaches the accuracy $4^{-(k+2)}
 If an affine function $\ell$ is within $\varepsilon$ of $x^2$ at $p$, $q$, and $\tfrac{p+q}{2}$, then the second difference gives $\tfrac{1}{2}(q - p)^2 = p^2 + q^2 - 2\bigl(\tfrac{p+q}{2}\bigr)^2 \le 4 \varepsilon$. Among the $n + 1$ intervals $\bigl[\tfrac{i}{n+1}, \tfrac{i+1}{n+1}\bigr]$ at least one has no breakpoint in its interior, since otherwise there would be $n + 1$ breakpoints; on it $(n + 1)^{-2} \le 8 \varepsilon$. The network statements follow from Theorem~\ref{thm:linear-regions}, and $8 \cdot 4^{-(k+2)} \cdot 4^{k} = \tfrac{1}{2} < 1$.
 \end{proof}
 
+\begin{theorem}[Deep $\ReLU$ approximation of multiplication]
+\label{thm:yarotsky-product}
+\lean{RigorousNN.FNN.AffineLayer.prod, RigorousNN.FNN.DeepFNN.parallel, RigorousNN.FNN.DeepFNN.parallel_eval, RigorousNN.FNN.DeepFNN.parallel_maxWidth, RigorousNN.FNN.DeepFNN.mapInput, RigorousNN.FNN.DeepFNN.mapOutput, RigorousNN.FNN.productNet, RigorousNN.FNN.productNet_eval, RigorousNN.FNN.relu_product_approx}
+\leanok
+\uses{thm:yarotsky-square}
+Two networks of equal depth can be placed side by side, adding their widths, and a network can be composed with affine maps on either side without changing its depth or width. Consequently, for every $k \ge 0$ there is a $\ReLU$ network with $k + 1$ hidden layers of width at most $9$ that approximates $(x, y) \mapsto x y$ on $[0, 1]^2$ within $2 \cdot 4^{-(k+2)}$~\cite{Yarotsky2017}.
+\end{theorem}
+\begin{proof}
+\leanok
+By the polarization identity $x y = 2\bigl(\tfrac{x+y}{2}\bigr)^2 - \tfrac{1}{2}x^2 - \tfrac{1}{2}y^2$, apply three copies of the network of Theorem~\ref{thm:yarotsky-square} to $\tfrac{x+y}{2}$, $x$, and $y$, all of which lie in $[0, 1]$. Each copy overestimates its square by at most $\varepsilon = 4^{-(k+2)}$, so the combination errs by at least $-\varepsilon$ and at most $2\varepsilon$.
+\end{proof}
+
 \begin{theorem}[Finite-sample expressivity: memorization and its cost]
 \label{thm:memorization}
 \lean{RigorousNN.FNN.exists_separating_direction, RigorousNN.FNN.exists_relu_interpolant_along, RigorousNN.FNN.relu_memorization, RigorousNN.FNN.DeepFNN.alternating_labels_bound}
@@ -340,3 +352,24 @@ For any $n$ distinct points $x_1, \dots, x_n \in \R^d$ and any labels $y_1, \dot
 \leanok
 Finitely many nonzero vectors $x_i - x_j$ admit a vector $a$ with $\langle a, x_i - x_j \rangle \ne 0$ for all $i \ne j$: adding a vector to the list, one perturbs $a$ along a coordinate direction by an amount avoiding finitely many values. The projections $z_i = \langle a, x_i \rangle$ are then distinct. Processing them in increasing order, the neuron $\ReLU(\langle a, x \rangle - b)$ with $b$ between the previous projection and $z_i$ vanishes at all earlier points and is positive at $x_i$, so its output weight can be chosen to fit $y_i$ without disturbing the earlier fits. The converse is Lemma~\ref{lem:oscillation} with $v = \tfrac{1}{2}$ combined with Theorem~\ref{thm:linear-regions}.
 \end{proof}
+
+\begin{theorem}[Exact deep $\ReLU$ networks for matrix-product recurrences]
+\label{thm:mps-relu}
+\lean{RigorousNN.FNN.bitAt, RigorousNN.FNN.ctrlState, RigorousNN.FNN.ctrlState_succ_of_bit, RigorousNN.FNN.decode_of_relu, RigorousNN.FNN.ctrlNet, RigorousNN.FNN.ctrlNet_eval, RigorousNN.FNN.ctrlNet_maxWidth, RigorousNN.FNN.bit_recurrence_exact_relu}
+\leanok
+\uses{def:cpwa}
+Let $s_0 \in \R^D$, $R \in \R^D$, and real $D \times D$ matrices $W_k, \Delta_k$ be given, and for $x \in \R^n$ define
+\[
+  s_{k+1}(x) = s_k(x)\, W_k + x_k \cdot s_k(x)\, \Delta_k .
+\]
+With $W_k = A_k^{0}$ and $\Delta_k = A_k^{1} - A_k^{0}$ this is the left-to-right contraction $s_{k+1}(v) = s_k(v) A_k^{v_k}$ of a matrix-product state on bit strings $v \in \{0, 1\}^n$. For every $r \ge 0$ there is a $\ReLU$ network with $r + 1$ hidden layers of width at most $n + 2D$ whose output on every $v \in \{0, 1\}^n$ equals $\langle s_{r+1}(v), R \rangle$ exactly.
+\end{theorem}
+\begin{proof}
+\leanok
+Since $\{0, 1\}^n$ is finite, there is $K$ bounding $|(s_k(v) W_k)_j|$ and $|(s_k(v) \Delta_k)_j|$ for all $v$, $k \le r$, and $j$. For a bit $\beta \in \{0, 1\}$ and $|u| \le K$,
+\[
+  \beta u = \ReLU(u - K + 2 K \beta) - K \beta .
+\]
+Each hidden layer carries the $n$ input bits through $\ReLU$ unchanged, holds $\ReLU(w_j + K) = w_j + K$ for the ungated part $w = s_k W_k$, and holds $\ReLU(u_j - K + 2 K v_k)$ for the gated part $u = s_k \Delta_k$. The next state $w + v_k u$ is then an affine function of the layer, so the following layer can compute its own pre-activations from it, and the final affine map reads out $\langle s_{r+1}, R \rangle$.
+\end{proof}
+

@@ -52,14 +52,18 @@ lemma bitAt_of_lt {n : ℕ} (x : Fin n → ℝ) {k : ℕ} (hk : k < n) : bitAt x
   rw [Finset.sum_eq_single (⟨k, hk⟩ : Fin n)]
   · simp
   · intro i _ hi
-    rw [if_neg]
+    rw [ite_eq_right_iff]
     intro h
-    exact hi (Fin.ext h)
+    exact absurd (Fin.ext h) hi
   · intro h
     exact absurd (Finset.mem_univ _) h
 
-lemma bitAt_of_not_lt {n : ℕ} (x : Fin n → ℝ) {k : ℕ} (hk : ¬ k < n) : bitAt x k = 0 :=
-  Finset.sum_eq_zero fun i _ => if_neg fun h => hk (h ▸ i.isLt)
+lemma bitAt_of_not_lt {n : ℕ} (x : Fin n → ℝ) {k : ℕ} (hk : ¬ k < n) : bitAt x k = 0 := by
+  unfold bitAt
+  refine Finset.sum_eq_zero fun i _ => ?_
+  rw [ite_eq_right_iff]
+  intro h
+  exact absurd (lt_of_eq_of_lt h.symm i.isLt) hk
 
 lemma bitAt_bool {n : ℕ} {x : Fin n → ℝ} (hx : ∀ i, x i = 0 ∨ x i = 1) (k : ℕ) :
     bitAt x k = 0 ∨ bitAt x k = 1 := by
@@ -467,8 +471,7 @@ theorem bit_recurrence_exact_relu {n D : ℕ} (s0 : Fin D → ℝ) (W Δ : ℕ �
     exact h1.trans (h2.trans h3)
   refine ⟨ctrlNet K s0 W Δ R r, ctrlNet_maxWidth K s0 W Δ R r, fun v => ?_⟩
   refine ctrlNet_eval K s0 W Δ R _ (fun i => ?_) r (fun k hk j => ?_)
-  · change ((v i : ℕ) : ℝ) = 0 ∨ ((v i : ℕ) : ℝ) = 1
-    have hlt := (v i).isLt
+  · have hlt := (v i).isLt
     have h2 : (v i : ℕ) = 0 ∨ (v i : ℕ) = 1 := by omega
     rcases h2 with h | h
     · left
