@@ -28,7 +28,10 @@ are defined by recursion on the term.
 ## Main definitions and results
 
 * `Layer.eval` — the function computed by a layer; `l₁ ⨟ l₂` is notation for `Layer.seq`.
-* `Layer.numParams`, `Layer.depth` — parameter count and nonlinear depth.
+* `Layer.numParams`, `Layer.depth`, `Layer.width`, `Layer.numNeurons` — parameter count,
+  nonlinear depth, width and neuron count.
+* `Layer.IsReLU`, `Layer.IsReLUMLP` — ReLU architectures, with or without skip connections.
+* `Layer.shallow` — the single-hidden-layer network `Sequential(Linear, σ, Linear)`.
 * `Layer.IsContinuous`, `Layer.continuous_eval` — a layer whose activations are continuous
   and whose normalization stabilizers are positive computes a continuous function.
 * `Layer.eval_dense_seq_dense` — two dense layers with no activation in between collapse
@@ -41,8 +44,6 @@ open scoped BigOperators
 
 namespace RigorousNN
 namespace NN
-
-open RigorousNN.FNN
 
 /-- A feedforward module with `a` real inputs and `b` real outputs. -/
 inductive Layer : ℕ → ℕ → Type
@@ -122,7 +123,7 @@ lemma eval_par {a b c d : ℕ} (l₁ : Layer a b) (l₂ : Layer c d) (x : Fin (a
 /-! ## Named layers -/
 
 /-- Rectified linear unit (`nn.ReLU`). -/
-def relu {a : ℕ} : Layer a a := act FNN.relu
+def relu {a : ℕ} : Layer a a := act NN.relu
 
 /-- Leaky ReLU with negative slope `α` (`nn.LeakyReLU`). -/
 def leakyRelu {a : ℕ} (α : ℝ) : Layer a a := act (NN.leakyRelu α)
@@ -168,6 +169,131 @@ def depth : {a b : ℕ} → Layer a b → ℕ
   | _, _, .par l₁ l₂ => max l₁.depth l₂.depth
   | _, _, .concat l₁ l₂ => max l₁.depth l₂.depth
   | _, _, .residual l => l.depth
+
+/-- Width: the largest number of units in a pointwise activation layer, where parallel
+towers and concatenated branches add up. -/
+def width : {a b : ℕ} → Layer a b → ℕ
+  | _, _, .dense _ _ => 0
+  | a, _, .act _ => a
+  | _, _, .softmax => 0
+  | _, _, .layerNorm _ _ _ => 0
+  | _, _, .identity => 0
+  | _, _, .seq l₁ l₂ => max l₁.width l₂.width
+  | _, _, .par l₁ l₂ => l₁.width + l₂.width
+  | _, _, .concat l₁ l₂ => l₁.width + l₂.width
+  | _, _, .residual l => l.width
+
+/-- Total number of activation units. -/
+def numNeurons : {a b : ℕ} → Layer a b → ℕ
+  | _, _, .dense _ _ => 0
+  | a, _, .act _ => a
+  | _, _, .softmax => 0
+  | _, _, .layerNorm _ _ _ => 0
+  | _, _, .identity => 0
+  | _, _, .seq l₁ l₂ => l₁.numNeurons + l₂.numNeurons
+  | _, _, .par l₁ l₂ => l₁.numNeurons + l₂.numNeurons
+  | _, _, .concat l₁ l₂ => l₁.numNeurons + l₂.numNeurons
+  | _, _, .residual l => l.numNeurons
+
+/-- The width of a layer is at most its number of activation units. -/
+lemma width_le_numNeurons {a b : ℕ} (l : Layer a b) : l.width ≤ l.numNeurons := by
+  induction l with
+  | dense W bias => exact le_rfl
+  | act σ => exact le_rfl
+  | softmax => exact le_rfl
+  | layerNorm γ β ε => exact le_rfl
+  | identity => exact le_rfl
+  | seq l₁ l₂ ih₁ ih₂ =>
+    change max l₁.width l₂.width ≤ l₁.numNeurons + l₂.numNeurons
+    omega
+  | par l₁ l₂ ih₁ ih₂ =>
+    change l₁.width + l₂.width ≤ l₁.numNeurons + l₂.numNeurons
+    omega
+  | concat l₁ l₂ ih₁ ih₂ =>
+    change l₁.width + l₂.width ≤ l₁.numNeurons + l₂.numNeurons
+    omega
+  | residual l ih => exact ih
+
+@[simp] lemma width_seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) :
+    (l₁ ⨟ l₂).width = max l₁.width l₂.width := rfl
+
+@[simp] lemma numNeurons_seq {a b c : ℕ} (l₁ : Layer a b) (l₂ : Layer b c) :
+    (l₁ ⨟ l₂).numNeurons = l₁.numNeurons + l₂.numNeurons := rfl
+
+/-! ## ReLU architectures -/
+
+/-- A ReLU architecture: built from dense layers, ReLUs, identities, sequential and
+parallel composition, concatenation and skip connections. -/
+def IsReLU : {a b : ℕ} → Layer a b → Prop
+  | _, _, .dense _ _ => True
+  | _, _, .act σ => σ = NN.relu
+  | _, _, .softmax => False
+  | _, _, .layerNorm _ _ _ => False
+  | _, _, .identity => True
+  | _, _, .seq l₁ l₂ => l₁.IsReLU ∧ l₂.IsReLU
+  | _, _, .par l₁ l₂ => l₁.IsReLU ∧ l₂.IsReLU
+  | _, _, .concat l₁ l₂ => l₁.IsReLU ∧ l₂.IsReLU
+  | _, _, .residual l => l.IsReLU
+
+/-- A ReLU multilayer perceptron: built from dense layers and ReLUs by sequential and
+parallel composition only (no skip connections, concatenations or identities). -/
+def IsReLUMLP : {a b : ℕ} → Layer a b → Prop
+  | _, _, .dense _ _ => True
+  | _, _, .act σ => σ = NN.relu
+  | _, _, .softmax => False
+  | _, _, .layerNorm _ _ _ => False
+  | _, _, .identity => False
+  | _, _, .seq l₁ l₂ => l₁.IsReLUMLP ∧ l₂.IsReLUMLP
+  | _, _, .par l₁ l₂ => l₁.IsReLUMLP ∧ l₂.IsReLUMLP
+  | _, _, .concat _ _ => False
+  | _, _, .residual _ => False
+
+lemma IsReLUMLP.isReLU {a b : ℕ} {l : Layer a b} (h : l.IsReLUMLP) : l.IsReLU := by
+  induction l with
+  | dense W bias => exact trivial
+  | act σ => exact h
+  | softmax => exact h
+  | layerNorm γ β ε => exact h
+  | identity => exact trivial
+  | seq l₁ l₂ ih₁ ih₂ => exact ⟨ih₁ h.1, ih₂ h.2⟩
+  | par l₁ l₂ ih₁ ih₂ => exact ⟨ih₁ h.1, ih₂ h.2⟩
+  | concat l₁ l₂ ih₁ ih₂ => exact absurd h id
+  | residual l ih => exact absurd h id
+
+lemma isReLUMLP_dense {a b : ℕ} (W : Fin b → Fin a → ℝ) (bias : Fin b → ℝ) :
+    (dense W bias).IsReLUMLP := trivial
+
+lemma isReLUMLP_relu {a : ℕ} : (relu : Layer a a).IsReLUMLP := rfl
+
+lemma IsReLUMLP.seq {a b c : ℕ} {l₁ : Layer a b} {l₂ : Layer b c} (h₁ : l₁.IsReLUMLP)
+    (h₂ : l₂.IsReLUMLP) : (l₁ ⨟ l₂).IsReLUMLP := ⟨h₁, h₂⟩
+
+lemma IsReLUMLP.par {a b c d : ℕ} {l₁ : Layer a b} {l₂ : Layer c d} (h₁ : l₁.IsReLUMLP)
+    (h₂ : l₂.IsReLUMLP) : (Layer.par l₁ l₂).IsReLUMLP := ⟨h₁, h₂⟩
+
+/-! ## Single-hidden-layer networks -/
+
+/-- The single-hidden-layer network `Sequential(Linear, σ, Linear)` with hidden weights
+`W`, hidden biases `b` and output weights `C`. -/
+def shallow {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : Layer d k :=
+  dense W b ⨟ act σ ⨟ linear C
+
+@[simp] lemma shallow_eval {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) (x : Fin d → ℝ) (r : Fin k) :
+    (shallow σ W b C).eval x r = ∑ j, C r j * σ ((∑ i, W j i * x i) + b j) := by
+  simp [shallow, linear]
+
+lemma shallow_depth {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : (shallow σ W b C).depth = 1 := rfl
+
+lemma shallow_width {d m k : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : (shallow σ W b C).width = m := by
+  simp [shallow, linear, width]
+
+lemma shallow_isReLUMLP {d m k : ℕ} (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ)
+    (C : Fin k → Fin m → ℝ) : (shallow NN.relu W b C).IsReLUMLP :=
+  ⟨⟨trivial, rfl⟩, trivial⟩
 
 /-! ## Continuity -/
 

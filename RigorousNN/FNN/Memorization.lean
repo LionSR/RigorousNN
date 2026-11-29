@@ -23,7 +23,7 @@ bounds from below the size needed to do so.
 4. **Symmetric functions** (`symmetric_function_exact_relu`): every function of the Hamming
    weight of `n` bits is computed exactly by a single-hidden-layer ReLU network of width
    `n + 1`.
-5. **Capacity bound** (`DeepFNN.alternating_labels_bound`): a scalar ReLU network with `L`
+5. **Capacity bound** (`Layer.alternating_labels_bound`): a scalar ReLU network with `L`
    hidden layers of width at most `m` that fits the alternating labels `0, 1, 0, 1, …` on
    the `2 N + 1` points `0, 1, …, 2 N` satisfies `N + 1 ≤ (m + 1) ^ L`.
 -/
@@ -32,6 +32,8 @@ open scoped BigOperators
 
 namespace RigorousNN
 namespace FNN
+
+open RigorousNN.NN
 
 /-! ## A linear functional separating finitely many points -/
 
@@ -77,16 +79,17 @@ theorem exists_separating_direction {d : ℕ} (V : Finset (Fin d → ℝ))
 `ℝ^d`, depending on its input `x` only through `∑ i, a i * x i`, whose profile `u`
 coincides with `f` on `s`. -/
 theorem exists_relu_interpolant_along {d : ℕ} (a : Fin d → ℝ) (f : ℝ → ℝ) (s : Finset ℝ) :
-    ∃ m : ℕ, m = s.card ∧ ∃ (net : SingleHiddenLayer d m) (u : ℝ → ℝ),
-      (∀ x : Fin d → ℝ, net.eval relu x = u (∑ i : Fin d, a i * x i)) ∧
+    ∃ m : ℕ, m = s.card ∧ ∃ (W : Fin m → Fin d → ℝ) (B C : Fin m → ℝ) (u : ℝ → ℝ),
+      (∀ x : Fin d → ℝ,
+        (Layer.shallowScalar relu W B C).eval x 0 = u (∑ i : Fin d, a i * x i)) ∧
         ∀ τ ∈ s, u τ = f τ := by
   induction s using Finset.induction_on_max with
   | empty =>
-    exact ⟨0, rfl, ⟨fun j => j.elim0, fun j => j.elim0, fun j => j.elim0⟩, fun _ => 0,
-      fun x => by simp [SingleHiddenLayer.eval],
+    exact ⟨0, rfl, fun j => j.elim0, fun j => j.elim0, fun j => j.elim0, fun _ => 0,
+      fun x => by simp,
       fun τ hτ => absurd hτ (Finset.notMem_empty τ)⟩
   | insert t s hmax ih =>
-    obtain ⟨m, hm, net, u, hnet, hu⟩ := ih
+    obtain ⟨m, hm, W, B, C, u, hnet, hu⟩ := ih
     have hts : t ∉ s := fun h => lt_irrefl t (hmax t h)
     obtain ⟨b, hb, hbt⟩ : ∃ b : ℝ, (∀ τ ∈ s, τ ≤ b) ∧ b < t := by
       rcases s.eq_empty_or_nonempty with hs | hs
@@ -100,11 +103,11 @@ theorem exists_relu_interpolant_along {d : ℕ} (a : Fin d → ℝ) (f : ℝ →
       rw [← sub_eq_add_neg]
       exact div_mul_cancel₀ _ htb
     refine ⟨m + 1, by rw [Finset.card_insert_of_notMem hts, hm],
-      ⟨Fin.cons a net.weights, Fin.cons (-b) net.biases,
-        Fin.cons ((f t - u t) / (t - b)) net.outWeights⟩,
+      (Fin.cons a W : Fin (m + 1) → Fin d → ℝ), (Fin.cons (-b) B : Fin (m + 1) → ℝ),
+      (Fin.cons ((f t - u t) / (t - b)) C : Fin (m + 1) → ℝ),
       fun τ => u τ + (f t - u t) / (t - b) * relu (τ + -b), fun x => ?_, fun τ hτ => ?_⟩
     · have h := hnet x
-      simp only [SingleHiddenLayer.eval] at h ⊢
+      simp only [Layer.shallowScalar_eval] at h ⊢
       rw [Fin.sum_univ_succ]
       simp only [Fin.cons_zero, Fin.cons_succ]
       rw [h]
@@ -125,7 +128,8 @@ arbitrary real labels are fitted exactly by a single-hidden-layer ReLU network o
 `n`. -/
 theorem relu_memorization {d n : ℕ} (x : Fin n → Fin d → ℝ) (hx : Function.Injective x)
     (y : Fin n → ℝ) :
-    ∃ net : SingleHiddenLayer d n, ∀ i, net.eval relu (x i) = y i := by
+    ∃ (W : Fin n → Fin d → ℝ) (B C : Fin n → ℝ),
+      ∀ i, (Layer.shallowScalar relu W B C).eval (x i) 0 = y i := by
   classical
   obtain ⟨a, ha⟩ := exists_separating_direction
     ((Finset.univ.filter fun p : Fin n × Fin n => p.1 ≠ p.2).image fun p => x p.1 - x p.2)
@@ -146,13 +150,13 @@ theorem relu_memorization {d n : ℕ} (x : Fin n → Fin d → ℝ) (hx : Functi
         (∑ k : Fin d, a k * x i k) - ∑ k : Fin d, a k * x j k := by
       simp only [Pi.sub_apply, mul_sub, Finset.sum_sub_distrib]
     rw [hsplit, hij', sub_self]
-  obtain ⟨m, hm, net, u, hnet, hu⟩ := exists_relu_interpolant_along a
+  obtain ⟨m, hm, W, B, C, u, hnet, hu⟩ := exists_relu_interpolant_along a
     (Function.extend (fun i : Fin n => ∑ k : Fin d, a k * x i k) y fun _ => 0)
     (Finset.univ.image fun i : Fin n => ∑ k : Fin d, a k * x i k)
   have hmn : m = n := by
     rw [hm, Finset.card_image_of_injective _ hz, Finset.card_univ, Fintype.card_fin]
   subst hmn
-  refine ⟨net, fun i => ?_⟩
+  refine ⟨W, B, C, fun i => ?_⟩
   rw [hnet (x i), hu (∑ k : Fin d, a k * x i k)
     (Finset.mem_image.mpr ⟨i, Finset.mem_univ i, rfl⟩)]
   exact hz.extend_apply y _ i
@@ -162,16 +166,18 @@ function of the Hamming weight, in particular the amplitudes of every real symme
 `n`-qubit state (`W`, GHZ, Dicke states and their superpositions), is computed exactly on
 `{0, 1}^n` by a single-hidden-layer ReLU network of width `n + 1`. -/
 theorem symmetric_function_exact_relu (n : ℕ) (f : ℕ → ℝ) :
-    ∃ net : SingleHiddenLayer n (n + 1), ∀ v : Fin n → Fin 2,
-      net.eval relu (fun i => ((v i : ℕ) : ℝ)) = f (∑ i : Fin n, (v i : ℕ)) := by
+    ∃ (W : Fin (n + 1) → Fin n → ℝ) (B C : Fin (n + 1) → ℝ), ∀ v : Fin n → Fin 2,
+      (Layer.shallowScalar relu W B C).eval (fun i => ((v i : ℕ) : ℝ)) 0 =
+        f (∑ i : Fin n, (v i : ℕ)) := by
   classical
-  obtain ⟨m, hm, net, u, hnet, hu⟩ := exists_relu_interpolant_along (d := n) (fun _ => 1)
+  obtain ⟨m, hm, W, B, C, u, hnet, hu⟩ :=
+    exists_relu_interpolant_along (d := n) (fun _ => 1)
     (Function.extend (Nat.cast : ℕ → ℝ) f fun _ => 0)
     ((Finset.range (n + 1)).image (Nat.cast : ℕ → ℝ))
   have hmn : m = n + 1 := by
     rw [hm, Finset.card_image_of_injective _ Nat.cast_injective, Finset.card_range]
   subst hmn
-  refine ⟨net, fun v => ?_⟩
+  refine ⟨W, B, C, fun v => ?_⟩
   have hle : ∑ i : Fin n, (v i : ℕ) ≤ n :=
     (Finset.sum_le_sum fun i _ => Nat.le_of_lt_succ (v i).isLt).trans (by simp)
   have h1 := hnet (fun i => ((v i : ℕ) : ℝ))
@@ -186,25 +192,25 @@ theorem symmetric_function_exact_relu (n : ℕ) (f : ℕ → ℝ) :
 /-- **Memorization capacity bound.** A scalar ReLU network with `L` hidden layers of width
 at most `m` that fits the alternating labels `0, 1, 0, 1, …` on the points `0, 1, …, 2 N`
 satisfies `N + 1 ≤ (m + 1) ^ L`. -/
-theorem DeepFNN.alternating_labels_bound {L m N : ℕ} (net : DeepFNN 1 1 L)
-    (hw : net.maxWidth ≤ m)
+theorem _root_.RigorousNN.NN.Layer.alternating_labels_bound {L m N : ℕ} (net : Layer 1 1)
+    (hrelu : net.IsReLU) (hd : net.depth ≤ L) (hw : net.width ≤ m)
     (hfit : ∀ j : ℕ, j ≤ 2 * N →
-      net.eval relu (fun _ => (j : ℝ)) 0 = ((j % 2 : ℕ) : ℝ)) :
+      net.eval (fun _ => (j : ℝ)) 0 = ((j % 2 : ℕ) : ℝ)) :
     N + 1 ≤ (m + 1) ^ L := by
-  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hw
+  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hrelu hd hw
   have hN : N ≤ T.card := by
     refine hT.card_ge_of_alternating (fun j : ℕ => (j : ℝ)) Nat.strictMono_cast N (1 / 2)
       (fun i hi => ?_) (fun i hi => ?_)
     · have h := hfit (2 * i) (by omega)
       have hmod : 2 * i % 2 = 0 := by omega
       rw [hmod] at h
-      change net.eval relu (fun _ => ((2 * i : ℕ) : ℝ)) 0 < 1 / 2
+      change net.eval (fun _ => ((2 * i : ℕ) : ℝ)) 0 < 1 / 2
       rw [h]
       norm_num
     · have h := hfit (2 * i + 1) (by omega)
       have hmod : (2 * i + 1) % 2 = 1 := by omega
       rw [hmod] at h
-      change 1 / 2 < net.eval relu (fun _ => ((2 * i + 1 : ℕ) : ℝ)) 0
+      change 1 / 2 < net.eval (fun _ => ((2 * i + 1 : ℕ) : ℝ)) 0
       rw [h]
       norm_num
   omega

@@ -11,15 +11,23 @@ import RigorousNN.RBM.Entanglement
 import RigorousNN.Stabilizer.NormalForm
 import RigorousNN.Stabilizer.Clifford
 import RigorousNN.Autoregressive.TensorialRNN
+import RigorousNN.NN.Attention
 
 /-!
 # Exact Causal Transformer Quantum States
 
 This file formalizes authentic BOS-prepended standard-softmax Causal Multi-Head
-Transformer Quantum States (`CausalSoftmaxHead`, `CausalTransformerQS`) and
-Causal Linear-Attention Transformer Quantum States (`CausalLinearHead`,
-`CausalLinearTransformerQS`), and proves exact, finite-parameter representation
-theorems with zero approximation error and no `β → ∞` limit:
+Transformer Quantum States (`CausalTransformerQS`) and Causal Linear-Attention Transformer
+Quantum States (`CausalLinearTransformerQS`), and proves exact, finite-parameter
+representation theorems with zero approximation error and no `β → ∞` limit.
+
+Both are built directly on the dot-product attention of `RigorousNN.NN.Attention`: the
+sequence `[BOS], v₀, …, v_{n-1}` is embedded by one-hot vectors over
+`{[BOS]} ∪ ([n] × {0, 1})` (`embedSeq`), the heads are `RigorousNN.NN.AttentionHead`s, and
+the context at step `i` is the output at position `i` of a causally masked
+`RigorousNN.NN.SeqLayer.attention` (respectively `SeqLayer.linearAttention`) layer. Heads
+are specified by lookup tables through `tableHead`, whose closed forms are
+`tableHead_attend` and `tableHead_attendLinear`.
 
 1. **Exact unit normalization** (`CausalTransformerQS.norm_sq_eq_one`,
    `CausalLinearTransformerQS.norm_sq_eq_one`): every autoregressive
@@ -59,6 +67,7 @@ open scoped BigOperators
 namespace RigorousNN
 namespace Autoregressive
 
+open RigorousNN.NN
 open RigorousNN.RBM
 open RigorousNN.Stabilizer
 
@@ -161,66 +170,206 @@ visible at generation step `i : Fin n`. -/
 def prefixOf {n : ℕ} (v : Fin n → Fin 2) (i : Fin n) : Fin i → Fin 2 :=
   fun j => v ⟨j.1, lt_trans j.2 i.2⟩
 
-/-- A single BOS-prepended standard-softmax causal self-attention head with finite
-real query, key, and scalar value parameters on `n` qubits and key dimension `dk`. -/
-structure CausalSoftmaxHead (n dk : ℕ) where
-  query : Fin n → Fin dk → ℝ
-  keyBOS : Fin dk → ℝ
-  keyTok : Fin n → Fin 2 → Fin dk → ℝ
-  valBOS : ℝ
-  valTok : Fin n → Fin 2 → ℝ
+/-! #### One-hot token embeddings -/
 
-/-- Attention logit between query position `i` and the `[BOS]` token at position `0`. -/
-def CausalSoftmaxHead.attnScoreBOS {n dk : ℕ} (head : CausalSoftmaxHead n dk) (i : Fin n) : ℝ :=
-  ∑ d : Fin dk, head.query i d * head.keyBOS d
+/-- One-hot embedding of the `[BOS]` token. -/
+def bosEmbed (n : ℕ) : Fin (1 + (n + n)) → ℝ :=
+  Fin.append (fun _ : Fin 1 => (1 : ℝ)) (fun _ => 0)
 
-/-- Attention logit between query position `i` and token `(j, b)` at position `j + 1`. -/
-def CausalSoftmaxHead.attnScoreTok {n dk : ℕ} (head : CausalSoftmaxHead n dk)
-    (i j : Fin n) (b : Fin 2) : ℝ :=
-  ∑ d : Fin dk, head.query i d * head.keyTok j b d
+/-- One-hot embedding of the token `b` at site `j`. -/
+def tokEmbed {n : ℕ} (j : Fin n) (b : Fin 2) : Fin (1 + (n + n)) → ℝ :=
+  Fin.append (fun _ : Fin 1 => (0 : ℝ))
+    (Fin.append (fun j' : Fin n => if j' = j ∧ b = 0 then (1 : ℝ) else 0)
+      (fun j' : Fin n => if j' = j ∧ b = 1 then (1 : ℝ) else 0))
 
-/-- The causal softmax denominator is always strictly positive (`exp(scoreBOS i) > 0`). -/
-lemma CausalSoftmaxHead.denom_pos {n dk : ℕ} (head : CausalSoftmaxHead n dk)
-    (i : Fin n) (pref : Fin i → Fin 2) :
-    0 < Real.exp (head.attnScoreBOS i) +
-      ∑ j : Fin i, Real.exp (head.attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) :=
-  add_pos_of_pos_of_nonneg (Real.exp_pos _)
-    (Finset.sum_nonneg fun _ _ => le_of_lt (Real.exp_pos _))
+/-- The embedded sequence `[BOS], v₀, …, v_{n-1}`: position `0` carries the `[BOS]` token
+and position `j + 1` carries the token `v_j` of site `j`. -/
+def embedSeq {n : ℕ} (v : Fin n → Fin 2) : Fin (n + 1) → Fin (1 + (n + n)) → ℝ :=
+  Fin.cases (bosEmbed n) fun j => tokEmbed j (v j)
 
-/-- Exact standard causal softmax evaluation of a single attention head at step `i`
-on prefix `pref : Fin i → Fin 2`. -/
-noncomputable def CausalSoftmaxHead.eval {n dk : ℕ} (head : CausalSoftmaxHead n dk)
-    (i : Fin n) (pref : Fin i → Fin 2) : ℝ :=
-  (Real.exp (head.attnScoreBOS i) * head.valBOS +
-    ∑ j : Fin i,
-      Real.exp (head.attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) *
-        head.valTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) /
-  (Real.exp (head.attnScoreBOS i) +
-    ∑ j : Fin i, Real.exp (head.attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)))
+@[simp] lemma embedSeq_zero {n : ℕ} (v : Fin n → Fin 2) : embedSeq v 0 = bosEmbed n := rfl
 
-/-- A 1-layer, `H`-head, key-dimension-`dk`, feature-dimension-`m` standard-softmax
-Causal Transformer Quantum State with explicit position-independent linear output
-projection `outWeight : Fin m → Fin H → ℝ` and normalized conditional readout. -/
-structure CausalTransformerQS (n H dk m : ℕ) where
-  heads : Fin H → CausalSoftmaxHead n dk
-  outWeight : Fin m → Fin H → ℝ
-  readout : Fin n → (Fin m → ℝ) → Fin 2 → ℂ
-  readout_norm_sq : ∀ (i : Fin n) (y : Fin m → ℝ), ∑ s : Fin 2, ‖readout i y s‖ ^ 2 = 1
+@[simp] lemma embedSeq_succ {n : ℕ} (v : Fin n → Fin 2) (j : Fin n) :
+    embedSeq v j.succ = tokEmbed j (v j) := rfl
 
-/-- Projected multi-head context vector `W_O · Concat(head_1, ..., head_H)` at step `i`. -/
-noncomputable def CausalTransformerQS.context {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2) : Fin m → ℝ :=
-  fun r => ∑ h : Fin H, tr.outWeight r h * (tr.heads h).eval i pref
+/-- The embedded sequence up to position `i` only involves `v_0, …, v_{i-1}`. -/
+lemma embedSeq_congr {n : ℕ} {v v' : Fin n → Fin 2} (i : Fin n)
+    (h : ∀ j : Fin n, j < i → v j = v' j) (s : Fin (n + 1)) (hs : s ≤ i.castSucc) :
+    embedSeq v s = embedSeq v' s := by
+  induction s using Fin.cases with
+  | zero => rfl
+  | succ j => rw [embedSeq_succ, embedSeq_succ, h j (Fin.succ_le_castSucc_iff.mp hs)]
 
-/-- Conditional amplitude `ψ_i(s | v_{< i})` produced by `tr` at step `i`. -/
-noncomputable def CausalTransformerQS.condAmp {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2) (s : Fin 2) : ℂ :=
-  tr.readout i (tr.context i pref) s
+lemma dot_bosEmbed {n : ℕ} (w0 : ℝ) (w1 w2 : Fin n → ℝ) :
+    ∑ f, Fin.append (fun _ : Fin 1 => w0) (Fin.append w1 w2) f * bosEmbed n f = w0 := by
+  unfold bosEmbed
+  rw [Fin.sum_univ_add]
+  simp only [Fin.append_left, Fin.append_right, mul_one, mul_zero, Finset.sum_const_zero,
+    add_zero, Fin.sum_univ_one]
 
-/-- Autoregressive quantum wavefunction `Ψ(v) = ∏_i ψ_i(v_i | v_{< i})` of `tr`. -/
-noncomputable def CausalTransformerQS.eval {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
-  ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i)
+lemma dot_tokEmbed {n : ℕ} (w0 : ℝ) (w1 w2 : Fin n → ℝ) (j : Fin n) (b : Fin 2) :
+    ∑ f, Fin.append (fun _ : Fin 1 => w0) (Fin.append w1 w2) f * tokEmbed j b f =
+      if b = 0 then w1 j else w2 j := by
+  unfold tokEmbed
+  rw [Fin.sum_univ_add, Fin.sum_univ_add]
+  simp only [Fin.append_left, Fin.append_right, mul_zero, Finset.sum_const_zero, zero_add]
+  fin_cases b <;> simp
+
+/-- A sum over the causal mask of position `i` splits into the `[BOS]` term and the
+terms of the `i` preceding tokens. -/
+lemma sum_causalMask_castSucc {n : ℕ} {M : Type*} [AddCommMonoid M] (i : Fin n)
+    (F : Fin (n + 1) → M) :
+    ∑ s ∈ causalMask (n + 1) i.castSucc, F s =
+      F 0 + ∑ j : Fin i, F (Fin.succ ⟨j.1, lt_trans j.2 i.2⟩) := by
+  have h1 : ∑ s ∈ causalMask (n + 1) i.castSucc, F s =
+      ∑ s : Fin (n + 1), if s ≤ i.castSucc then F s else 0 := by
+    rw [← Finset.sum_filter]
+    refine Finset.sum_congr ?_ fun _ _ => rfl
+    ext s
+    simp [causalMask]
+  rw [h1, Fin.sum_univ_succ, sum_fin_lt i (fun j => F j.succ), Finset.sum_filter]
+  refine congrArg₂ (· + ·) (by simp) (Finset.sum_congr rfl fun j _ => ?_)
+  simp only [Fin.succ_le_castSucc_iff]
+
+/-! #### Attention heads from lookup tables -/
+
+/-- A position-indexed query table read at sequence position `p`, padded by zero beyond the
+last generation step. -/
+def paddedQuery {n dk : ℕ} (query : Fin n → Fin dk → ℝ) (p : ℕ) (k : Fin dk) : ℝ :=
+  if h : p < n then query ⟨p, h⟩ k else 0
+
+/-- The dot-product attention head on one-hot embedded tokens given by lookup tables: the
+query `query i` of generation step `i` (read off the token at sequence position `i`), the
+keys `keyBOS`, `keyTok j b` and the scalar values `valBOS`, `valTok j b` of the `[BOS]`
+token and of the token `b` at site `j`. -/
+def tableHead {n dk : ℕ} (query : Fin n → Fin dk → ℝ) (keyBOS : Fin dk → ℝ)
+    (keyTok : Fin n → Fin 2 → Fin dk → ℝ) (valBOS : ℝ) (valTok : Fin n → Fin 2 → ℝ) :
+    AttentionHead (1 + (n + n)) dk 1 where
+  WQ k := Fin.append (fun _ : Fin 1 => paddedQuery query 0 k)
+    (Fin.append (fun j : Fin n => paddedQuery query (j.1 + 1) k)
+      (fun j : Fin n => paddedQuery query (j.1 + 1) k))
+  WK k := Fin.append (fun _ : Fin 1 => keyBOS k)
+    (Fin.append (fun j : Fin n => keyTok j 0 k) (fun j : Fin n => keyTok j 1 k))
+  WV _ := Fin.append (fun _ : Fin 1 => valBOS)
+    (Fin.append (fun j : Fin n => valTok j 0) (fun j : Fin n => valTok j 1))
+
+private lemma ite_fin_two {α : Type*} (f : Fin 2 → α) (b : Fin 2) :
+    (if b = 0 then f 0 else f 1) = f b := by
+  fin_cases b <;> simp
+
+section TableHead
+
+variable {n dk : ℕ} (query : Fin n → Fin dk → ℝ) (keyBOS : Fin dk → ℝ)
+  (keyTok : Fin n → Fin 2 → Fin dk → ℝ) (valBOS : ℝ) (valTok : Fin n → Fin 2 → ℝ)
+
+/-- The query vector of a table head at sequence position `i` is `query i`. -/
+lemma tableHead_query (v : Fin n → Fin 2) (i : Fin n) (k : Fin dk) :
+    ∑ f, (tableHead query keyBOS keyTok valBOS valTok).WQ k f * embedSeq v i.castSucc f =
+      query i k := by
+  obtain ⟨p, hp⟩ := i
+  cases p with
+  | zero =>
+    have h0 : (⟨0, hp⟩ : Fin n).castSucc = (0 : Fin (n + 1)) := rfl
+    rw [h0, embedSeq_zero]
+    refine (dot_bosEmbed _ _ _).trans ?_
+    simp [paddedQuery, hp]
+  | succ p =>
+    have hp' : p < n := Nat.lt_of_succ_lt hp
+    have h1 : (⟨p + 1, hp⟩ : Fin n).castSucc = (⟨p, hp'⟩ : Fin n).succ := Fin.ext rfl
+    rw [h1, embedSeq_succ]
+    refine (dot_tokEmbed _ _ _ _ _).trans ?_
+    simp [paddedQuery, hp]
+
+/-- Attention score of generation step `i` against the `[BOS]` token. -/
+lemma tableHead_score_bos (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).score (embedSeq v i.castSucc)
+      (embedSeq v 0) = ∑ d, query i d * keyBOS d := by
+  unfold AttentionHead.score
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [tableHead_query query keyBOS keyTok valBOS valTok v i k, embedSeq_zero]
+  congr 1
+  exact dot_bosEmbed _ _ _
+
+/-- Attention score of generation step `i` against the token of site `j`. -/
+lemma tableHead_score_tok (v : Fin n → Fin 2) (i j : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).score (embedSeq v i.castSucc)
+      (embedSeq v j.succ) = ∑ d, query i d * keyTok j (v j) d := by
+  unfold AttentionHead.score
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [tableHead_query query keyBOS keyTok valBOS valTok v i k, embedSeq_succ]
+  congr 1
+  exact (dot_tokEmbed _ _ _ _ _).trans (ite_fin_two (fun b => keyTok j b k) (v j))
+
+lemma tableHead_value_bos (v : Fin n → Fin 2) :
+    (tableHead query keyBOS keyTok valBOS valTok).value (embedSeq v 0) 0 = valBOS := by
+  rw [embedSeq_zero]
+  exact dot_bosEmbed _ _ _
+
+lemma tableHead_value_tok (v : Fin n → Fin 2) (j : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).value (embedSeq v j.succ) 0 =
+      valTok j (v j) := by
+  rw [embedSeq_succ]
+  exact (dot_tokEmbed _ _ _ _ _).trans (ite_fin_two (fun b => valTok j b) (v j))
+
+/-- **Closed form of causal softmax attention for a table head.** On the embedded sequence
+`[BOS], v₀, …, v_{n-1}`, causally masked softmax attention at generation step `i` is the
+softmax average of the value of `[BOS]` and the values of the `i` preceding tokens. -/
+theorem tableHead_attend (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).attend (causalMask (n + 1)) (embedSeq v)
+        i.castSucc 0 =
+      (Real.exp (∑ d, query i d * keyBOS d) * valBOS +
+        ∑ j : Fin i,
+          Real.exp (∑ d, query i d *
+              keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d) *
+            valTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩)) /
+      (Real.exp (∑ d, query i d * keyBOS d) +
+        ∑ j : Fin i,
+          Real.exp (∑ d, query i d *
+            keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d)) := by
+  unfold AttentionHead.attend AttentionHead.weight
+  rw [sum_causalMask_castSucc, sum_causalMask_castSucc]
+  simp only [tableHead_score_bos, tableHead_score_tok, tableHead_value_bos,
+    tableHead_value_tok]
+  rw [add_div, Finset.sum_div, div_mul_eq_mul_div]
+  congr 1
+  exact Finset.sum_congr rfl fun j _ => div_mul_eq_mul_div _ _ _
+
+/-- Closed form of causal linear attention for a table head, including the `[BOS]` term. -/
+theorem tableHead_attendLinear_bos (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query keyBOS keyTok valBOS valTok).attendLinear (causalMask (n + 1))
+        (embedSeq v) i.castSucc 0 =
+      (∑ d, query i d * keyBOS d) * valBOS +
+        ∑ j : Fin i,
+          (∑ d, query i d *
+              keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d) *
+            valTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) := by
+  unfold AttentionHead.attendLinear
+  rw [sum_causalMask_castSucc]
+  simp only [tableHead_score_bos, tableHead_score_tok, tableHead_value_bos,
+    tableHead_value_tok]
+
+/-- **Closed form of causal linear attention for a table head** with zero `[BOS]` key and
+value: `∑_{j < i} ⟨q_i, k_j(v_j)⟩ · val_j(v_j)`. -/
+theorem tableHead_attendLinear (v : Fin n → Fin 2) (i : Fin n) :
+    (tableHead query 0 keyTok 0 valTok).attendLinear (causalMask (n + 1)) (embedSeq v)
+        i.castSucc 0 =
+      ∑ j : Fin i,
+        (∑ d, query i d * keyTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) d) *
+          valTok ⟨j.1, lt_trans j.2 i.2⟩ (v ⟨j.1, lt_trans j.2 i.2⟩) := by
+  rw [tableHead_attendLinear_bos, mul_zero, zero_add]
+
+end TableHead
+
+/-! #### Autoregressive normalization -/
+
+/-- Pad a prefix `(v_0, …, v_{i-1})` by zeros to a full configuration. -/
+def padPrefix {n : ℕ} (i : Fin n) (pref : Fin i → Fin 2) : Fin n → Fin 2 :=
+  fun j => if h : j.1 < i.1 then pref ⟨j.1, h⟩ else 0
+
+lemma padPrefix_prefixOf {n : ℕ} (v : Fin n → Fin 2) (i j : Fin n) (h : j < i) :
+    padPrefix i (fun j : Fin i => v ⟨j.1, lt_trans j.2 i.2⟩) j = v j := by
+  have h' : j.1 < i.1 := h
+  simp only [padPrefix, h', ↓reduceDIte]
 
 /-- General autoregressive normalization: if every conditional amplitude satisfies
 `∑_s ‖ψ_i(s | pref)‖^2 = 1`, then the joint wavefunction has unit `ℓ²`-norm. -/
@@ -275,136 +424,203 @@ lemma autoregressive_norm_sq_eq_one :
       (fun i pref s => condAmp i.castSucc pref s)
       (fun i pref => hnorm i.castSucc pref)
 
-/-- Every standard-softmax `CausalTransformerQS` is automatically unit-normalized in `ℓ²`. -/
-theorem CausalTransformerQS.norm_sq_eq_one {n H dk m : ℕ}
-    (tr : CausalTransformerQS n H dk m) :
-    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 :=
-  autoregressive_norm_sq_eq_one tr.condAmp (fun i pref => tr.readout_norm_sq i (tr.context i pref))
+/-! #### Causal softmax-attention Transformer quantum states -/
 
-/-- A single causal linear-attention head `∑_{j < i} ⟨q_i, k_j(v_j)⟩ v_j`. -/
-structure CausalLinearHead (n dk : ℕ) where
-  query : Fin n → Fin dk → ℝ
-  keyTok : Fin n → Fin 2 → Fin dk → ℝ
-  valTok : Fin n → Fin 2 → ℝ
-
-/-- Evaluate a `CausalLinearHead` at step `i` on prefix `pref : Fin i → Fin 2`. -/
-def CausalLinearHead.eval {n dk : ℕ} (head : CausalLinearHead n dk)
-    (i : Fin n) (pref : Fin i → Fin 2) : ℝ :=
-  ∑ j : Fin i,
-    (∑ d : Fin dk, head.query i d * head.keyTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j) d) *
-      head.valTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j)
-
-/-- A 1-layer, `H`-head Causal Linear-Attention Transformer Quantum State. -/
-structure CausalLinearTransformerQS (n H dk m : ℕ) where
-  heads : Fin H → CausalLinearHead n dk
+/-- A 1-layer, `H`-head, key-dimension-`dk`, feature-dimension-`m` standard-softmax
+Causal Transformer Quantum State on `n` qubits: `H` dot-product attention heads acting on
+the one-hot embedded sequence `[BOS], v₀, …, v_{n-1}`, a position-independent linear output
+projection `outWeight : Fin m → Fin H → ℝ` and a normalized conditional readout. -/
+structure CausalTransformerQS (n H dk m : ℕ) where
+  heads : Fin H → AttentionHead (1 + (n + n)) dk 1
   outWeight : Fin m → Fin H → ℝ
   readout : Fin n → (Fin m → ℝ) → Fin 2 → ℂ
   readout_norm_sq : ∀ (i : Fin n) (y : Fin m → ℝ), ∑ s : Fin 2, ‖readout i y s‖ ^ 2 = 1
 
-/-- Projected multi-head linear-attention context vector at step `i`. -/
-def CausalLinearTransformerQS.context {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2) : Fin m → ℝ :=
-  fun r => ∑ h : Fin H, tr.outWeight r h * (tr.heads h).eval i pref
+namespace CausalTransformerQS
 
-/-- Conditional amplitude produced by a `CausalLinearTransformerQS` at step `i`. -/
-def CausalLinearTransformerQS.condAmp {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) (i : Fin n) (pref : Fin i → Fin 2)
-    (s : Fin 2) : ℂ :=
-  tr.readout i (tr.context i pref) s
+variable {n H dk m : ℕ}
+
+/-- The causally masked multi-head softmax attention layer of `tr`. -/
+def layer (tr : CausalTransformerQS n H dk m) : SeqLayer (n + 1) (1 + (n + n)) m :=
+  .attention (causalMask (n + 1)) tr.heads (fun r h _ => tr.outWeight r h)
+
+/-- The attention layer of a causal Transformer quantum state is causal. -/
+lemma layer_isCausal (tr : CausalTransformerQS n H dk m) : tr.layer.IsCausal :=
+  fun _ => Finset.Subset.refl _
+
+/-- Projected multi-head context vector `W_O · Concat(head_1, ..., head_H)` at step `i`:
+the output of the attention layer at sequence position `i`, which sees `[BOS]` and the
+tokens `v_0, …, v_{i-1}`. -/
+noncomputable def context (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) : Fin m → ℝ :=
+  tr.layer.eval (embedSeq v) i.castSucc
+
+/-- The context vector is the output projection of the head outputs. -/
+lemma context_apply (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) (i : Fin n)
+    (r : Fin m) :
+    tr.context v i r = ∑ h : Fin H, tr.outWeight r h *
+      (tr.heads h).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 := by
+  change ∑ h : Fin H, ∑ r' : Fin 1, tr.outWeight r h *
+    (tr.heads h).attend (causalMask (n + 1)) (embedSeq v) i.castSucc r' = _
+  exact Finset.sum_congr rfl fun h _ => Fin.sum_univ_one _
+
+/-- **Causality.** The context at step `i` depends only on the prefix `v_0, …, v_{i-1}`. -/
+lemma context_congr (tr : CausalTransformerQS n H dk m) {v v' : Fin n → Fin 2} (i : Fin n)
+    (h : ∀ j : Fin n, j < i → v j = v' j) : tr.context v i = tr.context v' i :=
+  tr.layer.eval_causal tr.layer_isCausal i.castSucc (embedSeq_congr i h)
+
+/-- Conditional amplitude `ψ_i(s | v_{< i})` produced by `tr` at step `i`, as a function of
+the prefix (padded by zeros to a full configuration; by causality the padding is
+irrelevant). -/
+noncomputable def condAmp (tr : CausalTransformerQS n H dk m) (i : Fin n)
+    (pref : Fin i → Fin 2) (s : Fin 2) : ℂ :=
+  tr.readout i (tr.context (padPrefix i pref) i) s
+
+/-- On the prefix of a configuration `v`, the conditional amplitude is the readout of the
+context of `v`. -/
+lemma condAmp_prefix (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) (i : Fin n)
+    (s : Fin 2) :
+    tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) s = tr.readout i (tr.context v i) s := by
+  unfold condAmp
+  rw [tr.context_congr i (fun j hj => padPrefix_prefixOf v i j hj)]
+
+/-- Autoregressive quantum wavefunction `Ψ(v) = ∏_i ψ_i(v_i | v_{< i})` of `tr`. -/
+noncomputable def eval (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
+  ∏ i : Fin n, tr.readout i (tr.context v i) (v i)
+
+lemma eval_eq_prod_condAmp (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) :
+    tr.eval v = ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i) :=
+  Finset.prod_congr rfl fun i _ => (tr.condAmp_prefix v i (v i)).symm
+
+/-- Every standard-softmax `CausalTransformerQS` is automatically unit-normalized in `ℓ²`. -/
+theorem norm_sq_eq_one (tr : CausalTransformerQS n H dk m) :
+    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 := by
+  simp_rw [tr.eval_eq_prod_condAmp]
+  exact autoregressive_norm_sq_eq_one tr.condAmp (fun i _ => tr.readout_norm_sq i _)
+
+end CausalTransformerQS
+
+/-! #### Causal linear-attention Transformer quantum states -/
+
+/-- A 1-layer, `H`-head Causal Linear-Attention Transformer Quantum State: the same data as
+a `CausalTransformerQS`, evaluated with linear attention
+`∑_{s ≤ t} ⟨W_Q x_t, W_K x_s⟩ W_V x_s` instead of softmax attention. -/
+structure CausalLinearTransformerQS (n H dk m : ℕ) where
+  heads : Fin H → AttentionHead (1 + (n + n)) dk 1
+  outWeight : Fin m → Fin H → ℝ
+  readout : Fin n → (Fin m → ℝ) → Fin 2 → ℂ
+  readout_norm_sq : ∀ (i : Fin n) (y : Fin m → ℝ), ∑ s : Fin 2, ‖readout i y s‖ ^ 2 = 1
+
+namespace CausalLinearTransformerQS
+
+variable {n H dk m : ℕ}
+
+/-- The causally masked multi-head linear attention layer of `tr`. -/
+def layer (tr : CausalLinearTransformerQS n H dk m) : SeqLayer (n + 1) (1 + (n + n)) m :=
+  .linearAttention (causalMask (n + 1)) tr.heads (fun r h _ => tr.outWeight r h)
+
+/-- The attention layer of a causal linear-attention Transformer quantum state is causal. -/
+lemma layer_isCausal (tr : CausalLinearTransformerQS n H dk m) : tr.layer.IsCausal :=
+  fun _ => Finset.Subset.refl _
+
+/-- Projected multi-head linear-attention context vector at step `i`. -/
+noncomputable def context (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) : Fin m → ℝ :=
+  tr.layer.eval (embedSeq v) i.castSucc
+
+/-- The context vector is the output projection of the head outputs. -/
+lemma context_apply (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) (r : Fin m) :
+    tr.context v i r = ∑ h : Fin H, tr.outWeight r h *
+      (tr.heads h).attendLinear (causalMask (n + 1)) (embedSeq v) i.castSucc 0 := by
+  change ∑ h : Fin H, ∑ r' : Fin 1, tr.outWeight r h *
+    (tr.heads h).attendLinear (causalMask (n + 1)) (embedSeq v) i.castSucc r' = _
+  exact Finset.sum_congr rfl fun h _ => Fin.sum_univ_one _
+
+/-- **Causality.** The context at step `i` depends only on the prefix `v_0, …, v_{i-1}`. -/
+lemma context_congr (tr : CausalLinearTransformerQS n H dk m) {v v' : Fin n → Fin 2}
+    (i : Fin n) (h : ∀ j : Fin n, j < i → v j = v' j) : tr.context v i = tr.context v' i :=
+  tr.layer.eval_causal tr.layer_isCausal i.castSucc (embedSeq_congr i h)
+
+/-- Conditional amplitude produced by a `CausalLinearTransformerQS` at step `i`, as a
+function of the prefix (padded by zeros to a full configuration). -/
+noncomputable def condAmp (tr : CausalLinearTransformerQS n H dk m) (i : Fin n)
+    (pref : Fin i → Fin 2) (s : Fin 2) : ℂ :=
+  tr.readout i (tr.context (padPrefix i pref) i) s
+
+/-- On the prefix of a configuration `v`, the conditional amplitude is the readout of the
+context of `v`. -/
+lemma condAmp_prefix (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2)
+    (i : Fin n) (s : Fin 2) :
+    tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) s = tr.readout i (tr.context v i) s := by
+  unfold condAmp
+  rw [tr.context_congr i (fun j hj => padPrefix_prefixOf v i j hj)]
 
 /-- Autoregressive quantum wavefunction of a `CausalLinearTransformerQS`. -/
-def CausalLinearTransformerQS.eval {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
-  ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i)
+noncomputable def eval (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2) : ℂ :=
+  ∏ i : Fin n, tr.readout i (tr.context v i) (v i)
+
+lemma eval_eq_prod_condAmp (tr : CausalLinearTransformerQS n H dk m) (v : Fin n → Fin 2) :
+    tr.eval v = ∏ i : Fin n, tr.condAmp i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) (v i) :=
+  Finset.prod_congr rfl fun i _ => (tr.condAmp_prefix v i (v i)).symm
 
 /-- Every `CausalLinearTransformerQS` is automatically unit-normalized in `ℓ²`. -/
-theorem CausalLinearTransformerQS.norm_sq_eq_one {n H dk m : ℕ}
-    (tr : CausalLinearTransformerQS n H dk m) :
-    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 :=
-  autoregressive_norm_sq_eq_one tr.condAmp (fun i pref => tr.readout_norm_sq i (tr.context i pref))
+theorem norm_sq_eq_one (tr : CausalLinearTransformerQS n H dk m) :
+    (∑ v : Fin n → Fin 2, ‖tr.eval v‖ ^ 2) = 1 := by
+  simp_rw [tr.eval_eq_prod_condAmp]
+  exact autoregressive_norm_sq_eq_one tr.condAmp (fun i _ => tr.readout_norm_sq i _)
+
+end CausalLinearTransformerQS
 
 /-! ### Section 2: Exact 2-Head Standard-Softmax Linear Functional Mechanism -/
 
 /-- Baseline softmax head producing `(1 / Z) * ∑_{j < i} v_j` identically whenever
 `i < Z`, using only the `[BOS]` slot (`Fin.last n`) embedded in `dk = n + 1`. -/
-noncomputable def baselineHead (n : ℕ) (Z : ℝ) : CausalSoftmaxHead n (n + 1) where
-  query i := Fin.lastCases (Real.log (Z - (i.val : ℝ))) (fun _ => 0)
-  keyBOS := Fin.lastCases 1 (fun _ => 0)
-  keyTok _ _ _ := 0
-  valBOS := 0
-  valTok _ b := (b.val : ℝ)
+noncomputable def baselineHead (n : ℕ) (Z : ℝ) : AttentionHead (1 + (n + n)) (n + 1) 1 :=
+  tableHead (fun i => Fin.lastCases (Real.log (Z - (i.val : ℝ))) (fun _ => 0))
+    (Fin.lastCases 1 (fun _ => 0)) (fun _ _ _ => 0) 0 (fun _ b => (b.val : ℝ))
 
 /-- Data softmax head for a shifted matrix `M i j + c > 0` producing
 `(1 / Z) * ∑_{j < i} (M i j + c) * v_j` identically whenever
 `∑_{j < i} (M i j + c) < Z`. -/
 noncomputable def shiftedDataHead {n : ℕ} (M : Fin n → Fin n → ℝ) (c Z : ℝ) :
-    CausalSoftmaxHead n (n + 1) where
-  query i :=
-    Fin.lastCases
+    AttentionHead (1 + (n + n)) (n + 1) 1 :=
+  tableHead
+    (fun i => Fin.lastCases
       (Real.log (Z - ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)))
-      (fun j => if j < i then Real.log (M i j + c) else 0)
-  keyBOS := Fin.lastCases 1 (fun _ => 0)
-  keyTok j _ := Fin.lastCases 0 (fun k => if k = j then 1 else 0)
-  valBOS := 0
-  valTok _ b := (b.val : ℝ)
+      (fun j => if j < i then Real.log (M i j + c) else 0))
+    (Fin.lastCases 1 (fun _ => 0))
+    (fun j _ => Fin.lastCases 0 (fun k => if k = j then 1 else 0))
+    0 (fun _ b => (b.val : ℝ))
 
 /-- Exact closed-form evaluation of `baselineHead`: `(∑_{j < i} v_j) / Z`. -/
 lemma baselineHead_eval {n : ℕ} {Z : ℝ} (i : Fin n) (hZ : (i.val : ℝ) < Z)
-    (pref : Fin i → Fin 2) :
-    (baselineHead n Z).eval i pref = (∑ j : Fin i, ((pref j : ℕ) : ℝ)) / Z := by
-  have hscoreBOS : (baselineHead n Z).attnScoreBOS i = Real.log (Z - (i.val : ℝ)) := by
-    unfold CausalSoftmaxHead.attnScoreBOS baselineHead
-    rw [Fin.sum_univ_castSucc]
-    simp
-  have hscoreTok : ∀ (j : Fin n) (b : Fin 2), (baselineHead n Z).attnScoreTok i j b = 0 := by
-    intro j b
-    unfold CausalSoftmaxHead.attnScoreTok baselineHead
-    simp
+    (v : Fin n → Fin 2) :
+    (baselineHead n Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+      (∑ j : Fin i, ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z := by
   have hsub : 0 < Z - (i.val : ℝ) := sub_pos.mpr hZ
-  unfold CausalSoftmaxHead.eval
-  simp_rw [hscoreBOS, hscoreTok]
-  rw [Real.exp_log hsub, Real.exp_zero]
-  simp only [baselineHead, mul_zero, zero_add, one_mul, Finset.sum_const, Finset.card_univ,
-    Fintype.card_fin, nsmul_eq_mul, mul_one, sub_add_cancel]
+  refine (tableHead_attend _ _ _ _ _ v i).trans ?_
+  simp only [Fin.sum_univ_castSucc, Fin.lastCases_last, Fin.lastCases_castSucc, mul_zero,
+    mul_one, Finset.sum_const_zero, zero_add, Real.exp_zero, Real.exp_log hsub, one_mul,
+    Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, sub_add_cancel]
 
 /-- Exact closed-form evaluation of `shiftedDataHead`:
 `(∑_{j < i} (M i j + c) * v_j) / Z`. -/
 lemma shiftedDataHead_eval {n : ℕ} (M : Fin n → Fin n → ℝ) {c Z : ℝ} (i : Fin n)
     (hpos : ∀ j : Fin n, j < i → 0 < M i j + c)
     (hZ : (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) < Z)
-    (pref : Fin i → Fin 2) :
-    (shiftedDataHead M c Z).eval i pref =
-      (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) * ((pref j : ℕ) : ℝ)) / Z := by
-  have hscoreBOS : (shiftedDataHead M c Z).attnScoreBOS i =
-      Real.log (Z - ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) := by
-    unfold CausalSoftmaxHead.attnScoreBOS shiftedDataHead
-    rw [Fin.sum_univ_castSucc]
-    simp
-  have hscoreTok : ∀ (j : Fin n) (b : Fin 2), j < i →
-      (shiftedDataHead M c Z).attnScoreTok i j b = Real.log (M i j + c) := by
-    intro j b hji
-    unfold CausalSoftmaxHead.attnScoreTok shiftedDataHead
-    rw [Fin.sum_univ_castSucc]
-    simp [hji]
+    (v : Fin n → Fin 2) :
+    (shiftedDataHead M c Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+      (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) *
+        ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z := by
   have hsub : 0 < Z - ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) := sub_pos.mpr hZ
-  unfold CausalSoftmaxHead.eval
-  rw [hscoreBOS, Real.exp_log hsub]
-  have hnum : (∑ j : Fin i,
-      Real.exp ((shiftedDataHead M c Z).attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) *
-        (shiftedDataHead M c Z).valTok ⟨j.1, lt_trans j.2 i.2⟩ (pref j)) =
-      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) * ((pref j : ℕ) : ℝ) := by
-    refine Finset.sum_congr rfl fun j _ => ?_
-    have hlt : (⟨j.1, lt_trans j.2 i.2⟩ : Fin n) < i := j.2
-    rw [hscoreTok _ _ hlt, Real.exp_log (hpos _ hlt)]
-    rfl
-  have hden : (∑ j : Fin i,
-      Real.exp ((shiftedDataHead M c Z).attnScoreTok i ⟨j.1, lt_trans j.2 i.2⟩ (pref j))) =
-      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) := by
-    refine Finset.sum_congr rfl fun j _ => ?_
-    have hlt : (⟨j.1, lt_trans j.2 i.2⟩ : Fin n) < i := j.2
-    rw [hscoreTok _ _ hlt, Real.exp_log (hpos _ hlt)]
-  rw [hnum, hden]
-  simp only [shiftedDataHead, mul_zero, zero_add, sub_add_cancel]
+  have hlt : ∀ j : Fin i, (⟨j.1, lt_trans j.2 i.2⟩ : Fin n) < i := fun j => j.2
+  have hexp : ∀ j : Fin i, Real.exp (Real.log (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) =
+      M i ⟨j.1, lt_trans j.2 i.2⟩ + c := fun j => Real.exp_log (hpos _ (hlt j))
+  refine (tableHead_attend _ _ _ _ _ v i).trans ?_
+  simp only [Fin.sum_univ_castSucc, Fin.lastCases_last, Fin.lastCases_castSucc, mul_zero,
+    mul_one, Finset.sum_const_zero, zero_add, add_zero, mul_ite, Finset.sum_ite_eq',
+    Finset.mem_univ, ↓reduceIte, hlt, hexp, Real.exp_log hsub, sub_add_cancel]
 
 /-- Position-independent linear combination of `baselineHead` and `shiftedDataHead`
 recovers `∑_{j < i} M i j * v_j` identically. -/
@@ -413,18 +629,20 @@ lemma twoHead_exact_causal_linear_of_bounds {n : ℕ} (M : Fin n → Fin n → �
     (hpos : ∀ i j : Fin n, j < i → 0 < M i j + c)
     (hZ_base : ∀ i : Fin n, (i.val : ℝ) < Z)
     (hZ_data : ∀ i : Fin n, (∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c)) < Z)
-    (i : Fin n) (pref : Fin i → Fin 2) :
-    (-(Z * c)) * (baselineHead n Z).eval i pref + Z * (shiftedDataHead M c Z).eval i pref =
-      ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((pref j : ℕ) : ℝ) := by
-  rw [baselineHead_eval i (hZ_base i) pref,
-    shiftedDataHead_eval M i (hpos i) (hZ_data i) pref]
+    (i : Fin n) (v : Fin n → Fin 2) :
+    (-(Z * c)) * (baselineHead n Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 +
+        Z * (shiftedDataHead M c Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+      ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
+  rw [baselineHead_eval i (hZ_base i) v,
+    shiftedDataHead_eval M i (hpos i) (hZ_data i) v]
   have hZne : Z ≠ 0 := ne_of_gt hZpos
-  have hcancel1 : (-(Z * c)) * ((∑ j : Fin i, ((pref j : ℕ) : ℝ)) / Z) =
-      -(c * ∑ j : Fin i, ((pref j : ℕ) : ℝ)) := by
+  have hcancel1 : (-(Z * c)) * ((∑ j : Fin i, ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z) =
+      -(c * ∑ j : Fin i, ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) := by
     field_simp [hZne]
   have hcancel2 : Z * ((∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) *
-      ((pref j : ℕ) : ℝ)) / Z) =
-      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) * ((pref j : ℕ) : ℝ) := by
+      ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ)) / Z) =
+      ∑ j : Fin i, (M i ⟨j.1, lt_trans j.2 i.2⟩ + c) *
+        ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
     field_simp [hZne]
   rw [hcancel1, hcancel2, Finset.mul_sum]
   simp_rw [add_mul, Finset.sum_add_distrib]
@@ -433,12 +651,14 @@ lemma twoHead_exact_causal_linear_of_bounds {n : ℕ} (M : Fin n → Fin n → �
 /-- **Core 2-Head Standard-Softmax Linear Functional Mechanism**: for ANY real matrix
 `M : Fin n → Fin n → ℝ`, there exist 2 finite-parameter standard-softmax heads and
 position-independent linear projection weights `(w₀, w₁)` computing
-`∑_{j < i} M i j * v_j` identically at every position `i` and prefix `pref`. -/
+`∑_{j < i} M i j * v_j` identically at every position `i` and configuration `v`. -/
 theorem softmax_twoHead_exact_causal_linear {n : ℕ} (M : Fin n → Fin n → ℝ) :
-    ∃ (h₀ h₁ : CausalSoftmaxHead n (n + 1)) (w₀ w₁ : ℝ),
-      ∀ (i : Fin n) (pref : Fin i → Fin 2),
-        w₀ * h₀.eval i pref + w₁ * h₁.eval i pref =
-          ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((pref j : ℕ) : ℝ) := by
+    ∃ (h₀ h₁ : AttentionHead (1 + (n + n)) (n + 1) 1) (w₀ w₁ : ℝ),
+      ∀ (i : Fin n) (v : Fin n → Fin 2),
+        w₀ * h₀.attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 +
+            w₁ * h₁.attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+          ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ *
+            ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
   let c : ℝ := 1 + ∑ i : Fin n, ∑ j : Fin n, |M i j|
   let Z : ℝ := 1 + (n : ℝ) + ∑ i : Fin n, ∑ j : Fin n, (|M i j| + c)
   have hc_nonneg : 0 ≤ c := by
@@ -497,10 +717,11 @@ matrices (`c = 1`, explicit `Z = 1 + n + ∑_{i, j} (M i j + 1)`). -/
 theorem softmax_twoHead_exact_causal_linear_nonneg {n : ℕ} (M : Fin n → Fin n → ℝ)
     (hM : ∀ i j : Fin n, 0 ≤ M i j) :
     let Z : ℝ := 1 + (n : ℝ) + ∑ i : Fin n, ∑ j : Fin n, (M i j + 1)
-    ∀ (i : Fin n) (pref : Fin i → Fin 2),
-      (-Z) * (baselineHead n Z).eval i pref + Z * (shiftedDataHead M 1 Z).eval i pref =
-        ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((pref j : ℕ) : ℝ) := by
-  intro Z i pref
+    ∀ (i : Fin n) (v : Fin n → Fin 2),
+      (-Z) * (baselineHead n Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 +
+          Z * (shiftedDataHead M 1 Z).attend (causalMask (n + 1)) (embedSeq v) i.castSucc 0 =
+        ∑ j : Fin i, M i ⟨j.1, lt_trans j.2 i.2⟩ * ((v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℝ) := by
+  intro Z i v
   have hterm : ∀ i' j' : Fin n, 0 ≤ M i' j' + 1 := fun i' j' => by linarith [hM i' j']
   have hZpos : 0 < Z := by
     dsimp [Z]
@@ -528,7 +749,7 @@ theorem softmax_twoHead_exact_causal_linear_nonneg {n : ℕ} (M : Fin n → Fin 
     have hn : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg n
     dsimp [Z]
     linarith
-  simpa [mul_one] using twoHead_exact_causal_linear_of_bounds M hZpos hpos hZ_base hZ_data i pref
+  simpa [mul_one] using twoHead_exact_causal_linear_of_bounds M hZpos hpos hZ_base hZ_data i v
 
 /-! ### Section 3: Theorem T1 — Exact Transformers for Every Graph State -/
 
@@ -585,31 +806,30 @@ theorem quadraticPhaseTransformer_eval {n : ℕ} (Q : Fin n → Fin n → ZMod 2
           (-1 : ℂ) ^ ((Q i j).val * (v i : ℕ) * (v j : ℕ)) := by
   have hb := binaryMatrix_bounds (fun i j => Q j i)
   have hctx : ∀ i : Fin n,
-      (quadraticPhaseTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
+      (quadraticPhaseTransformer Q).context v i 0 =
         ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
           (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
     intro i
-    unfold CausalTransformerQS.context quadraticPhaseTransformer
-    rw [Fin.sum_univ_two]
+    rw [CausalTransformerQS.context_apply, Fin.sum_univ_two]
+    unfold quadraticPhaseTransformer
     simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Fin.isValue, ↓reduceIte,
       Fin.one_eq_zero_iff, Nat.reduceEqDiff]
     have hlin := twoHead_exact_causal_linear_of_bounds
-      (fun i j => ((Q j i).val : ℝ)) hb.1 hb.2.1 hb.2.2.1 hb.2.2.2 i
-      (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+      (fun i j => ((Q j i).val : ℝ)) hb.1 hb.2.1 hb.2.2.1 hb.2.2.2 i v
     simp only [mul_one] at hlin
     rw [hlin]
     push_cast
     rfl
-  unfold CausalTransformerQS.eval CausalTransformerQS.condAmp
+  unfold CausalTransformerQS.eval
   have hterm : ∀ i : Fin n,
       (quadraticPhaseTransformer Q).readout i
-          ((quadraticPhaseTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)) (v i) =
+          ((quadraticPhaseTransformer Q).context v i) (v i) =
         Complex.invSqrtTwo *
           ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) := by
     intro i
     change Complex.invSqrtTwo *
       Complex.exp (((((v i : ℕ) : ℝ) *
-        (quadraticPhaseTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ) : ℂ) *
+        (quadraticPhaseTransformer Q).context v i 0 : ℝ) : ℂ) *
         (Real.pi * Complex.I)) = _
     rw [hctx i]
     have hnat : ((v i : ℕ) : ℝ) *
@@ -726,9 +946,8 @@ normalized quadratic-phase state. -/
 noncomputable def quadraticPhaseLinearTransformer {n : ℕ} (Q : Fin n → Fin n → ZMod 2) :
     CausalLinearTransformerQS n 1 n 1 where
   heads := fun _ =>
-    { query := fun i d => ((Q d i).val : ℝ)
-      keyTok := fun j _ d => if d = j then 1 else 0
-      valTok := fun _ b => (b.val : ℝ) }
+    tableHead (fun i d => ((Q d i).val : ℝ)) 0 (fun j _ d => if d = j then 1 else 0) 0
+      (fun _ b => (b.val : ℝ))
   outWeight := fun _ _ => 1
   readout _ y s :=
     Complex.invSqrtTwo * Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
@@ -745,26 +964,28 @@ theorem quadraticPhaseLinearTransformer_eval {n : ℕ} (Q : Fin n → Fin n → 
         ∏ i : Fin n, ∏ j : Fin n with i < j,
           (-1 : ℂ) ^ ((Q i j).val * (v i : ℕ) * (v j : ℕ)) := by
   have hctx : ∀ i : Fin n,
-      (quadraticPhaseLinearTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
+      (quadraticPhaseLinearTransformer Q).context v i 0 =
         ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
           (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
     intro i
-    unfold CausalLinearTransformerQS.context CausalLinearHead.eval quadraticPhaseLinearTransformer
-    simp only [Fin.sum_univ_one, one_mul, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq',
-      Finset.mem_univ, ↓reduceIte]
+    rw [CausalLinearTransformerQS.context_apply, Fin.sum_univ_one]
+    unfold quadraticPhaseLinearTransformer
+    simp only [one_mul]
+    rw [tableHead_attendLinear]
+    simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
     push_cast
     rfl
-  unfold CausalLinearTransformerQS.eval CausalLinearTransformerQS.condAmp
+  unfold CausalLinearTransformerQS.eval
   have hterm : ∀ i : Fin n,
       (quadraticPhaseLinearTransformer Q).readout i
-          ((quadraticPhaseLinearTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩))
+          ((quadraticPhaseLinearTransformer Q).context v i)
           (v i) =
         Complex.invSqrtTwo *
           ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) := by
     intro i
     change Complex.invSqrtTwo *
       Complex.exp (((((v i : ℕ) : ℝ) *
-        (quadraticPhaseLinearTransformer Q).context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 : ℝ)
+        (quadraticPhaseLinearTransformer Q).context v i 0 : ℝ)
         : ℂ) * (Real.pi * Complex.I)) = _
     rw [hctx i]
     have hnat : ((v i : ℕ) : ℝ) *
@@ -1452,39 +1673,37 @@ theorem stabilizer_exact_threeHead_transformer {n : ℕ} (C : CliffordCircuit n)
     rw [← hprod v]
     have hb_A := binaryMatrix_bounds A
     have hb_B := binaryMatrix_bounds B
-    unfold CausalTransformerQS.eval CausalTransformerQS.condAmp
+    unfold CausalTransformerQS.eval
     refine Finset.prod_congr rfl fun i _ => ?_
-    have hctx0 : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 0 =
+    have hctx0 : tr.context v i 0 =
         ((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
           (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      unfold CausalTransformerQS.context
+      rw [CausalTransformerQS.context_apply]
       dsimp only [tr]
       rw [Fin.sum_univ_three]
       simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
         Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
       have hlin := twoHead_exact_causal_linear_of_bounds M_A
-        hb_A.1 hb_A.2.1 hb_A.2.2.1 hb_A.2.2.2 i
-        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+        hb_A.1 hb_A.2.1 hb_A.2.2.1 hb_A.2.2.2 i v
       simp only [mul_one] at hlin
       rw [hlin]
       push_cast
       rfl
-    have hctx1 : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) 1 =
+    have hctx1 : tr.context v i 1 =
         ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
           (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      unfold CausalTransformerQS.context
+      rw [CausalTransformerQS.context_apply]
       dsimp only [tr]
       rw [Fin.sum_univ_three]
       simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
         Matrix.tail_cons, Matrix.head_cons, zero_mul, add_zero]
       have hlin := twoHead_exact_causal_linear_of_bounds M_B
-        hb_B.1 hb_B.2.1 hb_B.2.2.1 hb_B.2.2.2 i
-        (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)
+        hb_B.1 hb_B.2.1 hb_B.2.2.1 hb_B.2.2.2 i v
       simp only [mul_one] at hlin
       rw [hlin]
       push_cast
       rfl
-    have hctx : tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩) =
+    have hctx : tr.context v i =
         ![((∑ j : Fin i, (A i ⟨j.1, lt_trans j.2 i.2⟩).val *
             (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ),
           ((∑ j : Fin i, (B i ⟨j.1, lt_trans j.2 i.2⟩).val *
@@ -1494,7 +1713,7 @@ theorem stabilizer_exact_threeHead_transformer {n : ℕ} (C : CliffordCircuit n)
       · exact hctx0
       · exact hctx1
     change parityPhaseReadout isPivot pivotConst lin phase₀ i
-      (tr.context i (fun j => v ⟨j.1, lt_trans j.2 i.2⟩)) (v i) = _
+      (tr.context v i) (v i) = _
     rw [hctx]
 
 /-! ### Section 6: Theorem T3 — Unconditional Volume-Law Separation from Periodic MPS -/
@@ -1590,11 +1809,12 @@ theorem transformer_volumeLaw_exceeds_mps {L D : ℕ} (hDL : D ^ 2 < 2 ^ L) :
 noncomputable def CausalTransformerQS.toARState {n H dk m : ℕ}
     (tr : CausalTransformerQS n H dk m) : ARState n where
   cond := tr.condAmp
-  cond_norm_sq := fun i pref => tr.readout_norm_sq i (tr.context i pref)
+  cond_norm_sq := fun i _ => tr.readout_norm_sq i _
 
 lemma CausalTransformerQS.toARState_eval {n H dk m : ℕ}
     (tr : CausalTransformerQS n H dk m) (v : Fin n → Fin 2) :
-    tr.toARState.eval v = tr.eval v := rfl
+    tr.toARState.eval v = tr.eval v :=
+  (tr.eval_eq_prod_condAmp v).symm
 
 /-- **Theorem T3 (Unconditional Transformer–LinearRNN/OpenMPS Separation)**:
 whenever `D < 2 ^ L`, there exists a 1-layer, 2-head standard-softmax

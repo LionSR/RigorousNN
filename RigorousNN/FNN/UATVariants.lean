@@ -21,7 +21,7 @@ Building on `RigorousNN.FNN.LLPS` (Leshno--Lin--Pinkus--Schocken characterizatio
 this file formalizes five major extensions and quantitative refinements of the
 Universal Approximation Theorem for feedforward neural networks:
 
-1. **Vector-Valued & Complex-Valued UAT** (`VectorSingleHiddenLayer`,
+1. **Vector-Valued & Complex-Valued UAT** (`Layer.shallow`,
    `vector_llps_uat`, `complex_llps_uat`).
 2. **Hornik (1991) `L^p` Universal Approximation Theorem**
    (`hornik_lp_uat_continuous`, `hornik_lp_uat`).
@@ -31,8 +31,8 @@ Universal Approximation Theorem for feedforward neural networks:
 4. **Barron (1993) / Maurey Dimension-Independent Quantitative `O(B / √m)` `L^2` Rate**
    (`maurey_empirical_bound`, `barron_l2_rate`).
 5. **Constructive Quantitative 1D ReLU Modulus-of-Continuity Rate & Deep Multi-Layer
-   FNN UAT** (`relu_oneDim_quantitative_rate`, `AffineLayer`, `DeepFNN`,
-   `DeepFNN.eval_comp`, `DeepFNN.ofSingleHiddenLayer`, `deepFNN_relu_depth_uat`).
+   FNN UAT** (`relu_oneDim_quantitative_rate`,
+   `reluId`, `padReLUDepth`, `relu_depth_uat`).
 -/
 
 open scoped BigOperators ENNReal RealInnerProductSpace Topology
@@ -40,6 +40,9 @@ open MeasureTheory
 
 namespace RigorousNN
 namespace FNN
+
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
 
 /-! ## Helper lemmas -/
 
@@ -54,65 +57,35 @@ private lemma llps_uat_anyDim {d : ℕ} {σ : ℝ → ℝ} (hσ : Continuous σ)
 activation `σ` is continuous on `ℝ^d`. -/
 lemma continuous_of_mem_fnnSpace {d : ℕ} {σ : ℝ → ℝ} (hσ : Continuous σ)
     {u : (Fin d → ℝ) → ℝ} (hu : u ∈ fnnSpace d σ) : Continuous u := by
-  rcases hu with ⟨m, net, hnet⟩
-  have hcont : Continuous (net.eval σ) := by
-    unfold SingleHiddenLayer.eval
-    have hsum : ∀ s : Finset (Fin m),
-        Continuous (fun x : Fin d → ℝ =>
-          ∑ j ∈ s, net.outWeights j *
-            σ ((∑ i : Fin d, net.weights j i * x i) + net.biases j)) := by
-      intro s
-      classical
-      induction s using Finset.induction_on with
-      | empty => simpa using continuous_const
-      | @insert j s hj ih =>
-        simp_rw [Finset.sum_insert hj]
-        exact (continuous_const.mul
-          (hσ.comp ((continuous_dot (net.weights j)).add continuous_const))).add ih
-    exact hsum Finset.univ
-  rwa [show u = net.eval σ from funext fun x => (hnet x).symm]
+  obtain ⟨m, W, b, c, hnet⟩ := hu
+  have hc : (Layer.shallowScalar σ W b c).IsContinuous := by
+    unfold Layer.shallowScalar Layer.shallow Layer.linear
+    exact ⟨⟨trivial, hσ⟩, trivial⟩
+  have hcont : Continuous fun x => (Layer.shallowScalar σ W b c).eval x 0 :=
+    (continuous_apply 0).comp (Layer.continuous_eval _ hc)
+  rwa [show u = fun x => (Layer.shallowScalar σ W b c).eval x 0 from
+    funext fun x => (hnet x).symm]
 
 /-! ## 1. Vector-Valued and Complex-Valued Universal Approximation -/
 
 section VectorAndComplexUAT
 
-/-- A vector-valued single-hidden-layer feedforward neural network with `d` real
-inputs, a shared hidden layer of width `m`, and `k` real outputs. -/
-structure VectorSingleHiddenLayer (d m k : ℕ) where
-  /-- Input-to-hidden weight matrix (`m × d`). -/
-  weights : Fin m → Fin d → ℝ
-  /-- Hidden-layer biases. -/
-  biases : Fin m → ℝ
-  /-- Hidden-to-output weight matrix (`k × m`). -/
-  outWeights : Fin k → Fin m → ℝ
-
-/-- Evaluate a vector-valued single-hidden-layer network with activation `σ` at `x`. -/
-def VectorSingleHiddenLayer.eval {d m k : ℕ} (σ : ℝ → ℝ)
-    (net : VectorSingleHiddenLayer d m k) (x : Fin d → ℝ) : Fin k → ℝ :=
-  fun r =>
-    ∑ j : Fin m,
-      net.outWeights r j * σ ((∑ i : Fin d, net.weights j i * x i) + net.biases j)
-
 /-- Any `k`-tuple of scalar networks in `fnnSpace d σ` can be merged into a single
-`VectorSingleHiddenLayer` with a shared hidden layer. -/
-lemma exists_vectorSingleHiddenLayer_of_mem_fnnSpace {d k : ℕ} {σ : ℝ → ℝ}
+vector-valued layer `Layer.shallow σ W b C : Layer d k` with a shared hidden layer. -/
+lemma exists_shallow_of_mem_fnnSpace {d k : ℕ} {σ : ℝ → ℝ}
     {u : Fin k → (Fin d → ℝ) → ℝ} (hu : ∀ r : Fin k, u r ∈ fnnSpace d σ) :
-    ∃ (m : ℕ) (net : VectorSingleHiddenLayer d m k),
-      ∀ (x : Fin d → ℝ) (r : Fin k), net.eval σ x r = u r x := by
-  choose m nets hnets using hu
+    ∃ (m : ℕ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ) (C : Fin k → Fin m → ℝ),
+      ∀ (x : Fin d → ℝ) (r : Fin k), (Layer.shallow σ W b C).eval x r = u r x := by
+  choose m W b c hnets using fun r => mem_fnnSpace_iff.mp (hu r)
   let mTotal : ℕ := Fintype.card (Σ r : Fin k, Fin (m r))
   let e : Fin mTotal ≃ Σ r : Fin k, Fin (m r) := (Fintype.equivFin _).symm
-  let net : VectorSingleHiddenLayer d mTotal k :=
-    { weights := fun j => (nets (e j).1).weights (e j).2
-      biases := fun j => (nets (e j).1).biases (e j).2
-      outWeights := fun r j =>
-        if (e j).1 = r then (nets (e j).1).outWeights (e j).2 else 0 }
-  refine ⟨mTotal, net, fun x r => ?_⟩
-  dsimp only [VectorSingleHiddenLayer.eval, net]
+  refine ⟨mTotal, fun j => W (e j).1 (e j).2, fun j => b (e j).1 (e j).2,
+    fun r j => if (e j).1 = r then c (e j).1 (e j).2 else 0, fun x r => ?_⟩
+  rw [Layer.shallow_eval]
   rw [Fintype.sum_equiv e _
     (fun p : (Σ r₀ : Fin k, Fin (m r₀)) =>
-      (if p.1 = r then (nets p.1).outWeights p.2 else 0) *
-        σ ((∑ i : Fin d, (nets p.1).weights p.2 i * x i) + (nets p.1).biases p.2))
+      (if p.1 = r then c p.1 p.2 else 0) *
+        σ ((∑ i : Fin d, W p.1 p.2 i * x i) + b p.1 p.2))
     (fun _ => rfl)]
   rw [Fintype.sum_sigma, Finset.sum_eq_single r]
   · simp only [↓reduceIte]
@@ -124,22 +97,22 @@ lemma exists_vectorSingleHiddenLayer_of_mem_fnnSpace {d k : ℕ} {σ : ℝ → �
 
 /-- **Vector-Valued LLPS Universal Approximation Theorem**: for any continuous
 non-polynomial activation `σ`, compact `K ⊂ ℝ^d`, continuous `f : ℝ^d → ℝ^k` on `K`,
-and `ε > 0`, there is a `VectorSingleHiddenLayer` approximating `f` uniformly within
+and `ε > 0`, there is a layer `Layer.shallow σ W b C` approximating `f` uniformly within
 `ε` both coordinatewise and in the sup norm on `ℝ^k`. -/
 theorem vector_llps_uat {d k : ℕ} {σ : ℝ → ℝ} (hσ : Continuous σ)
     (hnp : ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, σ t = p.eval t)
     {K : Set (Fin d → ℝ)} (hK : IsCompact K)
     (f : (Fin d → ℝ) → (Fin k → ℝ)) (hf : ContinuousOn f K) {ε : ℝ} (hε : 0 < ε) :
-    ∃ (m : ℕ) (net : VectorSingleHiddenLayer d m k),
-      (∀ x ∈ K, ∀ r : Fin k, |f x r - net.eval σ x r| < ε) ∧
-      (∀ x ∈ K, ‖f x - net.eval σ x‖ < ε) := by
+    ∃ (m : ℕ) (W : Fin m → Fin d → ℝ) (b : Fin m → ℝ) (C : Fin k → Fin m → ℝ),
+      (∀ x ∈ K, ∀ r : Fin k, |f x r - (Layer.shallow σ W b C).eval x r| < ε) ∧
+      (∀ x ∈ K, ‖f x - (Layer.shallow σ W b C).eval x‖ < ε) := by
   have hcoord : ∀ r : Fin k, ∃ u ∈ fnnSpace d σ, ∀ x ∈ K, |f x r - u x| < ε := by
     intro r
     exact llps_uat_anyDim hσ hnp hK (fun x => f x r)
       ((continuous_apply r).comp_continuousOn hf) hε
   choose u hu hbd using hcoord
-  rcases exists_vectorSingleHiddenLayer_of_mem_fnnSpace hu with ⟨m, net, hnet⟩
-  refine ⟨m, net, ?_, ?_⟩
+  rcases exists_shallow_of_mem_fnnSpace hu with ⟨m, W, b, C, hnet⟩
+  refine ⟨m, W, b, C, ?_, ?_⟩
   · intro x hx r
     rw [hnet x r]
     exact hbd r x hx
@@ -445,16 +418,16 @@ private lemma hasDerivAt_singleUnit_one {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1
 private lemma differentiable_one_of_mem_fnnSpace {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
     {u : (Fin 1 → ℝ) → ℝ} (hu : u ∈ fnnSpace 1 σ) :
     Differentiable ℝ (fun t : ℝ => u (fun _ => t)) := by
-  rcases hu with ⟨m, net, hnet⟩
+  rcases hu with ⟨m, netW, netB, netC, hnet⟩
   have heq : (fun t : ℝ => u (fun _ => t)) = fun t =>
-      ∑ j : Fin m, net.outWeights j * σ (net.weights j 0 * t + net.biases j) := by
+      ∑ j : Fin m, netC j * σ (netW j 0 * t + netB j) := by
     ext t
     rw [← hnet (fun _ => t)]
-    simp [SingleHiddenLayer.eval]
+    simp [Layer.shallowScalar_eval]
   rw [heq]
   intro t
   have hsum := HasDerivAt.fun_sum fun j (_ : j ∈ (Finset.univ : Finset (Fin m))) =>
-    hasDerivAt_singleUnit_one hσ (net.outWeights j) (net.weights j 0) (net.biases j) t
+    hasDerivAt_singleUnit_one hσ (netC j) (netW j 0) (netB j) t
   exact hsum.differentiableAt
 
 /-- **Hornik--Stinchcombe--White (1990) 1D `C^1` UAT**: for any `C^1` non-polynomial
@@ -465,10 +438,11 @@ theorem hsw_c1_oneDim_uat {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
     (hnp : ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, σ t = p.eval t)
     {a b : ℝ} (hab : a ≤ b) {g : ℝ → ℝ} (hg : ContDiff ℝ 1 g)
     {ε : ℝ} (hε : 0 < ε) :
-    ∃ (m : ℕ) (net : SingleHiddenLayer 1 m),
+    ∃ (m : ℕ) (netW : Fin m → Fin 1 → ℝ) (netB netC : Fin m → ℝ),
       ∀ x ∈ Set.Icc a b,
-        |g x - net.eval σ (fun _ => x)| < ε ∧
-        |deriv g x - deriv (fun t => net.eval σ (fun _ => t)) x| < ε := by
+        |g x - (Layer.shallowScalar σ netW netB netC).eval (fun _ => x) 0| < ε ∧
+        |deriv g x -
+          deriv (fun t => (Layer.shallowScalar σ netW netB netC).eval (fun _ => t) 0) x| < ε := by
   obtain ⟨hdσ_cont, hdσ_np⟩ := deriv_not_polynomial_of_not_polynomial hσ hnp
   have hs₀ : ∃ s₀ : ℝ, σ s₀ ≠ 0 := by
     by_contra h
@@ -491,7 +465,7 @@ theorem hsw_c1_oneDim_uat {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
     nlinarith
   have hdg_cont : Continuous (deriv g) := hg.continuous_deriv (by simp)
   rcases llps_oneDim_uat hdσ_cont hdσ_np a b (deriv g) hdg_cont.continuousOn (half_pos hη_pos)
-    with ⟨uDeriv, ⟨m₀, net₀, hnet₀⟩, hdg_approx⟩
+    with ⟨uDeriv, ⟨m₀, net₀W, net₀B, net₀C, hnet₀⟩, hdg_approx⟩
   set R : ℝ := max |a| |b| + 1
   have hR_pos : 0 < R := by positivity
   have hx_le_R : ∀ x ∈ Set.Icc a b, |x| ≤ R := by
@@ -507,12 +481,12 @@ theorem hsw_c1_oneDim_uat {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
   have hunit : ∀ j : Fin m₀,
       ∃ v ∈ fnnSpace 1 σ,
         ∀ x ∈ Set.Icc a b,
-          |net₀.outWeights j * deriv σ (net₀.weights j 0 * x + net₀.biases j) -
+          |net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
             deriv (fun t => v (fun _ => t)) x| < η / (2 * ((m₀ : ℝ) + 1)) := by
     intro j
-    set cj : ℝ := net₀.outWeights j
-    set wj : ℝ := net₀.weights j 0
-    set bj : ℝ := net₀.biases j
+    set cj : ℝ := net₀C j
+    set wj : ℝ := net₀W j 0
+    set bj : ℝ := net₀B j
     have htol_pos : 0 < η / (2 * ((m₀ : ℝ) + 1)) := div_pos hη_pos (by positivity)
     by_cases hwj : wj = 0
     · set Cj : ℝ := cj * deriv σ bj
@@ -609,22 +583,23 @@ theorem hsw_c1_oneDim_uat {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
       |deriv g x - deriv (fun t => u (fun _ => t)) x| < η := by
     intro x hx
     rw [hu_deriv x, hu₁_deriv x]
-    have h1 : |deriv g x - net₀.eval (deriv σ) (fun _ => x)| < η / 2 := by
+    have h1 : |deriv g x -
+        (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0| < η / 2 := by
       rw [hnet₀ (fun _ => x)]
       exact hdg_approx x hx
-    have h2 : |net₀.eval (deriv σ) (fun _ => x) -
+    have h2 : |(Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
         ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x| < η / 2 := by
-      have hsub : net₀.eval (deriv σ) (fun _ => x) -
+      have hsub : (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
           ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x =
-          ∑ j : Fin m₀, (net₀.outWeights j * deriv σ (net₀.weights j 0 * x + net₀.biases j) -
+          ∑ j : Fin m₀, (net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
             deriv (fun t => v j (fun _ => t)) x) := by
-        simp [SingleHiddenLayer.eval, Finset.sum_sub_distrib]
+        simp [Layer.shallowScalar_eval, Finset.sum_sub_distrib]
       rw [hsub]
       calc
-        |∑ j : Fin m₀, (net₀.outWeights j * deriv σ (net₀.weights j 0 * x + net₀.biases j) -
+        |∑ j : Fin m₀, (net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
             deriv (fun t => v j (fun _ => t)) x)|
             ≤ ∑ j : Fin m₀,
-                |net₀.outWeights j * deriv σ (net₀.weights j 0 * x + net₀.biases j) -
+                |net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
                   deriv (fun t => v j (fun _ => t)) x| := Finset.abs_sum_le_sum_abs _ _
         _ ≤ ∑ _j : Fin m₀, (η / (2 * ((m₀ : ℝ) + 1))) :=
               Finset.sum_le_sum fun j _ => le_of_lt (hv_bd j x hx)
@@ -635,18 +610,19 @@ theorem hsw_c1_oneDim_uat {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
               nlinarith
     calc
       |deriv g x - ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x|
-          = |(deriv g x - net₀.eval (deriv σ) (fun _ => x)) +
-              (net₀.eval (deriv σ) (fun _ => x) -
+          = |(deriv g x - (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0) +
+              ((Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
                 ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x)| := by ring_nf
-      _ ≤ |deriv g x - net₀.eval (deriv σ) (fun _ => x)| +
-            |net₀.eval (deriv σ) (fun _ => x) -
+      _ ≤ |deriv g x - (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0| +
+            |(Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
               ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x| := abs_add_le _ _
       _ < η / 2 + η / 2 := add_lt_add h1 h2
       _ = η := add_halves η
-  rcases hu_mem with ⟨m, net, hnet⟩
-  have hnet_fun : (fun t : ℝ => net.eval σ (fun _ => t)) = fun t => u (fun _ => t) :=
+  rcases hu_mem with ⟨m, netW, netB, netC, hnet⟩
+  have hnet_fun : (fun t : ℝ => (Layer.shallowScalar σ netW netB netC).eval (fun _ => t) 0) =
+      fun t => u (fun _ => t) :=
     funext fun t => hnet (fun _ => t)
-  refine ⟨m, net, fun x hx => ?_⟩
+  refine ⟨m, netW, netB, netC, fun x hx => ?_⟩
   rw [hnet (fun _ => x), hnet_fun]
   constructor
   · let h : ℝ → ℝ := fun t => g t - u (fun _ => t)
@@ -654,7 +630,8 @@ theorem hsw_c1_oneDim_uat {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
         HasDerivAt h (deriv g t - deriv (fun s => u (fun _ => s)) t) t := by
       intro t
       exact ((hg.differentiable (by simp) t).hasDerivAt).sub
-        ((differentiable_one_of_mem_fnnSpace hσ ⟨m, net, fun y => by rw [hnet y]⟩ t).hasDerivAt)
+        ((differentiable_one_of_mem_fnnSpace hσ
+          ⟨m, netW, netB, netC, fun y => by rw [hnet y]⟩ t).hasDerivAt)
     have hh_bd : ∀ t ∈ Set.Icc a b, ‖deriv g t - deriv (fun s => u (fun _ => s)) t‖ ≤ η :=
       fun t ht => by rw [Real.norm_eq_abs]; exact le_of_lt (hderiv_bound t ht)
     have hmvt := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
@@ -724,9 +701,9 @@ theorem hsw_c1_ridge_sum_uat {d r : ℕ} {σ : ℝ → ℝ} (hσ : ContDiff ℝ 
       dsimp [η]
       exact div_le_self (le_of_lt htol_pos) (by linarith [norm_nonneg (dotCLM (w k))])
     rcases hsw_c1_oneDim_uat hσ hnp (by linarith : -R' ≤ R') (hφ k) hη_pos with
-      ⟨mk, netk, hbd_k⟩
-    let u1 : (Fin 1 → ℝ) → ℝ := fun y => netk.eval σ y
-    have hu1_mem : u1 ∈ fnnSpace 1 σ := ⟨mk, netk, fun _ => rfl⟩
+      ⟨mk, netkW, netkB, netkC, hbd_k⟩
+    let u1 : (Fin 1 → ℝ) → ℝ := fun y => (Layer.shallowScalar σ netkW netkB netkC).eval y 0
+    have hu1_mem : u1 ∈ fnnSpace 1 σ := ⟨mk, netkW, netkB, netkC, fun _ => rfl⟩
     let uk : (Fin d → ℝ) → ℝ := fun x => u1 (fun _ => ∑ i : Fin d, w k i * x i)
     have huk_mem : uk ∈ fnnSpace d σ := mem_fnnSpace_comp_dot hu1_mem (w k)
     have hu1_diff : Differentiable ℝ (fun t : ℝ => u1 (fun _ => t)) :=
@@ -1031,8 +1008,9 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
     (hM : ∀ (j : Fin N) (k : Fin K), |σ ((∑ i : Fin d, w j i * pts k i) + b j)| ≤ M) :
     let f : (Fin d → ℝ) → ℝ := fun x =>
       ∑ j : Fin N, c j * σ ((∑ i : Fin d, w j i * x i) + b j)
-    ∃ net : SingleHiddenLayer d m,
-      Real.sqrt (∑ k : Fin K, μ k * (f (pts k) - net.eval σ (pts k)) ^ 2) ≤
+    ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ),
+      Real.sqrt (∑ k : Fin K, μ k *
+        (f (pts k) - (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) ^ 2) ≤
       (M * ∑ j : Fin N, |c j|) / Real.sqrt m := by
   intro f
   set C : ℝ := ∑ j : Fin N, |c j|
@@ -1044,10 +1022,11 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
         Finset.single_le_sum (fun i _ => abs_nonneg (c i)) (Finset.mem_univ j)
       have habs : |c j| = 0 := le_antisymm (hC0 ▸ hle) (abs_nonneg (c j))
       exact abs_eq_zero.mp habs
-    let net0 : SingleHiddenLayer d m := ⟨fun _ _ => 0, fun _ => 0, fun _ => 0⟩
-    refine ⟨net0, ?_⟩
+    refine ⟨fun _ _ => 0, fun _ => 0, fun _ => 0, ?_⟩
     have hf0 : ∀ x, f x = 0 := fun x => Finset.sum_eq_zero fun j _ => by simp [hc0 j]
-    have hnet0 : ∀ x, net0.eval σ x = 0 := fun x => by simp [net0, SingleHiddenLayer.eval]
+    have hnet0 : ∀ x : Fin d → ℝ,
+        (Layer.shallowScalar σ (fun (_ : Fin m) (_ : Fin d) => (0 : ℝ)) (fun _ => 0)
+          (fun _ => 0)).eval x 0 = 0 := fun x => by simp
     simp [hf0, hnet0, hC0]
   · have hC_pos : 0 < C := lt_of_le_of_ne hC_nonneg (Ne.symm hC0)
     let Φ : (Fin K → ℝ) → EuclideanSpace ℝ (Fin K) :=
@@ -1113,26 +1092,28 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
     rcases maurey_empirical_bound hm G (mul_nonneg hM_nonneg hC_nonneg) hG_bd p hp_nonneg hp_sum
       with ⟨idx, _, hbound⟩
     rw [hf_eq] at hbound
-    let net : SingleHiddenLayer d m :=
-      { weights := fun r => w (idx r)
-        biases := fun r => b (idx r)
-        outWeights := fun r => (sgn (idx r) * C) / (m : ℝ) }
-    have hnet_eq : (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r) = Φ (fun k => net.eval σ (pts k)) := by
+    let netW : Fin m → Fin d → ℝ := fun r => w (idx r)
+    let netB : Fin m → ℝ := fun r => b (idx r)
+    let netC : Fin m → ℝ := fun r => (sgn (idx r) * C) / (m : ℝ)
+    have hnet_eq : (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r) =
+        Φ (fun k => (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) := by
       ext k
-      simp only [Φ, G, net, SingleHiddenLayer.eval, WithLp.ofLp_smul, WithLp.ofLp_sum,
+      simp only [Φ, G, netW, netB, netC, Layer.shallowScalar_eval, WithLp.ofLp_smul,
+        WithLp.ofLp_sum,
         Pi.smul_apply, Finset.sum_apply, smul_eq_mul]
       rw [Finset.mul_sum, Finset.mul_sum]
       refine Finset.sum_congr rfl fun r _ => by ring
     have hdiff_eq : Φ (fun k => f (pts k)) - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r) =
-        Φ (fun k => f (pts k) - net.eval σ (pts k)) := by
+        Φ (fun k => f (pts k) - (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) := by
       rw [hnet_eq]
       ext k
       simp only [Φ, WithLp.ofLp_sub, Pi.sub_apply]
       ring
     rw [hdiff_eq, hΦ_norm_sq] at hbound
-    refine ⟨net, ?_⟩
+    refine ⟨netW, netB, netC, ?_⟩
     calc
-      Real.sqrt (∑ k : Fin K, μ k * (f (pts k) - net.eval σ (pts k)) ^ 2)
+      Real.sqrt (∑ k : Fin K, μ k *
+        (f (pts k) - (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) ^ 2)
           ≤ Real.sqrt ((M * C) ^ 2 / (m : ℝ)) := Real.sqrt_le_sqrt hbound
       _ = Real.sqrt ((M * C) ^ 2) / Real.sqrt m := Real.sqrt_div (sq_nonneg _) _
       _ = (M * C) / Real.sqrt m := by
@@ -1164,8 +1145,9 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
     {N : ℕ} (hN : 1 ≤ N) {ω : ℝ}
     (hmod : ∀ x ∈ Set.Icc a b, ∀ y ∈ Set.Icc a b,
       |x - y| ≤ (b - a) / (N : ℝ) → |g x - g y| ≤ ω) :
-    ∃ net : SingleHiddenLayer 1 (N + 2),
-      ∀ x ∈ Set.Icc a b, |g x - net.eval relu (fun _ => x)| ≤ ω := by
+    ∃ (netW : Fin (N + 2) → Fin 1 → ℝ) (netB netC : Fin (N + 2) → ℝ),
+      ∀ x ∈ Set.Icc a b,
+        |g x - (Layer.shallowScalar relu netW netB netC).eval (fun _ => x) 0| ≤ ω := by
   have hN_pos : 0 < N := lt_of_lt_of_le zero_lt_one hN
   have hN_real : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr hN_pos
   set h : ℝ := (b - a) / (N : ℝ)
@@ -1198,18 +1180,18 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
     if k.val = 0 then slope 0
     else if k.val < N then slope k.val - slope (k.val - 1)
     else -slope (N - 1)
-  let net : SingleHiddenLayer 1 (N + 2) :=
-    { weights := fun j _ => if j.val = 0 then 0 else 1
-      biases := fun j => if j.val = 0 then 1 else -knot (j.val - 1)
-      outWeights := fun j =>
-        if hj : j.val = 0 then g a else coeff ⟨j.val - 1, by omega⟩ }
+  let netW : Fin (N + 2) → Fin 1 → ℝ := fun j _ => if j.val = 0 then 0 else 1
+  let netB : Fin (N + 2) → ℝ := fun j => if j.val = 0 then 1 else -knot (j.val - 1)
+  let netC : Fin (N + 2) → ℝ := fun j =>
+    if hj : j.val = 0 then g a else coeff ⟨j.val - 1, by omega⟩
   have heval_split : ∀ x : ℝ,
-      net.eval relu (fun _ => x) =
+      (Layer.shallowScalar relu netW netB netC).eval (fun _ => x) 0 =
       g a + ∑ k : Fin (N + 1), coeff k * relu (x - knot k.val) := by
     intro x
-    unfold SingleHiddenLayer.eval
+    simp only [Layer.shallowScalar_eval]
     rw [Fin.sum_univ_succ]
-    simp only [net, Fin.val_zero, ↓reduceDIte, ↓reduceIte, Fin.sum_univ_one, zero_mul, zero_add,
+    simp only [netW, netB, netC, Fin.val_zero, ↓reduceDIte, ↓reduceIte, Fin.sum_univ_one,
+      zero_mul, zero_add,
       relu_eq_self_of_nonneg zero_le_one, mul_one, Fin.val_succ, Nat.add_eq_zero_iff,
       one_ne_zero, and_false, Nat.add_sub_cancel, one_mul, sub_eq_add_neg]
   have htele : ∀ j : ℕ, j < N → ∀ x : ℝ,
@@ -1246,7 +1228,7 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
         dsimp [slope]
         exact div_mul_cancel₀ _ hh_ne
       linarith
-  refine ⟨net, fun x hx => ?_⟩
+  refine ⟨netW, netB, netC, fun x hx => ?_⟩
   let q : ℕ := Nat.floor ((x - a) / h)
   let j : ℕ := min (N - 1) q
   have hj_lt : j < N := lt_of_le_of_lt (min_le_left _ _) (Nat.sub_lt hN_pos zero_lt_one)
@@ -1268,7 +1250,8 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
       have hj1 : j + 1 = N := by omega
       rw [hj1, hknot_N]
       exact hx.2
-  have heval_eq : net.eval relu (fun _ => x) = g (knot j) + slope j * (x - knot j) := by
+  have heval_eq : (Layer.shallowScalar relu netW netB netC).eval (fun _ => x) 0 =
+      g (knot j) + slope j * (x - knot j) := by
     rw [heval_split x, ← htele j hj_lt x]
     congr 1
     rw [Finset.sum_filter]
@@ -1320,117 +1303,25 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
             (mul_le_mul_of_nonneg_left hbd2 hlam_nonneg)
     _ = ω := by ring
 
-/-! ### Multi-layer (deep) feedforward neural networks -/
+/-! ### Deep ReLU networks -/
 
-/-- An affine transformation `x ↦ W x + b` from `ℝ^{dIn}` to `ℝ^{dOut}`. -/
-structure AffineLayer (dIn dOut : ℕ) where
-  /-- Weight matrix (`dOut × dIn`). -/
-  weights : Fin dOut → Fin dIn → ℝ
-  /-- Bias vector (`dOut`). -/
-  biases : Fin dOut → ℝ
-
-/-- Evaluate an affine layer at `x : Fin dIn → ℝ`. -/
-def AffineLayer.eval {dIn dOut : ℕ} (layer : AffineLayer dIn dOut)
-    (x : Fin dIn → ℝ) : Fin dOut → ℝ :=
-  fun j => (∑ i : Fin dIn, layer.weights j i * x i) + layer.biases j
-
-/-- Compose two affine layers (`l₂ ∘ l₁`). -/
-def AffineLayer.comp {d₁ d₂ d₃ : ℕ} (l₂ : AffineLayer d₂ d₃) (l₁ : AffineLayer d₁ d₂) :
-    AffineLayer d₁ d₃ where
-  weights := fun r i => ∑ j : Fin d₂, l₂.weights r j * l₁.weights j i
-  biases := fun r => (∑ j : Fin d₂, l₂.weights r j * l₁.biases j) + l₂.biases r
-
-lemma AffineLayer.eval_comp {d₁ d₂ d₃ : ℕ} (l₂ : AffineLayer d₂ d₃) (l₁ : AffineLayer d₁ d₂)
-    (x : Fin d₁ → ℝ) :
-    (l₂.comp l₁).eval x = l₂.eval (l₁.eval x) := by
-  ext r
-  simp only [AffineLayer.eval, AffineLayer.comp]
-  have h1 : ∑ j : Fin d₂, l₂.weights r j * ((∑ i : Fin d₁, l₁.weights j i * x i) + l₁.biases j) =
-      (∑ i : Fin d₁, (∑ j : Fin d₂, l₂.weights r j * l₁.weights j i) * x i) +
-      ∑ j : Fin d₂, l₂.weights r j * l₁.biases j := by
-    simp_rw [mul_add, Finset.sum_add_distrib, Finset.mul_sum, Finset.sum_mul]
-    congr 1
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
-  rw [h1]
-  ring
-
-/-- A multi-layer feedforward neural network from `ℝ^{dIn}` to `ℝ^{dOut}` with `L`
-hidden activation layers (`L = 0` is an affine map; `L = 1` is a single-hidden-layer
-network). -/
-inductive DeepFNN : ℕ → ℕ → ℕ → Type
-  | affine {dIn dOut : ℕ} (layer : AffineLayer dIn dOut) : DeepFNN dIn dOut 0
-  | cons {dIn dMid dOut L : ℕ} (layer : AffineLayer dIn dMid)
-      (rest : DeepFNN dMid dOut L) : DeepFNN dIn dOut (L + 1)
-
-/-- Evaluate a multi-layer feedforward neural network with activation `σ` at `x`. -/
-def DeepFNN.eval {dIn dOut L : ℕ} (σ : ℝ → ℝ) :
-    DeepFNN dIn dOut L → (Fin dIn → ℝ) → (Fin dOut → ℝ)
-  | .affine layer, x => layer.eval x
-  | .cons layer rest, x => rest.eval σ (fun j => σ (layer.eval x j))
-
-/-- Compose two multi-layer feedforward networks (`net₂ ∘ net₁`), adding their
-hidden-layer depths. -/
-def DeepFNN.comp {d₁ d₂ d₃ L₁ L₂ : ℕ} :
-    DeepFNN d₂ d₃ L₂ → DeepFNN d₁ d₂ L₁ → DeepFNN d₁ d₃ (L₂ + L₁)
-  | .affine l₂, .affine l₁ => .affine (l₂.comp l₁)
-  | .cons l₂ rest₂, .affine l₁ => .cons (l₂.comp l₁) rest₂
-  | net₂, .cons l₁ rest₁ => .cons l₁ (net₂.comp rest₁)
-
-/-- Composition of `DeepFNN` networks evaluates to function composition. -/
-theorem DeepFNN.eval_comp {d₁ d₂ d₃ L₁ L₂ : ℕ} (σ : ℝ → ℝ)
-    (net₂ : DeepFNN d₂ d₃ L₂) (net₁ : DeepFNN d₁ d₂ L₁) (x : Fin d₁ → ℝ) :
-    (net₂.comp net₁).eval σ x = net₂.eval σ (net₁.eval σ x) := by
-  cases net₁ with
-  | affine l₁ =>
-    cases net₂ with
-    | affine l₂ =>
-      simp [DeepFNN.comp, DeepFNN.eval, AffineLayer.eval_comp]
-    | cons l₂ rest₂ =>
-      simp [DeepFNN.comp, DeepFNN.eval, AffineLayer.eval_comp]
-  | cons l₁ rest₁ =>
-    simp only [DeepFNN.comp, DeepFNN.eval]
-    exact DeepFNN.eval_comp σ net₂ rest₁ _
-
-/-- Embed a scalar `SingleHiddenLayer d m` into a depth-`1` `DeepFNN d 1 1`. -/
-def DeepFNN.ofSingleHiddenLayer {d m : ℕ} (net : SingleHiddenLayer d m) :
-    DeepFNN d 1 1 :=
-  .cons ⟨net.weights, net.biases⟩ (.affine ⟨fun _ => net.outWeights, fun _ => 0⟩)
-
-lemma DeepFNN.eval_ofSingleHiddenLayer {d m : ℕ} (σ : ℝ → ℝ)
-    (net : SingleHiddenLayer d m) (x : Fin d → ℝ) :
-    (DeepFNN.ofSingleHiddenLayer net).eval σ x 0 = net.eval σ x := by
-  simp [DeepFNN.ofSingleHiddenLayer, DeepFNN.eval, AffineLayer.eval, SingleHiddenLayer.eval]
-
-/-- Embed a `VectorSingleHiddenLayer d m k` into a depth-`1` `DeepFNN d k 1`. -/
-def DeepFNN.ofVectorSingleHiddenLayer {d m k : ℕ} (net : VectorSingleHiddenLayer d m k) :
-    DeepFNN d k 1 :=
-  .cons ⟨net.weights, net.biases⟩ (.affine ⟨net.outWeights, fun _ => 0⟩)
-
-lemma DeepFNN.eval_ofVectorSingleHiddenLayer {d m k : ℕ} (σ : ℝ → ℝ)
-    (net : VectorSingleHiddenLayer d m k) (x : Fin d → ℝ) :
-    (DeepFNN.ofVectorSingleHiddenLayer net).eval σ x = net.eval σ x := by
-  ext r
-  simp [DeepFNN.ofVectorSingleHiddenLayer, DeepFNN.eval, AffineLayer.eval,
-    VectorSingleHiddenLayer.eval]
-
-/-- A depth-`1` ReLU pass-through network on `ℝ^d` implementing the identity map via
+/-- A depth-`1` ReLU pass-through layer on `ℝ^d` implementing the identity map via
 `t = ReLU(t) - ReLU(-t)`. -/
-def reluId (d : ℕ) : DeepFNN d d 1 :=
-  .cons
-    ⟨Fin.append (fun i k => if i = k then (1 : ℝ) else 0)
-      (fun i k => if i = k then (-1 : ℝ) else 0),
-     fun _ => 0⟩
-    (.affine
-      ⟨fun r => Fin.append (fun i => if r = i then (1 : ℝ) else 0)
-        (fun i => if r = i then (-1 : ℝ) else 0),
-       fun _ => 0⟩)
+def reluId (d : ℕ) : Layer d d :=
+  Layer.dense
+      (Fin.append (fun i k => if i = k then (1 : ℝ) else 0)
+        (fun i k => if i = k then (-1 : ℝ) else 0))
+      (fun _ => 0) ⨟
+    Layer.relu ⨟
+    Layer.dense
+      (fun r => Fin.append (fun i => if r = i then (1 : ℝ) else 0)
+        (fun i => if r = i then (-1 : ℝ) else 0))
+      (fun _ => 0)
 
-lemma eval_reluId {d : ℕ} (x : Fin d → ℝ) :
-    (reluId d).eval relu x = x := by
+lemma eval_reluId {d : ℕ} (x : Fin d → ℝ) : (reluId d).eval x = x := by
   ext r
-  simp only [reluId, DeepFNN.eval, AffineLayer.eval, add_zero, Fin.sum_univ_add,
-    Fin.append_left, Fin.append_right]
+  simp only [reluId, Layer.relu, Layer.eval_seq, Layer.eval_dense, Layer.eval_act, add_zero,
+    Fin.sum_univ_add, Fin.append_left, Fin.append_right]
   have hpos : ∑ i : Fin d, (if r = i then (1 : ℝ) else 0) *
       relu (∑ k : Fin d, (if i = k then (1 : ℝ) else 0) * x k) = relu (x r) := by
     rw [Finset.sum_eq_single r]
@@ -1448,32 +1339,51 @@ lemma eval_reluId {d : ℕ} (x : Fin d → ℝ) :
   rw [hpos, hneg]
   simpa [sub_eq_add_neg] using relu_sub_relu_neg (x r)
 
-/-- Pad a depth-`1` ReLU network by `k` identity pass-through layers to obtain a
-depth-`(k + 1)` ReLU network realizing the exact same function. -/
-def DeepFNN.padReLUDepth {d dOut : ℕ} (net : DeepFNN d dOut 1) :
-    ∀ k : ℕ, DeepFNN d dOut (k + 1)
-  | 0 => net
-  | k + 1 => (net.padReLUDepth k).comp (reluId d)
+lemma reluId_isReLUMLP (d : ℕ) : (reluId d).IsReLUMLP := ⟨⟨trivial, rfl⟩, trivial⟩
 
-lemma DeepFNN.eval_padReLUDepth {d dOut : ℕ} (net : DeepFNN d dOut 1) :
-    ∀ (k : ℕ) (x : Fin d → ℝ), (net.padReLUDepth k).eval relu x = net.eval relu x
+lemma reluId_depth (d : ℕ) : (reluId d).depth = 1 := rfl
+
+/-- Prepend `k` identity pass-through layers to a ReLU layer, increasing its nonlinear
+depth by `k` without changing the function it computes. -/
+def padReLUDepth {d dOut : ℕ} (net : Layer d dOut) : ℕ → Layer d dOut
+  | 0 => net
+  | k + 1 => reluId d ⨟ padReLUDepth net k
+
+lemma eval_padReLUDepth {d dOut : ℕ} (net : Layer d dOut) :
+    ∀ (k : ℕ) (x : Fin d → ℝ), (padReLUDepth net k).eval x = net.eval x
   | 0, _ => rfl
   | k + 1, x => by
-    simp only [DeepFNN.padReLUDepth]
-    rw [DeepFNN.eval_comp, eval_reluId, DeepFNN.eval_padReLUDepth net k x]
+    change (padReLUDepth net k).eval ((reluId d).eval x) = _
+    rw [eval_reluId, eval_padReLUDepth net k x]
+
+lemma padReLUDepth_depth {d dOut : ℕ} (net : Layer d dOut) :
+    ∀ k : ℕ, (padReLUDepth net k).depth = k + net.depth
+  | 0 => by simp [padReLUDepth]
+  | k + 1 => by
+    change (reluId d).depth + (padReLUDepth net k).depth = _
+    rw [reluId_depth, padReLUDepth_depth net k]
+    omega
+
+lemma padReLUDepth_isReLUMLP {d dOut : ℕ} {net : Layer d dOut} (h : net.IsReLUMLP) :
+    ∀ k : ℕ, (padReLUDepth net k).IsReLUMLP
+  | 0 => h
+  | k + 1 => ⟨reluId_isReLUMLP d, padReLUDepth_isReLUMLP h k⟩
 
 /-- **Deep Multi-Layer ReLU Universal Approximation Theorem**: for EVERY depth `L ≥ 1`,
 every compact `K ⊂ ℝ^d`, every continuous `f` on `K`, and every `ε > 0`, there exists
-a depth-`L` ReLU `DeepFNN` uniformly approximating `f` within `ε` on `K`. -/
-theorem deepFNN_relu_depth_uat {d L : ℕ} (hL : 1 ≤ L)
+a ReLU multilayer perceptron of nonlinear depth exactly `L` uniformly approximating `f`
+within `ε` on `K`. -/
+theorem relu_depth_uat {d L : ℕ} (hL : 1 ≤ L)
     {K : Set (Fin d → ℝ)} (hK : IsCompact K)
     (f : (Fin d → ℝ) → ℝ) (hf : ContinuousOn f K) {ε : ℝ} (hε : 0 < ε) :
-    ∃ net : DeepFNN d 1 L, ∀ x ∈ K, |f x - net.eval relu x 0| < ε := by
+    ∃ l : Layer d 1, l.IsReLUMLP ∧ l.depth = L ∧ ∀ x ∈ K, |f x - l.eval x 0| < ε := by
   rcases Nat.exists_eq_succ_of_ne_zero (by omega : L ≠ 0) with ⟨k, rfl⟩
-  rcases relu_uat hK f hf hε with ⟨u, ⟨m, net, hnet⟩, hbd⟩
-  refine ⟨(DeepFNN.ofSingleHiddenLayer net).padReLUDepth k, fun x hx => ?_⟩
-  rw [DeepFNN.eval_padReLUDepth, DeepFNN.eval_ofSingleHiddenLayer, hnet x]
-  exact hbd x hx
+  rcases relu_uat hK f hf hε with ⟨u, ⟨m, W, b, c, hnet⟩, hbd⟩
+  refine ⟨padReLUDepth (Layer.shallowScalar relu W b c) k,
+    padReLUDepth_isReLUMLP (Layer.shallowScalar_isReLUMLP W b c) k, ?_, fun x hx => ?_⟩
+  · rw [padReLUDepth_depth, Layer.shallowScalar_depth]
+  · rw [eval_padReLUDepth, hnet x]
+    exact hbd x hx
 
 end ReLUQuantitativeAndDeep
 

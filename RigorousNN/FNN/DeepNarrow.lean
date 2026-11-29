@@ -28,6 +28,9 @@ open scoped BigOperators
 namespace RigorousNN
 namespace FNN
 
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
+
 /-! ## Sequential evaluation of a shallow network -/
 
 /-- `relu` is nonnegative. -/
@@ -76,75 +79,73 @@ lemma shallowSum_eq_pos_sub_neg (w β c : ℕ → ℝ) (j : ℕ) (x : ℝ) :
 /-! ## The deep narrow network -/
 
 /-- Input layer: `x ↦ (x - a, w₀ x + β₀, 0, 0)`. -/
-noncomputable def narrowInLayer (a w0 β0 : ℝ) : AffineLayer 1 4 where
-  weights := fun r _ => ![1, w0, 0, 0] r
-  biases := ![-a, β0, 0, 0]
+noncomputable def narrowInLayer (a w0 β0 : ℝ) : Layer 1 4 :=
+  .dense (fun r _ => ![1, w0, 0, 0] r) ![-a, β0, 0, 0]
 
 /-- Hidden layer: from `(X, K, P, N)` it computes
 `(X, w' (X + a) + β', P + c⁺ K, N + c⁻ K)`. -/
-noncomputable def narrowHiddenLayer (a w' β' cp cn : ℝ) : AffineLayer 4 4 where
-  weights := ![![1, 0, 0, 0], ![w', 0, 0, 0], ![0, cp, 1, 0], ![0, cn, 0, 1]]
-  biases := ![0, w' * a + β', 0, 0]
+noncomputable def narrowHiddenLayer (a w' β' cp cn : ℝ) : Layer 4 4 :=
+  .dense ![![1, 0, 0, 0], ![w', 0, 0, 0], ![0, cp, 1, 0], ![0, cn, 0, 1]]
+    ![0, w' * a + β', 0, 0]
 
 /-- Output layer: `(X, K, P, N) ↦ c K + P - N`. -/
-noncomputable def narrowOutLayer (c : ℝ) : AffineLayer 4 1 where
-  weights := fun _ => ![0, c, 1, -1]
-  biases := fun _ => 0
+noncomputable def narrowOutLayer (c : ℝ) : Layer 4 1 :=
+  .dense (fun _ => ![0, c, 1, -1]) (fun _ => 0)
 
 lemma narrowInLayer_eval_zero (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 0 = x - a := by
-  simp [narrowInLayer, AffineLayer.eval]
+  simp [narrowInLayer]
   ring
 
 lemma narrowInLayer_eval_one (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 1 = w0 * x + β0 := by
-  simp [narrowInLayer, AffineLayer.eval]
+  simp [narrowInLayer]
 
 lemma narrowInLayer_eval_two (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 2 = 0 := by
-  simp [narrowInLayer, AffineLayer.eval]
+  simp [narrowInLayer]
 
 lemma narrowInLayer_eval_three (a w0 β0 x : ℝ) :
     (narrowInLayer a w0 β0).eval (fun _ => x) 3 = 0 := by
-  simp [narrowInLayer, AffineLayer.eval]
+  simp [narrowInLayer]
 
 lemma narrowHiddenLayer_eval_zero (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 0 = h 0 := by
-  simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
+  simp [narrowHiddenLayer, Fin.sum_univ_four]
 
 lemma narrowHiddenLayer_eval_one (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 1 = w' * (h 0 + a) + β' := by
-  simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
+  simp [narrowHiddenLayer, Fin.sum_univ_four]
   ring
 
 lemma narrowHiddenLayer_eval_two (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 2 = h 2 + cp * h 1 := by
-  simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
+  simp [narrowHiddenLayer, Fin.sum_univ_four]
   ring
 
 lemma narrowHiddenLayer_eval_three (a w' β' cp cn : ℝ) (h : Fin 4 → ℝ) :
     (narrowHiddenLayer a w' β' cp cn).eval h 3 = h 3 + cn * h 1 := by
-  simp [narrowHiddenLayer, AffineLayer.eval, Fin.sum_univ_four]
+  simp [narrowHiddenLayer, Fin.sum_univ_four]
   ring
 
 lemma narrowOutLayer_eval (c : ℝ) (h : Fin 4 → ℝ) :
     (narrowOutLayer c).eval h 0 = c * h 1 + h 2 - h 3 := by
-  simp [narrowOutLayer, AffineLayer.eval, Fin.sum_univ_four]
+  simp [narrowOutLayer, Fin.sum_univ_four]
   ring
 
 /-- The part of the narrow network after the hidden layer holding neuron `j`. -/
-noncomputable def narrowTail (a : ℝ) (w β c : ℕ → ℝ) : (j k : ℕ) → DeepFNN 4 1 k
-  | j, 0 => .affine (narrowOutLayer (c j))
+noncomputable def narrowTail (a : ℝ) (w β c : ℕ → ℝ) : ℕ → ℕ → Layer 4 1
+  | j, 0 => narrowOutLayer (c j)
   | j, k + 1 =>
-      .cons (narrowHiddenLayer a (w (j + 1)) (β (j + 1)) (max (c j) 0) (max (-c j) 0))
-        (narrowTail a w β c (j + 1) k)
+      narrowHiddenLayer a (w (j + 1)) (β (j + 1)) (max (c j) 0) (max (-c j) 0) ⨟ Layer.relu ⨟
+        narrowTail a w β c (j + 1) k
 
 /-- Invariant of the narrow network: if the hidden state holds `x - a`, neuron `j`, and
 the two running sums of order `j`, the tail outputs the shallow sum of order `j + k + 1`. -/
 lemma narrowTail_eval (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
     ∀ (j : ℕ) (h : Fin 4 → ℝ) (x : ℝ), a ≤ x → h 0 = x - a →
       h 1 = relu (w j * x + β j) → h 2 = posSum w β c j x → h 3 = negSum w β c j x →
-        (narrowTail a w β c j k).eval relu h 0 = shallowSum w β c (j + k + 1) x := by
+        (narrowTail a w β c j k).eval h 0 = shallowSum w β c (j + k + 1) x := by
   induction k with
   | zero =>
     intro j h x _ _ h1 h2 h3
@@ -184,24 +185,56 @@ lemma narrowTail_eval (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
     rw [hidx] at key
     exact key
 
-lemma narrowTail_maxWidth (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
-    ∀ j : ℕ, (narrowTail a w β c j k).maxWidth ≤ 4 := by
+lemma narrowTail_width (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
+    ∀ j : ℕ, (narrowTail a w β c j k).width ≤ 4 := by
   induction k with
   | zero => exact fun _ => Nat.zero_le 4
-  | succ k ih => exact fun j => max_le le_rfl (ih (j + 1))
+  | succ k ih =>
+    intro j
+    have h := ih (j + 1)
+    change max (max 0 4) (narrowTail a w β c (j + 1) k).width ≤ 4
+    omega
+
+lemma narrowTail_depth (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
+    ∀ j : ℕ, (narrowTail a w β c j k).depth = k := by
+  induction k with
+  | zero => exact fun _ => rfl
+  | succ k ih =>
+    intro j
+    change (0 + 1) + (narrowTail a w β c (j + 1) k).depth = k + 1
+    rw [ih (j + 1)]
+    omega
+
+lemma narrowTail_isReLUMLP (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
+    ∀ j : ℕ, (narrowTail a w β c j k).IsReLUMLP := by
+  induction k with
+  | zero => exact fun _ => trivial
+  | succ k ih => exact fun j => ⟨⟨trivial, rfl⟩, ih (j + 1)⟩
 
 /-- The narrow network: `k + 1` hidden ReLU layers of width `4`. -/
-noncomputable def narrowNet (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) : DeepFNN 1 1 (k + 1) :=
-  .cons (narrowInLayer a (w 0) (β 0)) (narrowTail a w β c 0 k)
+noncomputable def narrowNet (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) : Layer 1 1 :=
+  narrowInLayer a (w 0) (β 0) ⨟ Layer.relu ⨟ narrowTail a w β c 0 k
 
-theorem narrowNet_maxWidth (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
-    (narrowNet a w β c k).maxWidth ≤ 4 :=
-  max_le le_rfl (narrowTail_maxWidth a w β c k 0)
+theorem narrowNet_width (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
+    (narrowNet a w β c k).width ≤ 4 := by
+  have h := narrowTail_width a w β c k 0
+  change max (max 0 4) (narrowTail a w β c 0 k).width ≤ 4
+  omega
+
+theorem narrowNet_depth (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
+    (narrowNet a w β c k).depth = k + 1 := by
+  change (0 + 1) + (narrowTail a w β c 0 k).depth = k + 1
+  rw [narrowTail_depth]
+  omega
+
+theorem narrowNet_isReLUMLP (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) :
+    (narrowNet a w β c k).IsReLUMLP :=
+  ⟨⟨trivial, rfl⟩, narrowTail_isReLUMLP a w β c k 0⟩
 
 /-- On `[a, ∞)` the narrow network computes the first `k + 1` terms of the shallow
 network. -/
 theorem narrowNet_eval (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) {x : ℝ} (hax : a ≤ x) :
-    (narrowNet a w β c k).eval relu (fun _ => x) 0 = shallowSum w β c (k + 1) x := by
+    (narrowNet a w β c k).eval (fun _ => x) 0 = shallowSum w β c (k + 1) x := by
   have hX : 0 ≤ x - a := by linarith
   have hA0 : relu ((narrowInLayer a (w 0) (β 0)).eval (fun _ => x) 0) = x - a := by
     rw [narrowInLayer_eval_zero, relu_of_nonneg hX]
@@ -225,43 +258,43 @@ theorem narrowNet_eval (a : ℝ) (w β c : ℕ → ℝ) (k : ℕ) {x : ℝ} (hax
 /-! ## Width-for-depth conversion and universality -/
 
 /-- Input weights of a single-hidden-layer network on `ℝ`, extended by zero to `ℕ`. -/
-noncomputable def extWeights {m : ℕ} (net : SingleHiddenLayer 1 m) : ℕ → ℝ :=
-  fun i => if h : i < m then net.weights ⟨i, h⟩ 0 else 0
+noncomputable def extWeights {m : ℕ} (W : Fin m → Fin 1 → ℝ) : ℕ → ℝ :=
+  fun i => if h : i < m then W ⟨i, h⟩ 0 else 0
 
-/-- Biases of a single-hidden-layer network, extended by zero to `ℕ`. -/
-noncomputable def extBiases {m : ℕ} (net : SingleHiddenLayer 1 m) : ℕ → ℝ :=
-  fun i => if h : i < m then net.biases ⟨i, h⟩ else 0
-
-/-- Output weights of a single-hidden-layer network, extended by zero to `ℕ`. -/
-noncomputable def extOutWeights {m : ℕ} (net : SingleHiddenLayer 1 m) : ℕ → ℝ :=
-  fun i => if h : i < m then net.outWeights ⟨i, h⟩ else 0
+/-- Biases (or output weights) of a single-hidden-layer network, extended by zero to `ℕ`. -/
+noncomputable def extBiases {m : ℕ} (B : Fin m → ℝ) : ℕ → ℝ :=
+  fun i => if h : i < m then B ⟨i, h⟩ else 0
 
 /-- **Width for depth.** A single-hidden-layer ReLU network on `ℝ` of width `m` agrees on
-the half-line `[a, ∞)` with a ReLU network with `m + 1` hidden layers of width at most
-`4`. -/
-theorem relu_deep_narrow_of_shallow {m : ℕ} (net : SingleHiddenLayer 1 m) (a : ℝ) :
-    ∃ deep : DeepFNN 1 1 (m + 1), deep.maxWidth ≤ 4 ∧
-      ∀ x : ℝ, a ≤ x → deep.eval relu (fun _ => x) 0 = net.eval relu (fun _ => x) := by
-  refine ⟨narrowNet a (extWeights net) (extBiases net) (extOutWeights net) m,
-    narrowNet_maxWidth _ _ _ _ _, fun x hax => ?_⟩
-  have hc : extOutWeights net m = 0 := by simp [extOutWeights]
-  rw [narrowNet_eval _ _ _ _ _ hax, shallowSum_succ, hc, zero_mul, add_zero]
-  unfold shallowSum SingleHiddenLayer.eval
+the half-line `[a, ∞)` with a ReLU multilayer perceptron with `m + 1` hidden layers of
+width at most `4`. -/
+theorem relu_deep_narrow_of_shallow {m : ℕ} (W : Fin m → Fin 1 → ℝ) (B C : Fin m → ℝ)
+    (a : ℝ) :
+    ∃ deep : Layer 1 1, deep.IsReLUMLP ∧ deep.depth = m + 1 ∧ deep.width ≤ 4 ∧
+      ∀ x : ℝ, a ≤ x →
+        deep.eval (fun _ => x) 0 = (Layer.shallowScalar relu W B C).eval (fun _ => x) 0 := by
+  refine ⟨narrowNet a (extWeights W) (extBiases B) (extBiases C) m,
+    narrowNet_isReLUMLP _ _ _ _ _, narrowNet_depth _ _ _ _ _, narrowNet_width _ _ _ _ _,
+    fun x hax => ?_⟩
+  have hc : extBiases C m = 0 := by simp [extBiases]
+  rw [narrowNet_eval _ _ _ _ _ hax, shallowSum_succ, hc, zero_mul, add_zero,
+    Layer.shallowScalar_eval]
+  unfold shallowSum
   rw [Finset.sum_range]
   refine Finset.sum_congr rfl fun i _ => ?_
-  simp [extWeights, extBiases, extOutWeights]
+  simp [extWeights, extBiases]
 
 /-- **Deep narrow universal approximation.** Every continuous function on a compact
-interval `[a, b]` is uniformly approximated by ReLU networks of width at most `4` (and
-unbounded depth). -/
+interval `[a, b]` is uniformly approximated by ReLU multilayer perceptrons of width at
+most `4` (and unbounded depth). -/
 theorem relu_deep_narrow_uat (a b : ℝ) (g : ℝ → ℝ) (hg : ContinuousOn g (Set.Icc a b))
     {ε : ℝ} (hε : 0 < ε) :
-    ∃ (L : ℕ) (deep : DeepFNN 1 1 L), deep.maxWidth ≤ 4 ∧
-      ∀ t ∈ Set.Icc a b, |g t - deep.eval relu (fun _ => t) 0| < ε := by
+    ∃ deep : Layer 1 1, deep.IsReLUMLP ∧ deep.width ≤ 4 ∧
+      ∀ t ∈ Set.Icc a b, |g t - deep.eval (fun _ => t) 0| < ε := by
   obtain ⟨u, hu, hbound⟩ := sigmoidal_oneDim_uat continuous_ramp isSigmoidal_ramp a b g hg hε
-  obtain ⟨m, net, hnet⟩ := mem_fnnSpace_relu_of_ramp hu
-  obtain ⟨deep, hw, hdeep⟩ := relu_deep_narrow_of_shallow net a
-  refine ⟨m + 1, deep, hw, fun t ht => ?_⟩
+  obtain ⟨m, W, B, C, hnet⟩ := mem_fnnSpace_relu_of_ramp hu
+  obtain ⟨deep, hrelu, _, hw, hdeep⟩ := relu_deep_narrow_of_shallow W B C a
+  refine ⟨deep, hrelu, hw, fun t ht => ?_⟩
   rw [hdeep t ht.1, hnet]
   exact hbound t ht
 

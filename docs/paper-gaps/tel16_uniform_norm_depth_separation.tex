@@ -25,7 +25,7 @@ where $\mathcal C$ contains the functions computed by networks of $(t, \alpha, \
 
 \section{The formal theorem}
 
-Let $T(x) = 2\max(x, 0) - 4\max(x - \tfrac{1}{2}, 0)$ be the tent map. The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.relu_depth_separation}, \leanid{RigorousNN.FNN.relu_depth_separation_shallow}, \leanid{RigorousNN.FNN.DeepFNN.isCPWA_scalar}, and \leanid{RigorousNN.FNN.IsCPWA.sawtooth_error} in \doclink{RigorousNN/FNN/DepthSeparation}.} proves that $T^{k+1}$ is computed by a $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $2$, and that for all $d \ge 1$ and all $k, L, m$ with $(m + 1)^L \le 2^k$ every $\operatorname{ReLU}$ network $g : \R^d \to \R$ with $L$ hidden layers of width at most $m$ satisfies
+Let $T(x) = 2\max(x, 0) - 4\max(x - \tfrac{1}{2}, 0)$ be the tent map. The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.relu_depth_separation}, \leanid{RigorousNN.FNN.relu_depth_separation_shallow}, \leanid{RigorousNN.NN.Layer.isCPWA_scalar}, and \leanid{RigorousNN.FNN.IsCPWA.sawtooth_error} in \doclink{RigorousNN/FNN/DepthSeparation}.} proves that $T^{k+1}$ is computed by a $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $2$, and that for all $d \ge 1$ and all $k, L, m$ with $(m + 1)^L \le 2^k$ every $\operatorname{ReLU}$ network $g : \R^d \to \R$ with $L$ hidden layers of width at most $m$ satisfies
 \begin{align}
   \sup_{x \in [0,1]^d} |T^{k+1}(x_1) - g(x)| \ge \tfrac{1}{2}.
   \tag{\path{formal}}

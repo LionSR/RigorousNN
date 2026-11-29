@@ -6,13 +6,14 @@ Feedforward neural networks approximate broad classes of functions on Euclidean 
 
 \begin{definition}[Single-hidden-layer feedforward neural network]
 \label{def:fnn}
-\lean{RigorousNN.FNN.SingleHiddenLayer, RigorousNN.FNN.SingleHiddenLayer.eval}
+\lean{RigorousNN.NN.Layer.shallow, RigorousNN.NN.Layer.shallow_eval, RigorousNN.NN.Layer.shallowScalar, RigorousNN.NN.Layer.shallowScalar_eval, RigorousNN.FNN.fnnSpace, RigorousNN.FNN.mem_fnnSpace_iff}
 \leanok
+\uses{def:nn-layer}
 Fix an input dimension $d \in \N$, a hidden width $m \in \N$, and an activation function $\sigma : \R \to \R$. A \emph{single-hidden-layer feedforward neural network} of width $m$ consists of input weight vectors $w_1, \dots, w_m \in \R^d$, hidden biases $b_1, \dots, b_m \in \R$, and output weights $c_1, \dots, c_m \in \R$. Its realization $f : \R^d \to \R$ is
 \[
   f(x) = \sum_{j=1}^{m} c_j \,\sigma\!\left(\sum_{i=1}^{d} w_{j,i} x_i + b_j\right).
 \]
-We write $\mathcal{N}_d(\sigma)$ for the set of all functions $\R^d \to \R$ realized by single-hidden-layer networks with activation $\sigma$ and finite width $m \in \N$.
+In the layer library of Chapter~\ref{chap:layers} this is the layer $\mathrm{dense}(W, b) \lseq \sigma \lseq \mathrm{linear}(c)$; all networks in this chapter are terms of that library. We write $\mathcal{N}_d(\sigma)$ for the set of all functions $\R^d \to \R$ realized by single-hidden-layer networks with activation $\sigma$ and finite width $m \in \N$.
 \end{definition}
 
 \begin{lemma}[Linear subspace structure]
@@ -65,7 +66,7 @@ By Theorem~\ref{thm:trig-ridge-dense}, approximate $f$ uniformly on $K$ within $
 
 \begin{definition}[Sigmoidal activation and ReLU]
 \label{def:sigmoidal-relu}
-\lean{RigorousNN.FNN.IsSigmoidal, RigorousNN.FNN.relu}
+\lean{RigorousNN.NN.IsSigmoidal, RigorousNN.NN.relu, RigorousNN.NN.ramp, RigorousNN.NN.isSigmoidal_ramp}
 \leanok
 A function $\sigma : \R \to \R$ is \emph{sigmoidal} if $\lim_{t \to -\infty} \sigma(t) = 0$ and $\lim_{t \to +\infty} \sigma(t) = 1$. The \emph{rectified linear unit} is $\ReLU(t) = \max(t, 0)$.
 \end{definition}
@@ -142,7 +143,7 @@ For $\ReLU$, each single-point indicator $\mathbf{1}_{v = u}$ on $\{0,1\}^n$ is 
 
 \begin{theorem}[Vector-valued, complex, and Hornik $L^p$ universal approximation]
 \label{thm:hornik-lp-uat}
-\lean{RigorousNN.FNN.VectorSingleHiddenLayer, RigorousNN.FNN.VectorSingleHiddenLayer.eval, RigorousNN.FNN.vector_llps_uat, RigorousNN.FNN.complex_llps_uat, RigorousNN.FNN.hornik_lp_uat_continuous, RigorousNN.FNN.hornik_lp_uat}
+\lean{RigorousNN.FNN.exists_shallow_of_mem_fnnSpace, RigorousNN.FNN.vector_llps_uat, RigorousNN.FNN.complex_llps_uat, RigorousNN.FNN.hornik_lp_uat_continuous, RigorousNN.FNN.hornik_lp_uat}
 \leanok
 \uses{thm:llps-uat}
 Let $\sigma : \R \to \R$ be continuous and not a polynomial.
@@ -209,7 +210,7 @@ since cross-terms vanish by independence and $\mathbb{E}[X_j] = f$. By the proba
 
 \begin{theorem}[Constructive 1D ReLU rate and arbitrary-depth compositional FNN UAT]
 \label{thm:relu-quant-deep-uat}
-\lean{RigorousNN.FNN.relu_oneDim_quantitative_rate, RigorousNN.FNN.AffineLayer, RigorousNN.FNN.DeepFNN, RigorousNN.FNN.DeepFNN.eval, RigorousNN.FNN.DeepFNN.eval_comp, RigorousNN.FNN.deepFNN_relu_depth_uat}
+\lean{RigorousNN.FNN.relu_oneDim_quantitative_rate, RigorousNN.FNN.reluId, RigorousNN.FNN.eval_reluId, RigorousNN.FNN.padReLUDepth, RigorousNN.FNN.eval_padReLUDepth, RigorousNN.FNN.padReLUDepth_depth, RigorousNN.FNN.relu_depth_uat}
 \leanok
 \uses{thm:relu-uat}
 \begin{enumerate}
@@ -228,7 +229,7 @@ The theorems of this section compare networks of different depths at a fixed bud
 
 \begin{definition}[Continuous piecewise-affine functions and network width]
 \label{def:cpwa}
-\lean{RigorousNN.FNN.IsCPWA, RigorousNN.FNN.IsCPWA.mono, RigorousNN.FNN.IsCPWA.linearCombination, RigorousNN.FNN.DeepFNN.maxWidth}
+\lean{RigorousNN.FNN.IsCPWA, RigorousNN.FNN.IsCPWA.mono, RigorousNN.FNN.IsCPWA.linearCombination, RigorousNN.NN.Layer.width, RigorousNN.NN.Layer.depth, RigorousNN.NN.Layer.IsReLU, RigorousNN.NN.Layer.IsReLUMLP}
 \leanok
 A function $f : \R \to \R$ is \emph{continuous piecewise affine with breakpoints in a finite set $S \subset \R$} if $f$ is affine on every interval $[a, b]$ with $a < b$ and $(a, b) \cap S = \emptyset$. Such functions form a vector space for fixed $S$, and the class is monotone in $S$. The \emph{width} of a deep network is the largest number of neurons in one of its hidden layers.
 \end{definition}
@@ -247,14 +248,14 @@ The set $S$ cuts $\R$ into at most $|S| + 1$ maximal breakpoint-free regions: th
 
 \begin{theorem}[Linear-region bound]
 \label{thm:linear-regions}
-\lean{RigorousNN.FNN.DeepFNN.isCPWA_eval_relu, RigorousNN.FNN.DeepFNN.isCPWA_scalar}
+\lean{RigorousNN.NN.Layer.regionFactor, RigorousNN.NN.Layer.regionFactor_pos, RigorousNN.NN.Layer.isCPWA_eval_relu, RigorousNN.NN.Layer.isCPWA_scalar_regionFactor, RigorousNN.NN.Layer.regionFactor_le_pow, RigorousNN.NN.Layer.isCPWA_scalar}
 \leanok
-\uses{lem:relu-breakpoints}
-Every function $\R \to \R$ computed by a $\ReLU$ network with $L$ hidden layers of width at most $m$ is continuous piecewise affine with at most $(m + 1)^L - 1$ breakpoints, hence has at most $(m + 1)^L$ affine pieces. This is the one-dimensional piece count underlying~\cite{Telgarsky2016}; for the number of linear regions in higher dimensions see~\cite{Montufar2014}.
+\uses{lem:relu-breakpoints,def:nn-layer}
+Call a layer of Definition~\ref{def:nn-layer} a \emph{$\ReLU$ layer} if it is built from dense layers, $\ReLU$ activations, identities, sequential and parallel composition, concatenation and skip connections; its \emph{width} is the largest number of units in an activation layer (parallel towers and concatenated branches add up) and its \emph{depth} is its nonlinear depth. Define the \emph{region factor} $\rho$ by $\rho = 1$ for dense layers and identities, $\rho = a + 1$ for a $\ReLU$ activation on $\R^a$, $\rho(\ell_1 \lseq \ell_2) = \rho(\ell_1)\rho(\ell_2)$, $\rho = \rho(\ell_1) + \rho(\ell_2) - 1$ for parallel composition and concatenation, and $\rho(x \mapsto x + \ell x) = \rho(\ell)$. Every function $\R \to \R$ computed by a $\ReLU$ layer $\ell$ is continuous piecewise affine with at most $\rho(\ell)$ affine pieces, and $\rho(\ell) \le (m + 1)^L$ if $\ell$ has depth at most $L$ and width at most $m$. In particular a $\ReLU$ network with $L$ hidden layers of width at most $m$ --- with or without skip connections --- has at most $(m + 1)^L - 1$ breakpoints, hence at most $(m + 1)^L$ affine pieces. This is the one-dimensional piece count underlying~\cite{Telgarsky2016}; for the number of linear regions in higher dimensions see~\cite{Montufar2014}.
 \end{theorem}
 \begin{proof}
 \leanok
-Suppose the inputs of a hidden layer of width $m' \le m$ are continuous piecewise affine with a common breakpoint set $S$. Each pre-activation is an affine combination of the inputs, so it has breakpoints in $S$, and by Lemma~\ref{lem:relu-breakpoints} each of the $m'$ neurons adds at most $|S| + 1$ breakpoints. The outputs of the layer therefore share a breakpoint set $S'$ with $|S'| + 1 \le (m + 1)(|S| + 1)$. The input $x \mapsto x$ has no breakpoints, and induction over the $L$ hidden layers gives $|S| + 1 \le (m + 1)^L$ at the output.
+By induction on the layer one shows: if the inputs are continuous piecewise affine with a common breakpoint set $S$, then the outputs are continuous piecewise affine with a common breakpoint set $T \supseteq S$ with $|T| + 1 \le \rho(\ell)(|S| + 1)$. Dense layers and identities keep $T = S$. A $\ReLU$ activation on $\R^a$ adds at most $|S| + 1$ breakpoints per coordinate by Lemma~\ref{lem:relu-breakpoints}. Sequential composition composes the two bounds. For parallel composition and concatenation take $T = T_1 \cup T_2$; since $S \subseteq T_1 \cap T_2$, $|T_1 \cup T_2| + 1 \le (|T_1| + 1) + (|T_2| + 1) - (|S| + 1)$. For a skip connection the input has breakpoints in $S \subseteq T$, so the sum has breakpoints in $T$. The input $x \mapsto x$ has no breakpoints. Finally $\rho(\ell) \le (m+1)^L$ follows by induction on the layer from $(a + 1)^D + (b + 1)^D \le (a + b + 1)^D + 1$.
 \end{proof}
 
 \begin{theorem}[Shallow $\ReLU$ networks are exactly the piecewise-affine functions]
@@ -287,10 +288,10 @@ An affine function cannot be below $v$ at $x_{2i}$, above $v$ at $x_{2i+1}$, and
 
 \begin{theorem}[Depth separation for $\ReLU$ networks]
 \label{thm:depth-separation}
-\lean{RigorousNN.FNN.tent, RigorousNN.FNN.tent_iterate_dyadic, RigorousNN.FNN.sawtoothNet, RigorousNN.FNN.sawtoothNet_eval, RigorousNN.FNN.sawtoothNet_maxWidth, RigorousNN.FNN.IsCPWA.sawtooth_error, RigorousNN.FNN.IsCPWA.sawtooth_card_ge, RigorousNN.FNN.sawtoothNet_linear_regions, RigorousNN.FNN.relu_depth_separation, RigorousNN.FNN.relu_depth_separation_shallow, RigorousNN.FNN.relu_depth_separation_multiDim, RigorousNN.FNN.DeepFNN.numNeurons, RigorousNN.FNN.sawtoothNet_numNeurons, RigorousNN.FNN.relu_depth_separation_neurons}
+\lean{RigorousNN.FNN.tent, RigorousNN.FNN.tent_iterate_dyadic, RigorousNN.FNN.sawtoothNet, RigorousNN.FNN.sawtoothNet_eval, RigorousNN.FNN.sawtoothNet_width, RigorousNN.FNN.sawtoothNet_depth, RigorousNN.FNN.sawtoothNet_isReLUMLP, RigorousNN.FNN.relu_sawtooth_error, RigorousNN.FNN.IsCPWA.sawtooth_error, RigorousNN.FNN.IsCPWA.sawtooth_card_ge, RigorousNN.FNN.sawtoothNet_linear_regions, RigorousNN.FNN.relu_depth_separation, RigorousNN.FNN.relu_depth_separation_shallow, RigorousNN.FNN.relu_depth_separation_multiDim, RigorousNN.NN.Layer.numNeurons, RigorousNN.NN.Layer.width_le_numNeurons, RigorousNN.FNN.sawtoothNet_numNeurons, RigorousNN.FNN.relu_depth_separation_neurons}
 \leanok
 \uses{thm:linear-regions, lem:oscillation}
-Let $T(x) = 2\,\ReLU(x) - 4\,\ReLU(x - \tfrac{1}{2})$ be the tent map. For every $k \ge 0$, the iterate $T^{k+1}$ is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$. If $(m + 1)^L \le 2^k$, then every $\ReLU$ network $g$ with $L$ hidden layers of width at most $m$ satisfies
+Let $T(x) = 2\,\ReLU(x) - 4\,\ReLU(x - \tfrac{1}{2})$ be the tent map. For every $k \ge 0$, the iterate $T^{k+1}$ is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$. If $(m + 1)^L \le 2^k$, then every $\ReLU$ layer $g$ of depth at most $L$ and width at most $m$ --- with any pattern of parallel towers, concatenations and skip connections --- satisfies
 \[
   \sup_{x \in [0, 1]} \bigl| T^{k+1}(x) - g(x) \bigr| \ge \tfrac{1}{2}.
 \]
@@ -319,10 +320,10 @@ If an affine function $\ell$ is evaluated at three equally spaced points $p < q 
 
 \begin{theorem}[Width one is never universal]
 \label{thm:width-one}
-\lean{RigorousNN.FNN.relu_monotone, RigorousNN.FNN.DeepFNN.monotone_or_antitone_of_width_one, RigorousNN.FNN.relu_width_one_not_universal}
+\lean{RigorousNN.FNN.relu_monotone, RigorousNN.NN.Layer.DimLE, RigorousNN.NN.Layer.monotone_or_antitone_of_dimLE_one, RigorousNN.FNN.relu_width_one_not_universal}
 \leanok
 \uses{thm:depth-separation}
-A $\ReLU$ network $\R \to \R$ of width $1$ computes a monotone or antitone function, whatever its depth. Consequently every such network $g$ satisfies $\sup_{x \in [0, 1]} |T(x) - g(x)| \ge \tfrac{1}{2}$, although $T$ itself is a network with one hidden layer of width $2$. For comparison, \cite{Lu2017} proves in the $L^1(\R^n)$ setting that width at most $n$ is not universal and width $n + 4$ is.
+A $\ReLU$ multilayer perceptron $\R \to \R$ all of whose signals (input, hidden and output) have dimension $1$ computes a monotone or antitone function, whatever its depth. (A single $\ReLU$ unit with an affine bypass already computes $|x|/2 = \ReLU(x) - x/2$, so the restriction on all signal dimensions is necessary.) Consequently every such network $g$ satisfies $\sup_{x \in [0, 1]} |T(x) - g(x)| \ge \tfrac{1}{2}$, although $T$ itself is a network with one hidden layer of width $2$. For comparison, \cite{Lu2017} proves in the $L^1(\R^n)$ setting that width at most $n$ is not universal and width $n + 4$ is.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -331,7 +332,7 @@ Affine maps of one variable and $\ReLU$ are monotone or antitone, and these clas
 
 \begin{theorem}[Deep narrow universal approximation]
 \label{thm:deep-narrow}
-\lean{RigorousNN.FNN.shallowSum, RigorousNN.FNN.narrowNet, RigorousNN.FNN.narrowNet_eval, RigorousNN.FNN.narrowNet_maxWidth, RigorousNN.FNN.relu_deep_narrow_of_shallow, RigorousNN.FNN.relu_deep_narrow_uat}
+\lean{RigorousNN.FNN.shallowSum, RigorousNN.FNN.narrowNet, RigorousNN.FNN.narrowNet_eval, RigorousNN.FNN.narrowNet_width, RigorousNN.FNN.narrowNet_depth, RigorousNN.FNN.narrowNet_isReLUMLP, RigorousNN.FNN.relu_deep_narrow_of_shallow, RigorousNN.FNN.relu_deep_narrow_uat}
 \leanok
 \uses{thm:width-one, thm:relu-uat}
 Every single-hidden-layer $\ReLU$ network $\R \to \R$ of width $m$ agrees on a half-line $[a, \infty)$ with a $\ReLU$ network with $m + 1$ hidden layers of width at most $4$. Consequently every continuous function on a compact interval $[a, b]$ is uniformly approximated by $\ReLU$ networks of width at most $4$, whereas by Theorem~\ref{thm:width-one} width $1$ does not suffice at any depth.
@@ -343,7 +344,7 @@ Process the neurons $c_j\,\ReLU(w_j x + \beta_j)$ one per layer. Each hidden lay
 
 \begin{theorem}[Deep $\ReLU$ approximation of the square]
 \label{thm:yarotsky-square}
-\lean{RigorousNN.FNN.yarotskySum, RigorousNN.FNN.tent_square_identity, RigorousNN.FNN.yarotskySum_sub_sq, RigorousNN.FNN.yarotskySum_error, RigorousNN.FNN.squareNet, RigorousNN.FNN.squareNet_eval, RigorousNN.FNN.squareNet_maxWidth, RigorousNN.FNN.relu_square_approx}
+\lean{RigorousNN.FNN.yarotskySum, RigorousNN.FNN.tent_square_identity, RigorousNN.FNN.yarotskySum_sub_sq, RigorousNN.FNN.yarotskySum_error, RigorousNN.FNN.squareNet, RigorousNN.FNN.squareNet_eval, RigorousNN.FNN.squareNet_width, RigorousNN.FNN.squareNet_depth, RigorousNN.FNN.squareNet_isReLUMLP, RigorousNN.FNN.relu_square_approx}
 \leanok
 \uses{thm:depth-separation}
 For $x \in [0, 1]$ and $m \ge 0$,
@@ -359,7 +360,7 @@ The function $q(y) = y - y^2$ satisfies $q(y) = \tfrac{1}{4}\bigl(T(y) + q(T(y))
 
 \begin{theorem}[Deep $\ReLU$ approximation of high-degree monomials]
 \label{thm:deep-monomial}
-\lean{RigorousNN.FNN.DeepFNN.comp_maxWidth_le, RigorousNN.FNN.yarotskySum_le_self, RigorousNN.FNN.relu_pow_two_pow_approx}
+\lean{RigorousNN.NN.Layer.width_seq, RigorousNN.NN.Layer.depth_seq, RigorousNN.FNN.yarotskySum_le_self, RigorousNN.FNN.relu_pow_two_pow_approx}
 \leanok
 \uses{thm:yarotsky-square}
 For all $j, k \ge 0$ there is a $\ReLU$ network with $(k + 1) j$ hidden layers of width at most $3$ that maps $[0, 1]$ into $[0, 1]$ and approximates the monomial $x^{2^j}$ on $[0, 1]$ within $(2^j - 1)\, 4^{-(k+2)}$. A monomial of degree $N = 2^j$ is thus approximated within $\delta$ using $O\bigl(\log N \,(\log N + \log(1/\delta))\bigr)$ neurons.
@@ -371,7 +372,7 @@ The network $s_k$ of Theorem~\ref{thm:yarotsky-square} satisfies $y^2 \le s_k(y)
 
 \begin{theorem}[Bounded depth cannot match the deep rate for the square]
 \label{thm:square-separation}
-\lean{RigorousNN.FNN.sq_affine_gap, RigorousNN.FNN.IsCPWA.square_error, RigorousNN.FNN.DeepFNN.square_error_lower_bound, RigorousNN.FNN.relu_square_shallow_lower_bound, RigorousNN.FNN.DeepFNN.square_error_lower_bound_neurons, RigorousNN.FNN.squareNet_numNeurons, RigorousNN.FNN.relu_never_exact_square, RigorousNN.FNN.relu_square_depth_separation}
+\lean{RigorousNN.FNN.sq_affine_gap, RigorousNN.FNN.IsCPWA.square_error, RigorousNN.NN.Layer.square_error_lower_bound, RigorousNN.FNN.relu_square_shallow_lower_bound, RigorousNN.NN.Layer.square_error_lower_bound_neurons, RigorousNN.FNN.squareNet_numNeurons, RigorousNN.FNN.relu_never_exact_square, RigorousNN.FNN.relu_square_depth_separation}
 \leanok
 \uses{thm:linear-regions, thm:yarotsky-square}
 If a continuous piecewise-affine function with $n$ breakpoints is within $\varepsilon$ of $x^2$ on $[0, 1]$, then $1 \le 8 \varepsilon (n + 1)^2$. Hence a $\ReLU$ network with $L$ hidden layers of width at most $m$ that is within $\varepsilon$ of $x^2$ on $[0, 1]$ satisfies
@@ -387,7 +388,7 @@ If an affine function $\ell$ is within $\varepsilon$ of $x^2$ at $p$, $q$, and $
 
 \begin{theorem}[Deep $\ReLU$ approximation of multiplication]
 \label{thm:yarotsky-product}
-\lean{RigorousNN.FNN.AffineLayer.prod, RigorousNN.FNN.DeepFNN.parallel, RigorousNN.FNN.DeepFNN.parallel_eval, RigorousNN.FNN.DeepFNN.parallel_maxWidth, RigorousNN.FNN.DeepFNN.mapInput, RigorousNN.FNN.DeepFNN.mapOutput, RigorousNN.FNN.productNet, RigorousNN.FNN.productNet_eval, RigorousNN.FNN.relu_product_approx}
+\lean{RigorousNN.NN.Layer.eval_par_append, RigorousNN.FNN.productNet, RigorousNN.FNN.productNet_eval, RigorousNN.FNN.productNet_isReLUMLP, RigorousNN.FNN.productNet_depth, RigorousNN.FNN.productNet_width, RigorousNN.FNN.relu_product_approx}
 \leanok
 \uses{thm:yarotsky-square}
 Two networks of equal depth can be placed side by side, adding their widths, and a network can be composed with affine maps on either side without changing its depth or width. Consequently, for every $k \ge 0$ there is a $\ReLU$ network with $k + 1$ hidden layers of width at most $9$ that approximates $(x, y) \mapsto x y$ on $[0, 1]^2$ within $2 \cdot 4^{-(k+2)}$~\cite{Yarotsky2017}.
@@ -399,7 +400,7 @@ By the polarization identity $x y = 2\bigl(\tfrac{x+y}{2}\bigr)^2 - \tfrac{1}{2}
 
 \begin{theorem}[Finite-sample expressivity: memorization and its cost]
 \label{thm:memorization}
-\lean{RigorousNN.FNN.exists_separating_direction, RigorousNN.FNN.exists_relu_interpolant_along, RigorousNN.FNN.relu_memorization, RigorousNN.FNN.exists_injective_projection, RigorousNN.FNN.relu_memorization_narrow, RigorousNN.FNN.symmetric_function_exact_relu, RigorousNN.FNN.DeepFNN.alternating_labels_bound, RigorousNN.FNN.relu_parity_log_depth}
+\lean{RigorousNN.FNN.exists_separating_direction, RigorousNN.FNN.exists_relu_interpolant_along, RigorousNN.FNN.relu_memorization, RigorousNN.FNN.exists_injective_projection, RigorousNN.FNN.relu_memorization_narrow, RigorousNN.FNN.symmetric_function_exact_relu, RigorousNN.NN.Layer.alternating_labels_bound, RigorousNN.FNN.relu_parity_log_depth}
 \leanok
 \uses{thm:linear-regions, lem:oscillation, thm:deep-narrow, thm:depth-separation}
 For any $n$ distinct points $x_1, \dots, x_n \in \R^d$ and any labels $y_1, \dots, y_n \in \R$ there is a single-hidden-layer $\ReLU$ network $u$ of width $n$ with $u(x_i) = y_i$ for all $i$; its neurons can be taken to share one weight vector, giving the $2n + d$ weights of~\cite[Theorem~1]{Zhang2017}. The same data are fitted exactly by a $\ReLU$ network with $n + 1$ hidden layers of width at most $4$. Every function of the Hamming weight of $n$ bits, in particular the amplitudes of every real permutation-symmetric $n$-qubit state, is computed exactly on $\{0, 1\}^n$ by a single-hidden-layer $\ReLU$ network of width $n + 1$. Conversely, a $\ReLU$ network $\R \to \R$ with $L$ hidden layers of width at most $m$ that takes the values $0, 1, 0, 1, \dots, 0$ at the points $0, 1, \dots, 2N$ satisfies $(m + 1)^L \ge N + 1$. For example, the parity of $n \le 2^{k+1}$ bits, which is this alternating pattern in the Hamming weight, is computed exactly by a $\ReLU$ network with $k + 1$ hidden layers of width $2$, while a network of depth $L$ and width $m$ reading the Hamming weight needs $(m + 1)^L \ge \lfloor n/2 \rfloor + 1$.
@@ -411,7 +412,7 @@ Finitely many nonzero vectors $x_i - x_j$ admit a vector $a$ with $\langle a, x_
 
 \begin{theorem}[Exact deep $\ReLU$ networks for matrix-product recurrences]
 \label{thm:mps-relu}
-\lean{RigorousNN.FNN.bitAt, RigorousNN.FNN.ctrlState, RigorousNN.FNN.ctrlState_succ_of_bit, RigorousNN.FNN.decode_of_relu, RigorousNN.FNN.ctrlNet, RigorousNN.FNN.ctrlNet_eval, RigorousNN.FNN.ctrlNet_maxWidth, RigorousNN.FNN.bit_recurrence_exact_relu}
+\lean{RigorousNN.FNN.bitAt, RigorousNN.FNN.ctrlState, RigorousNN.FNN.ctrlState_succ_of_bit, RigorousNN.FNN.decode_of_relu, RigorousNN.FNN.ctrlNet, RigorousNN.FNN.ctrlNet_eval, RigorousNN.FNN.ctrlNet_width, RigorousNN.FNN.ctrlNet_depth, RigorousNN.FNN.ctrlNet_isReLUMLP, RigorousNN.FNN.bit_recurrence_exact_relu}
 \leanok
 \uses{def:cpwa}
 Let $s_0 \in \R^D$, $R \in \R^D$, and real $D \times D$ matrices $W_k, \Delta_k$ be given, and for $x \in \R^n$ define

@@ -7,7 +7,6 @@ import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Analysis.SpecialFunctions.Sigmoid
 import Mathlib.Analysis.SpecialFunctions.Sqrt
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
-import RigorousNN.FNN.Defs
 
 /-!
 # Activation functions and normalization maps
@@ -17,7 +16,9 @@ The standard nonlinearities of deep-learning libraries (`torch.nn.functional`, `
 
 ## Pointwise activations
 
-* `RigorousNN.FNN.relu` — rectified linear unit (defined in `RigorousNN.FNN.Defs`).
+* `RigorousNN.NN.relu` — rectified linear unit `max t 0`; `RigorousNN.NN.ramp` is the
+  sigmoidal ramp `relu t - relu (t - 1)`.
+* `RigorousNN.NN.IsSigmoidal` — sigmoidal limit conditions at `-∞` and `+∞`.
 * `RigorousNN.NN.leakyRelu` — `max t 0 + α · min t 0`; a difference of two ReLUs
   (`leakyRelu_eq_relu`).
 * `Real.sigmoid` — the logistic function of Mathlib; it is sigmoidal in the sense of
@@ -39,9 +40,43 @@ open scoped BigOperators
 namespace RigorousNN
 namespace NN
 
-open RigorousNN.FNN
-
 /-! ## Pointwise activations -/
+
+/-- An activation function `σ : ℝ → ℝ` is sigmoidal if it tends to `0` at `-∞`
+and to `1` at `+∞`. -/
+def IsSigmoidal (σ : ℝ → ℝ) : Prop :=
+  Filter.Tendsto σ Filter.atBot (nhds 0) ∧ Filter.Tendsto σ Filter.atTop (nhds 1)
+
+/-- The rectified linear unit `ReLU(t) = max(t, 0)` (`torch.nn.ReLU`). -/
+def relu (t : ℝ) : ℝ := max t 0
+
+/-- The piecewise-linear sigmoidal ramp `ramp(t) = ReLU(t) - ReLU(t - 1)`. -/
+def ramp (t : ℝ) : ℝ := relu t - relu (t - 1)
+
+lemma continuous_relu : Continuous relu :=
+  continuous_id.max continuous_const
+
+lemma continuous_ramp : Continuous ramp :=
+  continuous_relu.sub (continuous_relu.comp (continuous_id.sub continuous_const))
+
+lemma ramp_eq_zero_of_le_zero {t : ℝ} (ht : t ≤ 0) : ramp t = 0 := by
+  have ht1 : t - 1 ≤ 0 := by linarith
+  simp [ramp, relu, max_eq_right ht, max_eq_right ht1]
+
+lemma ramp_eq_one_of_one_le {t : ℝ} (ht : 1 ≤ t) : ramp t = 1 := by
+  have ht0 : 0 ≤ t := by linarith
+  have ht1 : 0 ≤ t - 1 := by linarith
+  simp [ramp, relu, max_eq_left ht0, max_eq_left ht1]
+
+/-- The ramp activation `ReLU(t) - ReLU(t - 1)` is sigmoidal. -/
+theorem isSigmoidal_ramp : IsSigmoidal ramp := by
+  constructor
+  · refine tendsto_const_nhds.congr' ?_
+    filter_upwards [Filter.eventually_le_atBot (0 : ℝ)] with t ht
+    exact (ramp_eq_zero_of_le_zero ht).symm
+  · refine tendsto_const_nhds.congr' ?_
+    filter_upwards [Filter.eventually_ge_atTop (1 : ℝ)] with t ht
+    exact (ramp_eq_one_of_one_le ht).symm
 
 /-- Leaky rectified linear unit with negative slope `α` (`torch.nn.LeakyReLU`). -/
 def leakyRelu (α t : ℝ) : ℝ := max t 0 + α * min t 0

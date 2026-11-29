@@ -30,6 +30,8 @@ open scoped BigOperators
 namespace RigorousNN
 namespace FNN
 
+open RigorousNN.NN
+
 /-- An affine function at three equally spaced points is far from the pattern `0, 1, 0`. -/
 lemma affine_triple_error {c d p q r : ℝ} (hq : 2 * q = p + r) :
     1 ≤ |c * p + d| / 2 + |c * q + d - 1| + |c * r + d| / 2 := by
@@ -145,13 +147,13 @@ theorem IsCPWA.alternating_sum_ge {g : ℝ → ℝ} {S : Finset ℝ} (hg : IsCPW
 width at most `m` has total absolute error at least `2 ^ k + 1 - (m + 1) ^ L` against the
 `(k + 1)`-fold tent map on the `2 ^ (k + 1) + 1` dyadic points `j / 2 ^ (k + 1)` of
 `[0, 1]`. -/
-theorem relu_depth_separation_average (k : ℕ) {L m : ℕ} (net : DeepFNN 1 1 L)
-    (hw : net.maxWidth ≤ m) :
+theorem relu_depth_separation_average (k : ℕ) {L m : ℕ} (net : Layer 1 1)
+    (hrelu : net.IsReLU) (hd : net.depth ≤ L) (hw : net.width ≤ m) :
     (2 : ℝ) ^ k + 1 - ((m : ℝ) + 1) ^ L ≤
       ∑ j ∈ Finset.range (2 * 2 ^ k + 1),
-        |net.eval relu (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 -
+        |net.eval (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 -
           tent^[k + 1] ((j : ℝ) * (1 / 2) ^ (k + 1))| := by
-  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hw
+  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hrelu hd hw
   have hmono : StrictMono fun j : ℕ => (j : ℝ) * (1 / 2) ^ (k + 1) := by
     intro a b hab
     have hpos : (0 : ℝ) < (1 / 2) ^ (k + 1) := by positivity
@@ -163,14 +165,14 @@ theorem relu_depth_separation_average (k : ℕ) {L m : ℕ} (net : DeepFNN 1 1 L
     ring
   have hsum : (((2 ^ k : ℕ) : ℝ)) - T.card ≤
       ∑ j ∈ Finset.range (2 * 2 ^ k + 1),
-        |net.eval relu (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 - ((j % 2 : ℕ) : ℝ)| :=
+        |net.eval (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 - ((j % 2 : ℕ) : ℝ)| :=
     hT.alternating_sum_ge (fun j : ℕ => (j : ℝ) * (1 / 2) ^ (k + 1)) hmono hmid (2 ^ k)
   have hpow : (2 : ℕ) ^ (k + 1) = 2 * 2 ^ k := by ring
   have hcongr : ∑ j ∈ Finset.range (2 * 2 ^ k + 1),
-      |net.eval relu (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 -
+      |net.eval (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 -
         tent^[k + 1] ((j : ℝ) * (1 / 2) ^ (k + 1))| =
       ∑ j ∈ Finset.range (2 * 2 ^ k + 1),
-        |net.eval relu (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 - ((j % 2 : ℕ) : ℝ)| := by
+        |net.eval (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 - ((j % 2 : ℕ) : ℝ)| := by
     refine Finset.sum_congr rfl fun j hj => ?_
     have hj' : j ≤ 2 ^ (k + 1) := by
       have := Finset.mem_range.mp hj
@@ -185,13 +187,14 @@ theorem relu_depth_separation_average (k : ℕ) {L m : ℕ} (net : DeepFNN 1 1 L
 /-- **Mean absolute error exceeds `1 / 4`.** If `2 (m + 1) ^ L ≤ 2 ^ k`, the total absolute
 error on the `2 ^ (k + 1) + 1` dyadic points is at least `2 ^ k / 2 + 1`, which is more
 than a quarter of the number of points. -/
-theorem relu_depth_separation_mean (k : ℕ) {L m : ℕ} (net : DeepFNN 1 1 L)
-    (hw : net.maxWidth ≤ m) (hsize : 2 * (m + 1) ^ L ≤ 2 ^ k) :
+theorem relu_depth_separation_mean (k : ℕ) {L m : ℕ} (net : Layer 1 1)
+    (hrelu : net.IsReLU) (hd : net.depth ≤ L) (hw : net.width ≤ m)
+    (hsize : 2 * (m + 1) ^ L ≤ 2 ^ k) :
     (2 : ℝ) ^ k / 2 + 1 ≤
       ∑ j ∈ Finset.range (2 * 2 ^ k + 1),
-        |net.eval relu (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 -
+        |net.eval (fun _ => (j : ℝ) * (1 / 2) ^ (k + 1)) 0 -
           tent^[k + 1] ((j : ℝ) * (1 / 2) ^ (k + 1))| := by
-  have h := relu_depth_separation_average k net hw
+  have h := relu_depth_separation_average k net hrelu hd hw
   have hc : (2 : ℝ) * ((m : ℝ) + 1) ^ L ≤ 2 ^ k := by exact_mod_cast hsize
   linarith
 

@@ -30,6 +30,8 @@ open scoped BigOperators Topology
 namespace RigorousNN
 namespace FNN
 
+open RigorousNN.NN
+
 section TrigRidge
 
 variable {d : ℕ}
@@ -292,7 +294,8 @@ end TrigRidge
 section SigmoidalAndReLU
 
 /-- Every continuous sigmoidal function is globally bounded on `ℝ` by some `M ≥ 1`. -/
-lemma IsSigmoidal.exists_bound {σ : ℝ → ℝ} (hcont : Continuous σ) (hsig : IsSigmoidal σ) :
+lemma _root_.RigorousNN.NN.IsSigmoidal.exists_bound {σ : ℝ → ℝ} (hcont : Continuous σ)
+    (hsig : IsSigmoidal σ) :
     ∃ M : ℝ, 1 ≤ M ∧ ∀ t : ℝ, |σ t| ≤ M := by
   have hbot : ∀ᶠ t in Filter.atBot, |σ t - 0| < 1 :=
     (Metric.tendsto_nhds.mp hsig.1) 1 one_pos
@@ -325,7 +328,8 @@ lemma IsSigmoidal.exists_bound {σ : ℝ → ℝ} (hcont : Continuous σ) (hsig 
 
 /-- Every constant function on `Fin 1 → ℝ` belongs to `fnnSpace 1 σ` for any
 sigmoidal activation `σ`. -/
-lemma IsSigmoidal.const_mem_fnnSpace {σ : ℝ → ℝ} (hsig : IsSigmoidal σ) (c : ℝ) :
+lemma _root_.RigorousNN.NN.IsSigmoidal.const_mem_fnnSpace {σ : ℝ → ℝ} (hsig : IsSigmoidal σ)
+    (c : ℝ) :
     (fun _ : Fin 1 → ℝ => c) ∈ fnnSpace 1 σ := by
   have htop : ∀ᶠ t in Filter.atTop, |σ t - 1| < 1 / 2 :=
     (Metric.tendsto_nhds.mp hsig.2) (1 / 2) (by norm_num)
@@ -635,6 +639,14 @@ theorem relu_uat {d : ℕ} {K : Set (Fin d → ℝ)} (hK : IsCompact K)
     ∃ u ∈ fnnSpace d relu, ∀ x ∈ K, |f x - u x| < ε := by
   rcases cybenko_uat continuous_ramp isSigmoidal_ramp hK f hf hε with ⟨u, hu, hbound⟩
   exact ⟨u, mem_fnnSpace_relu_of_ramp hu, hbound⟩
+
+/-- **Universal Approximation Theorem for the logistic sigmoid**: `Sequential(Linear,
+Sigmoid, Linear)` layers uniformly approximate every continuous function on every compact
+subset `K ⊂ ℝ^d`. -/
+theorem logistic_uat {d : ℕ} {K : Set (Fin d → ℝ)} (hK : IsCompact K)
+    (f : (Fin d → ℝ) → ℝ) (hf : ContinuousOn f K) {ε : ℝ} (hε : 0 < ε) :
+    ∃ u ∈ fnnSpace d Real.sigmoid, ∀ x ∈ K, |f x - u x| < ε :=
+  cybenko_uat continuous_sigmoid isSigmoidal_sigmoid hK f hf hε
 
 end SigmoidalAndReLU
 

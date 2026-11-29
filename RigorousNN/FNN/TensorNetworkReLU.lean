@@ -19,7 +19,7 @@ site and width `n + 2 D`.
    (`ctrlState_succ_of_bit`).
 2. **ReLU gating**: for a bit `β ∈ {0, 1}` and `|u| ≤ K`, the product `β · u` equals
    `relu (u - K + 2 K β) - K β` (`decode_of_relu`).
-3. **Network** (`ctrlNet`, `ctrlNet_eval`, `ctrlNet_maxWidth`): hidden layers hold the `n`
+3. **Network** (`ctrlNet`, `ctrlNet_eval`, `ctrlNet_width`): hidden layers hold the `n`
    input bits and `2 D` neurons encoding the current state.
 4. **Main theorem** (`bit_recurrence_exact_relu`): for every recurrence there is a ReLU
    network with `r + 1` hidden layers of width at most `n + 2 D` whose output on every
@@ -30,6 +30,9 @@ open scoped BigOperators
 
 namespace RigorousNN
 namespace FNN
+
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
 
 /-! ## Bit-controlled linear recurrences -/
 
@@ -187,8 +190,9 @@ lemma decode_of_relu (K : ℝ) (k : ℕ) (h' : Fin (n + (D + D)) → ℝ) (j : F
 /-- Hidden-to-hidden layer for a site with matrices `W`, `Δ`, previous gating bit `κ` and
 current gating bit `k`. -/
 noncomputable def ctrlStepLayer (K : ℝ) (W Δ : Fin D → Fin D → ℝ) (κ k : ℕ) :
-    AffineLayer (n + (D + D)) (n + (D + D)) where
-  weights := blocks
+    Layer (n + (D + D)) (n + (D + D)) :=
+  .dense
+    (blocks
     (fun i' : Fin n => blocks (fun i : Fin n => if i = i' then (1 : ℝ) else 0)
       (fun _ : Fin D => (0 : ℝ)) (fun _ : Fin D => (0 : ℝ)))
     (fun j : Fin D => blocks
@@ -197,14 +201,14 @@ noncomputable def ctrlStepLayer (K : ℝ) (W Δ : Fin D → Fin D → ℝ) (κ k
     (fun j : Fin D => blocks
       (fun q : Fin n => (if (q : ℕ) = κ then -K * ∑ i : Fin D, Δ i j else 0) +
         (if (q : ℕ) = k then 2 * K else 0))
-      (fun i : Fin D => Δ i j) (fun i : Fin D => Δ i j))
-  biases := blocks (fun _ : Fin n => (0 : ℝ)) (fun j : Fin D => K - K * ∑ i : Fin D, W i j)
-    (fun j : Fin D => -K - K * ∑ i : Fin D, Δ i j)
+      (fun i : Fin D => Δ i j) (fun i : Fin D => Δ i j)))
+    (blocks (fun _ : Fin n => (0 : ℝ)) (fun j : Fin D => K - K * ∑ i : Fin D, W i j)
+    (fun j : Fin D => -K - K * ∑ i : Fin D, Δ i j))
 
 lemma ctrlStepLayer_eval_bits (K : ℝ) (W Δ : Fin D → Fin D → ℝ) (κ k : ℕ)
     (h : Fin (n + (D + D)) → ℝ) (i' : Fin n) :
     (ctrlStepLayer K W Δ κ k).eval h (Fin.castAdd (D + D) i') = hBits h i' := by
-  simp only [ctrlStepLayer, AffineLayer.eval, blocks_bits]
+  simp only [ctrlStepLayer, Layer.eval_dense, blocks_bits]
   rw [sum_blocks_row]
   simp
 
@@ -212,7 +216,7 @@ lemma ctrlStepLayer_eval_P (K : ℝ) (W Δ : Fin D → Fin D → ℝ) (κ k : �
     (h : Fin (n + (D + D)) → ℝ) (j : Fin D) :
     (ctrlStepLayer K W Δ κ k).eval h (Fin.natAdd n (Fin.castAdd D j)) =
       (∑ i : Fin D, W i j * decode K κ h i) + K := by
-  simp only [ctrlStepLayer, AffineLayer.eval, blocks_P, decode]
+  simp only [ctrlStepLayer, Layer.eval_dense, blocks_P, decode]
   rw [sum_blocks_row, sum_ite_bit, decode_sum]
   ring
 
@@ -220,7 +224,7 @@ lemma ctrlStepLayer_eval_G (K : ℝ) (W Δ : Fin D → Fin D → ℝ) (κ k : �
     (h : Fin (n + (D + D)) → ℝ) (j : Fin D) :
     (ctrlStepLayer K W Δ κ k).eval h (Fin.natAdd n (Fin.natAdd D j)) =
       (∑ i : Fin D, Δ i j * decode K κ h i) - K + 2 * K * bitAt (hBits h) k := by
-  simp only [ctrlStepLayer, AffineLayer.eval, blocks_G, decode]
+  simp only [ctrlStepLayer, Layer.eval_dense, blocks_G, decode]
   rw [sum_blocks_row, sum_two_ite_bit, decode_sum]
   ring
 
@@ -247,28 +251,29 @@ lemma ctrlStep_spec (K : ℝ) (W Δ : Fin D → Fin D → ℝ) (κ k : ℕ) (h :
 
 /-- Input layer: carries the bits and performs the first step of the recurrence, whose
 ungated and gated parts `w`, `u` are constants. -/
-noncomputable def ctrlInLayer (K : ℝ) (w u : Fin D → ℝ) : AffineLayer n (n + (D + D)) where
-  weights := blocks
+noncomputable def ctrlInLayer (K : ℝ) (w u : Fin D → ℝ) : Layer n (n + (D + D)) :=
+  .dense
+    (blocks
     (fun i' : Fin n => fun i : Fin n => if i = i' then (1 : ℝ) else 0)
     (fun _ : Fin D => fun _ : Fin n => (0 : ℝ))
-    (fun _ : Fin D => fun q : Fin n => if (q : ℕ) = 0 then 2 * K else 0)
-  biases := blocks (fun _ : Fin n => (0 : ℝ)) (fun j : Fin D => w j + K)
-    (fun j : Fin D => u j - K)
+    (fun _ : Fin D => fun q : Fin n => if (q : ℕ) = 0 then 2 * K else 0))
+    (blocks (fun _ : Fin n => (0 : ℝ)) (fun j : Fin D => w j + K)
+    (fun j : Fin D => u j - K))
 
 lemma ctrlInLayer_eval_bits (K : ℝ) (w u : Fin D → ℝ) (x : Fin n → ℝ) (i' : Fin n) :
     (ctrlInLayer K w u).eval x (Fin.castAdd (D + D) i') = x i' := by
-  simp only [ctrlInLayer, AffineLayer.eval, blocks_bits]
+  simp only [ctrlInLayer, Layer.eval_dense, blocks_bits]
   simp
 
 lemma ctrlInLayer_eval_P (K : ℝ) (w u : Fin D → ℝ) (x : Fin n → ℝ) (j : Fin D) :
     (ctrlInLayer K w u).eval x (Fin.natAdd n (Fin.castAdd D j)) = w j + K := by
-  simp only [ctrlInLayer, AffineLayer.eval, blocks_P]
+  simp only [ctrlInLayer, Layer.eval_dense, blocks_P]
   simp
 
 lemma ctrlInLayer_eval_G (K : ℝ) (w u : Fin D → ℝ) (x : Fin n → ℝ) (j : Fin D) :
     (ctrlInLayer K w u).eval x (Fin.natAdd n (Fin.natAdd D j)) =
       u j - K + 2 * K * bitAt x 0 := by
-  simp only [ctrlInLayer, AffineLayer.eval, blocks_G]
+  simp only [ctrlInLayer, Layer.eval_dense, blocks_G]
   rw [sum_ite_bit]
   ring
 
@@ -290,14 +295,15 @@ lemma ctrlIn_spec (K : ℝ) (w u : Fin D → ℝ) (x : Fin n → ℝ) (hnn : ∀
 
 /-- Output layer: the readout `∑ j, R j * s j` of the encoded state. -/
 noncomputable def ctrlOutLayer (K : ℝ) (R : Fin D → ℝ) (κ : ℕ) :
-    AffineLayer (n + (D + D)) 1 where
-  weights := fun _ => blocks
-    (fun q : Fin n => if (q : ℕ) = κ then -K * ∑ i : Fin D, R i else 0) R R
-  biases := fun _ => -K * ∑ i : Fin D, R i
+    Layer (n + (D + D)) 1 :=
+  .dense
+    (fun _ => blocks
+    (fun q : Fin n => if (q : ℕ) = κ then -K * ∑ i : Fin D, R i else 0) R R)
+    (fun _ => -K * ∑ i : Fin D, R i)
 
 lemma ctrlOutLayer_eval (K : ℝ) (R : Fin D → ℝ) (κ : ℕ) (h : Fin (n + (D + D)) → ℝ) :
     (ctrlOutLayer K R κ).eval h 0 = ∑ i : Fin D, R i * decode K κ h i := by
-  simp only [ctrlOutLayer, AffineLayer.eval, decode]
+  simp only [ctrlOutLayer, Layer.eval_dense, decode]
   rw [sum_blocks_row, sum_ite_bit, decode_sum]
   ring
 
@@ -308,17 +314,18 @@ end Blocks
 /-- The network after the hidden layer with gating bit `κ`: `r` further hidden layers and
 the readout. -/
 noncomputable def ctrlTail {n D : ℕ} (K : ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ)
-    (R : Fin D → ℝ) : (κ r : ℕ) → DeepFNN (n + (D + D)) 1 r
-  | κ, 0 => .affine (ctrlOutLayer K R κ)
+    (R : Fin D → ℝ) : ℕ → ℕ → Layer (n + (D + D)) 1
+  | κ, 0 => ctrlOutLayer K R κ
   | κ, r + 1 =>
-      .cons (ctrlStepLayer K (W (κ + 1)) (Δ (κ + 1)) κ (κ + 1)) (ctrlTail K W Δ R (κ + 1) r)
+      ctrlStepLayer K (W (κ + 1)) (Δ (κ + 1)) κ (κ + 1) ⨟ Layer.relu ⨟
+        ctrlTail K W Δ R (κ + 1) r
 
 /-- The deep ReLU network of a bit-controlled recurrence: `r + 1` hidden layers of width
 `n + 2 D`. -/
 noncomputable def ctrlNet {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ)
-    (W Δ : ℕ → Fin D → Fin D → ℝ) (R : Fin D → ℝ) (r : ℕ) : DeepFNN n 1 (r + 1) :=
-  .cons (ctrlInLayer K (fun j => ∑ i : Fin D, W 0 i j * s0 i)
-    (fun j => ∑ i : Fin D, Δ 0 i j * s0 i)) (ctrlTail K W Δ R 0 r)
+    (W Δ : ℕ → Fin D → Fin D → ℝ) (R : Fin D → ℝ) (r : ℕ) : Layer n 1 :=
+  ctrlInLayer K (fun j => ∑ i : Fin D, W 0 i j * s0 i)
+    (fun j => ∑ i : Fin D, Δ 0 i j * s0 i) ⨟ Layer.relu ⨟ ctrlTail K W Δ R 0 r
 
 lemma ctrlTail_eval {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ)
     (R : Fin D → ℝ) (x : Fin n → ℝ) (hx : ∀ i, x i = 0 ∨ x i = 1) (N : ℕ)
@@ -326,7 +333,7 @@ lemma ctrlTail_eval {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → F
       |∑ i : Fin D, Δ k i j * ctrlState s0 W Δ x k i| ≤ K) (r : ℕ) :
     ∀ (κ : ℕ) (h : Fin (n + (D + D)) → ℝ), κ + r ≤ N → hBits h = x →
       (∀ j, decode K κ h j = ctrlState s0 W Δ x (κ + 1) j) →
-        (ctrlTail K W Δ R κ r).eval relu h 0 =
+        (ctrlTail K W Δ R κ r).eval h 0 =
           ∑ j : Fin D, R j * ctrlState s0 W Δ x (κ + r + 1) j := by
   induction r with
   | zero =>
@@ -375,16 +382,50 @@ lemma ctrlTail_eval {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → F
     rw [hidx] at key
     exact key
 
-lemma ctrlTail_maxWidth {n D : ℕ} (K : ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ) (R : Fin D → ℝ)
-    (r : ℕ) : ∀ κ : ℕ, (ctrlTail (n := n) K W Δ R κ r).maxWidth ≤ n + (D + D) := by
+lemma ctrlTail_width {n D : ℕ} (K : ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ) (R : Fin D → ℝ)
+    (r : ℕ) : ∀ κ : ℕ, (ctrlTail (n := n) K W Δ R κ r).width ≤ n + (D + D) := by
   induction r with
   | zero => exact fun _ => Nat.zero_le _
-  | succ r ih => exact fun κ => max_le le_rfl (ih (κ + 1))
+  | succ r ih =>
+    intro κ
+    have h := ih (κ + 1)
+    change max (max 0 (n + (D + D))) (ctrlTail (n := n) K W Δ R (κ + 1) r).width ≤ n + (D + D)
+    omega
+
+lemma ctrlTail_depth {n D : ℕ} (K : ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ) (R : Fin D → ℝ)
+    (r : ℕ) : ∀ κ : ℕ, (ctrlTail (n := n) K W Δ R κ r).depth = r := by
+  induction r with
+  | zero => exact fun _ => rfl
+  | succ r ih =>
+    intro κ
+    change (0 + 1) + (ctrlTail (n := n) K W Δ R (κ + 1) r).depth = r + 1
+    rw [ih (κ + 1)]
+    omega
+
+lemma ctrlTail_isReLUMLP {n D : ℕ} (K : ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ) (R : Fin D → ℝ)
+    (r : ℕ) : ∀ κ : ℕ, (ctrlTail (n := n) K W Δ R κ r).IsReLUMLP := by
+  induction r with
+  | zero => exact fun _ => trivial
+  | succ r ih => exact fun κ => ⟨⟨trivial, rfl⟩, ih (κ + 1)⟩
 
 /-- The network has width `n + 2 D`. -/
-theorem ctrlNet_maxWidth {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ)
-    (R : Fin D → ℝ) (r : ℕ) : (ctrlNet (n := n) K s0 W Δ R r).maxWidth ≤ n + (D + D) :=
-  max_le le_rfl (ctrlTail_maxWidth K W Δ R r 0)
+theorem ctrlNet_width {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ)
+    (R : Fin D → ℝ) (r : ℕ) : (ctrlNet (n := n) K s0 W Δ R r).width ≤ n + (D + D) := by
+  have h := ctrlTail_width (n := n) K W Δ R r 0
+  change max (max 0 (n + (D + D))) (ctrlTail (n := n) K W Δ R 0 r).width ≤ n + (D + D)
+  omega
+
+/-- The network has `r + 1` hidden layers. -/
+theorem ctrlNet_depth {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ)
+    (R : Fin D → ℝ) (r : ℕ) : (ctrlNet (n := n) K s0 W Δ R r).depth = r + 1 := by
+  change (0 + 1) + (ctrlTail (n := n) K W Δ R 0 r).depth = r + 1
+  rw [ctrlTail_depth]
+  omega
+
+/-- The network is a ReLU multilayer perceptron. -/
+theorem ctrlNet_isReLUMLP {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ)
+    (R : Fin D → ℝ) (r : ℕ) : (ctrlNet (n := n) K s0 W Δ R r).IsReLUMLP :=
+  ⟨⟨trivial, rfl⟩, ctrlTail_isReLUMLP K W Δ R r 0⟩
 
 /-- **Correctness of the recurrence network.** On a Boolean input for which all ungated
 and gated pre-activations of the first `r + 1` sites are bounded by `K`, the network
@@ -393,7 +434,7 @@ theorem ctrlNet_eval {n D : ℕ} (K : ℝ) (s0 : Fin D → ℝ) (W Δ : ℕ → 
     (R : Fin D → ℝ) (x : Fin n → ℝ) (hx : ∀ i, x i = 0 ∨ x i = 1) (r : ℕ)
     (hb : ∀ k, k ≤ r → ∀ j, |∑ i : Fin D, W k i j * ctrlState s0 W Δ x k i| ≤ K ∧
       |∑ i : Fin D, Δ k i j * ctrlState s0 W Δ x k i| ≤ K) :
-    (ctrlNet K s0 W Δ R r).eval relu x 0 =
+    (ctrlNet K s0 W Δ R r).eval x 0 =
       ∑ j : Fin D, R j * ctrlState s0 W Δ x (r + 1) j := by
   have hnn : ∀ i, 0 ≤ x i := by
     intro i
@@ -438,9 +479,9 @@ hidden layers of width at most `n + 2 D` whose output on every Boolean input
 `v ∈ {0, 1}^n` is exactly the readout `∑ j, R j * s_{r+1}(v) j`. -/
 theorem bit_recurrence_exact_relu {n D : ℕ} (s0 : Fin D → ℝ) (W Δ : ℕ → Fin D → Fin D → ℝ)
     (R : Fin D → ℝ) (r : ℕ) :
-    ∃ net : DeepFNN n 1 (r + 1), net.maxWidth ≤ n + (D + D) ∧
+    ∃ net : Layer n 1, net.IsReLUMLP ∧ net.depth = r + 1 ∧ net.width ≤ n + (D + D) ∧
       ∀ v : Fin n → Fin 2,
-        net.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 =
+        net.eval (fun i => ((v i : ℕ) : ℝ)) 0 =
           ∑ j : Fin D, R j * ctrlState s0 W Δ (fun i => ((v i : ℕ) : ℝ)) (r + 1) j := by
   obtain ⟨K, hK⟩ : ∃ K : ℝ, K = ∑ v : Fin n → Fin 2, ∑ k ∈ Finset.range (r + 1),
       ∑ j : Fin D, bndTerm s0 W Δ (fun i => ((v i : ℕ) : ℝ)) k j := ⟨_, rfl⟩
@@ -469,7 +510,8 @@ theorem bit_recurrence_exact_relu {n D : ℕ} (s0 : Fin D → ℝ) (W Δ : ℕ �
           bndTerm_nonneg s0 W Δ _ k' j')
         (Finset.mem_univ v)
     exact h1.trans (h2.trans h3)
-  refine ⟨ctrlNet K s0 W Δ R r, ctrlNet_maxWidth K s0 W Δ R r, fun v => ?_⟩
+  refine ⟨ctrlNet K s0 W Δ R r, ctrlNet_isReLUMLP K s0 W Δ R r, ctrlNet_depth K s0 W Δ R r,
+    ctrlNet_width K s0 W Δ R r, fun v => ?_⟩
   refine ctrlNet_eval K s0 W Δ R _ (fun i => ?_) r (fun k hk j => ?_)
   · have hlt := (v i).isLt
     have h2 : (v i : ℕ) = 0 ∨ (v i : ℕ) = 1 := by omega

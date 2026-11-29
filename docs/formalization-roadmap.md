@@ -115,16 +115,19 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      Heisenberg model.
 
 7. **Chapter 8 — A library of composable layers** (`RigorousNN/NN/`)
+   - The single native representation of every network in the development;
+     there are no architecture-specific structures and no conversion layers.
    - `Layer a b`: dense layers, pointwise activations, softmax, layer
      normalization, sequential and parallel composition, concatenation, skip
-     connections; `Layer.eval`, parameter count, nonlinear depth, continuity.
-   - Bridges from `DeepFNN` and `SingleHiddenLayer`; universal approximation
-     restated for `Sequential(Linear, σ, Linear)`; linear-region bound and
-     sawtooth depth separation for arbitrary ReLU architectures.
-   - `AttentionHead` and `SeqLayer`: masked multi-head attention, positional
-     embeddings, Transformer blocks; autoregressive property of causal stacks
-     and permutation equivariance of unmasked stacks; the causal Transformer
-     quantum states of Chapter 7 as standard attention layers.
+     connections; `Layer.eval`, parameter count, depth, width, continuity.
+     Chapter 1 states all its theorems on `Layer` terms (`fnnSpace` is the
+     class of `Sequential(Linear, σ, Linear)` layers; linear-region bounds and
+     depth separation hold for arbitrary ReLU architectures).
+   - `AttentionHead` and `SeqLayer`: masked softmax and linear multi-head
+     attention, positional embeddings, Transformer blocks; autoregressive
+     property of causal stacks and permutation equivariance of unmasked stacks.
+     Chapter 7 defines causal Transformer quantum states as these attention
+     layers on one-hot embedded tokens.
    - Not yet covered: convolution and pooling layers, batch normalization,
      encoder–decoder cross-attention, gradients and training dynamics.
 

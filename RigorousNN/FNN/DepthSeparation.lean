@@ -16,7 +16,7 @@ This file proves that depth gives ReLU networks an exponential advantage over wi
    closed interval whose interior avoids a finite breakpoint set `S`. The class is closed
    under affine combinations (`IsCPWA.linearCombination`), and composing with `relu` adds at
    most `|S| + 1` breakpoints (`IsCPWA.relu_comp`).
-2. **Linear-region bound** (`DeepFNN.isCPWA_eval_relu`, `DeepFNN.isCPWA_scalar`): a scalar
+2. **Linear-region bound** (`Layer.isCPWA_eval_relu`, `Layer.isCPWA_scalar`): a scalar
    ReLU network with `L` hidden layers of width at most `m` has at most `(m + 1) ^ L - 1`
    breakpoints, i.e. at most `(m + 1) ^ L` affine pieces.
 3. **Oscillation counting** (`IsCPWA.card_ge_of_alternating`): a continuous
@@ -28,7 +28,7 @@ This file proves that depth gives ReLU networks an exponential advantage over wi
    `(m + 1) ^ L ≤ 2 ^ k`, then no ReLU network with `L` hidden layers of width at most `m`
    approximates the depth-`(k + 1)`, width-`2` sawtooth network within `1 / 2` uniformly on
    `[0, 1]`. In particular single-hidden-layer networks need width at least `2 ^ k`.
-6. **Minimum width** (`DeepFNN.monotone_or_antitone_of_width_one`,
+6. **Minimum width** (`Layer.monotone_or_antitone_of_dimLE_one`,
    `relu_width_one_not_universal`): ReLU networks of width `1` compute monotone or antitone
    functions at every depth, so they cannot approximate the tent map within `1 / 2`.
 -/
@@ -37,6 +37,9 @@ open scoped BigOperators
 
 namespace RigorousNN
 namespace FNN
+
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
 
 /-! ## ReLU sign lemmas -/
 
@@ -214,64 +217,232 @@ theorem IsCPWA.relu_comp {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S) :
           rw [hfx x hax hxb, relu_of_nonpos hle]
           ring
 
-/-! ## Linear-region bound for deep ReLU networks -/
+/-! ## Linear-region bound for arbitrary ReLU architectures -/
 
-/-- The maximal hidden-layer width of a deep network. -/
-def DeepFNN.maxWidth {dIn dOut L : ℕ} : DeepFNN dIn dOut L → ℕ
-  | .affine _ => 0
-  | @DeepFNN.cons _ dMid _ _ _ rest => max dMid rest.maxWidth
+end FNN
 
-/-- **Breakpoint bound, general form.** Feeding continuous piecewise-affine functions with
-`|S|` shared breakpoints into a ReLU network with `L` hidden layers of width at most `m`
-produces continuous piecewise-affine outputs with a shared breakpoint set `T` satisfying
-`|T| + 1 ≤ (m + 1) ^ L * (|S| + 1)`. -/
-theorem DeepFNN.isCPWA_eval_relu (m : ℕ) {dIn dOut L : ℕ} (net : DeepFNN dIn dOut L) :
-    net.maxWidth ≤ m → ∀ (g : Fin dIn → ℝ → ℝ) (S : Finset ℝ), (∀ i, IsCPWA (g i) S) →
-      ∃ T : Finset ℝ, T.card + 1 ≤ (m + 1) ^ L * (S.card + 1) ∧
-        ∀ j, IsCPWA (fun x => net.eval relu (fun i => g i x) j) T := by
-  induction net with
-  | affine layer =>
-    intro _ g S hg
-    refine ⟨S, by simp, fun j => ?_⟩
-    exact IsCPWA.linearCombination hg (layer.weights j) (layer.biases j)
-  | @cons dIn dMid dOut L layer rest ih =>
-    intro hw g S hg
-    have hw' : max dMid rest.maxWidth ≤ m := hw
-    have hw1 : dMid ≤ m := le_trans (le_max_left _ _) hw'
-    have hw2 : rest.maxWidth ≤ m := le_trans (le_max_right _ _) hw'
-    have hpre : ∀ j : Fin dMid, IsCPWA (fun x => layer.eval (fun i => g i x) j) S :=
-      fun j => IsCPWA.linearCombination hg (layer.weights j) (layer.biases j)
-    choose Z hZcard hZ using fun j => (hpre j).relu_comp
-    have hS₁ : ∀ j : Fin dMid,
-        IsCPWA (fun x => relu (layer.eval (fun i => g i x) j))
-          (S ∪ Finset.univ.biUnion Z) :=
-      fun j => (hZ j).mono (Finset.union_subset_union_right
-        (Finset.subset_biUnion_of_mem Z (Finset.mem_univ j)))
-    obtain ⟨T, hTcard, hT⟩ :=
-      ih hw2 (fun j x => relu (layer.eval (fun i => g i x) j)) (S ∪ Finset.univ.biUnion Z) hS₁
-    refine ⟨T, ?_, fun j => hT j⟩
-    have h1 : (Finset.univ.biUnion Z).card ≤ dMid * (S.card + 1) := by
-      calc (Finset.univ.biUnion Z).card
-          ≤ ∑ j : Fin dMid, (Z j).card := Finset.card_biUnion_le
-        _ ≤ ∑ _j : Fin dMid, (S.card + 1) := Finset.sum_le_sum (fun j _ => hZcard j)
-        _ = dMid * (S.card + 1) := by simp
-    have h2 : (S ∪ Finset.univ.biUnion Z).card + 1 ≤ (m + 1) * (S.card + 1) := by
+namespace NN.Layer
+
+open RigorousNN.FNN
+
+/-- The factor by which a layer can multiply the number of affine pieces: `a + 1` for a
+ReLU layer of width `a`, multiplicative under sequential composition, `r₁ + r₂ - 1` under
+parallel composition and concatenation, and unchanged by skip connections. -/
+def regionFactor : {a b : ℕ} → Layer a b → ℕ
+  | _, _, .dense _ _ => 1
+  | a, _, .act _ => a + 1
+  | _, _, .softmax => 1
+  | _, _, .layerNorm _ _ _ => 1
+  | _, _, .identity => 1
+  | _, _, .seq l₁ l₂ => l₁.regionFactor * l₂.regionFactor
+  | _, _, .par l₁ l₂ => l₁.regionFactor + l₂.regionFactor - 1
+  | _, _, .concat l₁ l₂ => l₁.regionFactor + l₂.regionFactor - 1
+  | _, _, .residual l => l.regionFactor
+
+lemma regionFactor_pos {a b : ℕ} (l : Layer a b) : 1 ≤ l.regionFactor := by
+  induction l with
+  | dense W bias => exact le_rfl
+  | act σ => exact Nat.le_add_left 1 _
+  | softmax => exact le_rfl
+  | layerNorm γ β ε => exact le_rfl
+  | identity => exact le_rfl
+  | seq l₁ l₂ ih₁ ih₂ => exact Nat.mul_le_mul ih₁ ih₂
+  | par l₁ l₂ ih₁ ih₂ =>
+    change 1 ≤ l₁.regionFactor + l₂.regionFactor - 1
+    omega
+  | concat l₁ l₂ ih₁ ih₂ =>
+    change 1 ≤ l₁.regionFactor + l₂.regionFactor - 1
+    omega
+  | residual l ih => exact ih
+
+private lemma card_union_bound {S T₁ T₂ : Finset ℝ} {r₁ r₂ : ℕ} (hr₁ : 1 ≤ r₁)
+    (h₁ : S ⊆ T₁) (h₂ : S ⊆ T₂) (hc₁ : T₁.card + 1 ≤ r₁ * (S.card + 1))
+    (hc₂ : T₂.card + 1 ≤ r₂ * (S.card + 1)) :
+    (T₁ ∪ T₂).card + 1 ≤ (r₁ + r₂ - 1) * (S.card + 1) := by
+  obtain ⟨p, rfl⟩ : ∃ p, r₁ = p + 1 := ⟨r₁ - 1, by omega⟩
+  have hui := Finset.card_union_add_card_inter T₁ T₂
+  have hS : S.card ≤ (T₁ ∩ T₂).card := Finset.card_le_card (Finset.subset_inter h₁ h₂)
+  have e0 : p + 1 + r₂ - 1 = p + r₂ := by omega
+  have e1 : (p + 1) * (S.card + 1) = p * (S.card + 1) + (S.card + 1) := by ring
+  have e2 : (p + r₂) * (S.card + 1) = p * (S.card + 1) + r₂ * (S.card + 1) := by ring
+  rw [e0, e2]
+  rw [e1] at hc₁
+  omega
+
+/-- **Breakpoint bound for arbitrary ReLU architectures.** Feeding continuous
+piecewise-affine functions with breakpoint set `S` into a ReLU layer produces continuous
+piecewise-affine outputs with a common breakpoint set `T ⊇ S` satisfying
+`|T| + 1 ≤ regionFactor · (|S| + 1)`. -/
+theorem isCPWA_eval_relu {a b : ℕ} (l : Layer a b) (h : l.IsReLU) :
+    ∀ (g : Fin a → ℝ → ℝ) (S : Finset ℝ), (∀ i, IsCPWA (g i) S) →
+      ∃ T : Finset ℝ, S ⊆ T ∧ T.card + 1 ≤ l.regionFactor * (S.card + 1) ∧
+        ∀ j, IsCPWA (fun x => l.eval (fun i => g i x) j) T := by
+  induction l with
+  | dense W bias =>
+    intro g S hg
+    exact ⟨S, Finset.Subset.refl S, by simp [regionFactor],
+      fun j => IsCPWA.linearCombination hg (W j) (bias j)⟩
+  | @act a σ =>
+    intro g S hg
+    have hσ : σ = NN.relu := h
+    subst hσ
+    choose Z hZcard hZ using fun j => (hg j).relu_comp
+    refine ⟨S ∪ Finset.univ.biUnion Z, Finset.subset_union_left, ?_, fun j => ?_⟩
+    · have h1 : (Finset.univ.biUnion Z).card ≤ a * (S.card + 1) := by
+        calc (Finset.univ.biUnion Z).card
+            ≤ ∑ j : Fin a, (Z j).card := Finset.card_biUnion_le
+          _ ≤ ∑ _j : Fin a, (S.card + 1) := Finset.sum_le_sum (fun j _ => hZcard j)
+          _ = a * (S.card + 1) := by simp
       have h3 := Finset.card_union_le S (Finset.univ.biUnion Z)
-      have h4 : dMid * (S.card + 1) ≤ m * (S.card + 1) := Nat.mul_le_mul_right _ hw1
-      nlinarith [h1, h3, h4]
-    calc T.card + 1 ≤ (m + 1) ^ L * ((S ∪ Finset.univ.biUnion Z).card + 1) := hTcard
-      _ ≤ (m + 1) ^ L * ((m + 1) * (S.card + 1)) := Nat.mul_le_mul_left _ h2
-      _ = (m + 1) ^ (L + 1) * (S.card + 1) := by ring
+      change (S ∪ Finset.univ.biUnion Z).card + 1 ≤ (a + 1) * (S.card + 1)
+      nlinarith [h1, h3]
+    · exact (hZ j).mono (Finset.union_subset_union_right
+        (Finset.subset_biUnion_of_mem Z (Finset.mem_univ j)))
+  | softmax => exact absurd h id
+  | layerNorm γ β ε => exact absurd h id
+  | identity =>
+    intro g S hg
+    exact ⟨S, Finset.Subset.refl S, by simp [regionFactor], hg⟩
+  | seq l₁ l₂ ih₁ ih₂ =>
+    intro g S hg
+    obtain ⟨T₁, hST₁, hcard₁, hT₁⟩ := ih₁ h.1 g S hg
+    obtain ⟨T₂, hT₁T₂, hcard₂, hT₂⟩ := ih₂ h.2 (fun j x => l₁.eval (fun i => g i x) j) T₁ hT₁
+    refine ⟨T₂, hST₁.trans hT₁T₂, ?_, hT₂⟩
+    calc T₂.card + 1 ≤ l₂.regionFactor * (T₁.card + 1) := hcard₂
+      _ ≤ l₂.regionFactor * (l₁.regionFactor * (S.card + 1)) := Nat.mul_le_mul_left _ hcard₁
+      _ = (l₁ ⨟ l₂).regionFactor * (S.card + 1) := by
+          change _ = l₁.regionFactor * l₂.regionFactor * (S.card + 1)
+          ring
+  | @par a b c d l₁ l₂ ih₁ ih₂ =>
+    intro g S hg
+    obtain ⟨T₁, hST₁, hcard₁, hT₁⟩ :=
+      ih₁ h.1 (fun i => g (Fin.castAdd c i)) S (fun i => hg _)
+    obtain ⟨T₂, hST₂, hcard₂, hT₂⟩ :=
+      ih₂ h.2 (fun i => g (Fin.natAdd a i)) S (fun i => hg _)
+    refine ⟨T₁ ∪ T₂, hST₁.trans Finset.subset_union_left,
+      card_union_bound (regionFactor_pos l₁) hST₁ hST₂ hcard₁ hcard₂, fun j => ?_⟩
+    induction j using Fin.addCases with
+    | left i =>
+      have hi : (fun x => (par l₁ l₂).eval (fun i => g i x) (Fin.castAdd d i)) =
+          fun x => l₁.eval (fun i => g (Fin.castAdd c i) x) i := by
+        funext x
+        rw [eval_par, Fin.append_left]
+      rw [hi]
+      exact (hT₁ i).mono Finset.subset_union_left
+    | right i =>
+      have hi : (fun x => (par l₁ l₂).eval (fun i => g i x) (Fin.natAdd b i)) =
+          fun x => l₂.eval (fun i => g (Fin.natAdd a i) x) i := by
+        funext x
+        rw [eval_par, Fin.append_right]
+      rw [hi]
+      exact (hT₂ i).mono Finset.subset_union_right
+  | @concat a b c l₁ l₂ ih₁ ih₂ =>
+    intro g S hg
+    obtain ⟨T₁, hST₁, hcard₁, hT₁⟩ := ih₁ h.1 g S hg
+    obtain ⟨T₂, hST₂, hcard₂, hT₂⟩ := ih₂ h.2 g S hg
+    refine ⟨T₁ ∪ T₂, hST₁.trans Finset.subset_union_left,
+      card_union_bound (regionFactor_pos l₁) hST₁ hST₂ hcard₁ hcard₂, fun j => ?_⟩
+    induction j using Fin.addCases with
+    | left i =>
+      have hi : (fun x => (concat l₁ l₂).eval (fun i => g i x) (Fin.castAdd c i)) =
+          fun x => l₁.eval (fun i => g i x) i := by
+        funext x
+        rw [eval_concat, Fin.append_left]
+      rw [hi]
+      exact (hT₁ i).mono Finset.subset_union_left
+    | right i =>
+      have hi : (fun x => (concat l₁ l₂).eval (fun i => g i x) (Fin.natAdd b i)) =
+          fun x => l₂.eval (fun i => g i x) i := by
+        funext x
+        rw [eval_concat, Fin.append_right]
+      rw [hi]
+      exact (hT₂ i).mono Finset.subset_union_right
+  | residual l ih =>
+    intro g S hg
+    obtain ⟨T, hST, hcard, hT⟩ := ih h g S hg
+    refine ⟨T, hST, hcard, fun j => ?_⟩
+    intro p q hpq hTq
+    obtain ⟨c₁, d₁, h₁⟩ := ((hg j).mono hST) p q hpq hTq
+    obtain ⟨c₂, d₂, h₂⟩ := hT j p q hpq hTq
+    refine ⟨c₁ + c₂, d₁ + d₂, fun x hpx hxq => ?_⟩
+    have e₁ : g j x = c₁ * x + d₁ := h₁ x hpx hxq
+    have e₂ : l.eval (fun i => g i x) j = c₂ * x + d₂ := h₂ x hpx hxq
+    change g j x + l.eval (fun i => g i x) j = _
+    rw [e₁, e₂]
+    ring
 
-/-- **Linear-region bound.** A scalar ReLU network with `L` hidden layers of width at most
-`m` is continuous piecewise affine with at most `(m + 1) ^ L - 1` breakpoints, i.e. at most
+/-- **Linear-region bound for arbitrary ReLU architectures.** A scalar ReLU layer is
+continuous piecewise affine with at most `regionFactor - 1` breakpoints, i.e. at most
+`regionFactor` affine pieces. -/
+theorem isCPWA_scalar_regionFactor (l : Layer 1 1) (h : l.IsReLU) :
+    ∃ T : Finset ℝ, T.card + 1 ≤ l.regionFactor ∧
+      IsCPWA (fun x => l.eval (fun _ => x) 0) T := by
+  obtain ⟨T, _, hcard, hT⟩ := l.isCPWA_eval_relu h (fun _ x => x) ∅ (fun _ => isCPWA_id ∅)
+  exact ⟨T, by simpa using hcard, hT 0⟩
+
+private lemma pow_add_pow_le (a b : ℕ) :
+    ∀ D : ℕ, (a + 1) ^ D + (b + 1) ^ D ≤ (a + b + 1) ^ D + 1
+  | 0 => by simp
+  | D + 1 => by
+    have ih := pow_add_pow_le a b D
+    have hP : 1 ≤ (a + 1) ^ D := Nat.one_le_pow _ _ (Nat.succ_pos a)
+    have hQ : 1 ≤ (b + 1) ^ D := Nat.one_le_pow _ _ (Nat.succ_pos b)
+    have h1 := Nat.mul_le_mul_left (a + b + 1) ih
+    have h2 := Nat.mul_le_mul_left b hP
+    have h3 := Nat.mul_le_mul_left a hQ
+    rw [pow_succ, pow_succ, pow_succ]
+    nlinarith [h1, h2, h3]
+
+private lemma branch_bound {r₁ r₂ w₁ w₂ d₁ d₂ : ℕ} (h₁ : r₁ ≤ (w₁ + 1) ^ d₁)
+    (h₂ : r₂ ≤ (w₂ + 1) ^ d₂) : r₁ + r₂ - 1 ≤ (w₁ + w₂ + 1) ^ max d₁ d₂ := by
+  have e₁ : (w₁ + 1) ^ d₁ ≤ (w₁ + 1) ^ max d₁ d₂ :=
+    Nat.pow_le_pow_right (Nat.succ_pos _) (le_max_left _ _)
+  have e₂ : (w₂ + 1) ^ d₂ ≤ (w₂ + 1) ^ max d₁ d₂ :=
+    Nat.pow_le_pow_right (Nat.succ_pos _) (le_max_right _ _)
+  have h := pow_add_pow_le w₁ w₂ (max d₁ d₂)
+  omega
+
+/-- The region factor of a layer is at most `(width + 1) ^ depth`. -/
+theorem regionFactor_le_pow {a b : ℕ} (l : Layer a b) :
+    l.regionFactor ≤ (l.width + 1) ^ l.depth := by
+  induction l with
+  | dense W bias => exact le_rfl
+  | act σ => exact le_of_eq (pow_one _).symm
+  | softmax => exact le_of_eq (by simp [regionFactor, width, depth])
+  | layerNorm γ β ε => exact le_of_eq (by simp [regionFactor, width, depth])
+  | identity => exact le_rfl
+  | seq l₁ l₂ ih₁ ih₂ =>
+    change l₁.regionFactor * l₂.regionFactor ≤
+      (max l₁.width l₂.width + 1) ^ (l₁.depth + l₂.depth)
+    rw [pow_add]
+    exact Nat.mul_le_mul
+      (ih₁.trans (Nat.pow_le_pow_left (by omega) _))
+      (ih₂.trans (Nat.pow_le_pow_left (by omega) _))
+  | par l₁ l₂ ih₁ ih₂ => exact branch_bound ih₁ ih₂
+  | concat l₁ l₂ ih₁ ih₂ => exact branch_bound ih₁ ih₂
+  | residual l ih => exact ih
+
+/-- **Linear-region bound.** A scalar ReLU layer of nonlinear depth at most `L` and width at
+most `m` — with any pattern of parallel towers, concatenations and skip connections — is
+continuous piecewise affine with at most `(m + 1) ^ L - 1` breakpoints, i.e. at most
 `(m + 1) ^ L` affine pieces. -/
-theorem DeepFNN.isCPWA_scalar {L : ℕ} (net : DeepFNN 1 1 L) {m : ℕ} (hw : net.maxWidth ≤ m) :
+theorem isCPWA_scalar (l : Layer 1 1) (h : l.IsReLU) {L m : ℕ} (hd : l.depth ≤ L)
+    (hw : l.width ≤ m) :
     ∃ T : Finset ℝ, T.card + 1 ≤ (m + 1) ^ L ∧
-      IsCPWA (fun x => net.eval relu (fun _ => x) 0) T := by
-  obtain ⟨T, hTcard, hT⟩ :=
-    DeepFNN.isCPWA_eval_relu m net hw (fun _ x => x) ∅ (fun _ => isCPWA_id ∅)
-  exact ⟨T, by simpa using hTcard, hT 0⟩
+      IsCPWA (fun x => l.eval (fun _ => x) 0) T := by
+  obtain ⟨T, hcard, hT⟩ := l.isCPWA_scalar_regionFactor h
+  refine ⟨T, ?_, hT⟩
+  calc T.card + 1 ≤ l.regionFactor := hcard
+    _ ≤ (l.width + 1) ^ l.depth := l.regionFactor_le_pow
+    _ ≤ (m + 1) ^ l.depth := Nat.pow_le_pow_left (by omega) _
+    _ ≤ (m + 1) ^ L := Nat.pow_le_pow_right (Nat.succ_pos m) hd
+
+end NN.Layer
+
+namespace FNN
+
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
 
 /-! ## Oscillation counting -/
 
@@ -422,49 +593,46 @@ theorem tent_iterate_dyadic (k : ℕ) : ∀ j : ℕ, j ≤ 2 ^ k →
 
 /-- Hidden-to-hidden layer of the sawtooth network: from the pair
 `(relu y, relu (y - 1/2))` it computes the pre-activations `(tent y, tent y - 1/2)`. -/
-noncomputable def tentHiddenLayer : AffineLayer 2 2 where
-  weights := fun _ i => if i = 0 then 2 else -4
-  biases := fun j => if j = 0 then 0 else -(1 / 2)
+noncomputable def tentHiddenLayer : Layer 2 2 :=
+  .dense (fun _ i => if i = 0 then 2 else -4) (fun j => if j = 0 then 0 else -(1 / 2))
 
 /-- Output layer of the sawtooth network: `(relu y, relu (y - 1/2)) ↦ tent y`. -/
-noncomputable def tentOutLayer : AffineLayer 2 1 where
-  weights := fun _ i => if i = 0 then 2 else -4
-  biases := fun _ => 0
+noncomputable def tentOutLayer : Layer 2 1 :=
+  .dense (fun _ i => if i = 0 then 2 else -4) (fun _ => 0)
 
 /-- Input layer of the sawtooth network: `x ↦ (x, x - 1/2)`. -/
-noncomputable def tentInLayer : AffineLayer 1 2 where
-  weights := fun _ _ => 1
-  biases := fun j => if j = 0 then 0 else -(1 / 2)
+noncomputable def tentInLayer : Layer 1 2 :=
+  .dense (fun _ _ => 1) (fun j => if j = 0 then 0 else -(1 / 2))
 
 lemma tentHiddenLayer_eval_zero (h : Fin 2 → ℝ) :
     tentHiddenLayer.eval h 0 = 2 * h 0 - 4 * h 1 := by
-  simp [tentHiddenLayer, AffineLayer.eval, Fin.sum_univ_two]
+  simp [tentHiddenLayer, Fin.sum_univ_two]
   ring
 
 lemma tentHiddenLayer_eval_one (h : Fin 2 → ℝ) :
     tentHiddenLayer.eval h 1 = 2 * h 0 - 4 * h 1 - 1 / 2 := by
-  simp [tentHiddenLayer, AffineLayer.eval, Fin.sum_univ_two]
+  simp [tentHiddenLayer, Fin.sum_univ_two]
   ring
 
 lemma tentOutLayer_eval (h : Fin 2 → ℝ) :
     tentOutLayer.eval h 0 = 2 * h 0 - 4 * h 1 := by
-  simp [tentOutLayer, AffineLayer.eval, Fin.sum_univ_two]
+  simp [tentOutLayer, Fin.sum_univ_two]
   ring
 
 lemma tentInLayer_eval_zero (x : ℝ) : tentInLayer.eval (fun _ => x) 0 = x := by
-  simp [tentInLayer, AffineLayer.eval]
+  simp [tentInLayer]
 
 lemma tentInLayer_eval_one (x : ℝ) : tentInLayer.eval (fun _ => x) 1 = x - 1 / 2 := by
-  simp [tentInLayer, AffineLayer.eval]
+  simp [tentInLayer]
   ring
 
 /-- The part of the sawtooth network after the first hidden layer. -/
-noncomputable def tentTail : (k : ℕ) → DeepFNN 2 1 k
-  | 0 => .affine tentOutLayer
-  | k + 1 => .cons tentHiddenLayer (tentTail k)
+noncomputable def tentTail : ℕ → Layer 2 1
+  | 0 => tentOutLayer
+  | k + 1 => tentHiddenLayer ⨟ Layer.relu ⨟ tentTail k
 
 lemma tentTail_eval (k : ℕ) : ∀ h : Fin 2 → ℝ,
-    (tentTail k).eval relu h 0 = tent^[k] (2 * h 0 - 4 * h 1) := by
+    (tentTail k).eval h 0 = tent^[k] (2 * h 0 - 4 * h 1) := by
   induction k with
   | zero =>
     intro h
@@ -472,8 +640,8 @@ lemma tentTail_eval (k : ℕ) : ∀ h : Fin 2 → ℝ,
     exact tentOutLayer_eval h
   | succ k ih =>
     intro h
-    calc (tentTail (k + 1)).eval relu h 0
-        = (tentTail k).eval relu (fun j => relu (tentHiddenLayer.eval h j)) 0 := rfl
+    calc (tentTail (k + 1)).eval h 0
+        = (tentTail k).eval (fun j => relu (tentHiddenLayer.eval h j)) 0 := rfl
       _ = tent^[k] (2 * relu (tentHiddenLayer.eval h 0) -
             4 * relu (tentHiddenLayer.eval h 1)) := ih _
       _ = tent^[k] (tent (2 * h 0 - 4 * h 1)) := by
@@ -481,21 +649,36 @@ lemma tentTail_eval (k : ℕ) : ∀ h : Fin 2 → ℝ,
           rfl
       _ = tent^[k + 1] (2 * h 0 - 4 * h 1) := (Function.iterate_succ_apply tent k _).symm
 
-lemma tentTail_maxWidth (k : ℕ) : (tentTail k).maxWidth ≤ 2 := by
+lemma tentTail_isReLUMLP (k : ℕ) : (tentTail k).IsReLUMLP := by
+  induction k with
+  | zero => exact trivial
+  | succ k ih => exact ⟨⟨trivial, rfl⟩, ih⟩
+
+lemma tentTail_depth (k : ℕ) : (tentTail k).depth = k := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    change (0 + 1) + (tentTail k).depth = k + 1
+    rw [ih]
+    omega
+
+lemma tentTail_width (k : ℕ) : (tentTail k).width ≤ 2 := by
   induction k with
   | zero => exact Nat.zero_le 2
-  | succ k ih => exact max_le le_rfl ih
+  | succ k ih =>
+    change max (max 0 2) (tentTail k).width ≤ 2
+    omega
 
 /-- The sawtooth network: `k + 1` hidden ReLU layers of width `2` computing the
 `(k + 1)`-fold tent map. -/
-noncomputable def sawtoothNet (k : ℕ) : DeepFNN 1 1 (k + 1) :=
-  .cons tentInLayer (tentTail k)
+noncomputable def sawtoothNet (k : ℕ) : Layer 1 1 :=
+  tentInLayer ⨟ Layer.relu ⨟ tentTail k
 
 /-- The sawtooth network realizes the iterated tent map exactly on all of `ℝ`. -/
 theorem sawtoothNet_eval (k : ℕ) (x : ℝ) :
-    (sawtoothNet k).eval relu (fun _ => x) 0 = tent^[k + 1] x := by
-  calc (sawtoothNet k).eval relu (fun _ => x) 0
-      = (tentTail k).eval relu (fun j => relu (tentInLayer.eval (fun _ => x) j)) 0 := rfl
+    (sawtoothNet k).eval (fun _ => x) 0 = tent^[k + 1] x := by
+  calc (sawtoothNet k).eval (fun _ => x) 0
+      = (tentTail k).eval (fun j => relu (tentInLayer.eval (fun _ => x) j)) 0 := rfl
     _ = tent^[k] (2 * relu (tentInLayer.eval (fun _ => x) 0) -
           4 * relu (tentInLayer.eval (fun _ => x) 1)) := tentTail_eval k _
     _ = tent^[k] (tent x) := by
@@ -503,9 +686,21 @@ theorem sawtoothNet_eval (k : ℕ) (x : ℝ) :
         rfl
     _ = tent^[k + 1] x := (Function.iterate_succ_apply tent k x).symm
 
+/-- The sawtooth network is a ReLU multilayer perceptron. -/
+theorem sawtoothNet_isReLUMLP (k : ℕ) : (sawtoothNet k).IsReLUMLP :=
+  ⟨⟨trivial, rfl⟩, tentTail_isReLUMLP k⟩
+
+/-- The sawtooth network has `k + 1` hidden layers. -/
+theorem sawtoothNet_depth (k : ℕ) : (sawtoothNet k).depth = k + 1 := by
+  change (0 + 1) + (tentTail k).depth = k + 1
+  rw [tentTail_depth]
+  omega
+
 /-- The sawtooth network has width `2`. -/
-theorem sawtoothNet_maxWidth (k : ℕ) : (sawtoothNet k).maxWidth ≤ 2 :=
-  max_le le_rfl (tentTail_maxWidth k)
+theorem sawtoothNet_width (k : ℕ) : (sawtoothNet k).width ≤ 2 := by
+  have h := tentTail_width k
+  change max (max 0 2) (tentTail k).width ≤ 2
+  omega
 
 /-! ## Depth separation -/
 
@@ -572,94 +767,89 @@ theorem IsCPWA.sawtooth_card_ge {T : Finset ℝ} (k : ℕ) (hT : IsCPWA (tent^[k
 breakpoint set has at most `3 ^ (k + 1) - 1` points. The number of linear regions of a ReLU
 network can grow exponentially with depth, and no faster. -/
 theorem sawtoothNet_linear_regions (k : ℕ) :
-    (∀ T : Finset ℝ, IsCPWA (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) T →
+    (∀ T : Finset ℝ, IsCPWA (fun x => (sawtoothNet k).eval (fun _ => x) 0) T →
       2 ^ k ≤ T.card) ∧
-    ∃ T : Finset ℝ, IsCPWA (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) T ∧
+    ∃ T : Finset ℝ, IsCPWA (fun x => (sawtoothNet k).eval (fun _ => x) 0) T ∧
       T.card + 1 ≤ 3 ^ (k + 1) := by
-  have e : (fun x => (sawtoothNet k).eval relu (fun _ => x) 0) = tent^[k + 1] :=
+  have e : (fun x => (sawtoothNet k).eval (fun _ => x) 0) = tent^[k + 1] :=
     funext fun x => sawtoothNet_eval k x
   refine ⟨fun T hT => ?_, ?_⟩
   · rw [e] at hT
     exact hT.sawtooth_card_ge k
-  · obtain ⟨T, hTcard, hT⟩ := (sawtoothNet k).isCPWA_scalar (sawtoothNet_maxWidth k)
+  · obtain ⟨T, hTcard, hT⟩ := (sawtoothNet k).isCPWA_scalar (sawtoothNet_isReLUMLP k).isReLU
+      (sawtoothNet_depth k).le (sawtoothNet_width k)
     exact ⟨T, hT, hTcard⟩
 
 /-- **Depth separation for ReLU networks (Telgarsky).** For all `k`, `L`, `m` with
-`(m + 1) ^ L ≤ 2 ^ k`, there is a ReLU network with `k + 1` hidden layers of width `2`
-computing the `(k + 1)`-fold tent map (the sawtooth network) such that every ReLU network
-with `L` hidden layers of width at most `m` differs from it by at least `1 / 2` somewhere
-on `[0, 1]`. -/
+`(m + 1) ^ L ≤ 2 ^ k`, there is a ReLU multilayer perceptron with `k + 1` hidden layers of
+width `2` computing the `(k + 1)`-fold tent map (the sawtooth network) such that every ReLU
+layer of nonlinear depth at most `L` and width at most `m` — with or without skip
+connections, concatenations and parallel towers — differs from it by at least `1 / 2`
+somewhere on `[0, 1]`. -/
 theorem relu_depth_separation (k L m : ℕ) (hsize : (m + 1) ^ L ≤ 2 ^ k) :
-    ∃ deep : DeepFNN 1 1 (k + 1), deep.maxWidth ≤ 2 ∧
-      (∀ x : ℝ, deep.eval relu (fun _ => x) 0 = tent^[k + 1] x) ∧
-      ∀ net : DeepFNN 1 1 L, net.maxWidth ≤ m →
+    ∃ deep : Layer 1 1, deep.IsReLUMLP ∧ deep.depth = k + 1 ∧ deep.width ≤ 2 ∧
+      (∀ x : ℝ, deep.eval (fun _ => x) 0 = tent^[k + 1] x) ∧
+      ∀ net : Layer 1 1, net.IsReLU → net.depth ≤ L → net.width ≤ m →
         ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧
-          1 / 2 ≤ |deep.eval relu (fun _ => x) 0 - net.eval relu (fun _ => x) 0| := by
-  refine ⟨sawtoothNet k, sawtoothNet_maxWidth k, sawtoothNet_eval k, fun net hw => ?_⟩
-  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hw
+          1 / 2 ≤ |deep.eval (fun _ => x) 0 - net.eval (fun _ => x) 0| := by
+  refine ⟨sawtoothNet k, sawtoothNet_isReLUMLP k, sawtoothNet_depth k, sawtoothNet_width k,
+    sawtoothNet_eval k, fun net hrelu hd hw => ?_⟩
+  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hrelu hd hw
   obtain ⟨x, h0, h1, hx⟩ := hT.sawtooth_error k (by omega)
   exact ⟨x, h0, h1, by rw [sawtoothNet_eval]; exact hx⟩
 
-/-- A single-hidden-layer network viewed as a deep network has its own width. -/
-lemma DeepFNN.maxWidth_ofSingleHiddenLayer {d m : ℕ} (net : SingleHiddenLayer d m) :
-    (DeepFNN.ofSingleHiddenLayer net).maxWidth ≤ m :=
-  max_le le_rfl (Nat.zero_le m)
+/-- **Depth separation by region factor.** Every scalar ReLU layer whose region factor is
+at most `2 ^ k` misses the sawtooth `tent^[k + 1]` by at least `1 / 2` somewhere on
+`[0, 1]`. -/
+theorem relu_sawtooth_error (k : ℕ) (net : Layer 1 1) (h : net.IsReLU)
+    (hsize : net.regionFactor ≤ 2 ^ k) :
+    ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧ 1 / 2 ≤ |tent^[k + 1] x - net.eval (fun _ => x) 0| := by
+  obtain ⟨T, hcard, hT⟩ := net.isCPWA_scalar_regionFactor h
+  exact hT.sawtooth_error k (by omega)
 
 /-- **Shallow networks need exponential width.** Every single-hidden-layer ReLU network of
 width `m < 2 ^ k` differs from the depth-`(k + 1)`, width-`2` sawtooth network by at least
 `1 / 2` somewhere on `[0, 1]`. -/
 theorem relu_depth_separation_shallow (k m : ℕ) (hm : m < 2 ^ k)
-    (net : SingleHiddenLayer 1 m) :
+    (W : Fin m → Fin 1 → ℝ) (b c : Fin m → ℝ) :
     ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧
-      1 / 2 ≤ |(sawtoothNet k).eval relu (fun _ => x) 0 - net.eval relu (fun _ => x)| := by
+      1 / 2 ≤ |(sawtoothNet k).eval (fun _ => x) 0 -
+        (Layer.shallowScalar relu W b c).eval (fun _ => x) 0| := by
   obtain ⟨T, hTcard, hT⟩ :=
-    (DeepFNN.ofSingleHiddenLayer net).isCPWA_scalar (DeepFNN.maxWidth_ofSingleHiddenLayer net)
+    (Layer.shallowScalar relu W b c).isCPWA_scalar (Layer.shallowScalar_isReLUMLP W b c).isReLU
+      (Layer.shallowScalar_depth relu W b c).le (Layer.shallowScalar_width relu W b c).le
   rw [pow_one] at hTcard
   obtain ⟨x, h0, h1, hx⟩ := hT.sawtooth_error k (by omega)
   refine ⟨x, h0, h1, ?_⟩
-  rw [sawtoothNet_eval, ← DeepFNN.eval_ofSingleHiddenLayer]
+  rw [sawtoothNet_eval]
   exact hx
 
 /-! ## Depth separation in terms of the number of neurons -/
-
-/-- The total number of hidden neurons of a deep network. -/
-def DeepFNN.numNeurons {dIn dOut L : ℕ} : DeepFNN dIn dOut L → ℕ
-  | .affine _ => 0
-  | @DeepFNN.cons _ dMid _ _ _ rest => dMid + rest.numNeurons
-
-/-- The width of a network is at most its number of hidden neurons. -/
-lemma DeepFNN.maxWidth_le_numNeurons {dIn dOut L : ℕ} (net : DeepFNN dIn dOut L) :
-    net.maxWidth ≤ net.numNeurons := by
-  induction net with
-  | affine layer => exact le_rfl
-  | @cons dIn dMid dOut L layer rest ih =>
-    change max dMid rest.maxWidth ≤ dMid + rest.numNeurons
-    exact max_le (Nat.le_add_right _ _) (ih.trans (Nat.le_add_left _ _))
 
 lemma tentTail_numNeurons (k : ℕ) : (tentTail k).numNeurons = 2 * k := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    change 2 + (tentTail k).numNeurons = 2 * (k + 1)
+    change (0 + 2) + (tentTail k).numNeurons = 2 * (k + 1)
     rw [ih]
     ring
 
 /-- The sawtooth network has `2 (k + 1)` hidden neurons. -/
 theorem sawtoothNet_numNeurons (k : ℕ) : (sawtoothNet k).numNeurons = 2 * (k + 1) := by
-  change 2 + (tentTail k).numNeurons = 2 * (k + 1)
+  change (0 + 2) + (tentTail k).numNeurons = 2 * (k + 1)
   rw [tentTail_numNeurons]
   ring
 
 /-- **Depth separation by neuron count (Telgarsky).** The sawtooth network has `k + 1`
-hidden layers and `2 (k + 1)` hidden neurons, while every ReLU network with `L` hidden
-layers and at most `N` hidden neurons, where `(N + 1) ^ L ≤ 2 ^ k`, differs from it by at
-least `1 / 2` somewhere on `[0, 1]`. Networks of bounded depth `L` therefore need more
+hidden layers and `2 (k + 1)` hidden neurons, while every ReLU layer of nonlinear depth at
+most `L` with at most `N` hidden neurons, where `(N + 1) ^ L ≤ 2 ^ k`, differs from it by
+at least `1 / 2` somewhere on `[0, 1]`. Networks of bounded depth `L` therefore need more
 than `2 ^ (k / L) - 1` neurons. -/
 theorem relu_depth_separation_neurons (k L N : ℕ) (hsize : (N + 1) ^ L ≤ 2 ^ k)
-    (net : DeepFNN 1 1 L) (hN : net.numNeurons ≤ N) :
+    (net : Layer 1 1) (hrelu : net.IsReLU) (hd : net.depth ≤ L) (hN : net.numNeurons ≤ N) :
     ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧
-      1 / 2 ≤ |(sawtoothNet k).eval relu (fun _ => x) 0 - net.eval relu (fun _ => x) 0| := by
-  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar (net.maxWidth_le_numNeurons.trans hN)
+      1 / 2 ≤ |(sawtoothNet k).eval (fun _ => x) 0 - net.eval (fun _ => x) 0| := by
+  obtain ⟨T, hTcard, hT⟩ := net.isCPWA_scalar hrelu hd (net.width_le_numNeurons.trans hN)
   obtain ⟨x, h0, h1, hx⟩ := hT.sawtooth_error k (by omega)
   exact ⟨x, h0, h1, by rw [sawtoothNet_eval]; exact hx⟩
 
@@ -695,7 +885,7 @@ private lemma monotone_or_antitone_affine {f : ℝ → ℝ} (hf : Monotone f ∨
 
 /-- An affine combination of at most one monotone-or-antitone function is monotone or
 antitone. -/
-private lemma monotone_or_antitone_linearCombination {n : ℕ} (hn : n ≤ 1)
+lemma monotone_or_antitone_linearCombination {n : ℕ} (hn : n ≤ 1)
     {g : Fin n → ℝ → ℝ} (hg : ∀ i, Monotone (g i) ∨ Antitone (g i)) (w : Fin n → ℝ)
     (b : ℝ) :
     Monotone (fun x => (∑ i : Fin n, w i * g i x) + b) ∨
@@ -710,42 +900,86 @@ private lemma monotone_or_antitone_linearCombination {n : ℕ} (hn : n ≤ 1)
     rw [e]
     exact monotone_or_antitone_affine (hg 0) (w 0) b
 
-/-- **Width-one networks are monotone.** Every output of a ReLU network all of whose
-layers (including the input) have width at most `1` is a monotone or antitone function of
-any monotone-or-antitone input signal, whatever the depth. -/
-theorem DeepFNN.monotone_or_antitone_of_width_one {dIn dOut L : ℕ}
-    (net : DeepFNN dIn dOut L) :
-    dIn ≤ 1 → net.maxWidth ≤ 1 → ∀ g : Fin dIn → ℝ → ℝ,
-      (∀ i, Monotone (g i) ∨ Antitone (g i)) →
-        ∀ j, Monotone (fun x => net.eval relu (fun i => g i x) j) ∨
-          Antitone (fun x => net.eval relu (fun i => g i x) j) := by
-  induction net with
-  | affine layer =>
-    intro hd _ g hg j
-    exact monotone_or_antitone_linearCombination hd hg (layer.weights j) (layer.biases j)
-  | @cons dIn dMid dOut L layer rest ih =>
-    intro hd hw g hg j
-    have hw' : max dMid rest.maxWidth ≤ 1 := hw
-    have hw1 : dMid ≤ 1 := le_trans (le_max_left _ _) hw'
-    have hw2 : rest.maxWidth ≤ 1 := le_trans (le_max_right _ _) hw'
-    have hhid : ∀ r : Fin dMid,
-        Monotone (fun x => relu (layer.eval (fun i => g i x) r)) ∨
-          Antitone (fun x => relu (layer.eval (fun i => g i x) r)) := by
-      intro r
-      rcases monotone_or_antitone_linearCombination hd hg (layer.weights r)
-        (layer.biases r) with h | h
-      · exact Or.inl (relu_monotone.comp h)
-      · exact Or.inr (relu_monotone.comp_antitone h)
-    exact ih hw1 hw2 (fun r x => relu (layer.eval (fun i => g i x) r)) hhid j
+end FNN
 
-/-- **Width one is never universal.** A scalar ReLU network of width `1`, of any depth,
-differs from the tent map by at least `1 / 2` somewhere on `[0, 1]`; by contrast the tent
-map itself is a width-`2` network with one hidden layer. -/
-theorem relu_width_one_not_universal {L : ℕ} (net : DeepFNN 1 1 L)
-    (hw : net.maxWidth ≤ 1) :
-    ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧ 1 / 2 ≤ |tent x - net.eval relu (fun _ => x) 0| := by
+namespace NN.Layer
+
+open RigorousNN.FNN
+
+/-- Every signal inside the layer — its input, its output and all intermediate ones — has
+dimension at most `n`. -/
+def DimLE (n : ℕ) : {a b : ℕ} → Layer a b → Prop
+  | a, b, .dense _ _ => a ≤ n ∧ b ≤ n
+  | a, _, .act _ => a ≤ n
+  | a, _, .softmax => a ≤ n
+  | a, _, .layerNorm _ _ _ => a ≤ n
+  | a, _, .identity => a ≤ n
+  | _, _, .seq l₁ l₂ => l₁.DimLE n ∧ l₂.DimLE n
+  | _, _, @Layer.par a b c d l₁ l₂ => a + c ≤ n ∧ b + d ≤ n ∧ l₁.DimLE n ∧ l₂.DimLE n
+  | _, _, @Layer.concat a b c l₁ l₂ => a ≤ n ∧ b + c ≤ n ∧ l₁.DimLE n ∧ l₂.DimLE n
+  | _, _, .residual l => l.DimLE n
+
+/-- **Width-one networks are monotone.** Every output of a ReLU multilayer perceptron all
+of whose signals (input, hidden and output) have dimension at most `1` is a monotone or
+antitone function of any monotone-or-antitone input signal, whatever the depth. -/
+theorem monotone_or_antitone_of_dimLE_one {a b : ℕ} (l : Layer a b) (h : l.IsReLUMLP)
+    (hd : l.DimLE 1) :
+    ∀ g : Fin a → ℝ → ℝ, (∀ i, Monotone (g i) ∨ Antitone (g i)) →
+      ∀ j, Monotone (fun x => l.eval (fun i => g i x) j) ∨
+        Antitone (fun x => l.eval (fun i => g i x) j) := by
+  induction l with
+  | dense W bias =>
+    intro g hg j
+    exact monotone_or_antitone_linearCombination hd.1 hg (W j) (bias j)
+  | act σ =>
+    intro g hg j
+    have hσ : σ = NN.relu := h
+    subst hσ
+    rcases hg j with hj | hj
+    · exact Or.inl (relu_monotone.comp hj)
+    · exact Or.inr (relu_monotone.comp_antitone hj)
+  | softmax => exact absurd h id
+  | layerNorm γ β ε => exact absurd h id
+  | identity => exact absurd h id
+  | seq l₁ l₂ ih₁ ih₂ =>
+    intro g hg j
+    exact ih₂ h.2 hd.2 (fun r x => l₁.eval (fun i => g i x) r) (ih₁ h.1 hd.1 g hg) j
+  | @par a b c d l₁ l₂ ih₁ ih₂ =>
+    intro g hg j
+    induction j using Fin.addCases with
+    | left i =>
+      have hi : (fun x => (par l₁ l₂).eval (fun i => g i x) (Fin.castAdd d i)) =
+          fun x => l₁.eval (fun i => g (Fin.castAdd c i) x) i := by
+        funext x
+        rw [eval_par, Fin.append_left]
+      rw [hi]
+      exact ih₁ h.1 hd.2.2.1 (fun i => g (Fin.castAdd c i)) (fun i => hg _) i
+    | right i =>
+      have hi : (fun x => (par l₁ l₂).eval (fun i => g i x) (Fin.natAdd b i)) =
+          fun x => l₂.eval (fun i => g (Fin.natAdd a i) x) i := by
+        funext x
+        rw [eval_par, Fin.append_right]
+      rw [hi]
+      exact ih₂ h.2 hd.2.2.2 (fun i => g (Fin.natAdd a i)) (fun i => hg _) i
+  | concat l₁ l₂ ih₁ ih₂ => exact absurd h id
+  | residual l ih => exact absurd h id
+
+end NN.Layer
+
+namespace FNN
+
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
+
+/-- **Width one is never universal.** A scalar ReLU multilayer perceptron all of whose
+signals have dimension `1`, of any depth, differs from the tent map by at least `1 / 2`
+somewhere on `[0, 1]`; by contrast the tent map itself is a width-`2` network with one
+hidden layer. -/
+theorem relu_width_one_not_universal (net : Layer 1 1) (hrelu : net.IsReLUMLP)
+    (hw : net.DimLE 1) :
+    ∃ x : ℝ, 0 ≤ x ∧ x ≤ 1 ∧ 1 / 2 ≤ |tent x - net.eval (fun _ => x) 0| := by
   by_contra hcon
-  have hclose : ∀ x : ℝ, 0 ≤ x → x ≤ 1 → |tent x - net.eval relu (fun _ => x) 0| < 1 / 2 := by
+  have hclose : ∀ x : ℝ, 0 ≤ x → x ≤ 1 → |tent x - net.eval (fun _ => x) 0| < 1 / 2 := by
     intro x h0 h1
     by_contra h
     exact hcon ⟨x, h0, h1, not_lt.mp h⟩
@@ -764,13 +998,13 @@ theorem relu_width_one_not_universal {L : ℕ} (net : DeepFNN 1 1 L)
   rw [t0] at c0
   rw [t1] at c1
   rw [t2] at c2
-  rcases net.monotone_or_antitone_of_width_one le_rfl hw (fun _ x => x)
+  rcases net.monotone_or_antitone_of_dimLE_one hrelu hw (fun _ x => x)
     (fun _ => Or.inl fun _ _ h => h) 0 with hmono | hanti
   · have h := hmono (show (1 / 2 : ℝ) ≤ 1 by norm_num)
-    have h' : net.eval relu (fun _ => (1 / 2 : ℝ)) 0 ≤ net.eval relu (fun _ => (1 : ℝ)) 0 := h
+    have h' : net.eval (fun _ => (1 / 2 : ℝ)) 0 ≤ net.eval (fun _ => (1 : ℝ)) 0 := h
     linarith [c1.2, c2.1]
   · have h := hanti (show (0 : ℝ) ≤ 1 / 2 by norm_num)
-    have h' : net.eval relu (fun _ => (1 / 2 : ℝ)) 0 ≤ net.eval relu (fun _ => (0 : ℝ)) 0 := h
+    have h' : net.eval (fun _ => (1 / 2 : ℝ)) 0 ≤ net.eval (fun _ => (0 : ℝ)) 0 := h
     linarith [c0.1, c1.2]
 
 end FNN

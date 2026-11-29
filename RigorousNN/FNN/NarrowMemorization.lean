@@ -25,6 +25,9 @@ open scoped BigOperators
 namespace RigorousNN
 namespace FNN
 
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
+
 /-- Finitely many distinct points of `ℝ^d` have pairwise distinct images under some linear
 functional. -/
 theorem exists_injective_projection {d n : ℕ} (x : Fin n → Fin d → ℝ)
@@ -52,16 +55,18 @@ theorem exists_injective_projection {d n : ℕ} (x : Fin n → Fin d → ℝ)
   rw [hsplit, hij', sub_self]
 
 /-- **Memorization with constant width.** Any `n` distinct points of `ℝ^d` with arbitrary
-real labels are fitted exactly by a ReLU network with `n + 1` hidden layers of width at
-most `4`. -/
+real labels are fitted exactly by a ReLU multilayer perceptron with `n + 1` hidden layers
+of width at most `4`. -/
 theorem relu_memorization_narrow {d n : ℕ} (x : Fin n → Fin d → ℝ)
     (hx : Function.Injective x) (y : Fin n → ℝ) :
-    ∃ net : DeepFNN d 1 (n + 1), net.maxWidth ≤ 4 ∧ ∀ i, net.eval relu (x i) 0 = y i := by
+    ∃ net : Layer d 1, net.IsReLUMLP ∧ net.depth = n + 1 ∧ net.width ≤ 4 ∧
+      ∀ i, net.eval (x i) 0 = y i := by
   classical
   obtain ⟨a, hz⟩ := exists_injective_projection x hx
-  obtain ⟨m, hm, net₁, u, hnet, hu⟩ := exists_relu_interpolant_along (d := 1) (fun _ => 1)
-    (Function.extend (fun i : Fin n => ∑ k : Fin d, a k * x i k) y fun _ => 0)
-    (Finset.univ.image fun i : Fin n => ∑ k : Fin d, a k * x i k)
+  obtain ⟨m, hm, W₁, B₁, C₁, u, hnet, hu⟩ :=
+    exists_relu_interpolant_along (d := 1) (fun _ => 1)
+      (Function.extend (fun i : Fin n => ∑ k : Fin d, a k * x i k) y fun _ => 0)
+      (Finset.univ.image fun i : Fin n => ∑ k : Fin d, a k * x i k)
   have hmn : m = n := by
     rw [hm, Finset.card_image_of_injective _ hz, Finset.card_univ, Fintype.card_fin]
   subst hmn
@@ -72,18 +77,22 @@ theorem relu_memorization_narrow {d n : ℕ} (x : Fin n → Fin d → ℝ)
         (fun j _ => abs_nonneg _) (Finset.mem_univ i)
     have h2 := (abs_le.mp (le_refl |∑ k : Fin d, a k * x i k|)).1
     linarith
-  obtain ⟨deep, hw, hdeep⟩ := relu_deep_narrow_of_shallow net₁ a₀
-  refine ⟨deep.mapInput ⟨fun _ => a, fun _ => 0⟩, ?_, fun i => ?_⟩
-  · rw [DeepFNN.mapInput_maxWidth]
-    exact hw
-  · have hP : (⟨fun _ => a, fun _ => 0⟩ : AffineLayer d 1).eval (x i) =
+  obtain ⟨deep, hrelu, hdepth, hw, hdeep⟩ := relu_deep_narrow_of_shallow W₁ B₁ C₁ a₀
+  refine ⟨Layer.dense (fun _ : Fin 1 => a) (fun _ => 0) ⨟ deep, ⟨trivial, hrelu⟩, ?_, ?_,
+    fun i => ?_⟩
+  · change 0 + deep.depth = m + 1
+    omega
+  · change max 0 deep.width ≤ 4
+    omega
+  · have hP : (Layer.dense (fun _ : Fin 1 => a) (fun _ => 0)).eval (x i) =
         fun _ => ∑ k : Fin d, a k * x i k := by
       funext r
       change (∑ k : Fin d, a k * x i k) + 0 = ∑ k : Fin d, a k * x i k
       rw [add_zero]
     have h1 := hnet (fun _ => ∑ k : Fin d, a k * x i k)
     simp only [one_mul, Fin.sum_univ_one] at h1
-    rw [DeepFNN.mapInput_eval, hP, hdeep _ (ha₀ i), h1,
+    change deep.eval ((Layer.dense (fun _ : Fin 1 => a) (fun _ => 0)).eval (x i)) 0 = y i
+    rw [hP, hdeep _ (ha₀ i), h1,
       hu _ (Finset.mem_image.mpr ⟨i, Finset.mem_univ i, rfl⟩)]
     exact hz.extend_apply y _ i
 

@@ -18,16 +18,19 @@ function `Fin T → Fin d → ℝ`.
   usual temperature `1 / sqrt dk` is absorbed into the query matrix.
 * `AttentionHead.attend` — masked softmax attention; `causalMask` and `fullMask` are the
   two standard masks.
-* `SeqLayer` — sequence layers: position-wise application of a `Layer`, multi-head
-  attention with an output projection, positional embeddings, sequential composition and
-  skip connections; `SeqLayer.transformerBlock` is the usual attention + feedforward block.
+* `AttentionHead.attendLinear` — masked linear attention: the raw scores are used as
+  weights, without a softmax.
+* `SeqLayer` — sequence layers: position-wise application of a `Layer`, multi-head softmax
+  or linear attention with an output projection, positional embeddings, sequential
+  composition and skip connections; `SeqLayer.transformerBlock` is the usual attention +
+  feedforward block.
 * `embedding` — token embedding lookup.
 
 ## Main results
 
 * `AttentionHead.sum_weight` — attention weights are nonnegative and sum to one.
-* `AttentionHead.attend_congr` — the output at position `t` depends only on token `t` and
-  the tokens in its mask.
+* `AttentionHead.attend_congr`, `AttentionHead.attendLinear_congr` — the output at
+  position `t` depends only on token `t` and the tokens in its mask.
 * `SeqLayer.eval_causal` — **autoregressive property**: for a causally masked stack, the
   output at position `t` depends only on the tokens at positions `≤ t`.
 * `SeqLayer.eval_perm` — **permutation equivariance**: a stack with full attention masks
@@ -134,6 +137,33 @@ theorem attend_perm (h : AttentionHead d dk dv) (π : Equiv.Perm (Fin T))
     Real.exp (h.score (X (π t)) (X s)) / (∑ u, Real.exp (h.score (X (π t)) (X u))) *
       h.value (X s) r
 
+/-! ### Linear attention -/
+
+/-- Masked linear attention: the output at position `t` is the sum of the value vectors of
+the positions in `mask t`, weighted by the raw attention scores (no softmax). -/
+def attendLinear (h : AttentionHead d dk dv) (mask : Fin T → Finset (Fin T))
+    (X : Fin T → Fin d → ℝ) : Fin T → Fin dv → ℝ :=
+  fun t r => ∑ s ∈ mask t, h.score (X t) (X s) * h.value (X s) r
+
+/-- **Locality of linear attention.** The output at position `t` depends only on token `t`
+and on the tokens in `mask t`. -/
+theorem attendLinear_congr (h : AttentionHead d dk dv) (mask : Fin T → Finset (Fin T))
+    {X X' : Fin T → Fin d → ℝ} {t : Fin T} (ht : X t = X' t)
+    (hs : ∀ s ∈ mask t, X s = X' s) :
+    h.attendLinear mask X t = h.attendLinear mask X' t := by
+  funext r
+  unfold attendLinear
+  exact Finset.sum_congr rfl fun s hs' => by rw [ht, hs s hs']
+
+/-- **Permutation equivariance of full linear self-attention.** -/
+theorem attendLinear_perm (h : AttentionHead d dk dv) (π : Equiv.Perm (Fin T))
+    (X : Fin T → Fin d → ℝ) :
+    h.attendLinear (fullMask T) (fun t => X (π t)) =
+      fun t => h.attendLinear (fullMask T) X (π t) := by
+  funext t r
+  unfold attendLinear fullMask
+  exact Equiv.sum_comp π fun s => h.score (X (π t)) (X s) * h.value (X s) r
+
 end AttentionHead
 
 /-- Token embedding lookup (`nn.Embedding`, `nn.Embed`). -/
@@ -148,6 +178,11 @@ inductive SeqLayer (T : ℕ) : ℕ → ℕ → Type
   | pointwise {d e : ℕ} (l : Layer d e) : SeqLayer T d e
   /-- Multi-head attention: `H` heads followed by an output projection `WO`. -/
   | attention {d dk dv e H : ℕ} (mask : Fin T → Finset (Fin T))
+      (heads : Fin H → AttentionHead d dk dv) (WO : Fin e → Fin H → Fin dv → ℝ) :
+      SeqLayer T d e
+  /-- Multi-head linear attention (raw scores as weights, no softmax): `H` heads followed
+  by an output projection `WO`. -/
+  | linearAttention {d dk dv e H : ℕ} (mask : Fin T → Finset (Fin T))
       (heads : Fin H → AttentionHead d dk dv) (WO : Fin e → Fin H → Fin dv → ℝ) :
       SeqLayer T d e
   /-- Add a positional embedding. -/
@@ -167,12 +202,26 @@ noncomputable def eval : {d e : ℕ} → SeqLayer T d e → (Fin T → Fin d →
   | _, _, .pointwise l, X => fun t => l.eval (X t)
   | _, _, .attention mask heads WO, X =>
       fun t j => ∑ h, ∑ r, WO j h r * (heads h).attend mask X t r
+  | _, _, .linearAttention mask heads WO, X =>
+      fun t j => ∑ h, ∑ r, WO j h r * (heads h).attendLinear mask X t r
   | _, _, .addPos P, X => fun t j => X t j + P t j
   | _, _, .seq l₁ l₂, X => l₂.eval (l₁.eval X)
   | _, _, .residual l, X => fun t j => X t j + l.eval X t j
 
 @[simp] lemma eval_pointwise {d e : ℕ} (l : Layer d e) (X : Fin T → Fin d → ℝ) (t : Fin T) :
     (pointwise l : SeqLayer T d e).eval X t = l.eval (X t) := rfl
+
+lemma eval_attention {d dk dv e H : ℕ} (mask : Fin T → Finset (Fin T))
+    (heads : Fin H → AttentionHead d dk dv) (WO : Fin e → Fin H → Fin dv → ℝ)
+    (X : Fin T → Fin d → ℝ) (t : Fin T) (j : Fin e) :
+    (attention mask heads WO).eval X t j =
+      ∑ h, ∑ r, WO j h r * (heads h).attend mask X t r := rfl
+
+lemma eval_linearAttention {d dk dv e H : ℕ} (mask : Fin T → Finset (Fin T))
+    (heads : Fin H → AttentionHead d dk dv) (WO : Fin e → Fin H → Fin dv → ℝ)
+    (X : Fin T → Fin d → ℝ) (t : Fin T) (j : Fin e) :
+    (linearAttention mask heads WO).eval X t j =
+      ∑ h, ∑ r, WO j h r * (heads h).attendLinear mask X t r := rfl
 
 @[simp] lemma eval_seq {d e f : ℕ} (l₁ : SeqLayer T d e) (l₂ : SeqLayer T e f)
     (X : Fin T → Fin d → ℝ) : (seq l₁ l₂).eval X = l₂.eval (l₁.eval X) := rfl
@@ -194,6 +243,8 @@ def transformerBlock {d dk dv H : ℕ} (mask : Fin T → Finset (Fin T))
 def numParams : {d e : ℕ} → SeqLayer T d e → ℕ
   | _, _, .pointwise l => l.numParams
   | d, e, @SeqLayer.attention _ _ dk dv _ H _ _ _ => H * (2 * dk * d + dv * d) + e * H * dv
+  | d, e, @SeqLayer.linearAttention _ _ dk dv _ H _ _ _ =>
+      H * (2 * dk * d + dv * d) + e * H * dv
   | d, _, .addPos _ => T * d
   | _, _, .seq l₁ l₂ => l₁.numParams + l₂.numParams
   | _, _, .residual l => l.numParams
@@ -204,6 +255,7 @@ def numParams : {d e : ℕ} → SeqLayer T d e → ℕ
 def IsCausal : {d e : ℕ} → SeqLayer T d e → Prop
   | _, _, .pointwise _ => True
   | _, _, .attention mask _ _ => ∀ t, mask t ⊆ Finset.Iic t
+  | _, _, .linearAttention mask _ _ => ∀ t, mask t ⊆ Finset.Iic t
   | _, _, .addPos _ => True
   | _, _, .seq l₁ l₂ => l₁.IsCausal ∧ l₂.IsCausal
   | _, _, .residual l => l.IsCausal
@@ -225,6 +277,15 @@ theorem eval_causal {d e : ℕ} (l : SeqLayer T d e) (h : l.IsCausal) :
       ∑ h, ∑ r, WO j h r * (heads h).attend mask X' t r
     refine Finset.sum_congr rfl fun k _ => ?_
     rw [(heads k).attend_congr mask (hX t le_rfl)
+      (fun s hs => hX s (Finset.mem_Iic.mp (hmask t hs)))]
+  | linearAttention mask heads WO =>
+    intro X X' t hX
+    have hmask : ∀ t, mask t ⊆ Finset.Iic t := h
+    funext j
+    change ∑ h, ∑ r, WO j h r * (heads h).attendLinear mask X t r =
+      ∑ h, ∑ r, WO j h r * (heads h).attendLinear mask X' t r
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [(heads k).attendLinear_congr mask (hX t le_rfl)
       (fun s hs => hX s (Finset.mem_Iic.mp (hmask t hs)))]
   | addPos P =>
     intro X X' t hX
@@ -253,6 +314,7 @@ position. -/
 def IsPermEquivariant : {d e : ℕ} → SeqLayer T d e → Prop
   | _, _, .pointwise _ => True
   | _, _, .attention mask _ _ => mask = fullMask T
+  | _, _, .linearAttention mask _ _ => mask = fullMask T
   | _, _, .addPos P => ∀ t t', P t = P t'
   | _, _, .seq l₁ l₂ => l₁.IsPermEquivariant ∧ l₂.IsPermEquivariant
   | _, _, .residual l => l.IsPermEquivariant
@@ -273,6 +335,16 @@ theorem eval_perm {d e : ℕ} (l : SeqLayer T d e) (h : l.IsPermEquivariant)
       ∑ h, ∑ r, WO j h r * (heads h).attend (fullMask T) X (π t) r
     refine Finset.sum_congr rfl fun k _ => ?_
     rw [(heads k).attend_perm π X]
+  | linearAttention mask heads WO =>
+    intro X
+    have hmask : mask = fullMask T := h
+    subst hmask
+    funext t j
+    change ∑ h, ∑ r, WO j h r *
+        (heads h).attendLinear (fullMask T) (fun t => X (π t)) t r =
+      ∑ h, ∑ r, WO j h r * (heads h).attendLinear (fullMask T) X (π t) r
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [(heads k).attendLinear_perm π X]
   | addPos P =>
     intro X
     have hP : ∀ t t', P t = P t' := h

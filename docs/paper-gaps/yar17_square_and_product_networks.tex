@@ -25,7 +25,7 @@ where $T$ is the tent map. Proposition~3 derives, for every $M > 0$ and $\vareps
 
 \section{The formal results}
 
-The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.FNN.DeepFNN.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} in \doclink{RigorousNN/FNN/DeepProduct}; \leanid{RigorousNN.FNN.relu_pow_two_pow_approx} in \doclink{RigorousNN/FNN/DeepPower}.} proves the exact remainder formula
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.NN.Layer.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} in \doclink{RigorousNN/FNN/DeepProduct}; \leanid{RigorousNN.FNN.relu_pow_two_pow_approx} in \doclink{RigorousNN/FNN/DeepPower}.} proves the exact remainder formula
 \begin{align}
   x - \sum_{s=1}^{m} \frac{T^{s}(x)}{4^{s}} - x^2 = \frac{T^{m}(x) - T^{m}(x)^2}{4^{m}} \in \bigl[0, 4^{-(m+1)}\bigr]
   \qquad (0 \le x \le 1),

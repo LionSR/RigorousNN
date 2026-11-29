@@ -28,6 +28,8 @@ open scoped BigOperators
 namespace RigorousNN
 namespace FNN
 
+open RigorousNN.NN
+
 /-- An affine function is continuous piecewise affine with any breakpoint set. -/
 lemma isCPWA_affine (a b : ℝ) (S : Finset ℝ) : IsCPWA (fun x : ℝ => a * x + b) S :=
   fun _ _ _ _ => ⟨a, b, fun _ _ _ => rfl⟩
@@ -44,29 +46,30 @@ lemma IsCPWA.add {f g : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S) (hg : Is
   ring
 
 /-- Appending one neuron to a single-hidden-layer network on `ℝ`. -/
-lemma SingleHiddenLayer.eval_cons_one {m : ℕ} (σ : ℝ → ℝ) (net : SingleHiddenLayer 1 m)
-    (w β c x : ℝ) :
-    (⟨Fin.cons (fun _ => w) net.weights, Fin.cons β net.biases,
-        Fin.cons c net.outWeights⟩ : SingleHiddenLayer 1 (m + 1)).eval σ (fun _ => x) =
-      c * σ (w * x + β) + net.eval σ (fun _ => x) := by
-  simp only [SingleHiddenLayer.eval]
+lemma shallowScalar_eval_cons_one {m : ℕ} (σ : ℝ → ℝ) (W : Fin m → Fin 1 → ℝ)
+    (B C : Fin m → ℝ) (w β c x : ℝ) :
+    (Layer.shallowScalar σ (Fin.cons (fun _ => w) W : Fin (m + 1) → Fin 1 → ℝ)
+        (Fin.cons β B : Fin (m + 1) → ℝ) (Fin.cons c C : Fin (m + 1) → ℝ)).eval
+        (fun _ => x) 0 =
+      c * σ (w * x + β) + (Layer.shallowScalar σ W B C).eval (fun _ => x) 0 := by
+  simp only [Layer.shallowScalar_eval]
   rw [Fin.sum_univ_succ]
   simp only [Fin.cons_zero, Fin.cons_succ, Fin.sum_univ_one]
 
 /-- **Representation.** A continuous piecewise-affine function with breakpoint set `S` is
 an affine function plus a single-hidden-layer ReLU network of width `|S|`. -/
 theorem IsCPWA.exists_shallow_relu (S : Finset ℝ) : ∀ f : ℝ → ℝ, IsCPWA f S →
-    ∃ m : ℕ, m = S.card ∧ ∃ (net : SingleHiddenLayer 1 m) (a b : ℝ),
-      ∀ x : ℝ, f x = a * x + b + net.eval relu (fun _ => x) := by
+    ∃ m : ℕ, m = S.card ∧ ∃ (W : Fin m → Fin 1 → ℝ) (B C : Fin m → ℝ) (a b : ℝ),
+      ∀ x : ℝ, f x = a * x + b + (Layer.shallowScalar relu W B C).eval (fun _ => x) 0 := by
   induction S using Finset.induction_on_max with
   | empty =>
     intro f hf
     obtain ⟨cd, hcd⟩ := hf.exists_affine_on Set.univ
       (fun _ _ _ _ _ s hs => absurd hs (Finset.notMem_empty s))
-    refine ⟨0, rfl, ⟨fun j => j.elim0, fun j => j.elim0, fun j => j.elim0⟩, cd.1, cd.2,
+    refine ⟨0, rfl, fun j => j.elim0, fun j => j.elim0, fun j => j.elim0, cd.1, cd.2,
       fun x => ?_⟩
     rw [hcd x (Set.mem_univ x)]
-    simp [SingleHiddenLayer.eval]
+    simp
   | insert t S hmax ih =>
     intro f hf
     have htS : t ∉ S := fun h => lt_irrefl t (hmax t h)
@@ -118,28 +121,27 @@ theorem IsCPWA.exists_shallow_relu (S : Finset ℝ) : ∀ f : ℝ → ℝ, IsCPW
           · have hnn : 0 ≤ x - t := by linarith
             rw [relu_of_nonneg hnn, h₂ x htx]
             linarith [hcont]
-    obtain ⟨m, hm, net, a, b, hnet⟩ := ih _ hg
+    obtain ⟨m, hm, W, B, C, a, b, hnet⟩ := ih _ hg
     refine ⟨m + 1, by rw [Finset.card_insert_of_notMem htS, hm],
-      ⟨Fin.cons (fun _ => 1) net.weights, Fin.cons (-t) net.biases,
-        Fin.cons (cd₂.1 - cd₁.1) net.outWeights⟩, a, b, fun x => ?_⟩
-    have h : f x - (cd₂.1 - cd₁.1) * relu (x - t) = a * x + b + net.eval relu (fun _ => x) :=
-      hnet x
+      (Fin.cons (fun _ => 1) W : Fin (m + 1) → Fin 1 → ℝ),
+      (Fin.cons (-t) B : Fin (m + 1) → ℝ),
+      (Fin.cons (cd₂.1 - cd₁.1) C : Fin (m + 1) → ℝ), a, b, fun x => ?_⟩
+    have h : f x - (cd₂.1 - cd₁.1) * relu (x - t) =
+        a * x + b + (Layer.shallowScalar relu W B C).eval (fun _ => x) 0 := hnet x
     have e : (1 : ℝ) * x + -t = x - t := by ring
-    rw [SingleHiddenLayer.eval_cons_one, e]
+    rw [shallowScalar_eval_cons_one, e]
     linarith [h]
 
 /-- **Converse.** An affine function plus a single-hidden-layer ReLU network of width `m`
 is continuous piecewise affine with at most `m` breakpoints. -/
-theorem isCPWA_affine_add_shallow {m : ℕ} (net : SingleHiddenLayer 1 m) (a b : ℝ) :
+theorem isCPWA_affine_add_shallow {m : ℕ} (W : Fin m → Fin 1 → ℝ) (B C : Fin m → ℝ)
+    (a b : ℝ) :
     ∃ T : Finset ℝ, T.card ≤ m ∧
-      IsCPWA (fun x => a * x + b + net.eval relu (fun _ => x)) T := by
-  obtain ⟨T, hTcard, hT⟩ := (DeepFNN.ofSingleHiddenLayer net).isCPWA_scalar
-    (DeepFNN.maxWidth_ofSingleHiddenLayer net)
+      IsCPWA (fun x => a * x + b + (Layer.shallowScalar relu W B C).eval (fun _ => x) 0) T := by
+  obtain ⟨T, hTcard, hT⟩ := (Layer.shallowScalar relu W B C).isCPWA_scalar
+    (Layer.shallowScalar_isReLUMLP W B C).isReLU (Layer.shallowScalar_depth relu W B C).le
+    (Layer.shallowScalar_width relu W B C).le
   rw [pow_one] at hTcard
-  have e : (fun x : ℝ => (DeepFNN.ofSingleHiddenLayer net).eval relu (fun _ => x) 0) =
-      fun x => net.eval relu (fun _ => x) :=
-    funext fun x => DeepFNN.eval_ofSingleHiddenLayer relu net _
-  rw [e] at hT
   exact ⟨T, by omega, (isCPWA_affine a b T).add hT⟩
 
 /-- **Characterization of shallow ReLU networks in one variable.** A function has a
@@ -147,15 +149,16 @@ continuous piecewise-affine structure with at most `n` breakpoints if and only i
 affine function plus a single-hidden-layer ReLU network of width at most `n`. -/
 theorem isCPWA_iff_shallow_relu (f : ℝ → ℝ) (n : ℕ) :
     (∃ S : Finset ℝ, S.card ≤ n ∧ IsCPWA f S) ↔
-      ∃ m : ℕ, m ≤ n ∧ ∃ (net : SingleHiddenLayer 1 m) (a b : ℝ),
-        ∀ x : ℝ, f x = a * x + b + net.eval relu (fun _ => x) := by
+      ∃ m : ℕ, m ≤ n ∧ ∃ (W : Fin m → Fin 1 → ℝ) (B C : Fin m → ℝ) (a b : ℝ),
+        ∀ x : ℝ, f x = a * x + b + (Layer.shallowScalar relu W B C).eval (fun _ => x) 0 := by
   constructor
   · rintro ⟨S, hS, hf⟩
-    obtain ⟨m, hm, net, a, b, h⟩ := IsCPWA.exists_shallow_relu S f hf
-    exact ⟨m, by omega, net, a, b, h⟩
-  · rintro ⟨m, hm, net, a, b, h⟩
-    obtain ⟨T, hT, hcp⟩ := isCPWA_affine_add_shallow net a b
-    have e : f = fun x => a * x + b + net.eval relu (fun _ => x) := funext h
+    obtain ⟨m, hm, W, B, C, a, b, h⟩ := IsCPWA.exists_shallow_relu S f hf
+    exact ⟨m, by omega, W, B, C, a, b, h⟩
+  · rintro ⟨m, hm, W, B, C, a, b, h⟩
+    obtain ⟨T, hT, hcp⟩ := isCPWA_affine_add_shallow W B C a b
+    have e : f = fun x => a * x + b + (Layer.shallowScalar relu W B C).eval (fun _ => x) 0 :=
+      funext h
     rw [e]
     exact ⟨T, by omega, hcp⟩
 

@@ -1,4 +1,7 @@
 import RigorousNN.Basic
+import RigorousNN.NN.Activation
+import RigorousNN.NN.Layer
+import RigorousNN.NN.Attention
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
@@ -39,8 +42,3 @@ import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead
 import RigorousNN.Autoregressive.MPSReLU
-import RigorousNN.NN.Activation
-import RigorousNN.NN.Layer
-import RigorousNN.NN.FeedForward
-import RigorousNN.NN.Attention
-import RigorousNN.Autoregressive.TransformerAttention

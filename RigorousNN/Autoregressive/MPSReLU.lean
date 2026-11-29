@@ -31,6 +31,8 @@ open scoped BigOperators Matrix
 namespace RigorousNN
 namespace Autoregressive
 
+open RigorousNN.NN
+
 open FNN
 
 /-! ## Realification -/
@@ -137,19 +139,19 @@ on `r + 1` qubits with bond dimension `D` there are ReLU networks with `r + 1` h
 layers of width at most `(r + 1) + 4 D` whose outputs on every computational basis state
 `v` are exactly the real and the imaginary part of the amplitude `ψ(v)`. -/
 theorem openMPS_exact_relu {r D : ℕ} (mps : OpenMPS (r + 1) D) :
-    ∃ netRe netIm : DeepFNN (r + 1) 1 (r + 1),
-      netRe.maxWidth ≤ (r + 1) + ((D + D) + (D + D)) ∧
-      netIm.maxWidth ≤ (r + 1) + ((D + D) + (D + D)) ∧
+    ∃ netRe netIm : Layer (r + 1) 1,
+      (netRe.IsReLUMLP ∧ netRe.depth = r + 1 ∧ netRe.width ≤ (r + 1) + ((D + D) + (D + D))) ∧
+      (netIm.IsReLUMLP ∧ netIm.depth = r + 1 ∧ netIm.width ≤ (r + 1) + ((D + D) + (D + D))) ∧
       ∀ v : Fin (r + 1) → Fin 2,
-        netRe.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 = (mps.eval v).re ∧
-        netIm.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 = (mps.eval v).im := by
-  obtain ⟨netRe, hwRe, hRe⟩ := bit_recurrence_exact_relu (n := r + 1)
+        netRe.eval (fun i => ((v i : ℕ) : ℝ)) 0 = (mps.eval v).re ∧
+        netIm.eval (fun i => ((v i : ℕ) : ℝ)) 0 = (mps.eval v).im := by
+  obtain ⟨netRe, hrRe, hdRe, hwRe, hRe⟩ := bit_recurrence_exact_relu (n := r + 1)
     (realify mps.leftVec) (mpsW mps 0) (fun k i j => mpsW mps 1 k i j - mpsW mps 0 k i j)
     (Fin.append (fun j => (mps.rightVec j).re) (fun j => -(mps.rightVec j).im)) r
-  obtain ⟨netIm, hwIm, hIm⟩ := bit_recurrence_exact_relu (n := r + 1)
+  obtain ⟨netIm, hrIm, hdIm, hwIm, hIm⟩ := bit_recurrence_exact_relu (n := r + 1)
     (realify mps.leftVec) (mpsW mps 0) (fun k i j => mpsW mps 1 k i j - mpsW mps 0 k i j)
     (Fin.append (fun j => (mps.rightVec j).im) (fun j => (mps.rightVec j).re)) r
-  refine ⟨netRe, netIm, hwRe, hwIm, fun v => ⟨?_, ?_⟩⟩
+  refine ⟨netRe, netIm, ⟨hrRe, hdRe, hwRe⟩, ⟨hrIm, hdIm, hwIm⟩, fun v => ⟨?_, ?_⟩⟩
   · rw [hRe v, ctrlState_openMPS mps v (r + 1) le_rfl]
     exact readout_re _ _
   · rw [hIm v, ctrlState_openMPS mps v (r + 1) le_rfl]
@@ -160,12 +162,14 @@ theorem openMPS_exact_relu {r D : ℕ} (mps : OpenMPS (r + 1) D) :
 `r + 1` hidden layers of width at most `(r + 1) + 4 D^2` whose outputs on every
 computational basis state are exactly the real and the imaginary part of the amplitude. -/
 theorem periodicMPS_exact_relu (r D : ℕ) (T : MPSTensor 2 D) :
-    ∃ netRe netIm : DeepFNN (r + 1) 1 (r + 1),
-      netRe.maxWidth ≤ (r + 1) + ((D * D + D * D) + (D * D + D * D)) ∧
-      netIm.maxWidth ≤ (r + 1) + ((D * D + D * D) + (D * D + D * D)) ∧
+    ∃ netRe netIm : Layer (r + 1) 1,
+      (netRe.IsReLUMLP ∧ netRe.depth = r + 1 ∧
+        netRe.width ≤ (r + 1) + ((D * D + D * D) + (D * D + D * D))) ∧
+      (netIm.IsReLUMLP ∧ netIm.depth = r + 1 ∧
+        netIm.width ≤ (r + 1) + ((D * D + D * D) + (D * D + D * D))) ∧
       ∀ v : Fin (r + 1) → Fin 2,
-        netRe.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 = (T.mpv v).re ∧
-        netIm.eval relu (fun i => ((v i : ℕ) : ℝ)) 0 = (T.mpv v).im := by
+        netRe.eval (fun i => ((v i : ℕ) : ℝ)) 0 = (T.mpv v).re ∧
+        netIm.eval (fun i => ((v i : ℕ) : ℝ)) 0 = (T.mpv v).im := by
   obtain ⟨rnn, _, hrnn⟩ := periodicMPS_to_linearTensorialRNN (r + 1) D T
   obtain ⟨netRe, netIm, hwRe, hwIm, h⟩ :=
     openMPS_exact_relu ((openMPSLinearRNNEquiv (r + 1) (D * D)).symm rnn)
