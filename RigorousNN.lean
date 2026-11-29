@@ -39,3 +39,8 @@ import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead
 import RigorousNN.Autoregressive.MPSReLU
+import RigorousNN.NN.Activation
+import RigorousNN.NN.Layer
+import RigorousNN.NN.FeedForward
+import RigorousNN.NN.Attention
+import RigorousNN.Autoregressive.TransformerAttention

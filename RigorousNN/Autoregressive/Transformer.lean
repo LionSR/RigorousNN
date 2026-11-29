@@ -64,7 +64,7 @@ open RigorousNN.Stabilizer
 
 /-! ### Private Algebraic and Indexing Helpers -/
 
-private lemma sum_fin_lt {n : ℕ} {M : Type*} [AddCommMonoid M] (i : Fin n) (f : Fin n → M) :
+lemma sum_fin_lt {n : ℕ} {M : Type*} [AddCommMonoid M] (i : Fin n) (f : Fin n → M) :
     (∑ j : Fin i, f ⟨j.1, lt_trans j.2 i.2⟩) = ∑ j : Fin n with j < i, f j := by
   refine Finset.sum_bij (fun (j : Fin i) _ => (⟨j.1, lt_trans j.2 i.2⟩ : Fin n)) ?_ ?_ ?_ ?_
   · intro j _

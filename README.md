@@ -23,6 +23,30 @@ This repository unifies seven core pillars in a single Lean 4 library and bluepr
 6. **Constructive Exact DBM Imaginary-Time Evolution** — Carleo, Nomura & Imada (Nat. Commun. 2018, [arXiv:1802.09558](https://arxiv.org/abs/1802.09558)): deterministic DBM propagator updates for TFI, antiferromagnetic Heisenberg (1d-3h), and $N$-body Ising terms, merged second-order Trotter–Suzuki (Strang) TFI DBMs with $O(\tau^3/K^2)$ operator-norm error, and end-to-end constructive TFI ground-state convergence.
 7. **Autoregressive, Tensorial RNN & Causal Transformer Quantum States** — Sharir et al. (PRL 2020, [arXiv:1902.04057](https://arxiv.org/abs/1902.04057)), Wu, Rossi, Vicentini & Carleo (PRR 2023, [arXiv:2206.12363](https://arxiv.org/abs/2206.12363)), Vaswani et al. (2017): exact universal autoregressive factorization, zero-overhead MPS $\leftrightarrow$ linear Tensorial RNN equivalence (hidden dim $= D$), exact unit-normalized Autoregressive Tensorial RNN of hidden dim $= D$ for right-canonical MPS (proven information-theoretically tight), 2D area-law Tensorial RNNs, and exact 1-layer standard-softmax Causal Transformer representations with the optimal head count: **one** softmax head with an explicit $O(n)$-parameter phase/parity readout realizes every graph state, every Pauli stabilizer state (via causal $\mathbb{F}_2$ reverse-RREF; also with one linear-attention head), and maximal volume-law states (unconditionally exceeding periodic MPS and 1D linear Tensorial RNNs), whereas zero heads give only product states; with an unrestricted readout a single head of key dimension 0 is universal.
 
+## Layer library
+
+`RigorousNN.NN` is a small library of composable layers in the style of `torch.nn`, `flax.linen` and `jax.nn`. A network is a term, its meaning is `Layer.eval`, and facts about whole architectures are proved by induction on the term.
+
+```lean
+import RigorousNN.NN.FeedForward
+import RigorousNN.NN.Attention
+open RigorousNN.NN
+open scoped RigorousNN.NN.Layer
+
+-- Sequential(Linear(d, m), ReLU, Linear(m, m), residual ReLU block, Linear(m, 1))
+noncomputable example {d m : ℕ} (W₁ : Fin m → Fin d → ℝ) (b₁ : Fin m → ℝ)
+    (W₂ : Fin m → Fin m → ℝ) (b₂ : Fin m → ℝ) (c : Fin 1 → Fin m → ℝ) : Layer d 1 :=
+  Layer.dense W₁ b₁ ⨟ Layer.relu ⨟ Layer.residual (Layer.dense W₂ b₂ ⨟ Layer.relu) ⨟ Layer.linear c
+```
+
+| Module | Contents |
+|---|---|
+| [`NN/Activation.lean`](RigorousNN/NN/Activation.lean) | `leakyRelu`, `softplus`, `softmax`, `layerNorm` (with `Real.sigmoid`, `Real.tanh`, `FNN.relu`): continuity, sigmoidality, `relu ≤ softplus ≤ relu + log 2`, softmax normalization and shift invariance |
+| [`NN/Layer.lean`](RigorousNN/NN/Layer.lean) | `Layer a b` with `dense`, `act`, `softmax`, `layerNorm`, `identity`, `seq` (`⨟`), `par`, `concat`, `residual`; `eval`, `numParams`, `depth`; continuity of `eval`; collapse of stacked dense layers |
+| [`NN/FeedForward.lean`](RigorousNN/NN/FeedForward.lean) | `DeepFNN.toLayer`; `Sequential(Linear, ReLU, Linear)` and `Sequential(Linear, Sigmoid, Linear)` are universal; linear-region bound and depth separation for arbitrary ReLU architectures with skip connections and concatenations |
+| [`NN/Attention.lean`](RigorousNN/NN/Attention.lean) | `AttentionHead`, masks, `SeqLayer` (token-wise layers, multi-head attention, positional embeddings, `transformerBlock`); attention weights sum to one; autoregressive property of causal stacks; permutation equivariance of unmasked stacks |
+| [`Autoregressive/TransformerAttention.lean`](RigorousNN/Autoregressive/TransformerAttention.lean) | the causal Transformer quantum states of Chapter 7 are `SeqLayer.attention` layers on one-hot embedded tokens |
+
 ## Verified results
 
 All formalized theorems compile with zero `sorry`, zero `admit`, and only standard Lean foundational axioms (`propext`, `Classical.choice`, `Quot.sound`):
@@ -39,6 +63,7 @@ All formalized theorems compile with zero `sorry`, zero `admit`, and only standa
 | Ch. 5 (DBM Circuits, TNS & Ground States) | Exact DBMs for universal quantum circuits ($\le G$ hidden/deep), MPS/PEPS, spectral cooling bounds, and Gao–Duan Theorem 4 polynomial-size DBM ground states of gapped $k$-local Hamiltonians | [`quantumCircuit_to_dbm`](RigorousNN/DBM/Circuits.lean), [`mps_to_dbm`](RigorousNN/DBM/TensorNetworks.lean), [`peps_to_dbm`](RigorousNN/DBM/TensorNetworks.lean), [`imaginaryTime_groundState_approx`](RigorousNN/DBM/GroundState.lean), [`gapped_localHamiltonian_groundState_dbm`](RigorousNN/DBM/GroundState.lean) |
 | Ch. 6 (Constructive DBM) | First-order TFI & 1d-3h Heisenberg DBM propagators, $N$-body Ising updates, merged second-order Strang TFI DBM ($O(\tau^3/K^2)$ error), and end-to-end constructive TFI ground-state convergence | [`tfiTrotterKSteps_dbm`](RigorousNN/ConstructiveDBM/TFI.lean), [`heisenbergTrotterKSteps_dbm`](RigorousNN/ConstructiveDBM/Heisenberg.lean), [`tfiStrangKSteps_dbm`](RigorousNN/ConstructiveDBM/Strang.lean), [`tfi_strang_error_le`](RigorousNN/ConstructiveDBM/Strang.lean), [`tfi_groundState_constructive_dbm`](RigorousNN/ConstructiveDBM/Strang.lean) |
 | Ch. 7 (AR, Tensorial RNN & Transformer) | Exact AR factorization, tight OpenMPS $\leftrightarrow$ Linear Tensorial RNN (hidden dim $D$), exact right-canonical MPS $\to$ AR Tensorial RNN (hidden dim $D$), 2D area-law Tensorial RNN, exact 1-head graph & 1-head Pauli stabilizer standard-softmax Causal Transformers (optimal: zero heads give product states), 1-head universality with unrestricted readout, and 1-head Transformer volume-law separation vs MPS & 1D RNN | [`exists_exact_ar_representation`](RigorousNN/Autoregressive/TensorialRNN.lean), [`openMPS_iff_linearTensorialRNN`](RigorousNN/Autoregressive/TensorialRNN.lean), [`canonicalMPS_to_arTensorialRNN`](RigorousNN/Autoregressive/TensorialRNN.lean), [`tensorialRNN2D_areaLaw_schmidtRank_le`](RigorousNN/Autoregressive/TensorialRNN.lean), [`graphState_exact_twoHead_transformer`](RigorousNN/Autoregressive/Transformer.lean), [`stabilizer_exact_threeHead_transformer`](RigorousNN/Autoregressive/Transformer.lean), [`graphState_exact_oneHead_transformer`](RigorousNN/Autoregressive/TransformerOneHead.lean), [`stabilizer_exact_oneHead_parityPhase_transformer`](RigorousNN/Autoregressive/TransformerOneHead.lean), [`quadraticPhase_not_zeroHead`](RigorousNN/Autoregressive/TransformerOneHead.lean), [`normalized_state_exact_oneHead_transformer`](RigorousNN/Autoregressive/TransformerOneHead.lean), [`transformer_volumeLaw_exceeds_mps`](RigorousNN/Autoregressive/Transformer.lean), [`transformer_volumeLaw_exceeds_linearRNN`](RigorousNN/Autoregressive/Transformer.lean) |
+| Ch. 8 (Layer library) | Composable `Layer`/`SeqLayer` terms with `eval`; continuity; universal approximation for `Sequential(Linear, σ, Linear)`; linear-region bound $\rho(\ell)$ and sawtooth depth separation for arbitrary ReLU architectures (skip connections do not increase the bound); autoregressive property and permutation equivariance of attention stacks; Chapter 7 heads as standard causal attention | [`Layer.continuous_eval`](RigorousNN/NN/Layer.lean), [`Layer.relu_uat`](RigorousNN/NN/FeedForward.lean), [`Layer.isCPWA_scalar`](RigorousNN/NN/FeedForward.lean), [`Layer.relu_sawtooth_error`](RigorousNN/NN/FeedForward.lean), [`SeqLayer.eval_causal`](RigorousNN/NN/Attention.lean), [`SeqLayer.eval_perm`](RigorousNN/NN/Attention.lean), [`CausalTransformerQS.context_eq_attention`](RigorousNN/Autoregressive/TransformerAttention.lean) |
 
 ## Build and verify
 

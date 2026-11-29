@@ -114,6 +114,20 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Exact DBM bond-propagator updates (`1d-3h`, `2d-6h`, `2d-4h`) for the
      Heisenberg model.
 
+7. **Chapter 8 — A library of composable layers** (`RigorousNN/NN/`)
+   - `Layer a b`: dense layers, pointwise activations, softmax, layer
+     normalization, sequential and parallel composition, concatenation, skip
+     connections; `Layer.eval`, parameter count, nonlinear depth, continuity.
+   - Bridges from `DeepFNN` and `SingleHiddenLayer`; universal approximation
+     restated for `Sequential(Linear, σ, Linear)`; linear-region bound and
+     sawtooth depth separation for arbitrary ReLU architectures.
+   - `AttentionHead` and `SeqLayer`: masked multi-head attention, positional
+     embeddings, Transformer blocks; autoregressive property of causal stacks
+     and permutation equivariance of unmasked stacks; the causal Transformer
+     quantum states of Chapter 7 as standard attention layers.
+   - Not yet covered: convolution and pooling layers, batch normalization,
+     encoder–decoder cross-attention, gradients and training dynamics.
+
 ## Milestones
 
 - **Milestone 1 (Vertical Slice — Chapters 1, 2, 3)**:
