@@ -495,12 +495,14 @@ lemma pairSign_row_inner (L : ℕ) (x x' : ↥(leftHalf L) → Fin 2) :
     split_ifs <;> simp
   exact_mod_cast h2
 
-private lemma card_leftHalf_config (L : ℕ) :
+/-- The left half of the chain has `2 ^ L` configurations. -/
+lemma card_leftHalf_config (L : ℕ) :
     Fintype.card (↥(leftHalf L) → Fin 2) = 2 ^ L := by
   rw [Fintype.card_fun, Fintype.card_fin, ← Fintype.card_congr (leftHalfEquiv L),
     Fintype.card_fin]
 
-private lemma card_rightHalf_config (L : ℕ) :
+/-- The right half of the chain has `2 ^ L` configurations. -/
+lemma card_rightHalf_config (L : ℕ) :
     Fintype.card (↥(leftHalf L)ᶜ → Fin 2) = 2 ^ L := by
   rw [Fintype.card_fun, Fintype.card_fin, ← Fintype.card_congr (rightHalfEquiv L),
     Fintype.card_fin]

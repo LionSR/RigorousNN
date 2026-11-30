@@ -34,6 +34,7 @@ import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
 import RigorousNN.RBM.Entanglement
 import RigorousNN.RBM.NodalStructure
+import RigorousNN.RBM.GappedContrast
 import RigorousNN.RBM.SectorProjection
 import RigorousNN.RBM.OpenMPSSeparation
 import RigorousNN.RBM.Renormalization

@@ -98,6 +98,28 @@ Let $F(x, y) = a(x) b(y) + c(x) d(y)$ be a complex matrix of rank at most two. I
 If neither $(a, c)(x)$ nor $(b, d)(y)$ vanishes, then $a(x) b(y) + c(x) d(y) = 0$ says that $(b, d)(y)$ is orthogonal to $(a, c)(x)$ for the bilinear pairing, hence proportional to $(-c, a)(x)$. In dimension two this is equality of points of the projective line. Apply item~3 of Lemma~\ref{lem:equality-set-lindsey} to the $3M$ equality sets.
 \end{proof}
 
+\begin{theorem}[Fixed contrast without nodes]
+\label{thm:rbm-gapped-contrast}
+\lean{RigorousNN.RBM.bilinear_sum_sq_le, RigorousNN.RBM.abs_bilinear_sum_le, RigorousNN.RBM.abs_re_rankOne_sum_le, RigorousNN.RBM.abs_sum_log_norm_one_add_le, RigorousNN.RBM.sum_eq_of_const_row, RigorousNN.RBM.rbm_gapped_logAmplitude_correlation_le, RigorousNN.RBM.rbm_gapped_contrast_lower_bound, RigorousNN.RBM.BinaryRBM.flipHidden, RigorousNN.RBM.BinaryRBM.eval_flipHidden, RigorousNN.RBM.rbm_uncrossed_contrast_lower_bound}
+\leanok
+\uses{lem:rbm-nodes-cut,lem:equality-set-lindsey,thm:rbm-superposition-lower-bound}
+Let $H$ have orthogonal rows of squared norm $\kappa$ on the configurations of a bipartition, and let an RBM with $m$ hidden units satisfy $\operatorname{Re}\theta_j(v) \le -\gamma$ for all $j$ and $v$, with $\gamma > 0$. Let $A \ge |\operatorname{Re} c| + \sum_i |\operatorname{Re} a_i|$. Then
+\[
+  \Bigl|\sum_{x, y} H(x, y) \log|\Psi_{\mathrm{RBM}}(x, y)|\Bigr|
+  \le \Bigl(A + \frac{2m}{e^{\gamma} - 1}\Bigr)\sqrt{\kappa\,|X|\,|Y|} .
+\]
+Consequently, if on $2L$ qubits $\log|\Psi_{\mathrm{RBM}}| \ge \tau + \Gamma/2$ on the configurations with $\Psi_{\mathrm{vol},L} = -1$ and $\log|\Psi_{\mathrm{RBM}}| \le \tau - \Gamma/2$ on those with $\Psi_{\mathrm{vol},L} = 1$, then
+\[
+  \frac{\Gamma}{2}\, 2^{L} \le \Bigl(A + |\tau| + \frac{2m}{e^{\gamma} - 1}\Bigr) 2^{L/2}.
+\]
+The same bound holds if each hidden unit is either always off, $\operatorname{Re}\theta_j \le -\gamma$, or always on, $\operatorname{Re}\theta_j \ge \gamma$, with $A$ bounding the absolute real parts of all parameters. No exact zero is involved.
+\end{theorem}
+\begin{proof}
+\leanok
+The Cauchy--Schwarz argument of Lindsey's lemma gives $|\sum_{x,y} H(x,y) p(x) q(y)| \le \sqrt{\kappa}\,\|p\|_2 \|q\|_2$ for real vectors, hence a bound $2UV\sqrt{\kappa|X||Y|}$ for the real part of a complex rank-one matrix with entries bounded by $UV$. Under the gap, $|\alpha_j(x)\beta_j(y)| \le e^{-\gamma} < 1$ and
+$\log|1 + \alpha_j\beta_j| = \operatorname{Re}\sum_{n \ge 1} (-1)^{n+1} (\alpha_j\beta_j)^n / n$ converges absolutely; the $n$-th term is rank one with entries bounded by $e^{-n\gamma}/n$, and $\sum_{n \ge 1} 2 e^{-n\gamma} = 2/(e^\gamma - 1)$. The prefactor contributes a constant, a function of $x$ and a function of $y$. For the contrast statement sum $H(x,y)(\log|\Psi| - \tau) \le -\Gamma/2$ over all entries and use $\sum_{x,y} H = 2^L$. An always-on unit is turned off by $1 + e^{\theta} = e^{\theta}(1 + e^{-\theta})$, which moves its affine part into the prefactor.
+\end{proof}
+
 \begin{theorem}[A bond-dimension-three MPS outside small RBMs]
 \label{thm:mps-exceeds-rbm}
 \lean{RigorousNN.RBM.BinaryRBM.reindex, RigorousNN.RBM.BinaryRBM.eval_reindex, RigorousNN.RBM.interleave, RigorousNN.RBM.pairCat, RigorousNN.RBM.pairCat_eq, RigorousNN.RBM.pairCatMPS, RigorousNN.RBM.pairCatMPS_eval, RigorousNN.RBM.pairCat_not_rbm, RigorousNN.RBM.openMPS_exceeds_rbm, RigorousNN.RBM.linearTensorialRNN_exceeds_rbm}

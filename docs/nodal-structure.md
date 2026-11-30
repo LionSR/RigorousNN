@@ -76,7 +76,15 @@ The minimal number of hidden units is the number of binary digits of $L$. For co
 
 **Approximation of $\Phi_L$.** The rank argument is robust but only linear. A Hadamard product of $m$ rank-two matrices has rank at most $2^m$. Across the half-chain cut $\Phi_L$ has one singular value $2^L$ and $2^L-2$ singular values $2^{L/2}$, so a relative $\ell^2$ error below $1/2$ forces rank at least $2^{L-1}$ and hence $m\ge L-1$. This paragraph is a remark and is not formalized. Between the linear bound and the exponential exact bound we know of no result for unrestricted complex weights. For real RBMs, Martens et al. prove that a distribution built from the inner-product function is not efficiently representable under an exponential bound on the size of the weights. [Martens, Chattopadhyay, Pitassi and Zemel, NeurIPS 2013](https://papers.neurips.cc/paper_files/paper/2013/file/7bb060764a818184ebb1cc0d43d382aa-Paper.pdf)
 
-**A bounded-weight extension, not formalized.** If the real parts of all angles are bounded by $B$ and the prefactor is normalized, a small amplitude forces one factor to be close to zero, i.e. forces $\alpha_j(x)\beta_j(y)$ close to $-1$. Rounding the labels on a few shifted grids turns near-equality into equality sets, and the same counting applies when the required suppression of the forbidden configurations is below roughly $(1+e^{B})^{-m^2}$. We have not checked the details in Lean and state it only as a direction.
+**A regime without nodes, formalized.** Suppose no hidden unit crosses the unit circle: for each $j$ either $\operatorname{Re}\theta_j(v)\le-\gamma$ for all $v$ or $\operatorname{Re}\theta_j(v)\ge\gamma$ for all $v$. Then $\log|1+e^{\theta_j}|$ is an absolutely convergent series of rank-one matrices across the cut, and the vector form of Lindsey's lemma bounds the correlation of $\log|\Psi|$ with a Hadamard pattern by $(A+2m/(e^{\gamma}-1))\sqrt{\kappa|X||Y|}$, where $A$ bounds the real parts of the parameters. If $|\Psi|$ is larger by a factor $e^{\Gamma}$ on the allowed configurations of $\Phi_L$ than on the forbidden ones, with threshold $e^{\tau}$, then
+
+$$
+\frac{\Gamma}{2}\,2^{L/2}\le A+|\tau|+\frac{2m}{e^{\gamma}-1}.
+$$
+
+This is an exponential lower bound at *fixed* contrast, with no exact zero. It leaves open only hidden units whose angle crosses $\operatorname{Re}\theta=0$ somewhere without producing an exact zero. [Gapped hidden units](../RigorousNN/RBM/GappedContrast.lean)
+
+**The remaining regime, not formalized.** For units that cross the unit circle, $\log|1+e^{\theta}|$ has a logarithmic singularity at $\theta=i\pi$. Two heuristic arguments suggest that the bound persists with bounded real parts $|\operatorname{Re}\theta_j|\le B$. First, near-zeros can be covered by equality sets after rounding the labels on a few shifted grids, which gives $2^L\le64m^2$ when the required suppression is below roughly $(1+e^{B})^{-m^2}$. Second, the correlation of $g(A(x)+B(y))$ with a Hadamard matrix is at most the Fourier-algebra norm of $g$ times $\sqrt{\kappa|X||Y|}$, and truncating the logarithm at depth $T\sim mB$ suggests $m\gtrsim2^{L/4}/\sqrt{B}$ at fixed contrast. Neither argument has been checked in Lean and both should be read as conjectures.
 
 **Related work.** Zero patterns of *real* RBM distributions and of mixtures of products are studied by Montúfar and Morton in the closure of the model. Lindsey's lemma and rectangle arguments are standard in communication complexity. We did not find the equality-set description of the nodes of complex RBM wavefunctions, the exponential bound for $\Phi_L$, or the logarithmic sector construction in the literature we searched; this is a statement about our search, not a priority claim. [Montúfar and Morton, SIAM J. Discrete Math. 2015](https://arxiv.org/abs/1206.0387)
 
@@ -88,7 +96,7 @@ The minimal number of hidden units is the number of binary digits of $L$. For co
 
 ## Open problems
 
-1. Does every RBM that approximates $\Phi_L$ to constant fidelity need superpolynomially many hidden units?
+1. Does every RBM that approximates $\Phi_L$ to constant fidelity need superpolynomially many hidden units? The exact case and the case without unit-circle crossings are settled above; the crossing case is open.
 2. What is the exact hidden-unit complexity of the W state? The sector construction gives $\lceil\log_2 n\rceil$ and the Schmidt rank gives only one.
 3. Which physically natural constraints have node sets with large equality-cover number? Candidates are sectors of non-onsite symmetries and kinematic constraints such as blockade or dimer rules.
 4. Does an analogous obstruction exist for factors of rank three, where orthogonality is no longer equality?
