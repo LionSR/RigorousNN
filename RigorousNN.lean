@@ -54,6 +54,7 @@ import RigorousNN.ConstructiveDBM.TFI
 import RigorousNN.ConstructiveDBM.Heisenberg
 import RigorousNN.ConstructiveDBM.Strang
 import RigorousNN.Autoregressive.TensorialRNN
+import RigorousNN.Autoregressive.CanonicalMPS
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead
 import RigorousNN.Autoregressive.MPSReLU
@@ -64,6 +65,7 @@ import RigorousNN.NTC.SoftplusInverse
 import RigorousNN.NTC.LogPolarReadout
 import RigorousNN.NTC.TensorContraction
 import RigorousNN.NTC.ChainGroundState
+import RigorousNN.NTC.StripGroundState
 
 -- Further representation theorems, quantitative bounds and machine simulations.
 import RigorousNN.Autoregressive.AdapterCrossEntropy

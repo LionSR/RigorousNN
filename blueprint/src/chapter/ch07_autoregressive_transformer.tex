@@ -389,22 +389,59 @@ For every $L \in \N$ and every $\varepsilon > 0$, there exists a depth-$1$ pure 
 For bits $u, w \in \{0, 1\}$, $\ReLU(u + w - 1) = u w$, so a depth-$1$, $L$-neuron $\ReLU$ layer computes the exact log-phase $i\pi \sum_{r=1}^L v_r v_{L+r}$ of $\Psi_{\mathrm{vol},L}$ identically on $\{0, 1\}^{2L}$. Smoothing this layer via Theorem~\ref{thm:nn-softplus}(1) produces a depth-$1$, $L$-neuron pure softplus layer whose complex log-error is at most $\min(\varepsilon, 1)$ everywhere, giving fidelity at least $1 - \varepsilon^2$ by Theorem~\ref{thm:ntc-fidelity}(1). The periodic and open MPS impossibility statements follow from the half-chain Schmidt rank $2^L$ established in Theorems~\ref{thm:rbm-volume-law-mps} and~\ref{thm:trnn-tightness-2d}.
 \end{proof}
 
-\begin{theorem}[End-to-end neural quantum states for 1D gapped local Hamiltonian ground states]
-\label{thm:chain-ground-state-nqs}
-\lean{RigorousNN.NTC.obcChainTensor_to_openMPS_eval, RigorousNN.NTC.isOpenMPS_to_openMPS, RigorousNN.NTC.openMPS_to_dbm, RigorousNN.NTC.openMPSAddConst_eval, RigorousNN.NTC.openMPS_exists_nonvanishing_shift, RigorousNN.NTC.gapped_1d_chain_polynomial_openMPS, RigorousNN.NTC.gapped_1d_chain_polynomial_relu, RigorousNN.NTC.gapped_1d_chain_polynomial_tensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_dbm, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_sequential}
+\begin{theorem}[Exact right-canonicalization of open MPS and autoregressive tensorial RNNs]
+\label{thm:right-canonical-mps-ar}
+\lean{RigorousNN.Autoregressive.RightCanonicalMPS, RigorousNN.Autoregressive.RightCanonicalMPS.toARState, RigorousNN.Autoregressive.RightCanonicalMPS.toARState_eval, RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS, RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS_eval, RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS_entry_norm_le_one, RigorousNN.Autoregressive.exists_rightCanonical_of_openMPS}
 \leanok
-\uses{thm:mps-exact-relu,thm:mps-trnn-exact,thm:gd-tns-dbm,thm:ntc-mps-corollaries}
-Let $H$ be a Hermitian range-$R$ chain Hamiltonian on $L \ge 1$ qubits with term norms bounded by $J \ge 0$, spectral gap $\Delta > 0$, and unique normalized ground state $|\Omega\rangle$. Set $C(R, J, \Delta)$ and $c(R, J, \Delta)$ to be the explicit area-law bond prefactor and exponent from \texttt{TNLean}. Then unconditionally for every $\varepsilon \in (0, 1]$, letting $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$, $|\Omega\rangle$ is approximated within Euclidean norm $\varepsilon$ by:
+\uses{thm:ar-universal,thm:mps-trnn-exact}
+Every unit-normalized open-boundary Matrix Product State $\psi$ on $n \ge 1$ qubits of bond dimension $D$ admits an exact variable-bond right-canonical representation with active bond dimensions $d_0 = d_n = 1$, $d_k \le D$, unit-norm left boundary vector, and right-isometric transfer tensors $\sum_{s \in \{0,1\}} A_k^s (A_k^s)^\dagger = I_{d_k}$ at every site $k \in \{0, \dots, n - 1\}$ (resolving the $D \le 2$ rank obstruction of uniform-size right-isometric RNNs at the final site). Consequently:
 \begin{enumerate}
-  \item a pair of native depth-$L$ $\ReLU$ multilayer perceptrons (for real and imaginary parts) of width at most $L + 4 D$;
-  \item a one-dimensional linear tensorial RNN of hidden dimension $D$;
-  \item a two-hidden-layer DBM with at most $32 L D^2$ hidden units and at most $(L + 1)\lceil \log_2 D\rceil + L$ deep units; and
-  \item pure softplus feedforward NQS compiled from both the balanced parallel ($O(\log L \cdot \log^2 D + K^2)$ depth, $O(L D^3 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons) and sequential ($O(L \log^2 D + K^2)$ depth, $O(L D^2 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons) MPS contractions of Theorem~\ref{thm:ntc-mps-corollaries}, achieving normalized $\ell^2$ error at most $\varepsilon$ up to a global phase.
+  \item $\psi$ is realized identically on all $2^n$ basis states by an exact normalized autoregressive quantum state (\texttt{ARState}) whose conditional amplitudes satisfy $\sum_s |\psi_k(s \mid v_{<k})|^2 = 1$ at every site and prefix, with hidden state dimension at most $D$;
+  \item zero-padding recovers a uniform-bond open MPS reproducing $\psi$ identically whose every boundary and transfer-matrix entry has complex modulus at most $1$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-The one-dimensional area-law approximation theorem of \texttt{TNLean} yields a normalized open-boundary MPS $|\Phi\rangle$ with bond dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and $\|\Phi - \Omega\|_2 \le \varepsilon$. Zero-padding the rectangular chain tensors converts $|\Phi\rangle$ identically into a uniform-bond open MPS. Applying Theorem~\ref{thm:mps-exact-relu} gives~(1), the exact parameter bijection of Theorem~\ref{thm:mps-trnn-exact} gives~(2), and contracting the open-chain factor graph via Theorem~\ref{thm:gd-tns-dbm} (absorbing the endpoint vectors into the boundary sites) gives~(3). For~(4), take accuracy $\varepsilon/3$ for $|\Phi\rangle$, add a tiny rank-$1$ constant shift $\delta_r + i\delta_i$ (increasing bond dimension to $D + 1$ while avoiding the finitely many zeros of $\operatorname{Re}\Phi$ and $\operatorname{Im}\Phi$ within $\ell^2$ error $\varepsilon/6$), compile the shifted MPS via Theorem~\ref{thm:ntc-mps-corollaries} to fidelity at least $1 - (\varepsilon/6)^2$, and convert fidelity to normalized $\ell^2$ phase distance via $2 - 2|\braket{u}{w}| \le 2(1 - |\braket{u}{w}|^2)$.
+For each cut $k \in \{0, \dots, n\}$, let $V_k \subset \C^{2^{n-k}}$ be the complex span of the suffix vectors $t \mapsto \psi(p \cdot t)$ over all prefixes $p \in \{0,1\}^k$. Factoring $\psi$ across cut $k$ shows $\dim V_k \le D$, while normalization gives $\dim V_0 = \dim V_n = 1$. Equipping each $V_k$ with an orthonormal basis $\{e_{k,\alpha}\}$ and setting $A_k^s(\alpha, \beta) = \braket{e_{k+1,\beta}}{\operatorname{slice}_s(e_{k,\alpha})}$ yields exact right-isometries by Parseval's identity, because the two bit-slicing maps partition the suffix coordinates orthogonally. Renormalizing the left-contracted prefix vectors at each step produces an exact \texttt{ARState} matching $\psi$ on all $2^n$ bit strings, and the diagonal entries of $\sum_s A_k^s (A_k^s)^\dagger = I$ force $|A_k^s(\alpha, \beta)| \le 1$ everywhere.
+\end{proof}
+
+\begin{theorem}[End-to-end neural quantum states for 1D gapped local Hamiltonian ground states]
+\label{thm:chain-ground-state-nqs}
+\lean{RigorousNN.NTC.obcChainTensor_to_openMPS_eval, RigorousNN.NTC.isOpenMPS_to_openMPS, RigorousNN.NTC.openMPS_to_dbm, RigorousNN.NTC.openMPSAddConst_eval, RigorousNN.NTC.exists_mem_Ioo_dist_ge_of_finset, RigorousNN.NTC.openMPS_exists_nonvanishing_shift_unit, RigorousNN.NTC.fidelity_ge_one_sub_sq_of_normalized_dist_le, RigorousNN.NTC.fidelity_ge_one_sub_sq_of_unit_dist_le, RigorousNN.NTC.mpsSeqCircuit_splitComplex_le, RigorousNN.NTC.mpsParCircuit_splitComplex_le, RigorousNN.NTC.splitComplexOutBound_mpsSeqCircuit_le, RigorousNN.NTC.splitComplexOutBound_mpsParCircuit_le, RigorousNN.NTC.softplusMPSLogScale, RigorousNN.NTC.unitOpenMPS_softplus_nqs_parallel, RigorousNN.NTC.unitOpenMPS_softplus_nqs_sequential, RigorousNN.NTC.gapped_1d_chain_polynomial_openMPS, RigorousNN.NTC.gapped_1d_chain_polynomial_relu, RigorousNN.NTC.gapped_1d_chain_polynomial_tensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_arTensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_dbm, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_sequential}
+\leanok
+\uses{thm:mps-exact-relu,thm:mps-trnn-exact,thm:right-canonical-mps-ar,thm:gd-tns-dbm,thm:ntc-mps-corollaries}
+Let $H$ be a Hermitian range-$R$ chain Hamiltonian on $L \ge 1$ qubits with term norms bounded by $J \ge 0$, spectral gap $\Delta > 0$, and unique normalized ground state $|\Omega\rangle$. Set $C(R, J, \Delta)$ and $c(R, J, \Delta)$ to be the explicit area-law bond prefactor and exponent from \texttt{TNLean}. Then unconditionally for every $\varepsilon \in (0, 1]$, letting $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$, $|\Omega\rangle$ is approximated within Euclidean norm $\varepsilon$ (and quantum state fidelity at least $1 - \varepsilon^2$) by:
+\begin{enumerate}
+  \item a pair of native depth-$L$ $\ReLU$ multilayer perceptrons (for real and imaginary parts) of width at most $L + 4 D$;
+  \item a one-dimensional linear tensorial RNN of hidden dimension $D$;
+  \item an exact normalized autoregressive tensorial RNN (\texttt{ARState}) of hidden dimension at most $D$;
+  \item a two-hidden-layer DBM with at most $32 L D^2$ hidden units and the tight path-graph count of at most $(L - 1)\lceil \log_2 D\rceil + L$ deep units; and
+  \item pure softplus feedforward NQS compiled from both the balanced parallel and sequential MPS contractions of Theorem~\ref{thm:ntc-mps-corollaries} (at bond dimension $D \le C(R, J, \Delta)(2L/\varepsilon)^{c(R, J, \Delta)}$), achieving normalized $\ell^2$ error at most $\varepsilon$ up to a global phase and fidelity at least $1 - \varepsilon^2$, with explicit logarithmic readout scale
+  \[
+    K = 18 + (2L + 1)\log_2\bigl(16(D + 1)\bigr) + 2\log_2(2/\varepsilon) = O\bigl(L \log(L/\varepsilon)\bigr),
+  \]
+  giving explicit polynomial depth $O(L^2 \log^2(L/\varepsilon))$ and explicit polynomial neuron count $\operatorname{poly}(L, 1/\varepsilon)$ with no unquantified existential parameters.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+The one-dimensional area-law approximation theorem of \texttt{TNLean} yields a normalized open-boundary MPS $|\Phi\rangle$ with bond dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and $\|\Phi - \Omega\|_2 \le \varepsilon$, hence fidelity $F(\Omega, \Phi) \ge 1 - \varepsilon^2$. Zero-padding converts $|\Phi\rangle$ identically into a uniform-bond open MPS. Applying Theorem~\ref{thm:mps-exact-relu} gives~(1), Theorem~\ref{thm:mps-trnn-exact} gives~(2), Theorem~\ref{thm:right-canonical-mps-ar}(1) gives~(3), and contracting the boundary vectors into sites $0$ and $L - 1$ before invoking Theorem~\ref{thm:gd-tns-dbm} on the $L - 1$ internal virtual bonds gives~(4). For~(5), take MPS error $\varepsilon/2$, right-canonicalize $|\Phi\rangle$ via Theorem~\ref{thm:right-canonical-mps-ar}(2) so every tensor entry has modulus at most $1$, and add a rank-$1$ constant shift chosen by quantitative pigeonhole within $\ell^2$ distance $\varepsilon/8$, which preserves entrywise modulus at most $1$ while guaranteeing $|\operatorname{Re}\Phi'(v)|, |\operatorname{Im}\Phi'(v)| \ge f_{\min} = \varepsilon / (64 \cdot 4^L)$ on all $2^L$ basis states. Structural induction on both \texttt{mpsParCircuit} and \texttt{mpsSeqCircuit} bounds every four-component split output by $B \le (16(D + 1))^{L + 1}$, forcing $\log_2(12 Q) + 1 \le K$ explicitly; combining the shift error with fidelity at least $1 - (\varepsilon/8)^2$ yields normalized $\ell^2$ phase distance at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$.
+\end{proof}
+
+\begin{theorem}[End-to-end neural quantum states for quasi-1D bounded-width strip ground states]
+\label{thm:strip-ground-state-nqs}
+\lean{RigorousNN.NTC.stripBondBound, RigorousNN.NTC.gapped_strip_polynomial_openMPS, RigorousNN.NTC.gapped_strip_polynomial_relu, RigorousNN.NTC.gapped_strip_polynomial_arTensorialRNN, RigorousNN.NTC.gapped_strip_polynomial_dbm, RigorousNN.NTC.gapped_strip_polynomial_softplus_nqs_parallel, RigorousNN.NTC.gapped_strip_polynomial_softplus_nqs_sequential}
+\leanok
+\uses{thm:chain-ground-state-nqs,thm:right-canonical-mps-ar}
+Let $H$ be a Hermitian range-$R$ qubit Hamiltonian on the rectangular strip $[0, L) \times [0, w)$ ($L, w \ge 1$) with term norms bounded by $J \ge 0$, spectral gap $\Delta > 0$, and unique normalized ground state $|\Omega\rangle$. Let $D_{\mathrm{strip}}(R, w, L, J, \Delta) = \bigl(\exp(C_R (1 + J/\Delta) w^2) + 1\bigr) L^{c_R \sqrt{1 + J/\Delta}\, w}$ be the explicit strip bond-dimension bound from \texttt{TNLean}, which is polynomial in $L$ for every fixed width $w$. Ordering the $N = L w$ physical qubits in column-snake order, $|\Omega\rangle$ is approximated unconditionally by:
+\begin{enumerate}
+  \item native depth-$N$ $\ReLU$ MLPs of width at most $N + 4 D$, an exact normalized autoregressive tensorial RNN (\texttt{ARState}) of hidden dimension at most $D$, and a two-hidden-layer DBM with $m_1 \le 32 N D^2$ and $m_2 \le (N - 1)\lceil \log_2 D\rceil + N$, each with $D \le D_{\mathrm{strip}}$, $\ell^2$ error at most $1/L$, and fidelity at least $1 - L^{-2}$;
+  \item explicit-polynomial parallel and sequential pure softplus feedforward NQS on the $N$ qubits achieving normalized $\ell^2$ error at most $2/L$ up to a global phase and quantum fidelity at least $1 - 4 L^{-2}$, with all depth and neuron bounds polynomial in $L$ for every fixed width $w$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+The strip MPS approximation theorem of \texttt{TNLean} yields a unit-normalized open-boundary MPS on the $N = L w$ snake-ordered qubits with bond dimension $D \le D_{\mathrm{strip}}$ and $\ell^2$ distance at most $1/L$ to the snake-relabelled ground vector. Applying Theorems~\ref{thm:mps-exact-relu}, \ref{thm:right-canonical-mps-ar}, \ref{thm:chain-ground-state-nqs}(4), and the universal explicit-polynomial unit-MPS softplus compilers of Theorem~\ref{thm:chain-ground-state-nqs}(5) with compilation error $\delta = 1/L$ yields all four neural representations end-to-end.
 \end{proof}
 
 \section{Exact finite-prefix representation with one scalar head}

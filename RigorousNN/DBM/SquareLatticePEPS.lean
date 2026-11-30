@@ -420,6 +420,53 @@ theorem hasDBMApproximation_of_hasPEPSApproximation {C c : ℝ} (hC : 0 < C) (_h
   · rwa [hvec]
   · rwa [hvec]
 
+/-- Every `HasDBMApproximation C c L Ω` of a unit state `Ω` achieves quantum state fidelity at
+least `1 - (L : ℝ)⁻¹ ^ 2` with the DBM state vector. -/
+theorem HasDBMApproximation.fidelity_ge {C c : ℝ} {L : ℕ}
+    {Ω : EuclideanSpace ℂ (Config (Qudits (SquareLatticeVertex L L) 2))}
+    (hΩ : ‖Ω‖ = 1) (h : HasDBMApproximation C c L Ω) :
+    ∃ (m₁ m₂ : ℕ) (dbm : DeepBM (L * L) m₁ m₂),
+      (m₁ : ℝ) ≤ 128 * (L : ℝ) ^ 2 * (C * (L : ℝ) ^ c + 1) ^ 4 ∧
+      m₂ ≤ 2 * (L * L) * Nat.clog 2 ⌈C * (L : ℝ) ^ c⌉₊ + L * L ∧
+      dbmSquareVector dbm ≠ 0 ∧
+      1 - (L : ℝ)⁻¹ ^ 2 ≤
+        ‖@inner ℂ _ _ Ω (dbmSquareVector dbm)‖ ^ 2 / ‖dbmSquareVector dbm‖ ^ 2 := by
+  obtain ⟨m₁, m₂, dbm, hm₁, hm₂, hne, θ, hdist⟩ := h
+  refine ⟨m₁, m₂, dbm, hm₁, hm₂, hne, ?_⟩
+  let u : EuclideanSpace ℂ (Config (Qudits (SquareLatticeVertex L L) 2)) :=
+    ((‖dbmSquareVector dbm‖⁻¹ : ℝ) : ℂ) • dbmSquareVector dbm
+  have hpos : 0 < ‖dbmSquareVector dbm‖ := norm_pos_iff.mpr hne
+  have hu : ‖u‖ = 1 := by
+    rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hpos.le),
+      inv_mul_cancel₀ hpos.ne']
+  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := by simp [mul_comm]
+  have hfid_eq :
+      ‖@inner ℂ _ _ Ω (dbmSquareVector dbm)‖ ^ 2 / ‖dbmSquareVector dbm‖ ^ 2 =
+        ‖@inner ℂ _ _ Ω u‖ ^ 2 := by
+    dsimp only [u]
+    rw [inner_smul_right, norm_mul, mul_pow, Complex.norm_real,
+      Real.norm_of_nonneg (inv_nonneg.mpr hpos.le), inv_pow, div_eq_inv_mul]
+  rw [hfid_eq]
+  by_cases hL2 : 2 ≤ (L : ℝ)⁻¹ ^ 2
+  · nlinarith [sq_nonneg ‖@inner ℂ _ _ Ω u‖]
+  · push Not at hL2
+    have hsq : ‖u - Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ^ 2 ≤ (L : ℝ)⁻¹ ^ 2 :=
+      pow_le_pow_left₀ (norm_nonneg _) hdist 2
+    rw [@norm_sub_sq ℂ _ _ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω),
+      hu, norm_smul, hphase, hΩ, one_mul] at hsq
+    have hre_le :
+        RCLike.re (@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω)) ≤
+          ‖@inner ℂ _ _ Ω u‖ := by
+      calc RCLike.re (@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω))
+          ≤ ‖@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω)‖ := Complex.re_le_norm _
+        _ = ‖@inner ℂ _ _ (Complex.exp ((θ : ℂ) * Complex.I) • Ω) u‖ := by
+            rw [← inner_conj_symm, RCLike.norm_conj]
+        _ = ‖@inner ℂ _ _ Ω u‖ := by
+            rw [inner_smul_left, norm_mul, RCLike.norm_conj, hphase, one_mul]
+    have h1 : 1 - (L : ℝ)⁻¹ ^ 2 / 2 ≤ ‖@inner ℂ _ _ Ω u‖ := by linarith
+    have hnonneg : 0 ≤ 1 - (L : ℝ)⁻¹ ^ 2 / 2 := by linarith
+    nlinarith [sq_nonneg ((L : ℝ)⁻¹ ^ 2 / 2)]
+
 /-- Uniform polynomial-size DBM approximation of unique gapped ground states of
 open square-lattice nearest-neighbor qubit Hamiltonians, deduced directly from
 `PolynomialPEPSApproximation`. -/
