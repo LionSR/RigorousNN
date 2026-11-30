@@ -265,37 +265,26 @@ private lemma log_norm_eval {n m : ℕ} (rbm : BinaryRBM n m) (v : Fin n → Fin
       (Finset.prod_ne_zero_iff.mpr fun j _ => norm_ne_zero_iff.mpr (hne j)),
     Real.log_exp, Real.log_prod fun j _ => norm_ne_zero_iff.mpr (hne j)]
 
-/-- **Log-amplitude correlation of a gapped RBM.** Let `H` have orthogonal rows
-of squared norm `κ` on the configurations of a bipartition `(S, Sᶜ)`. If every
-hidden angle has `Re (θ j v) ≤ -γ` with `γ > 0`, and `A` bounds the real part of
-the scale plus the absolute real parts of the visible biases, then
-`log ‖Ψ‖` has correlation at most `(A + 2 m / (exp γ - 1)) √(κ |X| |Y|)` with `H`. -/
-theorem rbm_gapped_logAmplitude_correlation_le {n m : ℕ} (rbm : BinaryRBM n m)
+/-- **From hidden units to the whole RBM.** If no hidden factor vanishes and the
+log-modulus of every hidden factor has correlation at most `c √(κ |X| |Y|)` with
+`H`, then the log-amplitude of the RBM has correlation at most
+`(A + m c) √(κ |X| |Y|)`, where `A` bounds the real part of the scale plus the
+absolute real parts of the visible biases. -/
+theorem rbm_logAmplitude_correlation_le_of_units {n m : ℕ} (rbm : BinaryRBM n m)
     (S : Finset (Fin n)) {H : (↥S → Fin 2) → (↥Sᶜ → Fin 2) → ℝ} {κ : ℝ}
     (hdiag : ∀ x, ∑ y, H x y * H x y = κ)
     (hoff : ∀ x x', x ≠ x' → ∑ y, H x y * H x' y = 0)
-    {γ A : ℝ} (hγ : 0 < γ) (hgap : ∀ v j, (rbm.theta v j).re ≤ -γ)
-    (hA : |rbm.scale.re| + ∑ i, |(rbm.visBias i).re| ≤ A) :
+    {A c : ℝ} (hne : ∀ v j, 1 + Complex.exp (rbm.theta v j) ≠ 0)
+    (hA : |rbm.scale.re| + ∑ i, |(rbm.visBias i).re| ≤ A)
+    (hunit : ∀ j : Fin m,
+      |∑ x, ∑ y, H x y * Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| ≤
+        c * Real.sqrt (κ * Fintype.card (↥S → Fin 2) * Fintype.card (↥Sᶜ → Fin 2))) :
     |∑ x, ∑ y, H x y * Real.log ‖rbm.eval (joinConfig S x y)‖| ≤
-      (A + 2 * m / (Real.exp γ - 1)) *
+      (A + m * c) *
         Real.sqrt (κ * Fintype.card (↥S → Fin 2) * Fintype.card (↥Sᶜ → Fin 2)) := by
   classical
   set C : ℝ := Real.sqrt (κ * Fintype.card (↥S → Fin 2) * Fintype.card (↥Sᶜ → Fin 2)) with hC
   have hC0 : 0 ≤ C := Real.sqrt_nonneg _
-  set ρ : ℝ := Real.exp (-γ) with hρdef
-  have hρ1 : ρ < 1 := by
-    rw [hρdef, ← Real.exp_zero]
-    exact Real.exp_lt_exp.mpr (by linarith)
-  have hρ0 : 0 < ρ := Real.exp_pos _
-  have hnorm : ∀ v j, ‖Complex.exp (rbm.theta v j)‖ ≤ ρ := fun v j => by
-    rw [Complex.norm_exp]
-    exact Real.exp_le_exp.mpr (hgap v j)
-  have hne : ∀ v j, 1 + Complex.exp (rbm.theta v j) ≠ 0 := by
-    intro v j h0
-    have h1 : Complex.exp (rbm.theta v j) = -1 := eq_neg_of_add_eq_zero_right h0
-    have h2 := hnorm v j
-    rw [h1, norm_neg, norm_one] at h2
-    linarith
   -- the prefactor splits into a constant, a function of `x` and a function of `y`
   set px : (↥S → Fin 2) → ℝ := fun x => ∑ i : ↥S, (rbm.visBias i * bitVal (x i)).re
   set qy : (↥Sᶜ → Fin 2) → ℝ := fun y => ∑ i : ↥Sᶜ, (rbm.visBias i * bitVal (y i)).re
@@ -332,10 +321,85 @@ theorem rbm_gapped_logAmplitude_correlation_le {n m : ℕ} (rbm : BinaryRBM n m)
     hpx_le (fun _ => by simp)
   have hy := abs_bilinear_sum_le hdiag hoff (p := fun _ => 1) (q := qy) zero_le_one hQS0
     (fun _ => by simp) hqy_le
-  -- one gapped factor per hidden unit
+  have hdecomp : ∑ x, ∑ y, H x y * Real.log ‖rbm.eval (joinConfig S x y)‖ =
+      (∑ x, ∑ y, H x y * rbm.scale.re * 1) + (∑ x, ∑ y, H x y * px x * 1) +
+        (∑ x, ∑ y, H x y * 1 * qy y) +
+        ∑ j, ∑ x, ∑ y, H x y * Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖ := by
+    have hswap : (∑ x, ∑ y, ∑ j,
+        H x y * Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖) =
+        ∑ j, ∑ x, ∑ y, H x y *
+          Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖ :=
+      (Finset.sum_congr rfl fun x _ => Finset.sum_comm).trans Finset.sum_comm
+    rw [← hswap]
+    simp only [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun y _ => ?_
+    rw [log_norm_eval rbm _ (hne _), hpre, mul_add, Finset.mul_sum]
+    ring
+  have hunits : |∑ j, ∑ x, ∑ y, H x y *
+      Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| ≤ m * (c * C) := by
+    calc _ ≤ ∑ j : Fin m, |∑ x, ∑ y, H x y *
+            Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| :=
+          Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ _j : Fin m, c * C := Finset.sum_le_sum fun j _ => hunit j
+      _ = m * (c * C) := by simp
+  rw [hdecomp]
+  have hA' : |rbm.scale.re| + PS + QS ≤ A := by linarith
+  calc _ ≤ |∑ x, ∑ y, H x y * rbm.scale.re * 1| + |∑ x, ∑ y, H x y * px x * 1| +
+          |∑ x, ∑ y, H x y * 1 * qy y| +
+          |∑ j, ∑ x, ∑ y, H x y *
+            Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| := by
+        refine (abs_add_le _ _).trans (add_le_add_left ?_ _)
+        refine (abs_add_le _ _).trans (add_le_add_left ?_ _)
+        exact abs_add_le _ _
+    _ ≤ |rbm.scale.re| * 1 * C + PS * 1 * C + 1 * QS * C + m * (c * C) := by
+        linarith
+    _ = (|rbm.scale.re| + PS + QS) * C + m * c * C := by ring
+    _ ≤ A * C + m * c * C := by
+        have := mul_le_mul_of_nonneg_right hA' hC0
+        linarith
+    _ = (A + m * c) * C := by ring
+
+/-- **Log-amplitude correlation of a gapped RBM.** Let `H` have orthogonal rows
+of squared norm `κ` on the configurations of a bipartition `(S, Sᶜ)`. If every
+hidden angle has `Re (θ j v) ≤ -γ` with `γ > 0`, and `A` bounds the real part of
+the scale plus the absolute real parts of the visible biases, then
+`log ‖Ψ‖` has correlation at most `(A + 2 m / (exp γ - 1)) √(κ |X| |Y|)` with `H`. -/
+theorem rbm_gapped_logAmplitude_correlation_le {n m : ℕ} (rbm : BinaryRBM n m)
+    (S : Finset (Fin n)) {H : (↥S → Fin 2) → (↥Sᶜ → Fin 2) → ℝ} {κ : ℝ}
+    (hdiag : ∀ x, ∑ y, H x y * H x y = κ)
+    (hoff : ∀ x x', x ≠ x' → ∑ y, H x y * H x' y = 0)
+    {γ A : ℝ} (hγ : 0 < γ) (hgap : ∀ v j, (rbm.theta v j).re ≤ -γ)
+    (hA : |rbm.scale.re| + ∑ i, |(rbm.visBias i).re| ≤ A) :
+    |∑ x, ∑ y, H x y * Real.log ‖rbm.eval (joinConfig S x y)‖| ≤
+      (A + 2 * m / (Real.exp γ - 1)) *
+        Real.sqrt (κ * Fintype.card (↥S → Fin 2) * Fintype.card (↥Sᶜ → Fin 2)) := by
+  classical
+  set ρ : ℝ := Real.exp (-γ) with hρdef
+  have hρ1 : ρ < 1 := by
+    rw [hρdef, ← Real.exp_zero]
+    exact Real.exp_lt_exp.mpr (by linarith)
+  have hnorm : ∀ v j, ‖Complex.exp (rbm.theta v j)‖ ≤ ρ := fun v j => by
+    rw [Complex.norm_exp]
+    exact Real.exp_le_exp.mpr (hgap v j)
+  have hne : ∀ v j, 1 + Complex.exp (rbm.theta v j) ≠ 0 := by
+    intro v j h0
+    have h1 : Complex.exp (rbm.theta v j) = -1 := eq_neg_of_add_eq_zero_right h0
+    have h2 := hnorm v j
+    rw [h1, norm_neg, norm_one] at h2
+    linarith
+  have hratio : 2 * ρ / (1 - ρ) = 2 / (Real.exp γ - 1) := by
+    have he : Real.exp γ * ρ = 1 := by
+      rw [hρdef, ← Real.exp_add, add_neg_cancel, Real.exp_zero]
+    have h1 : (1 : ℝ) - ρ ≠ 0 := by linarith
+    have h2 : Real.exp γ - 1 ≠ 0 := by
+      have := Real.add_one_lt_exp hγ.ne'
+      linarith
+    rw [div_eq_div_iff h1 h2]
+    linear_combination (2 : ℝ) * he
   have hunit : ∀ j : Fin m,
       |∑ x, ∑ y, H x y * Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| ≤
-        2 * ρ / (1 - ρ) * C := by
+        2 / (Real.exp γ - 1) *
+          Real.sqrt (κ * Fintype.card (↥S → Fin 2) * Fintype.card (↥Sᶜ → Fin 2)) := by
     intro j
     set α : (↥S → Fin 2) → ℂ := fun x =>
       Complex.exp (rbm.hidBias j + ∑ i : ↥S, rbm.weights j i * bitVal (x i)) with hα
@@ -353,71 +417,24 @@ theorem rbm_gapped_logAmplitude_correlation_le {n m : ℕ} (rbm : BinaryRBM n m)
     have h := abs_sum_log_norm_one_add_le hdiag hoff (α := α) (β := β) (norm_nonneg _)
       (norm_nonneg _) (fun x => hx₀ x (Finset.mem_univ x)) (fun y => hy₀ y (Finset.mem_univ y))
       hUV hρ1
+    rw [hratio] at h
     simpa only [hprod] using h
-  have hdecomp : ∑ x, ∑ y, H x y * Real.log ‖rbm.eval (joinConfig S x y)‖ =
-      (∑ x, ∑ y, H x y * rbm.scale.re * 1) + (∑ x, ∑ y, H x y * px x * 1) +
-        (∑ x, ∑ y, H x y * 1 * qy y) +
-        ∑ j, ∑ x, ∑ y, H x y * Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖ := by
-    have hswap : (∑ x, ∑ y, ∑ j,
-        H x y * Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖) =
-        ∑ j, ∑ x, ∑ y, H x y *
-          Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖ :=
-      (Finset.sum_congr rfl fun x _ => Finset.sum_comm).trans Finset.sum_comm
-    rw [← hswap]
-    simp only [← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun y _ => ?_
-    rw [log_norm_eval rbm _ (hne _), hpre, mul_add, Finset.mul_sum]
-    ring
-  have hratio : 2 * ρ / (1 - ρ) = 2 / (Real.exp γ - 1) := by
-    have he : Real.exp γ * ρ = 1 := by
-      rw [hρdef, ← Real.exp_add, add_neg_cancel, Real.exp_zero]
-    have h1 : (1 : ℝ) - ρ ≠ 0 := by linarith
-    have h2 : Real.exp γ - 1 ≠ 0 := by
-      have := Real.add_one_lt_exp hγ.ne'
-      linarith
-    rw [div_eq_div_iff h1 h2]
-    linear_combination (2 : ℝ) * he
-  have hunits : |∑ j, ∑ x, ∑ y, H x y *
-      Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| ≤
-        m * (2 / (Real.exp γ - 1) * C) := by
-    calc _ ≤ ∑ j : Fin m, |∑ x, ∑ y, H x y *
-            Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| :=
-          Finset.abs_sum_le_sum_abs _ _
-      _ ≤ ∑ _j : Fin m, 2 / (Real.exp γ - 1) * C :=
-          Finset.sum_le_sum fun j _ => hratio ▸ hunit j
-      _ = m * (2 / (Real.exp γ - 1) * C) := by simp
-  rw [hdecomp]
-  have hA' : |rbm.scale.re| + PS + QS ≤ A := by linarith
-  calc _ ≤ |∑ x, ∑ y, H x y * rbm.scale.re * 1| + |∑ x, ∑ y, H x y * px x * 1| +
-          |∑ x, ∑ y, H x y * 1 * qy y| +
-          |∑ j, ∑ x, ∑ y, H x y *
-            Real.log ‖1 + Complex.exp (rbm.theta (joinConfig S x y) j)‖| := by
-        refine (abs_add_le _ _).trans (add_le_add_left ?_ _)
-        refine (abs_add_le _ _).trans (add_le_add_left ?_ _)
-        exact abs_add_le _ _
-    _ ≤ |rbm.scale.re| * 1 * C + PS * 1 * C + 1 * QS * C + m * (2 / (Real.exp γ - 1) * C) := by
-        linarith
-    _ = (|rbm.scale.re| + PS + QS) * C + 2 * m / (Real.exp γ - 1) * C := by ring
-    _ ≤ A * C + 2 * m / (Real.exp γ - 1) * C := by
-        have := mul_le_mul_of_nonneg_right hA' hC0
-        linarith
-    _ = (A + 2 * m / (Real.exp γ - 1)) * C := by ring
+  have h := rbm_logAmplitude_correlation_le_of_units rbm S hdiag hoff hne hA hunit
+  have hrw : A + (m : ℝ) * (2 / (Real.exp γ - 1)) = A + 2 * m / (Real.exp γ - 1) := by ring
+  rwa [hrw] at h
 
-/-- **Hidden-unit lower bound at fixed contrast for gapped RBMs.** Let every
-hidden angle of an RBM on `2 L` qubits satisfy `Re (θ j v) ≤ -γ` with `γ > 0`,
-and let `A` bound the real parts of the scale and the visible biases. Suppose
-the log-modulus of the amplitude is at least `τ + Γ / 2` on the configurations
-with `ψ_L v = -1` and at most `τ - Γ / 2` on those with `ψ_L v = 1`, where
-`ψ_L = volumeLawRBM L`. Then
-`Γ / 2 * 2 ^ L ≤ (A + |τ| + 2 m / (exp γ - 1)) * √(2 ^ L)`.
-For fixed `Γ > 0`, `γ`, `A` and `τ` the number of hidden units grows like
-`2 ^ (L / 2)`. -/
-theorem rbm_gapped_contrast_lower_bound {L m : ℕ} (rbm : BinaryRBM (2 * L) m)
-    {γ A τ Γ : ℝ} (hγ : 0 < γ) (hgap : ∀ v j, (rbm.theta v j).re ≤ -γ)
-    (hA : |rbm.scale.re| + ∑ i, |(rbm.visBias i).re| ≤ A)
+/-- **From correlation to hidden units.** If the log-amplitude of an RBM on `2 L`
+qubits has correlation at most `K √(8 ^ L)` with the Walsh--Hadamard pattern
+`pairSign L`, and its log-modulus is at least `τ + Γ / 2` where `ψ_L v = -1` and
+at most `τ - Γ / 2` where `ψ_L v = 1`, then `Γ / 2 * 2 ^ L ≤ (K + |τ|) √(2 ^ L)`. -/
+theorem contrast_lower_bound_of_correlation {L m : ℕ} (rbm : BinaryRBM (2 * L) m)
+    {K τ Γ : ℝ}
+    (hcorr : |∑ x, ∑ y, pairSign L x y *
+      Real.log ‖rbm.eval (joinConfig (leftHalf L) x y)‖| ≤
+        K * Real.sqrt ((2 : ℝ) ^ L * (2 : ℝ) ^ L * (2 : ℝ) ^ L))
     (hallowed : ∀ v, (volumeLawRBM L).eval v = -1 → τ + Γ / 2 ≤ Real.log ‖rbm.eval v‖)
     (hforbidden : ∀ v, (volumeLawRBM L).eval v = 1 → Real.log ‖rbm.eval v‖ ≤ τ - Γ / 2) :
-    Γ / 2 * 2 ^ L ≤ (A + |τ| + 2 * m / (Real.exp γ - 1)) * Real.sqrt (2 ^ L) := by
+    Γ / 2 * 2 ^ L ≤ (K + |τ|) * Real.sqrt (2 ^ L) := by
   classical
   have hdiag : ∀ x, ∑ y, pairSign L x y * pairSign L x y = (2 : ℝ) ^ L := fun x => by
     rw [pairSign_row_inner, ite_eq_left rfl]
@@ -425,9 +442,6 @@ theorem rbm_gapped_contrast_lower_bound {L m : ℕ} (rbm : BinaryRBM (2 * L) m)
     rw [pairSign_row_inner, ite_eq_right h]
   set G : (↥(leftHalf L) → Fin 2) → (↥(leftHalf L)ᶜ → Fin 2) → ℝ := fun x y =>
     Real.log ‖rbm.eval (joinConfig (leftHalf L) x y)‖ with hG
-  have hcorr := rbm_gapped_logAmplitude_correlation_le rbm (leftHalf L) hdiag hoff hγ hgap hA
-  rw [card_leftHalf_config, card_rightHalf_config] at hcorr
-  push_cast at hcorr
   have hpoint : ∀ x y, pairSign L x y * (G x y - τ) ≤ -(Γ / 2) := by
     intro x y
     have hev := volumeLawRBM_eval_joinConfig L x y
@@ -473,25 +487,45 @@ theorem rbm_gapped_contrast_lower_bound {L m : ℕ} (rbm : BinaryRBM (2 * L) m)
     rw [← Real.sqrt_one]
     exact Real.sqrt_le_sqrt ht1
   have habs := abs_le.mp hcorr
-  have hτ : τ ≤ |τ| := le_abs_self τ
-  have hc0 : 0 ≤ 2 * (m : ℝ) / (Real.exp γ - 1) := by
-    have : 0 < Real.exp γ - 1 := by
-      have := Real.add_one_lt_exp hγ.ne'
-      linarith
-    positivity
-  have hmain : Γ / 2 * (t * t) ≤
-      (A + |τ| + 2 * m / (Real.exp γ - 1)) * Real.sqrt t * t := by
+  have hmain : Γ / 2 * (t * t) ≤ (K + |τ|) * Real.sqrt t * t := by
     have h1 : Γ / 2 * (t * t) ≤ -(∑ x, ∑ y, pairSign L x y * G x y) + τ * t := by
       linarith [hsum_le, hsplit]
-    have h2 : -(∑ x, ∑ y, pairSign L x y * G x y) ≤
-        (A + 2 * m / (Real.exp γ - 1)) * (t * Real.sqrt t) := by linarith [habs.1]
+    have h2 : -(∑ x, ∑ y, pairSign L x y * G x y) ≤ K * (t * Real.sqrt t) := by
+      linarith [habs.1]
     have h3 : τ * t ≤ |τ| * (t * Real.sqrt t) := by
       have h4 : |τ| * t ≤ |τ| * (t * Real.sqrt t) := by
         apply mul_le_mul_of_nonneg_left _ (abs_nonneg τ)
         nlinarith
-      nlinarith
+      nlinarith [le_abs_self τ]
     nlinarith
   exact le_of_mul_le_mul_right (by linarith [hmain]) htpos
+
+/-- **Hidden-unit lower bound at fixed contrast for gapped RBMs.** Let every
+hidden angle of an RBM on `2 L` qubits satisfy `Re (θ j v) ≤ -γ` with `γ > 0`,
+and let `A` bound the real parts of the scale and the visible biases. Suppose
+the log-modulus of the amplitude is at least `τ + Γ / 2` on the configurations
+with `ψ_L v = -1` and at most `τ - Γ / 2` on those with `ψ_L v = 1`, where
+`ψ_L = volumeLawRBM L`. Then
+`Γ / 2 * 2 ^ L ≤ (A + |τ| + 2 m / (exp γ - 1)) * √(2 ^ L)`.
+For fixed `Γ > 0`, `γ`, `A` and `τ` the number of hidden units grows like
+`2 ^ (L / 2)`. -/
+theorem rbm_gapped_contrast_lower_bound {L m : ℕ} (rbm : BinaryRBM (2 * L) m)
+    {γ A τ Γ : ℝ} (hγ : 0 < γ) (hgap : ∀ v j, (rbm.theta v j).re ≤ -γ)
+    (hA : |rbm.scale.re| + ∑ i, |(rbm.visBias i).re| ≤ A)
+    (hallowed : ∀ v, (volumeLawRBM L).eval v = -1 → τ + Γ / 2 ≤ Real.log ‖rbm.eval v‖)
+    (hforbidden : ∀ v, (volumeLawRBM L).eval v = 1 → Real.log ‖rbm.eval v‖ ≤ τ - Γ / 2) :
+    Γ / 2 * 2 ^ L ≤ (A + |τ| + 2 * m / (Real.exp γ - 1)) * Real.sqrt (2 ^ L) := by
+  have hdiag : ∀ x, ∑ y, pairSign L x y * pairSign L x y = (2 : ℝ) ^ L := fun x => by
+    rw [pairSign_row_inner, ite_eq_left rfl]
+  have hoff : ∀ x x', x ≠ x' → ∑ y, pairSign L x y * pairSign L x' y = 0 := fun x x' h => by
+    rw [pairSign_row_inner, ite_eq_right h]
+  have hcorr := rbm_gapped_logAmplitude_correlation_le rbm (leftHalf L) hdiag hoff hγ hgap hA
+  rw [card_leftHalf_config, card_rightHalf_config] at hcorr
+  push_cast at hcorr
+  have h := contrast_lower_bound_of_correlation rbm hcorr hallowed hforbidden
+  have hrw : A + 2 * (m : ℝ) / (Real.exp γ - 1) + |τ| = A + |τ| + 2 * m / (Real.exp γ - 1) := by
+    ring
+  rwa [hrw] at h
 
 /-! ### Hidden units that are always on -/
 
