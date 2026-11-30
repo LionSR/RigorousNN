@@ -269,6 +269,126 @@ Store a complex row vector $c \in \C^D$ as $(\operatorname{Re} c, \operatorname{
 The recurrence of Theorem~\ref{thm:mps-relu} is not specific to one dimension. Contracting a projected entangled-pair state on an $\ell \times W$ strip site by site keeps a boundary tensor with at most $W + 1$ open virtual legs, that is, a vector in a space of dimension at most $D^{W+1}$, and each site applies a linear map selected by the bit of that site. Theorem~\ref{thm:mps-relu} then yields exact $\ReLU$ networks with $n$ hidden layers of width at most $n + 4 D^{W+1}$: polynomial in $D$ for fixed strip width $W$, and exponential in $W$, as expected from the hardness of contracting two-dimensional networks. This instance is not formalized here.
 \end{remark}
 
+\section{Neural tensor contractions and log-space softplus networks}
+
+Following Sharir, Shashua, and Carleo~\cite{Sharir2022}, we compile arbitrary complex arithmetic circuits and tensor contractions directly into pure softplus neural quantum states parameterized in the complex logarithm $\log \psi(s) = g_0(s) + i\,g_1(s)$, where uniform logarithmic approximation preserves quantum fidelity.
+
+\begin{theorem}[Logarithmic versus linear $\ell_\infty$ fidelity preservation]
+\label{thm:ntc-fidelity}
+\lean{RigorousNN.NTC.fidelity, RigorousNN.NTC.exp_log_inf_norm_fidelity_ge_cos_sq, RigorousNN.NTC.complex_log_inf_norm_fidelity_ge, RigorousNN.NTC.log_box_fidelity_ge_one_sub_two_sq, RigorousNN.NTC.badFidelity_exact, RigorousNN.NTC.linear_inf_norm_bad_fidelity, RigorousNN.NTC.linear_inf_norm_zero_fidelity}
+\leanok
+For nonzero complex wavefunctions $\psi, \phi$ on a finite configuration space $\mathcal{S}$, define the quantum state fidelity
+\[
+  F(\psi, \phi) = \frac{|\braket{\psi}{\phi}|^2}{\|\psi\|_2^2 \|\phi\|_2^2}.
+\]
+\begin{enumerate}
+  \item \emph{Log-space $\ell_\infty$ stability (Claim~1 of~\cite{Sharir2022}).} If $\psi(s) = e^{z_s}$ and $\phi(s) = e^{w_s}$ satisfy $|w_s - z_s| \le \varepsilon$ for all $s \in \mathcal{S}$ with $0 \le \varepsilon \le \pi/2$, then
+  \[
+    F(\psi, \phi) \ge \cos^2 \varepsilon \ge 1 - \varepsilon^2.
+  \]
+  Under the weaker coordinate box bound $|\operatorname{Re}(w_s - z_s)| \le \varepsilon$ and $|\operatorname{Im}(w_s - z_s)| \le \varepsilon$ ($0 \le \varepsilon \le \pi/2$), one has $F(\psi, \phi) \ge \cos^2\varepsilon / \cosh^2\varepsilon \ge 1 - 2\varepsilon^2$.
+  \item \emph{Failure of linear $\ell_\infty$ approximation (Claim~2 of~\cite{Sharir2022}).} For every $N \ge 1$ and $\varepsilon \in (0, 1)$, the pair $\psi(s) = \delta_{s,0}$ and $\phi(s) = (1 - \varepsilon)\delta_{s,0} + \varepsilon(1 - \delta_{s,0})$ on $\{0,1\}^N$ satisfies $\|\psi\|_2 = 1$, $\|\psi - \phi\|_\infty \le \varepsilon$, and exact fidelity
+  \[
+    F(\psi, \phi)
+    = \frac{(1 - \varepsilon)^2}{(1 - \varepsilon)^2 + (2^N - 1)\varepsilon^2}
+    \le \frac{(1 - \varepsilon)^2}{(2^N - 1)\varepsilon^2}.
+  \]
+  Furthermore, whenever $4 < 2^N \varepsilon^2$, there exist normalized orthogonal states $\psi, \phi$ on $\{0,1\}^N$ with $\|\psi - \phi\|_\infty < \varepsilon$ everywhere and $F(\psi, \phi) = 0 < 2^{-N}$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), writing $w_s - z_s = x_s + i y_s$ with $x_s^2 + y_s^2 \le \varepsilon^2$, the disk inequality $\cosh x_s \cos\varepsilon \le \cos y_s$ holds for all $|x_s|, |y_s|$ on the disk of radius $\varepsilon \le \pi/2$. Multiplying by $|\psi(s)|^2 e^{x_s}$, summing over $s$, and applying AM--GM to $\|\psi\|_2^2 + \|\phi\|_2^2 = 2\sum_s |\psi(s)|^2 e^{x_s}\cosh x_s$ yields $\operatorname{Re}\braket{\psi}{\phi} \ge \cos\varepsilon\,\|\psi\|_2 \|\phi\|_2$, and squaring gives $F(\psi, \phi) \ge \cos^2\varepsilon \ge 1 - \varepsilon^2$ (see the companion paper-gap note on the repaired proof of Appendix~C.1). The box bound follows similarly from $\cosh x_s \le \cosh\varepsilon$ and $\cos y_s \ge \cos\varepsilon$. For (2), the $\delta_0$ witness evaluates directly, while taking $\psi(s) = 2^{-N/2}$ and $\phi(s) = (-1)^{s_0} 2^{-N/2}$ gives $\|\psi - \phi\|_\infty = 2 \cdot 2^{-N/2} < \varepsilon$ and $\braket{\psi}{\phi} = 0$.
+\end{proof}
+
+\begin{theorem}[Exact log-space compilation of positive arithmetic circuits]
+\label{thm:ntc-pos-ac}
+\lean{RigorousNN.NTC.ArithCircuit, RigorousNN.NTC.ArithCircuit.toSoftplusLayer, RigorousNN.NTC.ArithCircuit.toSoftplusLayer_eval_log, RigorousNN.NTC.posAC_exact_softplus}
+\leanok
+\uses{thm:nn-softplus}
+Let $c$ be a layered arithmetic circuit with $a$ inputs, $b$ outputs, depth $L$, $n$ gates, $m$ nonzero edges, and maximum gate fan-in $F$, built from weighted sum layers (with nonempty nonnegative rows) and product layers. If $c$ has strictly positive support weights on every sum row, then there exists an exact pure softplus layer $\ell : \R^a \to \R^b$ of depth at most $L \lceil \log_2 F \rceil$ and at most $m$ softplus neurons such that for every strictly positive input $x \in (0, \infty)^a$,
+\[
+  \ell\bigl(\log x_1, \dots, \log x_a\bigr) = \log c(x)
+\]
+coordinatewise~\cite[Step~1]{Sharir2022}.
+\end{theorem}
+\begin{proof}
+\leanok
+Proceed by structural induction on the circuit. Product gates become exact linear additions in log-space with zero nonlinear depth or neurons. Each weighted sum row is compiled identically into a balanced log-sum-exp softplus tree by Theorem~\ref{thm:nn-softplus}(2) using depth at most $\lceil \log_2 F \rceil$ and at most $|S| - 1$ softplus neurons, where $|S|$ is the row's edge count. Parallel stacking of rows within a layer takes the maximum depth and sums the neuron counts across edges.
+\end{proof}
+
+\begin{theorem}[Complex splitting, finite-cutoff perturbation, and log-polar readout]
+\label{thm:ntc-readout}
+\lean{RigorousNN.NTC.ArithCircuit.splitComplex, RigorousNN.NTC.ArithCircuit.splitComplex_eval, RigorousNN.NTC.ArithCircuit.perturbPos, RigorousNN.NTC.ArithCircuit.eval_perturbPos_tendsto, RigorousNN.NTC.complexAC_softplus_approx_finset, RigorousNN.NTC.softplusInv, RigorousNN.NTC.log_abs_sub_eq_softplusInv, RigorousNN.NTC.softplusInvNet, RigorousNN.NTC.softplusInvNet_approx, RigorousNN.NTC.softplusInvNet_depth_le, RigorousNN.NTC.softplusInvNet_numNeurons_le, RigorousNN.NTC.log_norm_eq_softplus, RigorousNN.NTC.arg_eq_atan_exp, RigorousNN.NTC.atanExpNet, RigorousNN.NTC.atanExpNet_approx, RigorousNN.NTC.logPolarReadoutNet, RigorousNN.NTC.logPolarReadoutNet_approx, RigorousNN.NTC.logPolarReadoutNet_depth_le, RigorousNN.NTC.logPolarReadoutNet_numNeurons_le}
+\leanok
+\uses{thm:ntc-pos-ac,thm:yarotsky-product,thm:sharp-uat}
+\begin{enumerate}
+  \item \emph{Four-component complex splitting and finite-cutoff perturbation.} Encoding each complex number $z$ by its four nonnegative parts $(z_{\mathrm{re},+}, z_{\mathrm{re},-}, z_{\mathrm{im},+}, z_{\mathrm{im},-})$ lifts every complex arithmetic circuit $c : \C^a \to \C^b$ (with nonempty sum rows) to a nonnegative real circuit $c_R : \R^{4a} \to \R^{4b}$ recovering $c(z)$ identically via $(r_+ - r_-) + i(i_+ - i_-)$, with depth at most $3 L(\lceil \log_2 F \rceil + 1)$ and fan-in at most $4 F$. Perturbing inputs and support weights by $\eta > 0$ yields a strictly positive circuit converging uniformly to $c_R$ on any finite set $S \subset \C^a$ as $\eta \to 0^+$, hence an exact finite-parameter log-space softplus network approximating the four split components arbitrarily closely on $S$.
+  \item \emph{Log-polar readout.} For any complex number $z = (e^{u_0} - e^{u_1}) + i(e^{u_2} - e^{u_3})$ with $f_{\min} \le |\operatorname{Re} z|, |\operatorname{Im} z|$ and $e^{u_r} \le B$, the exact identities
+  \begin{align*}
+    \log|e^x - e^y| &= \min(x, y) + \mathrm{softplus}^{-1}(|x - y|), \\
+    \log|z| &= \log|\operatorname{Re} z| + \tfrac{1}{2}\,\mathrm{softplus}\bigl(2\log|\operatorname{Im} z| - 2\log|\operatorname{Re} z|\bigr),
+  \end{align*}
+  and the four-quadrant phase reduction to $\arctan(\exp u)$ are approximated uniformly within $\varepsilon \in (0, 1]$ by a mixed $\ReLU$/softplus layer $\R^4 \to \R^2$ of depth $O(\log^2(B/(f_{\min}\varepsilon)))$ and $O(\log^2(B/(f_{\min}\varepsilon)) + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons~\cite[Steps~2--3]{Sharir2022}.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), each complex sum splits linearly across the four nonnegative components, and each complex product tree of fan-in $F$ reduces in binary depth $\lceil \log_2 F \rceil$ via $4$-component multiplication layers; continuity of circuit evaluation in the perturbation parameter $\eta \ge 0$ gives uniform convergence on finite sets $S$, and Theorem~\ref{thm:ntc-pos-ac} compiles the perturbed circuit identically. For (2), $\mathrm{softplus}^{-1}(t) = \log(e^t - 1)$ is approximated on a bounded interval by bisection using $O(\log(1/\delta))$ steps of the signed product network from Theorem~\ref{thm:yarotsky-product} and glued smoothly to $t$ for large $t$, giving $O(\log^2(B/(f_{\min}\varepsilon)))$ depth; meanwhile $u \mapsto \arctan(e^u)$ is folded onto $(-\infty, 0]$ via $\arctan(e^u) = \arctan(e^{-\ReLU(-u)}) - \arctan(e^{-\ReLU(u)}) + \pi/4$, where it is $C^{1,1}$ with Lipschitz derivative and is approximated uniformly on $\R$ within $\delta$ by $O(\delta^{-1/2}\log(1/\delta))$ piecewise-linear $\ReLU$ hinges via Theorem~\ref{thm:sharp-uat}(2).
+\end{proof}
+
+\begin{theorem}[Neural tensor contraction theorem and fidelity corollary]
+\label{thm:ntc-theorem1}
+\lean{RigorousNN.NTC.logPolarReadoutNet_isReLUOrSoftplus, RigorousNN.NTC.exists_softplus_logPolarReadoutNet, RigorousNN.NTC.complexAC_to_softplus_nqs_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity}
+\leanok
+\uses{thm:ntc-fidelity,thm:ntc-readout,thm:nn-softplus}
+Let $c : \C^a \to \C$ be a complex arithmetic circuit (with nonempty sum rows) of depth $L$, $n$ gates, $m$ edges, $r_{\mathrm{sum}}$ sum rows, and maximum fan-in $F$, and let $S \subset \C^a$ be a finite input set on which $|\operatorname{Re} c(z)|, |\operatorname{Im} c(z)| \ge f_{\min} > 0$ and the four split outputs are bounded by $B \ge f_{\min}$. Set $Q = 24(B + 1)/(f_{\min}\varepsilon)$ and $K = \log_2(12 Q) + 1$. Then for every $\varepsilon \in (0, 1]$, there exist a finite cutoff $\eta > 0$ and a pure softplus feedforward layer $\ell : \R^{4a} \to \R^2$ satisfying~\cite[Theorem~1]{Sharir2022}
+\begin{align*}
+  \operatorname{depth}(\ell)
+  &\le 3 L (\lceil \log_2 F \rceil + 1)\lceil \log_2(4F)\rceil + 10 K^2 + 6 K + 5, \\
+  \operatorname{neurons}(\ell)
+  &\le 116 m + 4 r_{\mathrm{sum}} + 5 n + 360 K^2 + 84 K + 2\frac{\log(96/\varepsilon)}{\sqrt{\varepsilon/24}} + 24,
+\end{align*}
+such that, writing $g(z) = \ell(\log(\operatorname{enc}(z) + \eta))$, we have
+\[
+  \bigl|\, g_0(z) + i\,g_1(z) - \log c(z) \,\bigr| \le \varepsilon
+  \qquad (z \in S).
+\]
+In particular, when $S = \{\operatorname{enc}(s) : s \in \mathcal{S}\}$ encodes a finite quantum configuration space, the wavefunction $\phi(s) = \exp(g_0(\operatorname{enc}(s)) + i\,g_1(\operatorname{enc}(s)))$ approximates $\psi(s) = c(\operatorname{enc}(s))$ with fidelity $F(\psi, \phi) \ge 1 - \varepsilon^2$~\cite[Corollary~1]{Sharir2022}.
+\end{theorem}
+\begin{proof}
+\leanok
+Compose the finite-cutoff perturbed softplus network of Theorem~\ref{thm:ntc-readout}(1) with the log-polar readout of Theorem~\ref{thm:ntc-readout}(2) after converting the mixed $\ReLU$/softplus readout into a pure softplus layer of identical depth and neuron count via Theorem~\ref{thm:nn-softplus}(1). Budgeting error $\varepsilon/3$ each for the perturbation $\eta$, the log-polar readout, and the softplus smoothing yields $|\log\phi - \log\psi| \le \varepsilon$ on $S$, and Theorem~\ref{thm:ntc-fidelity}(1) converts this directly into $F(\psi, \phi) \ge 1 - \varepsilon^2$.
+\end{proof}
+
+\begin{theorem}[Sequential and $O(\log N)$-depth parallel MPS compilation into softplus NQS]
+\label{thm:ntc-mps-corollaries}
+\lean{RigorousNN.NTC.mpsSeqCircuit, RigorousNN.NTC.mpsSeqCircuit_eval, RigorousNN.NTC.mps_sequential_softplus_nqs, RigorousNN.NTC.mpsParCircuit, RigorousNN.NTC.mpsParCircuit_eval, RigorousNN.NTC.mps_parallel_log_depth_softplus_nqs}
+\leanok
+\uses{thm:ntc-theorem1,thm:mps-trnn-exact}
+Let $\psi$ be an open-boundary Matrix Product State on $N \ge 1$ qubits of bond dimension $\chi \ge 1$ satisfying $|\operatorname{Re}\psi(v)|, |\operatorname{Im}\psi(v)| \ge f_{\min} > 0$ on all $v \in \{0,1\}^N$, and let $\varepsilon \in (0, 1]$. Encoding each bit string $v \in \{0,1\}^N$ via one-hot site vectors yields two pure softplus neural quantum states achieving uniform complex log-error at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$~\cite[Corollary~2]{Sharir2022}:
+\begin{enumerate}
+  \item \emph{Sequential contraction:} depth $O(N \log^2 \chi + K^2)$ and $O(N \chi^2 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ softplus neurons, where $K = \log_2(12 Q_{\mathrm{seq}}) + 1$;
+  \item \emph{Balanced parallel contraction:} depth $O(\log N \cdot \log^2 \chi + K^2)$ and $O(N \chi^3 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ softplus neurons, where $K = \log_2(12 Q_{\mathrm{par}}) + 1$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+Build explicit complex arithmetic circuits over the $2N$ one-hot site inputs that evaluate the MPS amplitude identically on $\{0,1\}^N$: a left-to-right vector-matrix chain of depth $3N$ and $O(N\chi^2)$ edges for the sequential contraction, and a balanced binary tree of $\chi \times \chi$ matrix multiplications of depth $3(\lceil \log_2 N \rceil + 1)$ and $O(N\chi^3)$ edges for the parallel contraction. Applying Theorem~\ref{thm:ntc-theorem1} to each circuit yields both pure softplus networks and their fidelity bounds.
+\end{proof}
+
+\begin{theorem}[Depth-$1$ softplus NQS volume-law separation from MPS]
+\label{thm:ntc-volume-law}
+\lean{RigorousNN.NTC.volumeLawReLULogAmp, RigorousNN.NTC.volumeLawReLULogAmp_eval_exp, RigorousNN.NTC.softplus_nqs_volumeLaw_beats_mps}
+\leanok
+\uses{thm:rbm-volume-law-mps,thm:trnn-tightness-2d,thm:nn-softplus,thm:ntc-fidelity}
+For every $L \in \N$ and every $\varepsilon > 0$, there exists a depth-$1$ pure softplus neural quantum state on $2L$ qubits with only $L$ softplus neurons that approximates the maximal-entanglement volume-law state $\Psi_{\mathrm{vol},L}(v) = (-1)^{\sum_{r=1}^L v_r v_{L+r}}$ to fidelity at least $1 - \varepsilon^2$. By contrast, no periodic Matrix Product State with bond dimension $D^2 < 2^L$, and no open-boundary Matrix Product State with bond dimension $D < 2^L$, can represent $\Psi_{\mathrm{vol},L}$ even up to an arbitrary global scalar~\cite[Corollary~4]{Sharir2022}.
+\end{theorem}
+\begin{proof}
+\leanok
+For bits $u, w \in \{0, 1\}$, $\ReLU(u + w - 1) = u w$, so a depth-$1$, $L$-neuron $\ReLU$ layer computes the exact log-phase $i\pi \sum_{r=1}^L v_r v_{L+r}$ of $\Psi_{\mathrm{vol},L}$ identically on $\{0, 1\}^{2L}$. Smoothing this layer via Theorem~\ref{thm:nn-softplus}(1) produces a depth-$1$, $L$-neuron pure softplus layer whose complex log-error is at most $\min(\varepsilon, 1)$ everywhere, giving fidelity at least $1 - \varepsilon^2$ by Theorem~\ref{thm:ntc-fidelity}(1). The periodic and open MPS impossibility statements follow from the half-chain Schmidt rank $2^L$ established in Theorems~\ref{thm:rbm-volume-law-mps} and~\ref{thm:trnn-tightness-2d}.
+\end{proof}
+
 \section{Exact finite-prefix representation with one scalar head}
 
 \begin{theorem}[A scalar feature for every normalized finite wavefunction]

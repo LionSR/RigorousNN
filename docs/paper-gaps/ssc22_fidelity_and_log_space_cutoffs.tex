@@ -1,0 +1,76 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Fidelity Bounds, Finite-Cutoff Perturbations, and Readout Corrections in Sharir, Shashua and Carleo (2022)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{local-correction}{resolved}
+
+\section{The cited results}
+
+In~\cite{Sharir2022} (Claims~1 and~2, Theorem~1, and Appendices~C--D), the authors analyze neural tensor contractions through logarithmic $\ell_\infty$ approximation of complex wavefunctions $\psi, \phi : \{0,1\}^N \to \C$ and compile general complex arithmetic circuits into log-space softplus neural networks. Four steps in the printed appendices require local corrections or sharpening when formalized over $\R$ and $\C$:
+\begin{enumerate}
+  \item \emph{Claim~1 (Appendix~C.1).} Assuming $\|\ln \psi - \ln \phi\|_\infty \le \varepsilon$ with $\varepsilon \in [0, \pi/2)$, the source bounds $|\braket{\psi}{\phi}| \ge \|\psi\|_2^2\, e^{-\varepsilon} \cos \varepsilon$ and $\|\phi\|_2^2 \le \|\psi\|_2^2\, e^{2\varepsilon}$, and concludes
+  \begin{align}
+    F(\psi, \phi)
+    = \frac{|\braket{\psi}{\phi}|^2}{\|\psi\|_2^2 \|\phi\|_2^2}
+    \ge \cos^2 \varepsilon
+    \ge 1 - \varepsilon^2 .
+    \tag{\path{source}}
+  \end{align}
+  In the printed calculation, the ratio $e^{-2\varepsilon} / e^{2\varepsilon} = e^{-4\varepsilon}$ is inadvertently dropped to $1$.
+  \item \emph{Claim~2 (Appendix~C.2).} To show that linear $\ell_\infty$ closeness $\|\psi - \phi\|_\infty \le \varepsilon$ can fail to preserve fidelity, the source considers $\psi(s) = \delta_{s,0}$ and $\phi(s) = (1 - \varepsilon)\delta_{s,0} + \varepsilon(1 - \delta_{s,0})$ and asserts $F(\psi, \phi) < 2^{-N}$ for $\varepsilon > 0$.
+  \item \emph{Step~2 (Appendix~D.2).} After splitting each complex value into four nonnegative parts $(r_+, r_-, i_+, i_-)$, the source compiles the nonnegative circuit into log-space by invoking the extended-real convention $\log 0 = -\infty$ for zero weights and zero input coordinates.
+  \item \emph{Step~3 (Appendix~D.3).} In the imaginary-part decomposition of the four-component readout, the printed display writes $[x_- - y_-]$ where the difference of nonnegative parts requires $[x_- + y_-]$.
+\end{enumerate}
+
+\section{The formal results}
+
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.NTC.exp_log_inf_norm_fidelity_ge_cos_sq}, \leanid{RigorousNN.NTC.complex_log_inf_norm_fidelity_ge}, \leanid{RigorousNN.NTC.log_box_fidelity_ge_one_sub_two_sq}, \leanid{RigorousNN.NTC.badFidelity_exact}, \leanid{RigorousNN.NTC.linear_inf_norm_bad_fidelity}, and \leanid{RigorousNN.NTC.linear_inf_norm_zero_fidelity} in \doclink{RigorousNN/NTC/Fidelity}; \leanid{RigorousNN.NTC.ArithCircuit.perturbPos}, \leanid{RigorousNN.NTC.ArithCircuit.eval_perturbPos_tendsto}, and \leanid{RigorousNN.NTC.complexAC_softplus_approx_finset} in \doclink{RigorousNN/NTC/ComplexSplit}; \leanid{RigorousNN.NTC.logPolarReadoutNet_approx} in \doclink{RigorousNN/NTC/LogPolarReadout}; and \leanid{RigorousNN.NTC.complexAC_to_softplus_nqs} in \doclink{RigorousNN/NTC/TensorContraction}.} establishes repaired and sharp versions of all four steps.
+\begin{enumerate}
+  \item \emph{Sharp disk inequality for Claim~1.} For all $x, y \in \R$ with $x^2 + y^2 \le \varepsilon^2$ and $0 \le \varepsilon \le \pi/2$,
+  \begin{align}
+    \cosh x \cos \varepsilon \le \cos y .
+    \tag{\path{formal}}
+  \end{align}
+  Writing $\ln \phi(s) - \ln \psi(s) = x_s + i y_s$, the Cauchy--Schwarz and pointwise comparison bounds yield $\operatorname{Re}\braket{\psi}{\phi} = \sum_s |\psi(s)|^2 e^{x_s}\cos y_s$ and $\|\psi\|_2^2 + \|\phi\|_2^2 = \sum_s |\psi(s)|^2 (1 + e^{2x_s}) = 2 \sum_s |\psi(s)|^2 e^{x_s} \cosh x_s$, whence by AM--GM,
+  \begin{align}
+    \operatorname{Re}\braket{\psi}{\phi}
+    &\ge \cos \varepsilon \sum_s |\psi(s)|^2 e^{x_s}\cosh x_s \nonumber \\
+    &= \frac{\cos \varepsilon}{2}\bigl(\|\psi\|_2^2 + \|\phi\|_2^2\bigr)
+    \ge \cos \varepsilon\,\|\psi\|_2 \|\phi\|_2 .
+  \end{align}
+  Squaring recovers the exact claimed bound $F(\psi, \phi) \ge \cos^2 \varepsilon \ge 1 - \varepsilon^2$ under the complex disk hypothesis $|\ln \phi(s) - \ln \psi(s)| \le \varepsilon$. Under the weaker coordinate box hypothesis $|x_s| \le \varepsilon$ and $|y_s| \le \varepsilon$, the bound $1 - \varepsilon^2$ fails (taking $x_s = \pm \varepsilon, y_s = \pm \varepsilon$), and the formal development proves the sharp box bound $F(\psi, \phi) \ge \cos^2 \varepsilon / \cosh^2 \varepsilon \ge 1 - 2\varepsilon^2$.
+  \item \emph{Exact fidelity of the Claim~2 witness and orthogonal witness.} For the source's $\delta_0$-based pair,
+  \begin{align}
+    F(\psi, \phi)
+    &= \frac{(1 - \varepsilon)^2}{(1 - \varepsilon)^2 + (2^N - 1)\varepsilon^2} \nonumber \\
+    &= \frac{1}{1 + (2^N - 1)\bigl(\tfrac{\varepsilon}{1 - \varepsilon}\bigr)^2}
+    \le \frac{(1 - \varepsilon)^2}{(2^N - 1)\varepsilon^2} .
+    \tag{\path{formal}}
+  \end{align}
+  For $0 < \varepsilon < \tfrac{1}{2}$ one has $(1 - \varepsilon)^2 > \varepsilon^2$ and therefore $F(\psi, \phi) > 2^{-N}$ (with $F(\psi, \phi) = 2^{-N}$ at $\varepsilon = \tfrac{1}{2}$ and $F(\psi, \phi) < 2^{-N}$ for $\tfrac{1}{2} < \varepsilon < 1$). To realize the strict inequality $F(\psi, \phi) < 2^{-N}$ for small $\varepsilon > 0$ as well, the formal development also constructs an explicit orthogonal pair of normalized uniform superpositions differing by a single-qubit $Z$ flip, achieving $\|\psi - \phi\|_\infty = 2 \cdot 2^{-N/2} < \varepsilon$ and $F(\psi, \phi) = 0 < 2^{-N}$ whenever $4 < 2^N \varepsilon^2$.
+  \item \emph{Finite-cutoff sparse positive perturbation.} Instead of infinite biases $-\infty$, every nonnegative split circuit $c_R$ with nonempty sum rows is perturbed to a strictly positive circuit $c_R^{(\eta)}$ ($\eta > 0$) by adding $\eta$ to inputs and replacing zero weights along existing support edges while preserving circuit topology, depth, and edge count. Continuity as $\eta \to 0^+$ yields uniform approximation on any finite input set (in particular $\{0,1\}^N$) using strictly finite real parameters in the log-space softplus network.
+  \item \emph{Readout sign correction.} The four-quadrant complex arithmetic and log-polar readout use the corrected identity for the real and imaginary differences of nonnegative parts, with exact log-modulus and phase identities formalized before approximating $\operatorname{softplus}^{-1}$ and $\arctan(\exp u)$ by native feedforward layers.
+\end{enumerate}
+
+\section{Comparison}
+
+Every main conclusion of~\cite{Sharir2022}---Claims~1 and~2, Theorem~1, and Corollaries~1, 2, and~4---holds as stated once these four local adjustments are made. The only genuine strengthening needed in Claim~1 is that the $\ell_\infty$ error is measured in the Euclidean disk $|\ln \phi(s) - \ln \psi(s)| \le \varepsilon$ rather than a coordinate box; for Claim~2, the source's witness already proves exponential decay $O(\varepsilon^{-2} 2^{-N})$ while the orthogonal witness achieves $F = 0 < 2^{-N}$ in the regime $2^N > 4\varepsilon^{-2}$. The finite-cutoff perturbation eliminates extended-real arithmetic with no asymptotic overhead in depth or neuron count.
+
+\section{Conclusion}
+
+All four discrepancies are local corrections whose repaired proofs are completely formalized without modifying the main theorems of~\cite{Sharir2022}.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

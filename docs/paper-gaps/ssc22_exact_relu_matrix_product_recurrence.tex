@@ -42,11 +42,11 @@ The two results agree in spirit, in that an efficiently contractible tensor netw
   \text{hypotheses:}\quad & \text{none on the amplitudes versus amplitudes bounded away from zero, fixed precision},\\
   \text{scope:}\quad & \text{matrix-product recurrences versus arbitrary arithmetic circuits.}
 \end{align}
-The formal mechanism is the identity $\beta u = \max(u - K + 2K\beta, 0) - K\beta$ for a bit $\beta \in \{0,1\}$ and $|u| \le K$, which multiplies a bounded real number by an input bit without error; it does not multiply two real numbers, which is why the formal network follows the sequential contraction and has depth $n$. The logarithmic-depth parallel contraction of the source multiplies matrices of real numbers and is not formalized.
+The formal mechanism is the identity $\beta u = \max(u - K + 2K\beta, 0) - K\beta$ for a bit $\beta \in \{0,1\}$ and $|u| \le K$, which multiplies a bounded real number by an input bit without error; it does not multiply two real numbers, which is why the exact $\operatorname{ReLU}$ network follows the sequential contraction and has depth $n$. By contrast, the approximate log-space softplus compilation of arbitrary complex arithmetic circuits, the fidelity corollaries, the $O(\log N)$-depth parallel MPS contraction, and the depth-$1$ softplus volume-law separation of~\cite{Sharir2022} are formalized separately in \doclink{RigorousNN/NTC/TensorContraction} and its supporting modules (see the companion note on the fidelity and log-space cutoffs in~\cite{Sharir2022}).
 
 \section{Conclusion}
 
-The formal theorems are not formalizations of the cited theorem. They establish exact $\operatorname{ReLU}$ representations for matrix product states under no positivity or precision hypotheses, at linear depth; the approximate, logarithmic-depth, general-circuit statements of the source are not formalized.
+The exact $\operatorname{ReLU}$ theorems in \doclink{RigorousNN/FNN/TensorNetworkReLU} and \doclink{RigorousNN/Autoregressive/MPSReLU} are a complementary exact linear-depth representation for matrix product states under no positivity or precision hypotheses, distinct from Theorem~1 and Corollary~2 of~\cite{Sharir2022}, which are formalized natively over log-space softplus networks in \doclink{RigorousNN/NTC/TensorContraction}.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

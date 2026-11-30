@@ -282,3 +282,162 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   classical Ising identity (Methods Eq. 22) hold identically on $\{-1,+1\}$
   spins; we track exact sign/domain conditions ($\Gamma_l \delta_\tau > 0$,
   $\delta_\tau$ small enough for real $\operatorname{arcosh}$ arguments).
+
+## 5. Frontier Quantitative Universal Approximation (Hanin--Sellke 2017; Yarotsky 2017; Barron 1993; Yarotsky 2018)
+
+All four results are formalized natively over `RigorousNN.NN.Layer` with zero
+bridge layers or wrapper architectures.
+
+- **Exact minimum width $d + 1$ ReLU MLP UAT (Hanin & Sellke 2017; Park et al. 2021, `RigorousNN/FNN/MinWidthUAT.lean`)**:
+  - *Mechanism 1 (Max-min strings $\to$ exact width $d + 1$)*: A `MaxMinString d`
+    is an inductive chain of `affine`, `maxStep`, and `minStep` operations. On
+    any orthant $\{x \in \mathbb{R}^d : x_i \ge a_i\}$, shifting $u_i = x_i - a_i \ge 0$
+    lets a width-$(d + 1)$ hidden state $(u_0, \dots, u_{d-1}, z)$ carry the
+    current value as $A(u) + \sigma z$ ($\sigma \in \{+1, -1\}$) across $\ReLU$
+    layers: $\max(g, L) = L + \ReLU(g - L)$ updates $z' = \ReLU(g - L)$ with
+    $\sigma' = +1$, and $\min(g, L) = L - \ReLU(L - g)$ updates
+    $z' = \ReLU(L - g)$ with $\sigma' = -1$. Every intermediate signal has
+    dimension $\le d + 1$, giving BOTH `width ≤ d + 1` and `Layer.DimLE (d + 1)`
+    (matching the `DimLE 1` obstruction in `relu_width_one_not_universal` in 1D).
+  - *Mechanism 2 (Radial-peeling paraboloid density in every dimension $d$)*:
+    Given compact $K \subset \mathbb{R}^d$ and continuous $f$, first approximate
+    $f$ within $\varepsilon/2$ by an $L$-Lipschitz ReLU network $\tilde f$.
+    Choose curvature $S = 2(L')^2/\varepsilon$ so $L' t \le \frac{\varepsilon}{4} + \frac{S}{2} t^2$,
+    cover $K$ with finitely many $\delta$-Euclidean balls $B_2(p_k, \delta)$
+    sorted in nondecreasing norm $\|p_1\|_2 \le \dots \le \|p_N\|_2$, and
+    clamp sequentially between the affine lower/upper paraboloid tangents
+    $$
+      A_k(x) = \tilde f(p_k) - \tfrac{3\varepsilon}{4} - S\bigl(\|p_k\|_2^2 - \langle p_k, x\rangle\bigr), \qquad
+      R_k(x) = \tilde f(p_k) + \tfrac{3\varepsilon}{4} + S\bigl(\|p_k\|_2^2 - \langle p_k, x\rangle\bigr).
+    $$
+    The identity $2(\|p_k\|_2^2 - \langle p_k, x\rangle) = \|x - p_k\|_2^2 + \|p_k\|_2^2 - \|x\|_2^2$
+    ensures $A_k(x) \le \tilde f(x) \le R_k(x)$ for every $x$ with
+    $\|x\|_2 \le \|p_k\|_2 + \delta$ (hence on every earlier ball $j < k$,
+    preserving its $[\tilde f(x) - \varepsilon, \tilde f(x) + \varepsilon]$
+    guarantee), while Cauchy--Schwarz forces $[A_k(x), R_k(x)] \subseteq [\tilde f(x) - \varepsilon, \tilde f(x) + \varepsilon]$
+    on the new ball $B_2(p_k, \delta)$.
+- **Multivariate deep ReLU $W^{s,\infty}([0,1]^d)$ approximation (Yarotsky 2017 Theorem 1, `RigorousNN/FNN/YarotskySobolev.lean`)**:
+  - Rescale `productNet k` (`RigorousNN/FNN/DeepProduct.lean`) to `signedProductNet k B`
+    on $[-B, B]^2$ with error $\le (B^2/2) 4^{-k}$, and fold with $B = 2$ into
+    `multiProdNet r k` on $[-1, 1]^r$ with linear error growth $\le 2 r \cdot 4^{-k}$
+    (no $2^r$ blowup since every factor lies in $[-1, 1]$), depth $\le r(k+1)$,
+    and neurons $\le 9 r(k+1)$.
+  - Combine the tensor-product hat partition of unity $\phi_{\mathbf{m}}(x) = \prod_i \psi(N x_i - m_i)$
+    ($3d$ ReLUs per anchor, depth $1$) with local Taylor polynomials of order $< s$
+    (`HasTaylorOrder d s M f`, verified for $L$-Lipschitz functions at $s = 1$
+    and 1D $C^{1,1}$ functions at $s = 2$). Choosing $N = \lceil (2M/\varepsilon)^{1/s}\rceil$
+    and $k = O_{d,s,M}(\log(1/\varepsilon))$ yields depth $O_{d,s,M}(\log(1/\varepsilon) + 1)$
+    and neuron count $O_{d,s,M}(\varepsilon^{-d/s}(\log(1/\varepsilon) + 1))$.
+- **Classical Fourier Barron theorem (Barron 1993 Theorem 1, `RigorousNN/FNN/FourierBarron.lean`)**:
+  - *Cosine-to-ramp decomposition*: On $[-a, a]$, splitting $z \ge 0$ and $z \le 0$
+    and applying MVT on $M$ equal subintervals of width $h = a/M$ represents
+    $\cos(z + \theta) - \cos\theta$ within $a^2/M$ by $2M$ ramp terms of total
+    $\ell_1$ weight $\le 2a$.
+  - *Cosine-to-sigmoid decomposition*: On any finite point set $\{z_k\} \subset [-a, a]$,
+    picking a shift $s \in (0, h)$ avoiding the finitely many knots $\{z_k - jh, -z_k - jh\}$
+    allows replacing ramps with shifted step functions (error $\le (a^2 + a)/M$)
+    and then with sharp logistic sigmoids $|\varsigma(\beta t) - \mathbf{1}_{t > 0}| \le e^{-\beta |t|}$
+    with the same $\ell_1$ weight $\le 2a$.
+  - Feeding total $\ell_1$ weight $2 r C_f$ ($C_f = \sum_j |a_j|\|\omega_j\|_2$) into
+    `SharpUAT`'s centered `barron_l2_rate_ramp_sharp` and `barron_l2_rate_sigmoid_sharp`
+    yields $L^2(\mu)$ error $\le r C_f / \sqrt{m} + \eta$ — **twice as sharp** as
+    Barron's original $2 r C_f / \sqrt{m}$ — for depth-$1$, width-$m$ `ramp`/`sigmoid`
+    networks, depth-$1$, width-$2m$ `IsReLUMLP` networks, and complex Fourier sums
+    via polar reduction.
+- **Deep ReLU super-convergence via bit extraction (Yarotsky 2018, `RigorousNN/FNN/SuperConvergence.lean`)**:
+  - Extend $L$-Lipschitz $f$ on $[0, 1]$ by clamping to $\mathbb{R}$, encode values
+    on $N$ coarse intervals $\times$ $N$ fine steps ($h = 1/N^2$) by greedy
+    $\pm L/N^2$ increments ($|y_{q,j} - f(x_{q,j})| \le L/N^2$), and pack the
+    $N$ bits into base-$4$ scalars $\theta_q = \sum_{r=0}^{N-1} b_{q,r} 4^{-(r+1)} \in [0, 1/3]$.
+  - Because $b_0 = 0 \implies 4\theta \in [0, 1/3]$ and $b_0 = 1 \implies 4\theta \in [1, 4/3]$
+    are separated by a gap of width $2/3$, the 2-ReLU gadget $\operatorname{ramp}(6\theta - 1/2)$
+    extracts $b_0$ identically and $4\theta - b_0$ shifts to the remaining bits.
+    Combined with the exact 1-ReLU Boolean-real product $\ReLU(\iota + b - 1) = b\iota$
+    for $b \in \{0, 1\}, \iota \in [0, 1]$, one coarse lookup ($2N$ ReLUs) plus
+    $N$ bit-extraction steps ($5N$ ReLUs) yields accuracy $3L/(2N^2)$ outside
+    strips of width $\delta = 1/(7N)$ around coarse knots.
+  - Three shifted copies (offsets $0, -1/(3N), -2/(3N)$) ensure every $x \in [0, 1]$
+    lies outside the transition strips of at least two copies (since
+    $|(3m_1 - c_1) - (3m_2 - c_2)| \le 6/7 < 1$ forces $c_1 = c_2$), and a
+    3-ReLU median-of-3 gadget recovers uniform error $\le 3L/(2N^2)$ on all of
+    $[0, 1]$ using $\le 21N + 3$ neurons and depth $\le 2N + 4$. Rescaled sawtooths
+    $2^{-(k+1)} T^{k+1}$ are $1$-Lipschitz yet force shallow width $m < 2^k$
+    networks to incur error $\ge 2^{-(k+2)} = \Omega(1/m)$.
+
+## 6. Neural Tensor Contractions (Sharir, Shashua & Carleo 2022, `arXiv:2103.10293`)
+
+Source archive `2103.10293` is pinned and SHA-256 verified in
+`scripts/fetch_sources.py`. The formalization (`RigorousNN/NTC/`) builds
+natively on `RigorousNN.NN.Layer` (`Layer.IsSoftplus` and `Layer.toSoftplus`).
+
+- **Claim 1 — Log-domain infinity norm vs. fidelity (`RigorousNN/NTC/Fidelity.lean`)**:
+  - *Source-proof gap caught*: Appendix C.1 writes
+    $|\langle \psi | \phi \rangle| \ge \|\psi\|_2^2 e^{-\varepsilon}\cos\varepsilon$
+    and $\|\phi\|_2^2 \le \|\psi\|_2^2 e^{2\varepsilon}$, and then concludes
+    $F(\psi, \phi) \ge \cos^2\varepsilon \ge 1 - \varepsilon^2$, inadvertently
+    dropping the factor $e^{-2\varepsilon}/e^{2\varepsilon} = e^{-4\varepsilon}$.
+    Moreover, under separate coordinate box bounds $|c_s - a_s| \le \varepsilon$
+    and $|d_s - b_s| \le \varepsilon$, $F \ge 1 - \varepsilon^2$ is false (the
+    sharp box lower bound is $\cos^2\varepsilon / \cosh^2\varepsilon \ge 1 - 2\varepsilon^2$).
+  - *Corrected sharp proof*: Under the true complex disk hypothesis
+    $\|\ln\psi(s) - \ln\phi(s)\| \le \varepsilon$ (i.e. $\Delta a_s^2 + \Delta b_s^2 \le \varepsilon^2$),
+    we prove the sharp disk inequality
+    $$\cosh x \cdot \cos\varepsilon \le \cos y \qquad \bigl(x^2 + y^2 \le \varepsilon^2 \le (\pi/2)^2\bigr)$$
+    and combine it with AM--GM on $e^{a_s + c_s} \cosh(c_s - a_s) = \frac{1}{2}(e^{2a_s} + e^{2c_s})$
+    to prove both $F(\psi, \phi) \ge \cos^2\varepsilon$ for $\varepsilon \in [0, \pi/2]$
+    and $F(\psi, \phi) \ge 1 - \varepsilon^2$ for all $\varepsilon \ge 0$.
+- **Claim 2 — Linear-domain infinity norm failure (`RigorousNN/NTC/Fidelity.lean`)**:
+  - *Source-proof nuance caught*: For the Appendix C.2 basis-spike witness
+    $\psi = \delta_0$, $\phi(0) = 1 - \varepsilon$, $\phi(s) = \varepsilon$, the
+    exact fidelity is $(1 - \varepsilon)^2 / ((1 - \varepsilon)^2 + (2^N - 1)\varepsilon^2)$,
+    which decays as $((1 - \varepsilon)/\varepsilon)^2 2^{-N}$ (strictly $> 2^{-N}$
+    when $\varepsilon < 1/2$, and $= 2^{-N}$ at $\varepsilon = 1/2$). We formalize
+    both the exact Appendix C.2 witness and an orthogonal uniform-superposition
+    witness achieving $\|\psi - \phi\|_\infty < \varepsilon$ with $F(\psi, \phi) = 0 < 2^{-N}$
+    whenever $4 < 2^N \varepsilon^2$.
+- **Theorem 1 Step 1 — Composable arithmetic circuits & exact log-space `softplus` (`RigorousNN/NTC/ArithmeticCircuit.lean`)**:
+  - Represent arithmetic circuits compositionally via `ArithCircuit K a b`
+    (`identity`, `wsum`, `prod`, `seq`, `par`, `concat`), mirroring `Layer a b`
+    so DAG fan-out sharing (`concat`) and parallel contractions (`par`) preserve
+    exact depth and sparse edge counts.
+  - On strictly positive real circuits (`IsPositive`), every product becomes an
+    exact linear sum in log-space (`depth = 0, numNeurons = 0`), and every
+    positive weighted sum compiles via `logAddLayer` ($o_1 + \operatorname{softplus}(o_2 - o_1)$)
+    in a balanced binary tree `logSumTree` of depth $\le \lceil \log_2 \text{fan-in}\rceil$
+    and `numNeurons ≤ numEdges`, realizing $\log(c(x))$ **identically**.
+  - General complex circuits split into four nonnegative circuits
+    (`ArithCircuit.splitComplex`, correcting the Appendix D.3 display typo
+    $[x_- - y_-] \to [x_- + y_-]$). To make the paper's heuristic $\log(0) = -\infty$
+    substitution completely rigorous over finite real `Layer` weights/biases,
+    `perturbPos η` adds a sparse positive floor $\eta > 0$ only to identically
+    zero rows and input wires, proving continuity as $\eta \to 0^+$ and uniform
+    approximation on any finite domain without extended reals.
+  - Global ReLU-to-`softplus` conversion (`Layer.toSoftplus δ`): since
+    $|\operatorname{softplus}(\delta t)/\delta - \ReLU(t)| \le \frac{\ln 2}{\delta}$
+    uniformly on $\mathbb{R}$, replacing every ReLU activation by scaled
+    `softplus` converts any `Layer.IsReLU` into a pure `Layer.IsSoftplus` of
+    identical `depth` and `numNeurons` with uniform error $O(1/\delta)$ controlled
+    by `Layer.reluLipConst`.
+- **Theorem 1 Step 2 — Log-polar readout (`RigorousNN/NTC/LogPolarReadout.lean`)**:
+  - $\ln|z_{\mathrm{re}}| = o_{\min} + \operatorname{softplus}^{-1}(o_{\max} - o_{\min})$
+    is approximated on $[x_{\min}, x_{\mathrm{large}}]$ by $T$-step bisection
+    using `Layer.softplus`, approximate Heavisides $H_\delta$, and `productNet`
+    (with explicit slack invariant tracking both $L\delta$ and product error
+    $\eta$ per step) and switched smoothly to the identity for $x \ge x_{\mathrm{large}}$,
+    then combined via the exact 1-unit identity
+    $\ln|z| = \ln|z_{\mathrm{re}}| + \frac{1}{2}\operatorname{softplus}(2\ln|z_{\mathrm{im}}| - 2\ln|z_{\mathrm{re}}|)$.
+  - For $\arg z = \operatorname{sgn}(z_{\mathrm{re}})\operatorname{sgn}(z_{\mathrm{im}}) t(\ln|z_{\mathrm{im}}| - \ln|z_{\mathrm{re}}|) + H(-z_{\mathrm{re}})\operatorname{sgn}(z_{\mathrm{im}})\pi$
+    with $t(u) = \arctan(e^u)$, the exact folding identity
+    $t(u) = t(-\ReLU(-u)) - t(-\ReLU(u)) + \pi/4$ avoids a regime switch and
+    reuses `SharpUAT.lean`'s $C^{1,1}$ rate (`|t''| ≤ 1/2`) to get
+    $O(\ln(1/\varepsilon)\sqrt{1/\varepsilon})$ width at constant depth.
+- **Corollaries 1, 2, and 4 (`RigorousNN/NTC/TensorContraction.lean`)**:
+  - Theorem 1 composes `complexAC_softplus_approx_finset` with the converted
+    `IsSoftplus` log-polar readout and pairs with Claim 1 for fidelity
+    $F \ge 1 - \varepsilon^2$.
+  - Corollary 2 compiles `OpenMPS N χ` into `ArithCircuit ℂ` both sequentially
+    (depth $O(N)$) and via a balanced binary-tree parallel contraction (depth
+    $O(\log N)$), yielding $\tilde O(\log N + \sqrt{1/\varepsilon})$ depth.
+  - Corollary 4 realizes volume-law NQS directly as native `Layer.IsSoftplus`
+    networks (using `log(1 + exp(θ)) = softplus(θ)` or `toSoftplus` on ReLU
+    graph states), separating `IsSoftplus` NQS from MPS.

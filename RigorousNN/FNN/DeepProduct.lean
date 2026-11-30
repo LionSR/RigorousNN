@@ -97,16 +97,17 @@ theorem productNet_width (k : ℕ) : (productNet k).width ≤ 9 := by
   change max (max 0 ((squareNet k).width + ((squareNet k).width + (squareNet k).width))) 0 ≤ 9
   omega
 
-/-- **Deep ReLU approximation of multiplication (Yarotsky).** A ReLU multilayer perceptron
-(three parallel towers) with `k + 1` hidden layers of total width at most `9` approximates
-`(x, y) ↦ x y` on `[0, 1]^2` within
-`2 · 4^{-(k+2)}`. -/
-theorem relu_product_approx (k : ℕ) :
-    ∃ net : Layer 2 1, net.IsReLUMLP ∧ net.depth = k + 1 ∧ net.width ≤ 9 ∧
-      ∀ x : Fin 2 → ℝ, 0 ≤ x 0 → x 0 ≤ 1 → 0 ≤ x 1 → x 1 ≤ 1 →
-        |net.eval x 0 - x 0 * x 1| ≤ 2 * (1 / 4) ^ (k + 2) := by
-  refine ⟨productNet k, productNet_isReLUMLP k, productNet_depth k, productNet_width k,
-    fun x hx0 hx1 hy0 hy1 => ?_⟩
+/-- The binary product network `productNet k` has `9 (k + 1)` hidden neurons. -/
+theorem productNet_numNeurons (k : ℕ) : (productNet k).numNeurons = 9 * (k + 1) := by
+  change (0 + ((squareNet k).numNeurons +
+    ((squareNet k).numNeurons + (squareNet k).numNeurons))) + 0 = 9 * (k + 1)
+  rw [squareNet_numNeurons]
+  ring
+
+/-- Error bound for `productNet k` on `[0, 1]^2`. -/
+theorem productNet_error (k : ℕ) {x : Fin 2 → ℝ}
+    (hx0 : 0 ≤ x 0) (hx1 : x 0 ≤ 1) (hy0 : 0 ≤ x 1) (hy1 : x 1 ≤ 1) :
+    |(productNet k).eval x 0 - x 0 * x 1| ≤ 2 * (1 / 4 : ℝ) ^ (k + 2) := by
   have hm0 : 0 ≤ (x 0 + x 1) / 2 := by linarith
   have hm1 : (x 0 + x 1) / 2 ≤ 1 := by linarith
   have ea := yarotskySum_error (k + 1) hx0 hx1
@@ -120,6 +121,104 @@ theorem relu_product_approx (k : ℕ) :
   constructor
   · nlinarith [ea.1, ea.2, eb.1, eb.2, ec.1, ec.2]
   · nlinarith [ea.1, ea.2, eb.1, eb.2, ec.1, ec.2]
+
+/-- **Deep ReLU approximation of multiplication (Yarotsky).** A ReLU multilayer perceptron
+(three parallel towers) with `k + 1` hidden layers of total width at most `9` approximates
+`(x, y) ↦ x y` on `[0, 1]^2` within
+`2 · 4^{-(k+2)}`. -/
+theorem relu_product_approx (k : ℕ) :
+    ∃ net : Layer 2 1, net.IsReLUMLP ∧ net.depth = k + 1 ∧ net.width ≤ 9 ∧
+      ∀ x : Fin 2 → ℝ, 0 ≤ x 0 → x 0 ≤ 1 → 0 ≤ x 1 → x 1 ≤ 1 →
+        |net.eval x 0 - x 0 * x 1| ≤ 2 * (1 / 4) ^ (k + 2) :=
+  ⟨productNet k, productNet_isReLUMLP k, productNet_depth k, productNet_width k,
+    fun _ hx0 hx1 hy0 hy1 => productNet_error k hx0 hx1 hy0 hy1⟩
+
+/-- Affine rescaling from `[-B, B]^2` to `[0, 1]^2`: `(x, y) ↦ ((x + B)/(2B), (y + B)/(2B))`. -/
+noncomputable def scaleToUnitLayer (B : ℝ) : Layer 2 2 :=
+  .dense (fun j i => if j = i then 1 / (2 * B) else 0) (fun _ => 1 / 2)
+
+/-- Linear correction branch `(x, y) ↦ -B x - B y - B²`. -/
+noncomputable def linearPassLayer (B : ℝ) : Layer 2 1 :=
+  .dense (fun _ _ => -B) (fun _ => -(B ^ 2))
+
+/-- Combination layer `(p, q) ↦ 4 B² p + q`. -/
+noncomputable def combineLayer (B : ℝ) : Layer (1 + 1) 1 :=
+  .dense (fun _ => Fin.append (fun _ => 4 * B ^ 2) (fun _ => 1)) 0
+
+lemma scaleToUnitLayer_eval {B : ℝ} (hB : B ≠ 0) (x : Fin 2 → ℝ) (j : Fin 2) :
+    (scaleToUnitLayer B).eval x j = (x j + B) / (2 * B) := by
+  simp only [scaleToUnitLayer, Layer.eval_dense, ite_mul, zero_mul, Finset.sum_ite_eq,
+    Finset.mem_univ, ↓reduceIte]
+  field_simp [hB]
+
+lemma linearPassLayer_eval (B : ℝ) (x : Fin 2 → ℝ) :
+    (linearPassLayer B).eval x 0 = -B * x 0 - B * x 1 - B ^ 2 := by
+  simp only [linearPassLayer, Layer.eval_dense, Fin.sum_univ_two]
+  ring
+
+lemma combineLayer_eval (B : ℝ) (p q : Fin 1 → ℝ) :
+    (combineLayer B).eval (Fin.append p q) 0 = 4 * B ^ 2 * p 0 + q 0 := by
+  unfold combineLayer
+  rw [Layer.eval_dense, Fin.sum_univ_add (a := 1) (b := 1)]
+  simp only [Fin.append_left, Fin.append_right, Fin.sum_univ_one, Pi.zero_apply, add_zero, one_mul]
+
+/-- Binary product network on `[-B, B]^2`, rescaling inputs into `[0, 1]^2` and undoing the
+affine shift via `x y = 4 B² ((x + B)/(2B)) ((y + B)/(2B)) - B x - B y - B²`. -/
+noncomputable def signedProductNet (k : ℕ) (B : ℝ) : Layer 2 1 :=
+  Layer.concat (scaleToUnitLayer B ⨟ productNet k) (linearPassLayer B) ⨟ combineLayer B
+
+/-- `signedProductNet` is a ReLU architecture. -/
+theorem signedProductNet_isReLU (k : ℕ) (B : ℝ) : (signedProductNet k B).IsReLU :=
+  ⟨⟨⟨trivial, (productNet_isReLUMLP k).isReLU⟩, trivial⟩, trivial⟩
+
+/-- `signedProductNet k B` has nonlinear depth `k + 1`. -/
+theorem signedProductNet_depth (k : ℕ) (B : ℝ) : (signedProductNet k B).depth = k + 1 := by
+  change max (0 + (productNet k).depth) 0 + 0 = k + 1
+  rw [productNet_depth]
+  omega
+
+/-- `signedProductNet k B` has `9 (k + 1)` hidden neurons. -/
+theorem signedProductNet_numNeurons (k : ℕ) (B : ℝ) :
+    (signedProductNet k B).numNeurons = 9 * (k + 1) := by
+  change ((0 + (productNet k).numNeurons) + 0) + 0 = 9 * (k + 1)
+  rw [productNet_numNeurons]
+  omega
+
+/-- Error bound for `signedProductNet k B` on `[-B, B]^2`. -/
+theorem signedProductNet_error (k : ℕ) {B : ℝ} (hB : 0 < B) {x : Fin 2 → ℝ}
+    (hx : |x 0| ≤ B) (hy : |x 1| ≤ B) :
+    |(signedProductNet k B).eval x 0 - x 0 * x 1| ≤ (B ^ 2 / 2) * (1 / 4 : ℝ) ^ k := by
+  have hBne : B ≠ 0 := hB.ne'
+  set u : Fin 2 → ℝ := (scaleToUnitLayer B).eval x
+  have hu0 : u 0 = (x 0 + B) / (2 * B) := scaleToUnitLayer_eval hBne x 0
+  have hu1 : u 1 = (x 1 + B) / (2 * B) := scaleToUnitLayer_eval hBne x 1
+  have hx' := abs_le.mp hx
+  have hy' := abs_le.mp hy
+  have hu0_lo : 0 ≤ u 0 := by rw [hu0]; exact div_nonneg (by linarith) (by positivity)
+  have hu0_hi : u 0 ≤ 1 := by
+    rw [hu0, div_le_one (by positivity)]; linarith
+  have hu1_lo : 0 ≤ u 1 := by rw [hu1]; exact div_nonneg (by linarith) (by positivity)
+  have hu1_hi : u 1 ≤ 1 := by
+    rw [hu1, div_le_one (by positivity)]; linarith
+  have heval : (signedProductNet k B).eval x 0 =
+      4 * B ^ 2 * (productNet k).eval u 0 + (-B * x 0 - B * x 1 - B ^ 2) := by
+    change (combineLayer B).eval
+      (Fin.append ((productNet k).eval u) ((linearPassLayer B).eval x)) 0 = _
+    rw [combineLayer_eval, linearPassLayer_eval]
+  have hid : 4 * B ^ 2 * (u 0 * u 1) + (-B * x 0 - B * x 1 - B ^ 2) = x 0 * x 1 := by
+    rw [hu0, hu1]
+    field_simp [hBne]
+    ring
+  have hdiff : (signedProductNet k B).eval x 0 - x 0 * x 1 =
+      4 * B ^ 2 * ((productNet k).eval u 0 - u 0 * u 1) := by
+    rw [heval]
+    linarith [hid]
+  have herr := productNet_error k hu0_lo hu0_hi hu1_lo hu1_hi
+  rw [hdiff, abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ 4 * B ^ 2)]
+  calc 4 * B ^ 2 * |(productNet k).eval u 0 - u 0 * u 1|
+      ≤ 4 * B ^ 2 * (2 * (1 / 4 : ℝ) ^ (k + 2)) :=
+        mul_le_mul_of_nonneg_left herr (by positivity)
+    _ = (B ^ 2 / 2) * (1 / 4 : ℝ) ^ k := by ring
 
 /-! ## Depth separation in every input dimension -/
 

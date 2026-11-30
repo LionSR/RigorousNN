@@ -6,7 +6,7 @@
 
 \input{command}
 
-\title{The Square and Product Networks of Yarotsky (2017) without the Sobolev-Class Theorems}
+\title{Yarotsky (2017): Square, Product, and Sobolev Upper Bounds versus the General $C^2$ Lower Bound}
 \author{}
 \date{\today}
 
@@ -21,31 +21,33 @@ Proposition~2 of~\cite{Yarotsky2017} states that $f(x) = x^2$ on $[0,1]$ can be 
   x^2 = x - \sum_{s=1}^{\infty} \frac{T^{s}(x)}{4^{s}},
   \tag{\path{source}}
 \end{align}
-where $T$ is the tent map. Proposition~3 derives, for every $M > 0$ and $\varepsilon \in (0,1)$, a $\operatorname{ReLU}$ network $\widetilde\times$ with $|\widetilde\times(x, y) - xy| \le \varepsilon$ for $|x|, |y| \le M$. These two networks are the building blocks of the main theorems of the source: upper bounds for approximating functions in Sobolev balls, and Theorem~6, which states that for a nonlinear $f \in C^2([0,1]^d)$ and fixed $L$ a depth-$L$ $\operatorname{ReLU}$ network approximating $f$ with error $\varepsilon \in (0,1)$ must have at least $c\,\varepsilon^{-1/(2(L-2))}$ weights and computation units, with $c = c(f, L) > 0$.
+where $T$ is the tent map. Proposition~3 derives, for every $M > 0$ and $\varepsilon \in (0,1)$, a $\operatorname{ReLU}$ network $\widetilde\times$ with $|\widetilde\times(x, y) - xy| \le \varepsilon$ for $|x|, |y| \le M$. Theorem~1 of~\cite{Yarotsky2017} uses these networks together with a partition of unity and local Taylor polynomials to approximate every function $f$ in the unit ball of the Sobolev space $W^{n,\infty}([0,1]^d)$ to accuracy $\varepsilon \in (0,1)$ by a $\operatorname{ReLU}$ network of depth $O(\ln(1/\varepsilon) + 1)$ and $O(\varepsilon^{-d/n}(\ln(1/\varepsilon) + 1))$ weights and units. Finally, Theorem~6 states that for a nonlinear $f \in C^2([0,1]^d)$ and fixed $L$ a depth-$L$ $\operatorname{ReLU}$ network approximating $f$ with error $\varepsilon \in (0,1)$ must have at least $c\,\varepsilon^{-1/(2(L-2))}$ weights and computation units, with $c = c(f, L) > 0$.
 
 \section{The formal results}
 
-The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.NN.Layer.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} in \doclink{RigorousNN/FNN/DeepProduct}; \leanid{RigorousNN.FNN.relu_pow_two_pow_approx} in \doclink{RigorousNN/FNN/DeepPower}.} proves the exact remainder formula
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.NN.Layer.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} and \leanid{RigorousNN.FNN.signedProductNet_error} in \doclink{RigorousNN/FNN/DeepProduct}; \leanid{RigorousNN.FNN.relu_pow_two_pow_approx} in \doclink{RigorousNN/FNN/DeepPower}; \leanid{RigorousNN.FNN.HasTaylorOrder}, \leanid{RigorousNN.FNN.yarotsky_sobolev_approx_explicit}, and \leanid{RigorousNN.FNN.yarotsky_sobolev_approx} in \doclink{RigorousNN/FNN/YarotskySobolev}.} proves the exact remainder formula
 \begin{align}
   x - \sum_{s=1}^{m} \frac{T^{s}(x)}{4^{s}} - x^2 = \frac{T^{m}(x) - T^{m}(x)^2}{4^{m}} \in \bigl[0, 4^{-(m+1)}\bigr]
   \qquad (0 \le x \le 1),
   \tag{\path{formal}}
 \end{align}
-and from it the following statements. A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $3$ approximates $x^2$ on $[0,1]$ within $4^{-(k+2)}$. A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width at most $9$ approximates $x y$ on $[0,1]^2$ within $2 \cdot 4^{-(k+2)}$. A $\operatorname{ReLU}$ network with $L$ hidden layers of width at most $m$ that is within $\varepsilon$ of $x^2$ on $[0,1]$ satisfies $(m + 1)^{2L} \ge 1/(8\varepsilon)$. In addition, composing the square network with itself $j$ times approximates the monomial $x^{2^j}$ on $[0,1]$ within $(2^j - 1)\,4^{-(k+2)}$ using $(k + 1) j$ hidden layers of width $3$.
+and from it the following statements.
+\begin{itemize}
+  \item A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $3$ approximates $x^2$ on $[0,1]$ within $4^{-(k+2)}$, and composing it $j$ times approximates $x^{2^j}$ within $(2^j - 1)\,4^{-(k+2)}$ using $(k+1)j$ hidden layers of width $3$.
+  \item A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width at most $9$ approximates $x y$ on $[0,1]^2$ within $2 \cdot 4^{-(k+2)}$, and a rescaled signed version approximates $xy$ on $[-M, M]^2$ within $8 M^2 \cdot 4^{-(k+2)}$.
+  \item For every dimension $d \ge 1$, smoothness order $s \ge 1$, and constant $M > 0$, every function $f : [0,1]^d \to \R$ admitting local Taylor polynomials of order $s$ with coefficients bounded by $M$ and remainder at most $M\,\|x - a\|_\infty^s$ (including Lipschitz functions for $s = 1$ and $C^1$ functions with Lipschitz derivative for $s = 2$) is approximated uniformly on $[0,1]^d$ to any accuracy $\varepsilon \in (0,1)$ by a native $\operatorname{ReLU}$ network of depth at most $C_{\mathrm{depth}}(\ln(1/\varepsilon) + 1)$ and at most $C_{\mathrm{neurons}}\,\varepsilon^{-d/s}(\ln(1/\varepsilon) + 1)$ hidden neurons.
+  \item A $\operatorname{ReLU}$ network with $L$ hidden layers of width at most $m$ (or $N$ total hidden neurons) within $\varepsilon$ of $x^2$ on $[0,1]$ satisfies $(m + 1)^{2L} \ge 1/(8\varepsilon)$ and $(N + 1)^{2L} \ge 1/(8\varepsilon)$.
+\end{itemize}
 
 \section{Comparison}
 
-The remainder formula is proved through the self-similarity $q(y) = \tfrac{1}{4}\bigl(T(y) + q(T(y))\bigr)$ of $q(y) = y - y^2$ rather than through piecewise-linear interpolation on dyadic grids; the two routes give the same partial sums. The product network uses
-\begin{align}
-  x y = 2\Bigl(\frac{x + y}{2}\Bigr)^2 - \frac{x^2}{2} - \frac{y^2}{2},
-\end{align}
-whose three squares have arguments in $[0,1]$ when $x, y \in [0,1]$, so no rescaling to a larger box is needed; the source treats $|x|, |y| \le M$.
+The remainder formula is proved through the self-similarity $q(y) = \tfrac{1}{4}\bigl(T(y) + q(T(y))\bigr)$ of $q(y) = y - y^2$ rather than through piecewise-linear interpolation on dyadic grids; the two routes give the same partial sums. For the multivariate upper bound, instead of defining Sobolev weak derivatives in $W^{s,\infty}([0,1]^d)$ and appealing to Bramble--Hilbert or Morrey-type Taylor embeddings, the formal theorem takes the local Taylor-polynomial remainder condition directly as its hypothesis, which is then discharged explicitly for Lipschitz functions ($s = 1$) and $C^{1,1}$ functions ($s = 2$). The complexity rates $O(\ln(1/\varepsilon) + 1)$ in depth and $O(\varepsilon^{-d/s}(\ln(1/\varepsilon) + 1))$ in neurons match Theorem~1 of~\cite{Yarotsky2017} directly.
 
-The formal lower bound is stated only for the function $x^2$ on $[0,1]$ and is expressed through the width $m$ and the number $L$ of hidden layers, or through the number $N$ of hidden neurons as $(N + 1)^{2L} \ge 1/(8\varepsilon)$, i.e.\ $N \ge (8\varepsilon)^{-1/(2L)} - 1$; the source bounds the number of weights for every nonlinear $C^2$ function, with exponent $1/(2(L-2))$ in its own depth convention. The formal development contains no statement about Sobolev classes.
+The formal lower bound is stated only for the function $x^2$ on $[0,1]$ and is expressed through width, depth, and neuron count ($(N + 1)^{2L} \ge 1/(8\varepsilon)$, i.e.\ $N \ge (8\varepsilon)^{-1/(2L)} - 1$); Theorem~6 of~\cite{Yarotsky2017} bounds the number of weights for every nonlinear $C^2$ function, with exponent $1/(2(L-2))$ in its own depth convention.
 
 \section{Conclusion}
 
-The formal statements cover the square and product gadgets of the cited article on the unit interval and unit square, together with a depth--width lower bound for the square. The approximation theorems for Sobolev balls and the general lower bound for nonlinear $C^2$ functions are not formalized.
+The formal statements cover the square, product, and multivariate Sobolev/Taylor upper-bound theorems of~\cite{Yarotsky2017} (Propositions~2--3 and Theorem~1 under the explicit local Taylor hypothesis), together with the depth--width lower bound for $x^2$. The weak-derivative Sobolev embedding into local Taylor remainders and the general lower bound for arbitrary nonlinear $C^2$ functions (Theorem~6) remain open.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

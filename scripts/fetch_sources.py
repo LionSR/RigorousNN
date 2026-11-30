@@ -43,6 +43,11 @@ PAPERS: dict[str, dict[str, str]] = {
         "sha256": "109abbd24e0290767243216d888bbd9258dc0c166cf41576783e7559f07a61b8",
         "label": "Lu, Gao & Duan (2019)",
     },
+    "2103.10293": {
+        "url": "https://arxiv.org/e-print/2103.10293",
+        "sha256": "e4404b1fbe1024617d8442ee3988e020e146dbf7ff30b8006599939c31c3e8c5",
+        "label": "Sharir, Shashua & Carleo (2022)",
+    },
 }
 
 

@@ -8,6 +8,7 @@ import RigorousNN.NN.AttentionCost
 import RigorousNN.NN.Lipschitz
 import RigorousNN.NN.Loss
 import RigorousNN.NN.Expressivity
+import RigorousNN.NN.Softplus
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
@@ -23,6 +24,11 @@ import RigorousNN.FNN.SharpUAT
 import RigorousNN.FNN.Memorization
 import RigorousNN.FNN.NarrowMemorization
 import RigorousNN.FNN.TensorNetworkReLU
+import RigorousNN.FNN.Euclidean
+import RigorousNN.FNN.MinWidthUAT
+import RigorousNN.FNN.YarotskySobolev
+import RigorousNN.FNN.FourierBarron
+import RigorousNN.FNN.SuperConvergence
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
 import RigorousNN.RBM.Entanglement
@@ -41,6 +47,7 @@ import RigorousNN.DBM.Gadgets
 import RigorousNN.DBM.Circuits
 import RigorousNN.DBM.TensorNetworks
 import RigorousNN.DBM.GroundState
+import RigorousNN.DBM.SquareLatticePEPS
 import RigorousNN.ConstructiveDBM.Gadgets
 import RigorousNN.ConstructiveDBM.TFI
 import RigorousNN.ConstructiveDBM.Heisenberg
@@ -49,6 +56,12 @@ import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead
 import RigorousNN.Autoregressive.MPSReLU
+import RigorousNN.NTC.Fidelity
+import RigorousNN.NTC.ArithmeticCircuit
+import RigorousNN.NTC.ComplexSplit
+import RigorousNN.NTC.SoftplusInverse
+import RigorousNN.NTC.LogPolarReadout
+import RigorousNN.NTC.TensorContraction
 
 -- Further representation theorems, quantitative bounds and machine simulations.
 import RigorousNN.Autoregressive.AdapterCrossEntropy

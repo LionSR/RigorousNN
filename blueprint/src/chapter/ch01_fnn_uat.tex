@@ -208,6 +208,26 @@ Consider independent draws $X_1, \dots, X_m$ taking value $g_i$ with probability
 since cross-terms vanish by independence and $\mathbb{E}[X_j] = f$. By the probabilistic averaging principle on a finite probability space, at least one tuple $(i_1, \dots, i_m)$ achieves error at most the expectation. Specializing $H$ to $L^2(\nu)$ yields a width-$m$ network in $\mathcal{N}_d(\sigma)$ with error at most $B/\sqrt{m}$.
 \end{proof}
 
+\begin{theorem}[Classical Fourier Barron $L^2$ rate on Euclidean balls]
+\label{thm:fourier-barron}
+\lean{RigorousNN.FNN.fourierBarronNorm, RigorousNN.FNN.complexFourierBarronNorm, RigorousNN.FNN.cos_approx_by_ramp, RigorousNN.FNN.cos_approx_by_sigmoid, RigorousNN.FNN.fourier_barron_l2_rate_ramp, RigorousNN.FNN.fourier_barron_l2_rate_sigmoid, RigorousNN.FNN.fourier_barron_l2_rate_relu, RigorousNN.FNN.complex_fourier_barron_l2_rate}
+\leanok
+\uses{thm:barron-rate,thm:sharp-uat}
+Let $f(x) = \operatorname{Re}\!\bigl(\sum_{j=1}^{N} \hat c_j e^{i\langle \omega_j, x\rangle}\bigr)$ be a real-valued finite Fourier superposition on $\R^d$ with first Fourier moment $C_f = \sum_{j=1}^{N} |\hat c_j|\,\|\omega_j\|_2$, and let $\nu = \sum_{k=1}^{K} \mu_k \delta_{x_k}$ be a finite probability measure supported in the Euclidean ball $\{x \in \R^d : \|x\|_2 \le r\}$ ($r \ge 0$). Then for every integer $m \ge 1$ and every tolerance $\eta > 0$, there exist:
+\begin{enumerate}
+  \item a depth-$1$, width-$m$ logistic-sigmoid network $u_{\mathrm{sig}}$ (with output bias), and
+  \item a depth-$1$, width-$2m$ $\ReLU$ network $u_{\ReLU}$,
+\end{enumerate}
+both achieving the dimension-independent $L^2(\nu)$ approximation error~\cite[Theorem~1]{Barron1993}
+\[
+  \|f - u\|_{L^2(\nu)} \le \frac{r\, C_f}{\sqrt{m}} + \eta.
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+Write $f(x) - f(0) = \sum_{j=1}^{N} |\hat c_j|(\cos(\langle \omega_j, x\rangle + \theta_j) - \cos\theta_j)$ with $\theta_j = \arg\hat c_j$. Each univariate cosine difference on $[-A, A]$ ($A = r\|\omega_j\|_2$) is approximated uniformly within $\eta$ by a finite Riemann sum of one-dimensional ramps (or rescaled steep logistic sigmoids) whose $\ell^1$ coefficient sum is bounded by $2 A = 2 r\|\omega_j\|_2$. Summing across modes places the approximant in a ramp or sigmoid dictionary of $\ell^1$ norm at most $2 r C_f$. Applying the centered Barron--Maurey bound of Theorem~\ref{thm:sharp-uat}(3) (which halves the prefactor via the $[0, 1]$ range of the ramp and sigmoid) gives $L^2(\nu)$ error at most $r C_f / \sqrt{m}$ from the dictionary approximant, and adding $f(0)$ into the output bias together with the $L^2(\nu)$ triangle inequality yields the stated bound; rewriting each ramp as $\ReLU(t) - \ReLU(t - 1)$ converts the width-$m$ ramp network into a width-$2m$ $\ReLU$ network.
+\end{proof}
+
 \begin{theorem}[Constructive 1D ReLU rate and arbitrary-depth compositional FNN UAT]
 \label{thm:relu-quant-deep-uat}
 \lean{RigorousNN.FNN.relu_oneDim_quantitative_rate, RigorousNN.FNN.reluId, RigorousNN.FNN.eval_reluId, RigorousNN.FNN.padReLUDepth, RigorousNN.FNN.eval_padReLUDepth, RigorousNN.FNN.padReLUDepth_depth, RigorousNN.FNN.relu_depth_uat}
@@ -362,6 +382,18 @@ Process the neurons $c_j\,\ReLU(w_j x + \beta_j)$ one per layer. Each hidden lay
 For (1), shift the input to $x - a \ge 0$ and add a single constant offset $M \ge 0$ large enough that the running partial sum $M + \sum_{r < k} c_r \ReLU(\langle w_r, x \rangle + \beta_r)$ stays nonnegative on the box; each layer then needs only $d$ input slots, one active unit, and one accumulator slot, and the output layer subtracts $M$. For (2), absorbing $g(a)$ into the output bias and dropping the inactive knot at $b$ leaves $N$ units; on $[t_j, t_{j+1}]$ with $x = (1 - \lambda) t_j + \lambda t_{j+1}$, the Lipschitz error is bounded by $2\lambda(1 - \lambda) L h \le \frac{1}{2} L h$, while the $C^{1,1}$ error follows from applying Rolle's theorem twice to $g(t) - \hat g(t) - c(t - t_j)(t_{j+1} - t)$ to obtain $|c| \le L_1 / 2$ and hence error at most $\frac{1}{2} L_1 \cdot \frac{1}{4} h^2 = L_1 h^2 / 8$. For (3), the variance-reduced bound comes directly from Maurey's empirical averaging lemma, and replacing $\sigma$ by $\sigma - (\alpha + \beta)/2$ halves the radius to $(\beta - \alpha)/2$ while absorbing the constant shift into the output bias.
 \end{proof}
 
+\begin{theorem}[Exact minimum width $d + 1$ for $\ReLU$ universal approximation]
+\label{thm:min-width-uat}
+\lean{RigorousNN.FNN.MaxMinString, RigorousNN.FNN.maxMinString_exact_width_d_add_one, RigorousNN.FNN.relu_convex_min_width_exact, RigorousNN.FNN.maxMinString_approx_lipschitz, RigorousNN.FNN.maxMinString_uat, RigorousNN.FNN.relu_min_width_uat, RigorousNN.FNN.relu_width_two_uat_oneDim}
+\leanok
+\uses{thm:width-one,thm:deep-narrow,thm:relu-uat,thm:nn-lipschitz}
+For every input dimension $d \in \N$, compact set $K \subset \R^d$, continuous function $f : \R^d \to \R$, and $\varepsilon > 0$, there exists a $\ReLU$ multilayer perceptron $\R^d \to \R$ of width at most $d + 1$, with every intermediate signal of dimension at most $d + 1$, that approximates $f$ uniformly on $K$ within $\varepsilon$~\cite{HaninSellke2017,Park2021}. In dimension $d = 1$, width $2$ is universal on every compact interval $[a, b]$, which combined with Theorem~\ref{thm:width-one} establishes width $2$ as the exact minimum universal width for one-dimensional $\ReLU$ multilayer perceptrons.
+\end{theorem}
+\begin{proof}
+\leanok
+A \emph{max--min string} on $\R^d$ is formed inductively from an affine function by taking sequential pointwise maxima and minima with affine functions. Every max--min string agrees identically on any orthant $\{x \ge a\}$ with a $\ReLU$ multilayer perceptron of signal dimension and width at most $d + 1$: $d$ channels carry the nonnegative shifted input $x - a$ through $\ReLU$, while the single remaining channel maintains the running value $v$ shifted by an affine function $\ell(x)$ via $\max(v, \ell) = \ell + \ReLU(v - \ell)$ and $\min(v, \ell) = \ell - \ReLU(\ell - v)$ without needing a second accumulator. To prove density of max--min strings in $C(K)$, first approximate $f$ uniformly within $\varepsilon/2$ by a Lipschitz shallow $\ReLU$ network $u$ (using Theorems~\ref{thm:relu-uat} and~\ref{thm:nn-lipschitz}). Cover $K$ by finitely many Euclidean balls centered at points $p_1, \dots, p_m \in K$ sorted in nondecreasing order of $\|p_j\|_2$. At step $j$, clamping the running approximant from below by a supporting affine floor and from above by an affine roof tangent near $p_j$ enforces $|u(x) - s(x)| \le \varepsilon/2$ on the $j$-th ball while preserving the approximation on all previously covered balls (whose centers have smaller norm).
+\end{proof}
+
 \begin{theorem}[Deep $\ReLU$ approximation of the square]
 \label{thm:yarotsky-square}
 \lean{RigorousNN.FNN.yarotskySum, RigorousNN.FNN.tent_square_identity, RigorousNN.FNN.yarotskySum_sub_sq, RigorousNN.FNN.yarotskySum_error, RigorousNN.FNN.squareNet, RigorousNN.FNN.squareNet_eval, RigorousNN.FNN.squareNet_width, RigorousNN.FNN.squareNet_depth, RigorousNN.FNN.squareNet_isReLUMLP, RigorousNN.FNN.relu_square_approx}
@@ -416,6 +448,40 @@ Two networks of equal depth can be placed side by side, adding their widths, and
 \begin{proof}
 \leanok
 By the polarization identity $x y = 2\bigl(\tfrac{x+y}{2}\bigr)^2 - \tfrac{1}{2}x^2 - \tfrac{1}{2}y^2$, apply three copies of the network of Theorem~\ref{thm:yarotsky-square} to $\tfrac{x+y}{2}$, $x$, and $y$, all of which lie in $[0, 1]$. Each copy overestimates its square by at most $\varepsilon = 4^{-(k+2)}$, so the combination errs by at least $-\varepsilon$ and at most $2\varepsilon$.
+\end{proof}
+
+\begin{theorem}[Yarotsky multivariate smooth approximation rate]
+\label{thm:yarotsky-sobolev}
+\lean{RigorousNN.FNN.signedProductNet, RigorousNN.FNN.signedProductNet_error, RigorousNN.FNN.multiProdNet, RigorousNN.FNN.multiProdNet_error, RigorousNN.FNN.partUnity, RigorousNN.FNN.partUnity_sum_eq_one, RigorousNN.FNN.hatLayer, RigorousNN.FNN.hatLayer_eval, RigorousNN.FNN.HasTaylorOrder, RigorousNN.FNN.hasTaylorOrder_one_of_lipschitz, RigorousNN.FNN.hasTaylorOrder_two_of_c1_lip_oneDim, RigorousNN.FNN.yarotsky_sobolev_approx_explicit, RigorousNN.FNN.yarotsky_sobolev_approx}
+\leanok
+\uses{thm:yarotsky-product}
+Fix input dimension $d \ge 1$, smoothness order $s \ge 1$, and constant $M > 0$. Say that $f : [0, 1]^d \to \R$ has \emph{local Taylor order $(s, M)$} if at every point $a \in [0, 1]^d$ there exist coefficients $|c_\alpha(a)| \le M$ ($\alpha \in \{0, \dots, s-1\}^d$) such that
+\[
+  \Bigl| f(x) - \sum_{\alpha} c_\alpha(a) \prod_{i=1}^{d} (x_i - a_i)^{\alpha_i} \Bigr|
+  \le M\,\|x - a\|_\infty^s
+  \qquad (x \in [0, 1]^d).
+\]
+(This includes $M$-Lipschitz functions for $s = 1$, and $C^{1,1}$ functions on $[0, 1]$ for $s = 2$.) Then there exist constants $C_{\mathrm{depth}}, C_{\mathrm{neurons}} > 0$, depending only on $(d, s, M)$, such that for every such $f$ and every $\varepsilon \in (0, 1]$ there is a $\ReLU$ network $\R^d \to \R$ of depth at most $C_{\mathrm{depth}}(\log(1/\varepsilon) + 1)$ and at most $C_{\mathrm{neurons}}\,\varepsilon^{-d/s}(\log(1/\varepsilon) + 1)$ hidden neurons approximating $f$ uniformly on $[0, 1]^d$ within $\varepsilon$~\cite[Theorem~1]{Yarotsky2017}.
+\end{theorem}
+\begin{proof}
+\leanok
+On the uniform grid of mesh size $1/N$ in $[0, 1]^d$, the tensor-product hat functions $\phi_m(x) = \prod_{i=1}^d \psi(N x_i - m_i)$ ($m \in \{0, \dots, N\}^d$) form a partition of unity supported on cells of $\ell_\infty$ radius $1/N$. Weighting the local Taylor polynomial $P_m$ at each grid vertex $m/N$ by $\phi_m$ gives a global polynomial-blend approximant $f_1(x) = \sum_m \phi_m(x) P_m(x)$ with uniform error at most $M / N^s$. Each term $\phi_m(x) \prod_i (x_i - m_i/N)^{\alpha_i}$ is a product of at most $d + s$ bounded scalars in $[-1, 1]$ and is approximated by a sequential chain of rescaled signed product networks built from Theorem~\ref{thm:yarotsky-product} with depth $O(\log(1/\delta))$ and error $O((d+s) 4^{-k})$. Choosing $N \asymp (M/\varepsilon)^{1/s}$ and $4^k \asymp (N+1)^d s^d M (d+s) / \varepsilon$ balances the Taylor truncation and product approximation errors at $\varepsilon/2$ each, yielding the stated depth and neuron bounds.
+\end{proof}
+
+\begin{theorem}[Deep $\ReLU$ super-convergence via bit extraction]
+\label{thm:super-convergence}
+\lean{RigorousNN.FNN.greedyVal, RigorousNN.FNN.greedyVal_error, RigorousNN.FNN.extractBit_eq, RigorousNN.FNN.shiftedBitExtractNet, RigorousNN.FNN.shiftedBitExtractNet_error, RigorousNN.FNN.median3Net, RigorousNN.FNN.median3Net_eval, RigorousNN.FNN.median3_error, RigorousNN.FNN.relu_deep_lipschitz_superconvergence, RigorousNN.FNN.deep_superconvergence_beats_shallow}
+\leanok
+\uses{thm:depth-separation}
+For every $L$-Lipschitz function $f : [0, 1] \to \R$ ($L \ge 0$) and every integer $N \ge 1$, there exists a deep $\ReLU$ network $\R \to \R$ of depth at most $2N + 4$ and at most $21N + 3$ hidden neurons satisfying~\cite{Yarotsky2018}
+\[
+  \sup_{x \in [0, 1]} |f(x) - g(x)| \le \frac{3 L}{2 N^2}.
+\]
+Moreover, this quadratically separates deep from shallow networks on $1$-Lipschitz functions: for every $k \ge 0$, the rescaled sawtooth $f_k(x) = 2^{-(k+1)} T^{k+1}(x)$ is $1$-Lipschitz on $[0, 1]$, every single-hidden-layer $\ReLU$ network of width $m < 2^k$ incurs uniform error at least $2^{-(k+2)} = \Omega(1/m)$ on $f_k$, whereas for every $N \ge 1$ a deep $\ReLU$ network of at most $24N$ neurons approximates $f_k$ within $3/(2N^2)$.
+\end{theorem}
+\begin{proof}
+\leanok
+Extend $f$ to $\R$ by clamping onto $[0, 1]$ without increasing its Lipschitz constant. On each coarse interval of length $1/N$, record $N$ greedy sign steps $\pm L / N^2$ tracking $f$ along the fine mesh of spacing $1/N^2$ within $L/N^2$, and pack the $N$ sign bits into a single base-$4$ real number in $[0, 1/3]$. A coarse piecewise-linear lookup network reads the base value and packed word away from a $1/(7N)$ transition margin around each coarse grid point, and a loop of $N$ two-layer $\ReLU$ bit-extraction cells unpacks the bits sequentially to evaluate the piecewise-linear greedy approximant within $3L/(2N^2)$ using depth $2N + 1$ and $7N$ neurons. Evaluating three copies of this network on grids shifted by $0$, $-1/(3N)$, and $-2/(3N)$ guarantees that at least two copies avoid every transition zone at each $x \in [0, 1]$; passing their three outputs through an exact $3$-neuron, depth-$3$ $\ReLU$ median gadget preserves the $3L/(2N^2)$ error globally with depth $2N + 4$ and $21N + 3$ neurons. The shallow lower bound on $f_k$ follows by rescaling Theorem~\ref{thm:depth-separation}.
 \end{proof}
 
 \begin{theorem}[Finite-sample expressivity: memorization and its cost]

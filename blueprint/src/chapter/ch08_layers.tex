@@ -61,6 +61,22 @@ The \emph{layers} with $a$ real inputs and $b$ real outputs are generated native
 (1) is an induction on the layer using Lemma~\ref{lem:nn-activations} and continuity of finite maxima. (2) and (3) follow by expanding the matrix-vector products.
 \end{proof}
 
+\begin{theorem}[Softplus smoothing and exact log-space arithmetic layers]
+\label{thm:nn-softplus}
+\lean{RigorousNN.NN.Layer.IsSoftplus, RigorousNN.NN.Layer.IsReLUOrSoftplus, RigorousNN.NN.Layer.toSoftplus, RigorousNN.NN.Layer.toSoftplus_uniform_approx_of_isReLUOrSoftplus, RigorousNN.NN.Layer.exists_softplus_approx_of_isReLUOrSoftplus, RigorousNN.NN.Layer.exists_softplus_approx_of_isReLU, RigorousNN.NN.logAddLayer, RigorousNN.NN.logAddLayer_log_eq, RigorousNN.NN.logSumTree, RigorousNN.NN.logSumTree_eval_log, RigorousNN.NN.logSumTree_depth_le, RigorousNN.NN.logSumTree_numNeurons, RigorousNN.NN.logWeightedSumRow, RigorousNN.NN.logWeightedSumRow_eval_log}
+\leanok
+\uses{def:nn-layer,lem:nn-activations,thm:nn-lipschitz}
+Call a feedforward layer a \emph{softplus layer} if every activation node it uses is $\mathrm{softplus}(t) = \log(1 + e^t)$, and \emph{mixed $\ReLU$/softplus} if every activation node is either $\ReLU$ or softplus.
+\begin{enumerate}
+  \item \emph{Global uniform softplus smoothing.} For every mixed $\ReLU$/softplus layer $\ell : \R^a \to \R^b$ and every $\varepsilon > 0$, replacing each $\ReLU$ unit by the scaled softplus $t \mapsto \beta^{-1}\mathrm{softplus}(\beta t)$ (for sufficiently large $\beta > 0$) yields a pure softplus layer $\tilde\ell : \R^a \to \R^b$ of the same depth and neuron count satisfying $\sup_{x \in \R^a} \|\tilde\ell(x) - \ell(x)\|_\infty \le \varepsilon$.
+  \item \emph{Exact log-space addition and balanced log-sum-exp trees.} The depth-$1$, $1$-neuron softplus layer $(u, v) \mapsto u + \mathrm{softplus}(v - u)$ computes $\log(e^u + e^v)$ identically on $\R^2$. Composing it in a balanced binary tree computes $\log\sum_{i=1}^k e^{u_i}$ identically for any $k \ge 1$ using depth at most $\lceil \log_2 k \rceil$ and $k - 1$ softplus neurons. More generally, for any nonnegative weights $w_1, \dots, w_a \ge 0$ with nonempty positive support $S = \{i : w_i > 0\}$, adding $\log w_i$ on $S$ followed by the balanced tree computes $\log(\sum_{i=1}^a w_i x_i)$ identically from $(\log x_i)_i$ for all $x \in (0, \infty)^a$, using depth at most $\lceil \log_2 |S| \rceil$ and $|S| - 1$ softplus neurons.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), $|\beta^{-1}\mathrm{softplus}(\beta t) - \ReLU(t)| \le (\log 2)/\beta$ uniformly on $\R$ by Lemma~\ref{lem:nn-activations}(2); combining this pointwise error with the global $\ell_\infty$ Lipschitz stability of dense and $1$-Lipschitz activation layers (Theorem~\ref{thm:nn-lipschitz}) by structural induction gives a finite error constant $C(\ell)$ with $\|\tilde\ell(x) - \ell(x)\|_\infty \le C(\ell)/\beta$ on all of $\R^a$. For (2), $u + \log(1 + e^{v - u}) = \log(e^u + e^v)$, and balanced binary reduction over $|S|$ positive summands halves the active count at each level.
+\end{proof}
+
 \section{Sequence layers: attention, convolutions, and recurrences}
 
 \begin{definition}[Attention, RoPE, recurrent cells, and sequence layers]
