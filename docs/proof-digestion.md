@@ -447,33 +447,59 @@ natively on `RigorousNN.NN.Layer` (`Layer.IsSoftplus` and `Layer.toSoftplus`).
 Connecting `TNLean`'s unconditional area-law and tensor-network approximation
 theorems directly to `RigorousNN`'s neural-network compilers produces
 zero-hypothesis, kernel-checked end-to-end theorems for gapped local
-Hamiltonians in both 1D and 2D:
+Hamiltonians in 1D, quasi-1D strips, and 2D:
 
+- **Exact right-canonicalization (`RigorousNN/Autoregressive/CanonicalMPS.lean`)**:
+  - Resolves the $D \le 2$ rank obstruction of fixed-size right-isometric RNNs
+    at the final site by introducing variable-bond `RightCanonicalMPS n D`
+    ($d_0 = d_n = 1$, $d_k \le D$, exact right-isometries
+    $\sum_s A_k^s (A_k^s)^\dagger = I_{d_k}$ at every site).
+  - Orthonormal bases of suffix subspaces (`stdOrthonormalBasis`) yield exact
+    right-canonicalization (`exists_rightCanonical_of_openMPS`) for every
+    unit-normalized `OpenMPS n D`, producing both an exact normalized
+    autoregressive `ARState n` (`toARState`, `toARState_eval`) and a zero-padded
+    `OpenMPS n D` whose every entry has modulus $\le 1$
+    (`toOpenMPS_entry_norm_le_one`).
 - **1D gapped chains (`RigorousNN/NTC/ChainGroundState.lean`)**:
   - `TNLean.MPS.AreaLaw.exists_isOpenMPS_norm_sub_le_of_error_rpow` produces a
     normalized open-boundary MPS `IsOpenMPS L 2 D Φ` with polynomial bond
     dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and
-    $\|\Phi - \Omega\|_2 \le \varepsilon$.
+    $\|\Phi - \Omega\|_2 \le \varepsilon$ (hence fidelity $\ge 1 - \varepsilon^2$).
   - Zero-padding (`obcChainTensor_to_openMPS`) transports this identically to
-    `RigorousNN.Autoregressive.OpenMPS L (max 1 D)`, from which four neural
-    representations follow directly:
+    `RigorousNN.Autoregressive.OpenMPS L (max 1 D)`, yielding five neural
+    representations end-to-end:
     1. Native depth-$L$, width $\le L + 4D$ ReLU MLPs (`openMPS_exact_relu`);
     2. 1D linear tensorial RNNs of hidden dimension $D$ (`openMPSLinearRNNEquiv`);
-    3. Two-hidden-layer DBMs with $m_1 \le 32 L D^2$, $m_2 \le (L+1)\lceil \log_2 D\rceil + L$
-       via `openMPS_to_dbm` (absorbing boundary vectors into end sites and
-       invoking `factorGraph_to_dbm`);
-    4. Pure softplus NQS via both parallel and sequential MPS contractions of
-       `arXiv:2103.10293`, using a rank-1 constant shift `openMPSAddConst` (bond
-       dimension $D + 1$) to avoid zeros of $\operatorname{Re}\Phi, \operatorname{Im}\Phi$
-       within $\ell^2$ error $\varepsilon/6$, then converting fidelity
-       $\ge 1 - (\varepsilon/6)^2$ into normalized $\ell^2$ phase distance $\le \varepsilon$.
+    3. Exact normalized autoregressive tensorial RNNs (`RightCanonicalMPS.toARState`);
+    4. Two-hidden-layer DBMs with $m_1 \le 32 L D^2$ and the tight path-graph
+       count $m_2 \le (L - 1)\lceil \log_2 D\rceil + L$ via `openMPS_to_dbm`
+       (contracting `leftVec` into site $0$ and `rightVec` into site $L - 1$);
+    5. Explicit-polynomial pure softplus NQS via both parallel and sequential
+       MPS contractions of `arXiv:2103.10293`: right-canonicalization ensures
+       every tensor entry has modulus $\le 1$, quantitative pigeonhole
+       (`exists_mem_Ioo_dist_ge_of_finset`) gives an explicit margin
+       $f_{\min} = \delta / (8 \cdot 4^L)$ while preserving entrywise modulus $\le 1$,
+       and structural induction on `mpsParCircuit` and `mpsSeqCircuit`
+       (`mpsParCircuit_splitComplex_le`, `mpsSeqCircuit_splitComplex_le`) bounds
+       all split outputs by $B \le (16(D + 1))^{L + 1}$, eliminating all
+       unquantified parameters and yielding explicit polynomial depth
+       $O(L^2 \log^2(L/\varepsilon))$ and neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.
+- **Quasi-1D bounded-width strips (`RigorousNN/NTC/StripGroundState.lean`)**:
+  - Lifts `TNLean.MPS.AreaLaw.exists_stripMPS_norm_sub_le` on rectangular
+    strips $L \times w$ ($L, w \ge 1$) into end-to-end ReLU FNN, exact
+    autoregressive `ARState`, tight DBM (error $\le 1/L$, fidelity $\ge 1 - L^{-2}$),
+    and explicit-polynomial parallel/sequential softplus NQS (error $\le 2/L$,
+    fidelity $\ge 1 - 4 L^{-2}$) theorems on the $N = L w$ snake-ordered qubits,
+    with all network sizes polynomial in $L$ for every fixed width $w$.
 - **2D gapped square-lattice Hamiltonians (`RigorousNN/DBM/SquareLatticePEPS.lean`, `RigorousNN/DBM/SquareLatticeGroundState.lean`)**:
   - `SquareLatticePEPS.lean` transports `TNLean.PEPS.Tensor (squareLatticeGraph L L) 2`
     to a degree-$\le 4$ finite graph on `Fin (L * L)` (`squareFinGraph`), compiles
     it identically to a two-hidden-layer DBM (`m₁ ≤ 128 L² D⁴`,
-    `m₂ ≤ 2 L² ⌈log₂ D⌉ + L²`), and lifts `HasPEPSApproximation` to
-    `HasDBMApproximation`.
-  - `SquareLatticeGroundState.lean` instantiates this directly with
-    `TNLean.PEPS.Approximation.polynomialPEPSApproximation`, yielding
-    unconditional end-to-end polynomial-size DBM approximation of unique gapped
-    2D square-lattice ground states (`gapped_2d_squareGroundState_polynomial_dbm`).
+    `m₂ ≤ 2 L² ⌈log₂ D⌉ + L²`), lifts `HasPEPSApproximation` to
+    `HasDBMApproximation`, and converts normalized $\ell^2$ error $\le L^{-1}$
+    into quantum state fidelity $\ge 1 - L^{-2}$ (`HasDBMApproximation.fidelity_ge`).
+  - `SquareLatticeGroundState.lean` instantiates this with both
+    `polynomialPEPSApproximation_explicit` (nearest-neighbor, explicit closed-form
+    constants) and `rangePolynomialPEPSApproximation_explicit` (arbitrary finite
+    interaction range $R \ge 1$, explicit closed-form constants), together with
+    explicit fidelity corollaries $\ge 1 - L^{-2}$.

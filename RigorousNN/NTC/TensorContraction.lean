@@ -1950,6 +1950,604 @@ theorem mps_parallel_log_depth_softplus_nqs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1
     rwa [mpsParCircuit_eval] at hv
   · simpa only [hev] using hfid
 
+/-! ### Explicit Split-Circuit Component Bounds for Entry-Bounded Open MPS -/
+
+section SplitBounds
+
+private lemma complexQuad_one (r : Fin 4) :
+    complexQuad (1 : ℂ) r = if r = 0 then 1 else 0 := by
+  fin_cases r <;> simp [complexQuad, NN.relu]
+
+private lemma quadDiv_eq_zero_iff (q s : Fin 4) : quadDiv q s = 0 ↔ q = s := by
+  fin_cases q <;> fin_cases s <;> decide
+
+private lemma complexQuad_sum_quadDiv_le (z : ℂ) (q : Fin 4) :
+    (∑ s : Fin 4, complexQuad z (quadDiv q s)) ≤ 2 * ‖z‖ := by
+  have hre : NN.relu z.re + NN.relu (-z.re) = |z.re| := by
+    unfold NN.relu
+    rcases le_total 0 z.re with h | h
+    · rw [max_eq_left h, max_eq_right (neg_nonpos.mpr h), abs_of_nonneg h, add_zero]
+    · rw [max_eq_right h, max_eq_left (neg_nonneg.mpr h), abs_of_nonpos h, zero_add]
+  have him : NN.relu z.im + NN.relu (-z.im) = |z.im| := by
+    unfold NN.relu
+    rcases le_total 0 z.im with h | h
+    · rw [max_eq_left h, max_eq_right (neg_nonpos.mpr h), abs_of_nonneg h, add_zero]
+    · rw [max_eq_right h, max_eq_left (neg_nonneg.mpr h), abs_of_nonpos h, zero_add]
+  have h1 := Complex.abs_re_le_norm z
+  have h2 := Complex.abs_im_le_norm z
+  fin_cases q <;>
+    simp only [Fin.sum_univ_four, Fin.val_zero, Fin.val_one, Fin.val_two,
+      show ((3 : Fin 4) : ℕ) = 3 from rfl, quadDiv, complexQuad] <;>
+    linarith
+
+private lemma splitComplex_castCircuit_eval {a a' b b' : ℕ}
+    (ha : a = a') (hb : b = b') (c : ArithCircuit ℂ a b)
+    (x : Fin (4 * a') → ℝ) (p : Fin (4 * b')) :
+    (ArithCircuit.castCircuit ha hb c).splitComplex.eval x p =
+      c.splitComplex.eval (fun q => x (Fin.cast (congrArg (4 * ·) ha) q))
+        (Fin.cast (congrArg (4 * ·) hb).symm p) := by
+  subst ha; subst hb; rfl
+
+private lemma splitComplex_wsum_eval_le {a b : ℕ} (W : Fin b → Fin a → ℂ)
+    {x : Fin (4 * a) → ℝ} {M R : ℝ}
+    (_hx0 : ∀ p, 0 ≤ x p) (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M)
+    (hR : ∀ j : Fin b, (∑ i : Fin a, ‖W j i‖) ≤ R) (p : Fin (4 * b)) :
+    (ArithCircuit.wsum W).splitComplex.eval x p ≤ 2 * R * M := by
+  set j := ((quadEquiv b).symm p).1
+  set q := ((quadEquiv b).symm p).2
+  change (∑ p_in : Fin (4 * a),
+      complexQuad (W j ((quadEquiv a).symm p_in).1)
+        (quadDiv q ((quadEquiv a).symm p_in).2) * x p_in) ≤ 2 * R * M
+  rw [← (quadEquiv a).sum_comp, Fintype.sum_prod_type]
+  simp only [Equiv.symm_apply_apply]
+  calc ∑ i : Fin a, ∑ s : Fin 4,
+          complexQuad (W j i) (quadDiv q s) * x (quadEquiv a (i, s))
+      ≤ ∑ i : Fin a, ∑ s : Fin 4,
+          complexQuad (W j i) (quadDiv q s) * M := by
+        refine Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun s _ => ?_
+        exact mul_le_mul_of_nonneg_left (hxM _) (complexQuad_nonneg _ _)
+    _ = (∑ i : Fin a, ∑ s : Fin 4, complexQuad (W j i) (quadDiv q s)) * M := by
+        simp_rw [← Finset.sum_mul]
+    _ ≤ (∑ i : Fin a, 2 * ‖W j i‖) * M := by
+        refine mul_le_mul_of_nonneg_right ?_ hM
+        exact Finset.sum_le_sum fun i _ => complexQuad_sum_quadDiv_le (W j i) q
+    _ = 2 * (∑ i : Fin a, ‖W j i‖) * M := by rw [← Finset.mul_sum]
+    _ ≤ 2 * R * M := by
+        have h1 : 2 * (∑ i : Fin a, ‖W j i‖) ≤ 2 * R := by linarith [hR j]
+        exact mul_le_mul_of_nonneg_right h1 hM
+
+private lemma splitComplex_wsum_zeroOne_eval_le {a b : ℕ} (P : Fin b → Fin a → Prop)
+    [DecidableRel P] {x : Fin (4 * a) → ℝ} {M : ℝ} {K : ℕ}
+    (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M)
+    (hK : ∀ j : Fin b, (Finset.univ.filter fun i : Fin a => P j i).card ≤ K)
+    (p : Fin (4 * b)) :
+    (ArithCircuit.wsum fun j i => if P j i then (1 : ℂ) else 0).splitComplex.eval x p ≤
+      (K : ℝ) * M := by
+  set j := ((quadEquiv b).symm p).1
+  set q := ((quadEquiv b).symm p).2
+  change (∑ p_in : Fin (4 * a),
+      complexQuad (if P j ((quadEquiv a).symm p_in).1 then (1 : ℂ) else 0)
+        (quadDiv q ((quadEquiv a).symm p_in).2) * x p_in) ≤ (K : ℝ) * M
+  rw [← (quadEquiv a).sum_comp, Fintype.sum_prod_type]
+  simp only [Equiv.symm_apply_apply]
+  have hinner : ∀ i : Fin a,
+      (∑ s : Fin 4,
+          complexQuad (if P j i then (1 : ℂ) else 0) (quadDiv q s) *
+            x (quadEquiv a (i, s))) =
+        if P j i then x (quadEquiv a (i, q)) else 0 := fun i => by
+    by_cases hP : P j i
+    · simp only [hP, ↓reduceIte, complexQuad_one, quadDiv_eq_zero_iff]
+      rw [Finset.sum_eq_single q]
+      · simp
+      · intro s _ hs; simp [Ne.symm hs]
+      · intro hm; exact absurd (Finset.mem_univ q) hm
+    · simp [hP, complexQuad_zero]
+  simp_rw [hinner]
+  rw [← Finset.sum_filter]
+  calc ∑ i ∈ Finset.univ.filter (fun i : Fin a => P j i), x (quadEquiv a (i, q))
+      ≤ ∑ _i ∈ Finset.univ.filter (fun i : Fin a => P j i), M :=
+        Finset.sum_le_sum fun _ _ => hxM _
+    _ = ((Finset.univ.filter fun i : Fin a => P j i).card : ℝ) * M := by
+        simp [nsmul_eq_mul]
+    _ ≤ (K : ℝ) * M :=
+        mul_le_mul_of_nonneg_right (Nat.cast_le.mpr (hK j)) hM
+
+private lemma splitComplex_routeCircuit_eval_apply {a b : ℕ} (f : Fin b → Fin a)
+    (x : Fin (4 * a) → ℝ) (j : Fin b) (q : Fin 4) :
+    (routeCircuit f).splitComplex.eval x (quadIdx j q) = x (quadIdx (f j) q) := by
+  change (∑ p_in : Fin (4 * a),
+      complexQuad (if f ((quadEquiv b).symm (quadEquiv b (j, q))).1 = ((quadEquiv a).symm p_in).1
+        then (1 : ℂ) else 0)
+        (quadDiv ((quadEquiv b).symm (quadEquiv b (j, q))).2 ((quadEquiv a).symm p_in).2) *
+        x p_in) = x (quadIdx (f j) q)
+  rw [← (quadEquiv a).sum_comp, Fintype.sum_prod_type]
+  simp only [Equiv.symm_apply_apply]
+  rw [Finset.sum_eq_single (f j)]
+  · simp only [↓reduceIte, complexQuad_one, quadDiv_eq_zero_iff]
+    rw [Finset.sum_eq_single q]
+    · simp [quadEquiv]
+    · intro s _ hs; simp [Ne.symm hs]
+    · intro hm; exact absurd (Finset.mem_univ q) hm
+  · intro i _ hi
+    simp [Ne.symm hi, complexQuad_zero]
+  · intro hm; exact absurd (Finset.mem_univ _) hm
+
+private lemma complexMul2_eval_le {u v : Fin 4 → ℝ} {M₁ M₂ : ℝ}
+    (hu0 : ∀ r, 0 ≤ u r) (hu : ∀ r, u r ≤ M₁)
+    (hv0 : ∀ s, 0 ≤ v s) (hv : ∀ s, v s ≤ M₂) (q : Fin 4) :
+    ArithCircuit.complexMul2.eval (Fin.append u v) q ≤ 4 * M₁ * M₂ := by
+  have hM₂ : 0 ≤ M₂ := (hv0 0).trans (hv 0)
+  have hcoord : ArithCircuit.complexMul2.eval (Fin.append u v) q =
+      ∑ s : Fin 4, u (quadDiv q s) * v s := by
+    simp only [ArithCircuit.complexMul2, ArithCircuit.complexMulPair, ArithCircuit.eval_seq,
+      ArithCircuit.eval_wsum, ArithCircuit.eval_prod, ArithCircuit.stackCircuits_eval,
+      Fin.prod_univ_two, ↓reduceIte, Fin.one_eq_zero_iff, Nat.reduceEqDiff, ite_mul, one_mul,
+      zero_mul, Finset.sum_ite_eq', Finset.mem_univ, Fin.append_left, Fin.append_right]
+    rw [← finProdFinEquiv.sum_comp, Fintype.sum_prod_type]
+    simp only [Equiv.symm_apply_apply]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun s _ => ?_
+    simp [Finset.sum_ite_eq']
+  rw [hcoord]
+  calc ∑ s : Fin 4, u (quadDiv q s) * v s
+      ≤ ∑ _s : Fin 4, M₁ * M₂ := by
+        refine Finset.sum_le_sum fun s _ => ?_
+        exact mul_le_mul (hu _) (hv _) (hv0 _) ((hu0 0).trans (hu 0))
+    _ = 4 * M₁ * M₂ := by simp [mul_assoc]
+
+private lemma splitComplex_prod2_eval_le {x : Fin (4 * 2) → ℝ} {M₁ M₂ : ℝ}
+    (hx0 : ∀ p, 0 ≤ x p)
+    (h1 : ∀ r : Fin 4, x (quadIdx 0 r) ≤ M₁)
+    (h2 : ∀ s : Fin 4, x (quadIdx 1 s) ≤ M₂) (p : Fin (4 * 1)) :
+    (ArithCircuit.prod (a := 2)).splitComplex.eval x p ≤ 4 * M₁ * M₂ := by
+  change (ArithCircuit.complexProdTree 1).eval x p ≤ 4 * M₁ * M₂
+  rw [ArithCircuit.complexProdTree]
+  rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_seq, ArithCircuit.eval_par]
+  have hp : ArithCircuit.complexProdTree 0 = .identity := by rw [ArithCircuit.complexProdTree]
+  simp only [hp, ArithCircuit.eval_identity]
+  refine complexMul2_eval_le (fun _ => hx0 _) (fun r => ?_) (fun _ => hx0 _) (fun s => ?_) _
+  · convert h1 r using 2
+    ext; dsimp [quadIdx]; omega
+  · convert h2 s using 2
+    ext; dsimp [quadIdx]
+
+private lemma splitComplex_pairProdLayer_eval_le :
+    (n : ℕ) → {x : Fin (4 * (n * 2)) → ℝ} → {M₁ M₂ : ℝ} →
+      (∀ p, 0 ≤ x p) →
+      (∀ (j : Fin n) (r : Fin 4), x (quadIdx (finProdFinEquiv (j, 0)) r) ≤ M₁) →
+      (∀ (j : Fin n) (s : Fin 4), x (quadIdx (finProdFinEquiv (j, 1)) s) ≤ M₂) →
+      ∀ p : Fin (4 * n), (pairProdLayer n).splitComplex.eval x p ≤ 4 * M₁ * M₂
+  | 0, _, _, _, _, _, _, p => (Fin.elim0 (by simpa using p))
+  | n + 1, x, M₁, M₂, hx0, h1, h2, p => by
+      rw [pairProdLayer, splitComplex_castCircuit_eval]
+      simp only [ArithCircuit.splitComplex, ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
+      set q := Fin.cast (by omega : 4 * (n + 1) = 4 * n + 4 * 1)
+        (Fin.cast (congrArg (4 * ·) (rfl : n + 1 = n + 1)).symm p)
+      refine Fin.addCases (motive := fun idx => Fin.append _ _ idx ≤ 4 * M₁ * M₂)
+        (fun pL => ?_) (fun pR => ?_) q
+      · rw [Fin.append_left]
+        refine splitComplex_pairProdLayer_eval_le n (fun _ => hx0 _) (fun j r => ?_)
+          (fun j s => ?_) pL
+        · convert h1 j.castSucc r using 2
+          ext; dsimp [quadIdx, finProdFinEquiv]
+        · convert h2 j.castSucc s using 2
+          ext; dsimp [quadIdx, finProdFinEquiv]
+      · rw [Fin.append_right]
+        refine splitComplex_prod2_eval_le (fun _ => hx0 _) (fun r => ?_) (fun s => ?_) pR
+        · convert h1 (Fin.last n) r using 2
+          ext; dsimp [quadIdx, finProdFinEquiv]; omega
+        · convert h2 (Fin.last n) s using 2
+          ext; dsimp [quadIdx, finProdFinEquiv]; omega
+
+private lemma splitComplex_vecMatMulCircuit_eval_le {χ : ℕ}
+    {x : Fin (4 * (χ + χ * χ)) → ℝ} {M₁ M₂ : ℝ}
+    (hx0 : ∀ p, 0 ≤ x p) (hM₁ : 0 ≤ M₁) (hM₂ : 0 ≤ M₂)
+    (hL : ∀ (i : Fin χ) (r : Fin 4), x (quadIdx (Fin.castAdd (χ * χ) i) r) ≤ M₁)
+    (hR : ∀ (idx : Fin (χ * χ)) (s : Fin 4), x (quadIdx (Fin.natAdd χ idx) s) ≤ M₂)
+    (p : Fin (4 * χ)) :
+    (vecMatMulCircuit χ).splitComplex.eval x p ≤ 4 * (χ : ℝ) * M₁ * M₂ := by
+  simp only [vecMatMulCircuit, ArithCircuit.splitComplex, ArithCircuit.eval_seq]
+  set f : Fin ((χ * χ) * 2) → Fin (χ + χ * χ) := fun idx =>
+    let ij := (finProdFinEquiv.symm idx).1
+    if (finProdFinEquiv.symm idx).2 = 0 then Fin.castAdd (χ * χ) (finProdFinEquiv.symm ij).1
+    else Fin.natAdd χ ij
+  set y := (routeCircuit f).splitComplex.eval x
+  have hy0 : ∀ q, 0 ≤ y q :=
+    ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _) hx0
+  have hy1 : ∀ (ij : Fin (χ * χ)) (r : Fin 4),
+      y (quadIdx (finProdFinEquiv (ij, 0)) r) ≤ M₁ := fun ij r => by
+    dsimp only [y]
+    rw [splitComplex_routeCircuit_eval_apply]
+    simpa only [f, Equiv.symm_apply_apply, ↓reduceIte] using
+      hL (finProdFinEquiv.symm ij).1 r
+  have hy2 : ∀ (ij : Fin (χ * χ)) (s : Fin 4),
+      y (quadIdx (finProdFinEquiv (ij, 1)) s) ≤ M₂ := fun ij s => by
+    dsimp only [y]
+    rw [splitComplex_routeCircuit_eval_apply]
+    simpa only [f, Equiv.symm_apply_apply, Fin.one_eq_zero_iff, Nat.reduceEqDiff,
+      ↓reduceIte] using hR ij s
+  have hz : ∀ q, (pairProdLayer (χ * χ)).splitComplex.eval y q ≤ 4 * M₁ * M₂ :=
+    splitComplex_pairProdLayer_eval_le (χ * χ) hy0 hy1 hy2
+  have hK : ∀ j : Fin χ,
+      (Finset.univ.filter fun ij : Fin (χ * χ) => (finProdFinEquiv.symm ij).2 = j).card ≤ χ :=
+    fun j => by
+      have hcard := vecMatMulCircuit_sum_row_card χ j
+      have heq : (Finset.univ.filter fun ij : Fin (χ * χ) =>
+            (if (finProdFinEquiv.symm ij).2 = j then (1 : ℂ) else 0) ≠ 0) =
+          Finset.univ.filter fun ij : Fin (χ * χ) => (finProdFinEquiv.symm ij).2 = j := by
+        ext ij; simp
+      rw [← heq, hcard]
+  have hres := splitComplex_wsum_zeroOne_eval_le
+    (P := fun (j : Fin χ) (ij : Fin (χ * χ)) => (finProdFinEquiv.symm ij).2 = j)
+    hz (by positivity) hK p
+  exact hres.trans_eq (by ring)
+
+private lemma splitComplex_matMatMulCircuit_eval_le {χ : ℕ}
+    {x : Fin (4 * (χ * χ + χ * χ)) → ℝ} {M₁ M₂ : ℝ}
+    (hx0 : ∀ p, 0 ≤ x p) (hM₁ : 0 ≤ M₁) (hM₂ : 0 ≤ M₂)
+    (hL : ∀ (idx : Fin (χ * χ)) (r : Fin 4), x (quadIdx (Fin.castAdd (χ * χ) idx) r) ≤ M₁)
+    (hR : ∀ (idx : Fin (χ * χ)) (s : Fin 4), x (quadIdx (Fin.natAdd (χ * χ) idx) s) ≤ M₂)
+    (p : Fin (4 * (χ * χ))) :
+    (matMatMulCircuit χ).splitComplex.eval x p ≤ 4 * (χ : ℝ) * M₁ * M₂ := by
+  simp only [matMatMulCircuit, ArithCircuit.splitComplex, ArithCircuit.eval_seq]
+  set f : Fin ((χ * χ * χ) * 2) → Fin (χ * χ + χ * χ) := fun idx =>
+    let ijk := (finProdFinEquiv.symm idx).1
+    let ij := (finProdFinEquiv.symm ijk).1
+    let k := (finProdFinEquiv.symm ijk).2
+    let i := (finProdFinEquiv.symm ij).1
+    let j := (finProdFinEquiv.symm ij).2
+    if (finProdFinEquiv.symm idx).2 = 0 then Fin.castAdd (χ * χ) (finProdFinEquiv (i, k))
+    else Fin.natAdd (χ * χ) (finProdFinEquiv (k, j))
+  set y := (routeCircuit f).splitComplex.eval x
+  have hy0 : ∀ q, 0 ≤ y q :=
+    ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _) hx0
+  have hy1 : ∀ (ijk : Fin (χ * χ * χ)) (r : Fin 4),
+      y (quadIdx (finProdFinEquiv (ijk, 0)) r) ≤ M₁ := fun ijk r => by
+    dsimp only [y]
+    rw [splitComplex_routeCircuit_eval_apply]
+    simpa only [f, Equiv.symm_apply_apply, ↓reduceIte] using
+      hL (finProdFinEquiv ((finProdFinEquiv.symm (finProdFinEquiv.symm ijk).1).1,
+        (finProdFinEquiv.symm ijk).2)) r
+  have hy2 : ∀ (ijk : Fin (χ * χ * χ)) (s : Fin 4),
+      y (quadIdx (finProdFinEquiv (ijk, 1)) s) ≤ M₂ := fun ijk s => by
+    dsimp only [y]
+    rw [splitComplex_routeCircuit_eval_apply]
+    simpa only [f, Equiv.symm_apply_apply, Fin.one_eq_zero_iff, Nat.reduceEqDiff,
+      ↓reduceIte] using
+      hR (finProdFinEquiv ((finProdFinEquiv.symm ijk).2,
+        (finProdFinEquiv.symm (finProdFinEquiv.symm ijk).1).2)) s
+  have hz : ∀ q, (pairProdLayer (χ * χ * χ)).splitComplex.eval y q ≤ 4 * M₁ * M₂ :=
+    splitComplex_pairProdLayer_eval_le (χ * χ * χ) hy0 hy1 hy2
+  have hK : ∀ ij : Fin (χ * χ),
+      (Finset.univ.filter fun ijk : Fin (χ * χ * χ) =>
+        (finProdFinEquiv.symm ijk).1 = ij).card ≤ χ := fun ij => by
+    have hcard := matMatMulCircuit_sum_row_card χ ij
+    have heq : (Finset.univ.filter fun ijk : Fin (χ * χ * χ) =>
+          (if (finProdFinEquiv.symm ijk).1 = ij then (1 : ℂ) else 0) ≠ 0) =
+        Finset.univ.filter fun ijk : Fin (χ * χ * χ) => (finProdFinEquiv.symm ijk).1 = ij := by
+      ext ijk; simp
+    rw [← heq, hcard]
+  have hres := splitComplex_wsum_zeroOne_eval_le
+    (P := fun (ij : Fin (χ * χ)) (ijk : Fin (χ * χ * χ)) => (finProdFinEquiv.symm ijk).1 = ij)
+    hz (by positivity) hK p
+  exact hres.trans_eq (by ring)
+
+private lemma splitComplex_siteMatCircuit_eval_le {χ : ℕ}
+    (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ)
+    (hA : ∀ s i j, ‖A s i j‖ ≤ 1)
+    {x : Fin (4 * 2) → ℝ} (hx0 : ∀ p, 0 ≤ x p) (hx1 : ∀ p, x p ≤ 1)
+    (p : Fin (4 * (χ * χ))) :
+    (siteMatCircuit A).splitComplex.eval x p ≤ 4 := by
+  have hR : ∀ idx : Fin (χ * χ),
+      (∑ s : Fin 2, ‖A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2‖) ≤ 2 :=
+    fun idx => by
+      calc ∑ s : Fin 2, ‖A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2‖
+          ≤ ∑ _s : Fin 2, (1 : ℝ) := Finset.sum_le_sum fun s _ => hA s _ _
+        _ = 2 := by simp
+  have h := splitComplex_wsum_eval_le
+    (fun idx s => A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2)
+    hx0 hx1 zero_le_one hR p
+  exact h.trans_eq (by norm_num)
+
+private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ)
+    (leftVec : Fin χ → ℂ) (hL : ∀ i, ‖leftVec i‖ ≤ 1) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+      (∀ t s i j, ‖A t s i j‖ ≤ 1) →
+      {x : Fin (4 * ((k + 1) * 2)) → ℝ} →
+      (∀ p, 0 ≤ x p) → (∀ p, x p ≤ 1) →
+      ∀ p : Fin (4 * χ),
+        (mpsSeqPrefixCircuit leftVec A).splitComplex.eval x p ≤ (16 * (χ : ℝ)) ^ (k + 1)
+  | 0, A, hA, x, hx0, hx1, p => by
+      have hR : ∀ j : Fin χ,
+          (∑ q : Fin (1 * 2), ‖(leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j‖) ≤ 2 * (χ : ℝ) := by
+        intro j
+        have hent : ∀ s : Fin 2, ‖(leftVec ᵥ* A 0 s) j‖ ≤ (χ : ℝ) := fun s => by
+          rw [Matrix.vecMul, dotProduct]
+          calc ‖∑ i : Fin χ, leftVec i * A 0 s i j‖
+              ≤ ∑ i : Fin χ, ‖leftVec i * A 0 s i j‖ := norm_sum_le _ _
+            _ ≤ ∑ _i : Fin χ, (1 : ℝ) := by
+                refine Finset.sum_le_sum fun i _ => ?_
+                rw [norm_mul]
+                nlinarith [norm_nonneg (leftVec i), norm_nonneg (A 0 s i j), hL i, hA 0 s i j]
+            _ = (χ : ℝ) := by simp
+        calc ∑ q : Fin (1 * 2), ‖(leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j‖
+            ≤ ∑ _q : Fin (1 * 2), (χ : ℝ) := Finset.sum_le_sum fun q _ => hent _
+          _ = 2 * (χ : ℝ) := by simp [mul_comm]
+      have h := splitComplex_wsum_eval_le
+        (fun j q => (leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j)
+        hx0 hx1 zero_le_one hR p
+      have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
+      rw [pow_one]
+      exact h.trans (by linarith)
+  | k + 1, A, hA, x, hx0, hx1, p => by
+      rw [mpsSeqPrefixCircuit, splitComplex_castCircuit_eval]
+      simp only [ArithCircuit.splitComplex, ArithCircuit.eval_seq]
+      set x' : Fin (4 * ((k + 1) * 2 + 2)) → ℝ :=
+        fun q => x (Fin.cast (congrArg (4 * ·) (by omega : (k + 1) * 2 + 2 = (k + 2) * 2)) q)
+      set y := (ArithCircuit.castCircuit (Nat.mul_add 4 ((k + 1) * 2) 2).symm
+        (Nat.mul_add 4 χ (χ * χ)).symm
+        (ArithCircuit.par
+          (mpsSeqPrefixCircuit leftVec fun i : Fin (k + 1) => A i.castSucc).splitComplex
+          (siteMatCircuit (A (Fin.last (k + 1)))).splitComplex)).eval x'
+      have hy0 : ∀ q, 0 ≤ y q :=
+        ArithCircuit.eval_nonneg_of_isNonneg
+          (by rw [ArithCircuit.castCircuit_isNonneg]
+              exact ⟨ArithCircuit.splitComplex_isNonneg _, ArithCircuit.splitComplex_isNonneg _⟩)
+          (fun _ => hx0 _)
+      have hyL : ∀ (i : Fin χ) (r : Fin 4),
+          y (quadIdx (Fin.castAdd (χ * χ) i) r) ≤ (16 * (χ : ℝ)) ^ (k + 1) := fun i r => by
+        dsimp only [y]
+        rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
+        have hidx : Fin.cast (Nat.mul_add 4 χ (χ * χ)).symm.symm
+            (quadIdx (Fin.castAdd (χ * χ) i) r) =
+            Fin.castAdd (4 * (χ * χ)) (quadIdx i r) := by
+          ext; dsimp [quadIdx]
+        rw [hidx, Fin.append_left]
+        exact splitComplex_mpsSeqPrefixCircuit_eval_le hχ leftVec hL
+          (fun t => A t.castSucc) (fun t s i' j' => hA t.castSucc s i' j')
+          (fun _ => hx0 _) (fun _ => hx1 _) _
+      have hyR : ∀ (idx : Fin (χ * χ)) (s : Fin 4),
+          y (quadIdx (Fin.natAdd χ idx) s) ≤ 4 := fun idx s => by
+        dsimp only [y]
+        rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
+        have hidx : Fin.cast (Nat.mul_add 4 χ (χ * χ)).symm.symm
+            (quadIdx (Fin.natAdd χ idx) s) =
+            Fin.natAdd (4 * χ) (quadIdx idx s) := by
+          ext; dsimp [quadIdx]; omega
+        rw [hidx, Fin.append_right]
+        exact splitComplex_siteMatCircuit_eval_le (A (Fin.last (k + 1)))
+          (fun s' i' j' => hA (Fin.last (k + 1)) s' i' j')
+          (fun _ => hx0 _) (fun _ => hx1 _) _
+      have hres := splitComplex_vecMatMulCircuit_eval_le hy0 (by positivity) (by norm_num)
+        hyL hyR (Fin.cast (congrArg (4 * ·) (rfl : χ = χ)).symm p)
+      calc (vecMatMulCircuit χ).splitComplex.eval y
+              (Fin.cast (congrArg (4 * ·) (rfl : χ = χ)).symm p)
+          ≤ 4 * (χ : ℝ) * (16 * (χ : ℝ)) ^ (k + 1) * 4 := hres
+        _ = (16 * (χ : ℝ)) ^ (k + 2) := by rw [pow_succ]; ring
+
+private lemma splitComplex_matChainParCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ) :
+    (k : ℕ) → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+      (∀ t s i j, ‖A t s i j‖ ≤ 1) →
+      {x : Fin (4 * ((k + 1) * 2)) → ℝ} →
+      (∀ p, 0 ≤ x p) → (∀ p, x p ≤ 1) →
+      ∀ p : Fin (4 * (χ * χ)),
+        (matChainParCircuit k A).splitComplex.eval x p ≤ 4 * (16 * (χ : ℝ)) ^ k := by
+  intro k
+  induction k using Nat.strong_induction_on with
+  | h k ih =>
+    cases k with
+    | zero =>
+      intro A hA x hx0 hx1 p
+      rw [matChainParCircuit, splitComplex_castCircuit_eval, pow_zero, mul_one]
+      exact splitComplex_siteMatCircuit_eval_le (A 0) (fun s i j => hA 0 s i j)
+        (fun _ => hx0 _) (fun _ => hx1 _) _
+    | succ m =>
+      intro A hA x hx0 hx1 p
+      rw [matChainParCircuit, splitComplex_castCircuit_eval]
+      simp only [ArithCircuit.splitComplex, ArithCircuit.eval_seq]
+      set l := (m + 2) / 2 - 1
+      set r := (m + 2) - (m + 2) / 2 - 1
+      have hlr : (l + 1) + (r + 1) = m + 2 := by omega
+      have hlr' : l + r + 1 = m + 1 := by omega
+      set AL : Fin (l + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+        fun i => A (Fin.cast hlr (Fin.castAdd (r + 1) i))
+      set AR : Fin (r + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+        fun j => A (Fin.cast hlr (Fin.natAdd (l + 1) j))
+      set x' : Fin (4 * ((l + 1) * 2 + (r + 1) * 2)) → ℝ :=
+        fun q => x (Fin.cast (congrArg (4 * ·) (by omega :
+          (l + 1) * 2 + (r + 1) * 2 = (m + 2) * 2)) q)
+      set y := (ArithCircuit.castCircuit (Nat.mul_add 4 ((l + 1) * 2) ((r + 1) * 2)).symm
+        (Nat.mul_add 4 (χ * χ) (χ * χ)).symm
+        (ArithCircuit.par (matChainParCircuit l AL).splitComplex
+          (matChainParCircuit r AR).splitComplex)).eval x'
+      have hy0 : ∀ q, 0 ≤ y q :=
+        ArithCircuit.eval_nonneg_of_isNonneg
+          (by rw [ArithCircuit.castCircuit_isNonneg]
+              exact ⟨ArithCircuit.splitComplex_isNonneg _, ArithCircuit.splitComplex_isNonneg _⟩)
+          (fun _ => hx0 _)
+      have hyL : ∀ (idx : Fin (χ * χ)) (q : Fin 4),
+          y (quadIdx (Fin.castAdd (χ * χ) idx) q) ≤ 4 * (16 * (χ : ℝ)) ^ l := fun idx q => by
+        dsimp only [y]
+        rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
+        have hidx : Fin.cast (Nat.mul_add 4 (χ * χ) (χ * χ)).symm.symm
+            (quadIdx (Fin.castAdd (χ * χ) idx) q) =
+            Fin.castAdd (4 * (χ * χ)) (quadIdx idx q) := by
+          ext; dsimp [quadIdx]
+        rw [hidx, Fin.append_left]
+        exact ih l (by omega) AL (fun t s i j => hA _ s i j) (fun _ => hx0 _) (fun _ => hx1 _) _
+      have hyR : ∀ (idx : Fin (χ * χ)) (q : Fin 4),
+          y (quadIdx (Fin.natAdd (χ * χ) idx) q) ≤ 4 * (16 * (χ : ℝ)) ^ r := fun idx q => by
+        dsimp only [y]
+        rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
+        have hidx : Fin.cast (Nat.mul_add 4 (χ * χ) (χ * χ)).symm.symm
+            (quadIdx (Fin.natAdd (χ * χ) idx) q) =
+            Fin.natAdd (4 * (χ * χ)) (quadIdx idx q) := by
+          ext; dsimp [quadIdx]; omega
+        rw [hidx, Fin.append_right]
+        exact ih r (by omega) AR (fun t s i j => hA _ s i j) (fun _ => hx0 _) (fun _ => hx1 _) _
+      have hres := splitComplex_matMatMulCircuit_eval_le hy0 (by positivity) (by positivity)
+        hyL hyR (Fin.cast (congrArg (4 * ·) (rfl : χ * χ = χ * χ)).symm p)
+      calc (matMatMulCircuit χ).splitComplex.eval y
+              (Fin.cast (congrArg (4 * ·) (rfl : χ * χ = χ * χ)).symm p)
+          ≤ 4 * (χ : ℝ) * (4 * (16 * (χ : ℝ)) ^ l) * (4 * (16 * (χ : ℝ)) ^ r) := hres
+        _ = 4 * ((16 * (χ : ℝ)) ^ (l + r + 1)) := by
+            rw [pow_succ, pow_add]; ring
+        _ = 4 * (16 * (χ : ℝ)) ^ (m + 1) := by rw [hlr']
+
+private lemma splitComplex_leftContractCircuit_eval_le {χ : ℕ}
+    (leftVec : Fin χ → ℂ) (hL : ∀ i, ‖leftVec i‖ ≤ 1)
+    {x : Fin (4 * (χ * χ)) → ℝ} {M : ℝ}
+    (hx0 : ∀ p, 0 ≤ x p) (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M) (p : Fin (4 * χ)) :
+    (leftContractCircuit leftVec).splitComplex.eval x p ≤ 2 * (χ : ℝ) * M := by
+  have hR : ∀ j : Fin χ,
+      (∑ q : Fin (χ * χ),
+        ‖if (finProdFinEquiv.symm q).2 = j then leftVec (finProdFinEquiv.symm q).1 else 0‖) ≤
+        (χ : ℝ) := by
+    intro j
+    rw [← finProdFinEquiv.sum_comp, Fintype.sum_prod_type]
+    simp only [Equiv.symm_apply_apply]
+    calc ∑ i : Fin χ, ∑ j' : Fin χ, ‖if j' = j then leftVec i else 0‖
+        = ∑ i : Fin χ, ‖leftVec i‖ := by
+          refine Finset.sum_congr rfl fun i _ => ?_
+          rw [Finset.sum_eq_single j]
+          · simp
+          · intro j' _ hj'; simp [hj']
+          · intro hm; exact absurd (Finset.mem_univ j) hm
+      _ ≤ ∑ _i : Fin χ, (1 : ℝ) := Finset.sum_le_sum fun i _ => hL i
+      _ = (χ : ℝ) := by simp
+  exact splitComplex_wsum_eval_le _ hx0 hxM hM hR p
+
+private lemma splitComplex_rightContractCircuit_eval_le {χ : ℕ}
+    (rightVec : Fin χ → ℂ) (hR : ∀ j, ‖rightVec j‖ ≤ 1)
+    {x : Fin (4 * χ) → ℝ} {M : ℝ}
+    (hx0 : ∀ p, 0 ≤ x p) (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M) (p : Fin (4 * 1)) :
+    (rightContractCircuit rightVec).splitComplex.eval x p ≤ 2 * (χ : ℝ) * M := by
+  have hrow : ∀ _ : Fin 1, (∑ j : Fin χ, ‖rightVec j‖) ≤ (χ : ℝ) := fun _ => by
+    calc ∑ j : Fin χ, ‖rightVec j‖ ≤ ∑ _j : Fin χ, (1 : ℝ) := Finset.sum_le_sum fun j _ => hR j
+      _ = (χ : ℝ) := by simp
+  exact splitComplex_wsum_eval_le _ hx0 hxM hM hrow p
+
+private lemma encodeComplex_mpsOneHot_le_one {N : ℕ} (v : Fin N → Fin 2) (p : Fin (4 * (N * 2))) :
+    encodeComplex (mpsOneHot v) p ≤ 1 := by
+  unfold encodeComplex mpsOneHot
+  split_ifs
+  · rw [complexQuad_one]; split_ifs <;> norm_num
+  · rw [complexQuad_zero]; exact zero_le_one
+
+/-- Explicit split-circuit bound for `mpsSeqCircuit` when every MPS entry has modulus `≤ 1`. -/
+theorem mpsSeqCircuit_splitComplex_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ)
+    (hL : ∀ i : Fin χ, ‖mps.leftVec i‖ ≤ 1)
+    (hT : ∀ (k : Fin N) (s : Fin 2) (i j : Fin χ), ‖mps.tensors k s i j‖ ≤ 1)
+    (hR : ∀ j : Fin χ, ‖mps.rightVec j‖ ≤ 1)
+    (v : Fin N → Fin 2) (r : Fin 4) :
+    (mpsSeqCircuit hN mps).splitComplex.eval (encodeComplex (mpsOneHot v)) (quadIdx 0 r) ≤
+      (16 * (χ : ℝ)) ^ (N + 1) := by
+  simp only [mpsSeqCircuit, ArithCircuit.splitComplex, ArithCircuit.eval_seq]
+  set mid := (ArithCircuit.castCircuit (by omega : (N - 1 + 1) * 2 = N * 2) rfl
+    (mpsSeqPrefixCircuit mps.leftVec fun i : Fin (N - 1 + 1) =>
+      mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))).splitComplex.eval
+    (encodeComplex (mpsOneHot v))
+  have hmid0 : ∀ p, 0 ≤ mid p :=
+    ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _)
+      (encodeComplex_nonneg _)
+  have hmid_le : ∀ p, mid p ≤ (16 * (χ : ℝ)) ^ N := fun p => by
+    dsimp only [mid]
+    rw [splitComplex_castCircuit_eval]
+    refine (splitComplex_mpsSeqPrefixCircuit_eval_le hχ mps.leftVec hL
+      (fun i : Fin (N - 1 + 1) => mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))
+      (fun t s i j => hT _ s i j)
+      (fun _ => encodeComplex_nonneg _ _)
+      (fun _ => encodeComplex_mpsOneHot_le_one v _) _).trans_eq ?_
+    rw [Nat.sub_add_cancel hN]
+  have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hmid0 hmid_le
+    (by positivity) (quadIdx 0 r)
+  have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
+  have hpow0 : (0 : ℝ) ≤ (16 * (χ : ℝ)) ^ N := by positivity
+  calc (rightContractCircuit mps.rightVec).splitComplex.eval mid (quadIdx 0 r)
+      ≤ 2 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := hres
+    _ ≤ 16 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := by nlinarith
+    _ = (16 * (χ : ℝ)) ^ (N + 1) := by rw [pow_succ']
+
+/-- Explicit split-circuit bound for `mpsParCircuit` when every MPS entry has modulus `≤ 1`. -/
+theorem mpsParCircuit_splitComplex_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ)
+    (hL : ∀ i : Fin χ, ‖mps.leftVec i‖ ≤ 1)
+    (hT : ∀ (k : Fin N) (s : Fin 2) (i j : Fin χ), ‖mps.tensors k s i j‖ ≤ 1)
+    (hR : ∀ j : Fin χ, ‖mps.rightVec j‖ ≤ 1)
+    (v : Fin N → Fin 2) (r : Fin 4) :
+    (mpsParCircuit hN mps).splitComplex.eval (encodeComplex (mpsOneHot v)) (quadIdx 0 r) ≤
+      (16 * (χ : ℝ)) ^ (N + 1) := by
+  simp only [mpsParCircuit, ArithCircuit.splitComplex, ArithCircuit.eval_seq]
+  set mat := (ArithCircuit.castCircuit (by omega : (N - 1 + 1) * 2 = N * 2) rfl
+    (matChainParCircuit (N - 1) fun i : Fin (N - 1 + 1) =>
+      mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))).splitComplex.eval
+    (encodeComplex (mpsOneHot v))
+  have hmat0 : ∀ p, 0 ≤ mat p :=
+    ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _)
+      (encodeComplex_nonneg _)
+  have hmat_le : ∀ p, mat p ≤ 4 * (16 * (χ : ℝ)) ^ (N - 1) := fun p => by
+    dsimp only [mat]
+    rw [splitComplex_castCircuit_eval]
+    exact splitComplex_matChainParCircuit_eval_le hχ (N - 1)
+      (fun i : Fin (N - 1 + 1) => mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))
+      (fun t s i j => hT _ s i j)
+      (fun _ => encodeComplex_nonneg _ _) (fun _ => encodeComplex_mpsOneHot_le_one v _) _
+  set vec := (leftContractCircuit mps.leftVec).splitComplex.eval mat
+  have hvec0 : ∀ p, 0 ≤ vec p :=
+    ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _) hmat0
+  have hvec_le : ∀ p, vec p ≤ (16 * (χ : ℝ)) ^ N := fun p => by
+    have h1 := splitComplex_leftContractCircuit_eval_le mps.leftVec hL hmat0 hmat_le
+      (by positivity) p
+    have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
+    have hpow0 : (0 : ℝ) ≤ (16 * (χ : ℝ)) ^ (N - 1) := by positivity
+    calc vec p ≤ 2 * (χ : ℝ) * (4 * (16 * (χ : ℝ)) ^ (N - 1)) := h1
+      _ ≤ 16 * (χ : ℝ) * (16 * (χ : ℝ)) ^ (N - 1) := by nlinarith
+      _ = (16 * (χ : ℝ)) ^ (N - 1 + 1) := by rw [pow_succ']
+      _ = (16 * (χ : ℝ)) ^ N := by rw [Nat.sub_add_cancel hN]
+  have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hvec0 hvec_le
+    (by positivity) (quadIdx 0 r)
+  have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
+  have hpow0 : (0 : ℝ) ≤ (16 * (χ : ℝ)) ^ N := by positivity
+  calc (rightContractCircuit mps.rightVec).splitComplex.eval vec (quadIdx 0 r)
+      ≤ 2 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := hres
+    _ ≤ 16 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := by nlinarith
+    _ = (16 * (χ : ℝ)) ^ (N + 1) := by rw [pow_succ']
+
+/-- `splitComplexOutBound` for `mpsSeqCircuit` is explicitly bounded by `(16 * χ) ^ (N + 1)`
+whenever every MPS entry has modulus `≤ 1` and `fMin ≤ (16 * χ) ^ (N + 1)`. -/
+theorem splitComplexOutBound_mpsSeqCircuit_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
+    (mps : OpenMPS N χ) (hL : ∀ i, ‖mps.leftVec i‖ ≤ 1)
+    (hT : ∀ k s i j, ‖mps.tensors k s i j‖ ≤ 1) (hR : ∀ j, ‖mps.rightVec j‖ ≤ 1)
+    {fMin : ℝ} (hfMin : fMin ≤ (16 * (χ : ℝ)) ^ (N + 1)) :
+    (open Classical in
+      splitComplexOutBound (mpsSeqCircuit hN mps) fMin (Finset.univ.image mpsOneHot)) ≤
+      (16 * (χ : ℝ)) ^ (N + 1) := by
+  classical
+  unfold splitComplexOutBound
+  split_ifs with hne
+  · refine max_le hfMin (Finset.sup'_le _ _ fun z hz => ?_)
+    obtain ⟨v, _, rfl⟩ := Finset.mem_image.mp hz
+    exact Finset.sup'_le _ _ fun r _ => mpsSeqCircuit_splitComplex_le hN hχ mps hL hT hR v r
+  · exact hfMin
+
+/-- `splitComplexOutBound` for `mpsParCircuit` is explicitly bounded by `(16 * χ) ^ (N + 1)`
+whenever every MPS entry has modulus `≤ 1` and `fMin ≤ (16 * χ) ^ (N + 1)`. -/
+theorem splitComplexOutBound_mpsParCircuit_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
+    (mps : OpenMPS N χ) (hL : ∀ i, ‖mps.leftVec i‖ ≤ 1)
+    (hT : ∀ k s i j, ‖mps.tensors k s i j‖ ≤ 1) (hR : ∀ j, ‖mps.rightVec j‖ ≤ 1)
+    {fMin : ℝ} (hfMin : fMin ≤ (16 * (χ : ℝ)) ^ (N + 1)) :
+    (open Classical in
+      splitComplexOutBound (mpsParCircuit hN mps) fMin (Finset.univ.image mpsOneHot)) ≤
+      (16 * (χ : ℝ)) ^ (N + 1) := by
+  classical
+  unfold splitComplexOutBound
+  split_ifs with hne
+  · refine max_le hfMin (Finset.sup'_le _ _ fun z hz => ?_)
+    obtain ⟨v, _, rfl⟩ := Finset.mem_image.mp hz
+    exact Finset.sup'_le _ _ fun r _ => mpsParCircuit_splitComplex_le hN hχ mps hL hT hR v r
+  · exact hfMin
+
+end SplitBounds
+
 /-! ## Part 4: Corollary 4 — Strict Expressive Separation (`Layer.IsSoftplus` NQS vs. MPS) -/
 
 /-- Explicit depth-`1`, `L`-neuron ReLU MLP computing the exact log-amplitude
