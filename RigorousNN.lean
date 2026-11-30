@@ -9,6 +9,7 @@ import RigorousNN.NN.Lipschitz
 import RigorousNN.NN.Loss
 import RigorousNN.NN.Expressivity
 import RigorousNN.NN.Softplus
+import RigorousNN.NN.Hopfield
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
@@ -32,6 +33,10 @@ import RigorousNN.FNN.SuperConvergence
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
 import RigorousNN.RBM.Entanglement
+import RigorousNN.RBM.NodalStructure
+import RigorousNN.RBM.SectorProjection
+import RigorousNN.RBM.OpenMPSSeparation
+import RigorousNN.RBM.Renormalization
 import RigorousNN.Stabilizer.Gadgets
 import RigorousNN.Stabilizer.NormalForm
 import RigorousNN.Stabilizer.GaussSum
@@ -46,6 +51,7 @@ import RigorousNN.DBM.Defs
 import RigorousNN.DBM.Gadgets
 import RigorousNN.DBM.Circuits
 import RigorousNN.DBM.TensorNetworks
+import RigorousNN.DBM.SuperpositionSeparation
 import RigorousNN.DBM.GroundState
 import RigorousNN.DBM.SquareLatticePEPS
 import RigorousNN.DBM.SquareLatticeGroundState
@@ -122,6 +128,7 @@ import RigorousNN.Autoregressive.Evidence.AdaptiveRead
 import RigorousNN.Autoregressive.Evidence.BornCopy
 import RigorousNN.Autoregressive.Evidence.BornDistinguishability
 import RigorousNN.Autoregressive.Evidence.BornNoisyCopy
+import RigorousNN.Autoregressive.Evidence.BornNonnegativeRank
 import RigorousNN.Autoregressive.Evidence.BornNoisyCopyAsymptotic
 import RigorousNN.Autoregressive.Evidence.CollisionStack
 import RigorousNN.Autoregressive.Evidence.Dense

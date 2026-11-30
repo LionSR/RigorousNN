@@ -1,0 +1,35 @@
+\section{Exact renormalization by hidden-layer marginalization}
+\label{sec:rbm-renormalization}
+
+\begin{theorem}[Decimation of the Ising chain is an RBM marginal]
+\label{thm:rbm-decimation}
+\lean{RigorousNN.RBM.Renormalization.renormCoupling, RigorousNN.RBM.Renormalization.renormAmplitude, RigorousNN.RBM.Renormalization.sum_hidden_eq_renorm, RigorousNN.RBM.Renormalization.sum_hidden_layer, RigorousNN.RBM.Renormalization.chain_decimation, RigorousNN.RBM.Renormalization.ring_decimation, RigorousNN.RBM.Renormalization.ringPartition_two_mul, RigorousNN.RBM.Renormalization.ringPartition_two_pow_mul, RigorousNN.RBM.Renormalization.chain_decimation_field}
+\leanok
+\uses{def:rbm-spin}
+Let $K \in \R$, $K' = \tfrac12 \log\cosh 2K$ and $A = 2\sqrt{\cosh 2K}$. For spins $s, s' \in \{\pm 1\}$,
+\[
+  \sum_{h = \pm 1} e^{K h (s + s')} = A\, e^{K' s s'} .
+\]
+Consequently, for hidden spins $h_i$ that each couple with weight $K$ to two visible spins $s_{a(i)}, s_{b(i)}$,
+\[
+  \sum_{h \in \{\pm1\}^{n}} \exp\Bigl(K \sum_{i} h_i (s_{a(i)} + s_{b(i)})\Bigr)
+  = A^{n} \exp\Bigl(K' \sum_{i} s_{a(i)} s_{b(i)}\Bigr).
+\]
+The visible marginal of this nearest-neighbour spin RBM on the open chain or the ring is the Ising model at coupling $K'$, and the ring partition functions satisfy $Z_{2n}(K) = A(K)^n Z_n(K')$. With a bias $B$ on the hidden spins the marginal is an Ising model with a coupling and a field given in closed form~\cite{MehtaSchwab2014}.
+\end{theorem}
+\begin{proof}
+\leanok
+The left side is $2\cosh(K(s + s'))$, equal to $2\cosh 2K = A e^{K'}$ for $s = s'$ and to $2 = A e^{-K'}$ for $s \neq s'$. The sum over independent hidden spins factorizes.
+\end{proof}
+
+\begin{theorem}[Renormalization flow of a deep stack]
+\label{thm:rbm-rg-flow}
+\lean{RigorousNN.RBM.Renormalization.tanh_renormCoupling, RigorousNN.RBM.Renormalization.renormCoupling_lt_abs, RigorousNN.RBM.Renormalization.tanh_iterate_renormCoupling, RigorousNN.RBM.Renormalization.tendsto_iterate_renormCoupling, RigorousNN.RBM.Renormalization.corrLength, RigorousNN.RBM.Renormalization.corrLength_renormCoupling, RigorousNN.RBM.Renormalization.corrLength_iterate_renormCoupling}
+\leanok
+\uses{thm:rbm-decimation}
+The map $K \mapsto K'$ satisfies $\tanh K' = \tanh^2 K$ and $0 \le K' < |K|$ for $K \neq 0$. After $L$ layers $\tanh K^{(L)} = (\tanh K)^{2^L}$, so every finite coupling flows to $0$, and the correlation length $\xi(K) = -1/\log\tanh K$ satisfies $\xi(K^{(L)}) = \xi(K)/2^L$.
+\end{theorem}
+\begin{proof}
+\leanok
+From $e^{2K'} = \cosh 2K$ one gets $\tanh K' = (\cosh 2K - 1)/(\cosh 2K + 1) = \tanh^2 K$. The bound $K' < |K|$ follows from $\cosh 2K < e^{2|K|}$, and the remaining statements by iteration.
+\end{proof}

@@ -55,6 +55,17 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      $n$-qubit quantum states $\psi : \{0,1\}^n \to \mathbb{C}$ (and explicit
      single-configuration bump / polynomial-factor constructions).
 
+   - Nodal structure (`RBM.NodalStructure`, `RBM.SectorProjection`,
+     `RBM.OpenMPSSeparation`, `DBM.SuperpositionSeparation`): the zero set of
+     an RBM across a cut is a union of equality sets; an exponential
+     hidden-unit lower bound for a superposition of two small RBM states,
+     with matching bond-dimension-three MPS and linear-size DBM; residue-class
+     projectors giving particle-number sectors and GHZ states with
+     logarithmically many hidden units, optimal at half filling.
+     [Statements and limits](nodal-structure.md)
+   - Exact decimation of the Ising chain as a hidden-layer marginal
+     (`RBM.Renormalization`).
+
 3. **Chapter 3 — Stabilizer, Hypergraph, and Topologically Ordered RBM States**
    (`RigorousNN/Stabilizer/`, following Lu, Gao & Duan 2019, `arXiv:1810.02352`)
    - Multi-qubit Pauli group $\mathcal{P}_n$, commutation relations, stabilizer

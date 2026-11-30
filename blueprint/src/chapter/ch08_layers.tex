@@ -150,6 +150,8 @@ The scalar bounds follow from piecewise linearity or the mean value theorem ($\v
 For (1), $\frac{1}{2}e^2 - \delta(|e| - \frac{1}{2}\delta) = \frac{1}{2}(|e| - \delta)^2 \ge 0$. For (2), applying $\log u \le u - 1$ (strict for $u \ne 1$) to $u = q_i / p_i$ gives $-D_{\mathrm{KL}}(p \| q) \le \sum_i (q_i - p_i) = 0$. For (3), weighted AM--GM applied to $e^{x_i}/Z_x$ and $e^{y_i}/Z_y$ yields $\sum_i e^{ax_i + by_i} \le Z_x^a Z_y^b$, and taking logarithms gives convexity of log-sum-exp and hence of $\mathrm{CE}(p, z) = \log \sum_i e^{z_i} - \langle p, z \rangle$. Item (4) is a direct Fréchet differentiation and algebraic expansion.
 \end{proof}
 
+\input{chapter/ch08_hopfield}
+
 \section{Exact architectural expressivity and separations}
 
 \begin{theorem}[Architectural expressivity separations over native layers]

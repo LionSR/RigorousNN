@@ -145,3 +145,6 @@ whose half-chain bipartition matrix across $S_L = \{1, \dots, L\}$ has maximal S
 \leanok
 Pair qubit $r$ with qubit $L + r$ via one controlled-$Z$ RBM hidden unit per pair ($L$ hidden units in total). The half-chain bipartition matrix $M_{S_L}(v_A, v_B) = (-1)^{\sum_{r=1}^{L} v_{A,r} v_{B,r}}$ is the $2^L \times 2^L$ Walsh--Hadamard matrix satisfying $M_{S_L} M_{S_L}^\dagger = 2^L I_{2^L}$, hence $\operatorname{rank}(M_{S_L}) = 2^L$. On the other hand, splitting the trace $\Tr(A^{v_1}\cdots A^{v_{2L}}) = \sum_{\alpha,\beta=1}^{D} (A^{v_1}\cdots A^{v_L})_{\alpha\beta}(A^{v_{L+1}}\cdots A^{v_{2L}})_{\beta\alpha}$ expresses the half-chain bipartition matrix of any periodic MPS of bond dimension $D$ as a sum of $D^2$ rank-$1$ outer products, giving Schmidt rank at most $D^2$. Since scalar multiplication cannot increase matrix rank, $D^2 < 2^L$ makes exact equality impossible.
 \end{proof}
+
+\input{chapter/ch02_nodal_structure}
+\input{chapter/ch02_renormalization}

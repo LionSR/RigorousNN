@@ -1,0 +1,14 @@
+\section{An unconditional separation between one and two hidden layers}
+\label{sec:rbm-dbm-separation}
+
+\begin{theorem}[Exact RBM--DBM separation]
+\label{thm:rbm-dbm-separation}
+\lean{RigorousNN.DBM.superposition_dbm, RigorousNN.DBM.rbm_dbm_exact_separation}
+\leanok
+\uses{thm:gd-tns-dbm,thm:rbm-superposition-lower-bound}
+For every $L$ the superposition $\Phi_L(v) = 1 - (-1)^{\sum_{r=1}^{L} v_r v_{L+r}}$ on $2L$ qubits is realized identically by a two-hidden-layer DBM with $32(L + 1)$ hidden units and $L + 2$ deep units. No restricted Boltzmann machine with $4 m^2 < 2^L$ hidden units is a nonzero multiple of $\Phi_L$. Both statements hold for arbitrary complex weights and concern exact representation. Gao and Duan separate the two models for approximate representation under the assumption that the polynomial hierarchy does not collapse~\cite{Gao2017}.
+\end{theorem}
+\begin{proof}
+\leanok
+One latent bit $d$ selects the branch: $\Phi_L(v) = \sum_{d \in \{0,1\}} (-1)^{d} \prod_{r} T(v_r, v_{L+r}, d)$ with $T(x, y, 0) = 1$ and $T(x, y, 1) = (-1)^{xy}$. This is a factor graph with one latent bit and $L + 1$ tensors of three ports, so the factor-graph contraction of Theorem~\ref{thm:gd-tns-dbm} gives the DBM. The lower bound is Theorem~\ref{thm:rbm-superposition-lower-bound}.
+\end{proof}

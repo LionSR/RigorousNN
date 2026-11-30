@@ -1,0 +1,16 @@
+\begin{theorem}[Born machines versus nonnegative latent-variable models]
+\label{thm:born-nonnegative-separation}
+\lean{RigorousNN.Autoregressive.BornNonnegative.disjointPairs, RigorousNN.Autoregressive.BornNonnegative.card_disjointPairs_le_two_pow, RigorousNN.Autoregressive.BornNonnegative.card_disjointPairs_univ, RigorousNN.Autoregressive.BornNonnegative.three_pow_le_card_mul_two_pow, RigorousNN.Autoregressive.BornNonnegative.bornAmplitude, RigorousNN.Autoregressive.BornNonnegative.bornAmplitude_eq_sum, RigorousNN.Autoregressive.BornNonnegative.three_pow_le_of_same_support, RigorousNN.Autoregressive.BornNonnegative.born_nonnegative_separation, RigorousNN.Autoregressive.BornNonnegative.bornProb_latent_bound, RigorousNN.Autoregressive.BornNonnegative.born_machine_latent_separation}
+\leanok
+Index the two halves of a cut by subsets $a, b \subseteq \{1, \dots, n\}$ and put $\psi(a, b) = 1 - |a \cap b|$.
+\begin{enumerate}
+  \item The amplitude matrix $\psi$ has a real factorization of length $n + 1$, so the Born distribution $p(a, b) = \psi(a, b)^2 / Z$ is realized through a cut of bond dimension $n + 1$.
+  \item Let $A, B$ be families of subsets with $|a \cap b| \neq 1$ for all $a \in A$, $b \in B$. Then $A \times B$ contains at most $2^n$ disjoint pairs~\cite{KaibelWeltge2015}.
+  \item Let $Q \ge 0$ be positive on disjoint pairs and zero on pairs meeting in exactly one element, in particular any matrix with the support of $p$. Every factorization $Q(a, b) = \sum_{k=1}^{r} u_k(a) v_k(b)$ with $u_k, v_k \ge 0$ has $r \ge (3/2)^n$.
+\end{enumerate}
+Hence a hidden Markov model, or any nonnegative tensor train, needs at least $(3/2)^n$ hidden states at this cut to produce $p$, or any distribution with the same support~\cite{FioriniEtAl2015,GlasserEtAl2019}.
+\end{theorem}
+\begin{proof}
+\leanok
+For (1) take the constant functions and, for each element $i$, the indicators of $i \in a$ and $-[i \in b]$. For (2) induct on the ground set. Remove an element $e$ and write $A_0$ for the members avoiding $e$ and $A_1$ for the members containing $e$ with $e$ deleted, and likewise $B_0, B_1$. The disjoint pairs of $A \times B$ are counted by $A_0 \times B_0$, $A_1 \times B_0$ and $A_0 \times B_1$. The rectangles $(A_0 \cup A_1) \times B_0$ and $A_0 \times (B_0 \cup B_1)$ again avoid intersections of size one, and they count every such pair because a disjoint pair of $(A_0 \cap A_1) \times (B_0 \cap B_1)$ would meet exactly in $e$ after reinserting it. For (3) the supports of $u_k$ and $v_k$ form a rectangle inside the support of $Q$, hence with no intersection of size one, and the $3^n$ disjoint pairs are covered by $r$ such rectangles.
+\end{proof}

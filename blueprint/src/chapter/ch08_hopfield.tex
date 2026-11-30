@@ -1,0 +1,48 @@
+\section{Attention as energy descent: dense associative memory}
+\label{sec:hopfield}
+
+\begin{definition}[Energy and update of a modern Hopfield network]
+\label{def:hopfield}
+\lean{RigorousNN.NN.Hopfield.partition, RigorousNN.NN.Hopfield.gibbs, RigorousNN.NN.Hopfield.lse, RigorousNN.NN.Hopfield.energy, RigorousNN.NN.Hopfield.update}
+\leanok
+Let $x_1, \dots, x_N$ be stored patterns in a real inner product space and $\beta > 0$. For a state $\xi$ put $p_i(\xi) = e^{\beta \langle x_i, \xi\rangle} / \sum_j e^{\beta \langle x_j, \xi\rangle}$,
+\[
+  E(\xi) = -\beta^{-1} \log \sum_{i} e^{\beta \langle x_i, \xi \rangle} + \tfrac12 \|\xi\|^2,
+  \qquad
+  T(\xi) = \sum_i p_i(\xi)\, x_i .
+\]
+The update $T$ is one softmax attention read with query $\xi$ and with the stored patterns as keys and values~\cite{RamsauerEtAl2021}.
+\end{definition}
+
+\begin{theorem}[Energy descent with an explicit decrement]
+\label{thm:hopfield-descent}
+\lean{RigorousNN.NN.Hopfield.lse_add_inner_le, RigorousNN.NN.Hopfield.energy_update_le, RigorousNN.NN.Hopfield.energy_update_eq_iff, RigorousNN.NN.Hopfield.energy_iterate_antitone, RigorousNN.NN.Hopfield.energy_ge, RigorousNN.NN.Hopfield.sum_sq_step_le, RigorousNN.NN.Hopfield.tendsto_step_zero}
+\leanok
+\uses{def:hopfield}
+For every state $\xi$,
+\[
+  E(T \xi) \le E(\xi) - \tfrac12 \|T\xi - \xi\|^2 .
+\]
+The energy is nonincreasing along the iteration and is constant on a step only at a fixed point. If $\|x_i\| \le M$ for all $i$, then $E \ge -\beta^{-1}\log N - M^2/2$, the squared step lengths satisfy $\sum_{k < K} \|T^{k+1}\xi - T^k \xi\|^2 \le 2(E(\xi) + \beta^{-1}\log N + M^2/2)$ for every $K$, and the step length tends to zero.
+\end{theorem}
+\begin{proof}
+\leanok
+Jensen's inequality for the exponential gives the first-order convexity bound $\operatorname{lse}(\eta) \ge \operatorname{lse}(\xi) + \langle T\xi, \eta - \xi\rangle$ for $\operatorname{lse}(\xi) = \beta^{-1}\log\sum_i e^{\beta\langle x_i, \xi\rangle}$. Take $\eta = T\xi$ and use $-\langle T\xi, T\xi - \xi\rangle + \tfrac12\|T\xi\|^2 - \tfrac12\|\xi\|^2 = -\tfrac12\|T\xi - \xi\|^2$. The lower bound uses $\operatorname{lse}(\xi) \le \beta^{-1}\log N + M\|\xi\|$, and the decrements telescope.
+\end{proof}
+
+\begin{theorem}[One-step retrieval and a sharp capacity threshold]
+\label{thm:hopfield-capacity}
+\lean{RigorousNN.NN.Hopfield.one_sub_gibbs_le, RigorousNN.NN.Hopfield.norm_update_sub_le, RigorousNN.NN.Hopfield.half_lt_gibbs, RigorousNN.NN.Hopfield.update_apply_mul_pos_of_lt_one, RigorousNN.NN.Hopfield.sign_update_apply_of_lt_one, RigorousNN.NN.Hopfield.update_sharpFamily_apply, RigorousNN.NN.Hopfield.sharpFamily_retrieval_iff, RigorousNN.NN.Hopfield.exists_sharp_patterns, RigorousNN.NN.Hopfield.card_hammingBall, RigorousNN.NN.Hopfield.exists_code, RigorousNN.NN.Hopfield.exists_code_retrieval}
+\leanok
+\uses{def:hopfield}
+\begin{enumerate}
+  \item If $\langle x_\nu, \xi\rangle + \Delta \le \langle x_\mu, \xi\rangle$ for all $\nu \neq \mu$ and $\|x_\nu - x_\mu\| \le R$, then $\|T\xi - x_\mu\| \le R (N - 1) e^{-\beta\Delta}$.
+  \item Let the patterns and the query have entries $\pm 1$ in dimension $d$. Suppose every other pattern differs from $x_\mu$ in at least $D$ coordinates and the query differs from $x_\mu$ in at most $\rho$ coordinates. If $(N - 1) e^{-2\beta(D - 2\rho)} < 1$, then every coordinate of $T\xi$ has the sign of the corresponding coordinate of $x_\mu$.
+  \item The constant is optimal at $\rho = 0$. For $1 \le D \le d$ and $N - 1 \le \binom{d-1}{D-1}$ there are $N$ distinct $\pm 1$ patterns, all others at Hamming distance $D$ from $x_\mu$, such that the signs of $T x_\mu$ agree with $x_\mu$ if and only if $(N - 1) e^{-2\beta D} < 1$.
+  \item For every $d$ and $D \ge 1$ there is a code $C \subseteq \{0,1\}^d$ of minimum distance at least $D$ with $2^d \le |C| \sum_{j < D}\binom{d}{j}$, so the number of patterns that one attention step corrects can grow exponentially in $d$~\cite{DemircigilEtAl2017}.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), $p_\nu \le e^{-\beta\Delta}$ for $\nu \neq \mu$ and $T\xi - x_\mu = \sum_{\nu} p_\nu (x_\nu - x_\mu)$. For (2), the inner products are $d$ minus twice the Hamming distance, so the margin is $2(D - 2\rho)$; then $p_\nu \le p_\mu e^{-\beta\Delta}$ gives $p_\mu > 1/2$, and $(T\xi)_k (x_\mu)_k \ge 2p_\mu - 1$. For (3) take $x_\mu$ constant and competitors that flip a common coordinate $k_0$ and $D - 1$ further coordinates; then $p_\mu = (1 + (N-1)e^{-2\beta D})^{-1}$ and $(T x_\mu)_{k_0} = 2 p_\mu - 1$. Item (4) is the Gilbert--Varshamov argument: the Hamming balls of radius $D - 1$ around a maximal code cover the cube.
+\end{proof}

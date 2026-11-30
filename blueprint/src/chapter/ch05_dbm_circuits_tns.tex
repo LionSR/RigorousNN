@@ -70,6 +70,8 @@ Every translation-invariant periodic Matrix Product State on $n \ge 1$ qubits wi
 Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units (see the companion paper-gap note on the direct Walsh--RBM route). Wiring all vertex gadgets onto the shared visible and virtual deep spins yields a general factor-graph-to-DBM contraction that specializes directly to both periodic MPS and finite-graph PEPS.
 \end{proof}
 
+\input{chapter/ch05_rbm_dbm_separation}
+
 \section{Gapped local Hamiltonians and ground-state DBM approximation}
 
 \begin{lemma}[Spectral filtering for imaginary-time cooling and shifted power iteration]

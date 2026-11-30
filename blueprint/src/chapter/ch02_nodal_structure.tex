@@ -1,0 +1,143 @@
+\section{Nodal structure and exact hidden-unit complexity}
+\label{sec:rbm-nodal-structure}
+
+The amplitude of a restricted Boltzmann machine vanishes only where one hidden
+factor vanishes. Across a bipartition of the visible units this confines the
+nodes to a union of sets defined by equality of two labels. The section turns
+this structure into hidden-unit lower bounds that hold for arbitrary complex
+weights, and gives matching constructions for particle-number sectors.
+
+\begin{lemma}[Nodes of an RBM across a cut]
+\label{lem:rbm-nodes-cut}
+\lean{RigorousNN.RBM.BinaryRBM.eval_eq_zero_iff, RigorousNN.RBM.BinaryRBM.exp_theta_joinConfig, RigorousNN.RBM.BinaryRBM.leftLabel, RigorousNN.RBM.BinaryRBM.rightLabel, RigorousNN.RBM.BinaryRBM.eval_joinConfig_eq_zero_iff}
+\leanok
+\uses{def:rbm-binary,lem:rbm-marginal}
+Let $\Psi_{\mathrm{RBM}}$ be a complex binary RBM with $m$ hidden units and let $S$ be a set of visible units, with configurations $x$ on $S$ and $y$ on $S^c$. Put
+\[
+  \alpha_j(x) = \exp\Bigl(b_j + \sum_{i \in S} W_{ji} x_i\Bigr),
+  \qquad
+  \beta_j(y) = \exp\Bigl(\sum_{i \notin S} W_{ji} y_i\Bigr).
+\]
+Then $\Psi_{\mathrm{RBM}}(x, y) = 0$ if and only if $\alpha_j(x) = -\beta_j(y)^{-1}$ for some hidden unit $j$.
+\end{lemma}
+\begin{proof}
+\leanok
+By Lemma~\ref{lem:rbm-marginal} the amplitude is a nonvanishing exponential times $\prod_j (1 + e^{\theta_j})$, so it vanishes exactly when $e^{\theta_j} = -1$ for some $j$. The angle $\theta_j$ is affine in the visible configuration, hence $e^{\theta_j(x, y)} = \alpha_j(x)\beta_j(y)$ with $\beta_j(y) \neq 0$.
+\end{proof}
+
+\begin{lemma}[Equality sets against orthogonal sign matrices]
+\label{lem:equality-set-lindsey}
+\lean{RigorousNN.RBM.rectangle_sum_sq_le, RigorousNN.RBM.abs_equalitySet_sum_le, RigorousNN.RBM.card_pos_le_of_equalityCover, RigorousNN.RBM.half_card_le_card_pos}
+\leanok
+Let $X, Y$ be finite sets and let $H : X \times Y \to \R$ have pairwise orthogonal rows of common squared norm $\kappa$.
+\begin{enumerate}
+  \item For all $A \subseteq X$ and $B \subseteq Y$, $\bigl(\sum_{x \in A}\sum_{y \in B} H(x, y)\bigr)^2 \le \kappa\,|A|\,|B|$.
+  \item For all maps $f : X \to \Lambda$ and $g : Y \to \Lambda$ into a common label set,
+  \[
+    \Bigl|\sum_{(x, y)\,:\,f(x) = g(y)} H(x, y)\Bigr| \le \sqrt{\kappa\,|X|\,|Y|}.
+  \]
+  \item Suppose in addition that $H$ takes values in $\{\pm 1\}$ and that every entry with $H = 1$ lies in one of the equality sets $E_j = \{(x, y) : f_j(x) = g_j(y)\}$, $j \in \iota$. Then
+  \[
+    |\{H = 1\}| \le |\iota|\Bigl(\sqrt{\kappa\,|X|\,|Y|} + \bigl|\{H = -1\} \cap \textstyle\bigcup_j E_j\bigr|\Bigr).
+  \]
+  \item If moreover one row of $H$ is constantly $1$, then $|X|\,|Y| \le 2\,|\{H = 1\}|$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+\leanok
+Item~1 is Lindsey's lemma: by the Cauchy--Schwarz inequality the square is at most $|B| \sum_{y} (\sum_{x \in A} H(x, y))^2$, and expanding the square and using row orthogonality gives $\kappa |A|$ for the inner sum. For item~2 split the equality set by the common label $\ell$ into rectangles $A_\ell \times B_\ell$ with pairwise disjoint row sets and pairwise disjoint column sets. Item~1 bounds each rectangle by $\sqrt{\kappa |A_\ell| |B_\ell|}$, and the Cauchy--Schwarz inequality over $\ell$ gives $\sum_\ell \sqrt{|A_\ell| |B_\ell|} \le \sqrt{|X| |Y|}$. For item~3 the sum of $H$ over $E_j$ equals the number of its $+1$ entries minus the number of its $-1$ entries; apply item~2 to each $E_j$ and add. For item~4 orthogonality to the constant row gives $\sum_{x, y} H(x, y) = \kappa \ge 0$.
+\end{proof}
+
+\begin{theorem}[Node count of an RBM]
+\label{thm:rbm-node-count}
+\lean{RigorousNN.RBM.rbm_nodes_card_le}
+\leanok
+\uses{lem:rbm-nodes-cut,lem:equality-set-lindsey}
+Let $H$ be a $\pm 1$ matrix on the configurations of a bipartition $(S, S^c)$ of $n$ qubits with orthogonal rows of squared norm $\kappa$. If an RBM with $m$ hidden units vanishes on every configuration with $H = 1$, then
+\[
+  |\{H = 1\}| \le m \Bigl(\sqrt{\kappa\, 2^{n}} + |\{(x, y) : H(x, y) = -1,\ \Psi_{\mathrm{RBM}}(x, y) = 0\}|\Bigr).
+\]
+The complex weights are unrestricted.
+\end{theorem}
+\begin{proof}
+\leanok
+By Lemma~\ref{lem:rbm-nodes-cut} the node set is the union of the $m$ equality sets with labels $\alpha_j$ and $-\beta_j^{-1}$. Apply item~3 of Lemma~\ref{lem:equality-set-lindsey}.
+\end{proof}
+
+\begin{theorem}[A superposition of two small RBM states needs exponentially many hidden units]
+\label{thm:rbm-superposition-lower-bound}
+\lean{RigorousNN.RBM.pairSign, RigorousNN.RBM.volumeLawRBM_eval_joinConfig, RigorousNN.RBM.pairSign_row_inner, RigorousNN.RBM.rbm_superposition_hidden_lower_bound, RigorousNN.RBM.rbm_superposition_not_rbm, RigorousNN.RBM.spinRBM_superposition_not_rbm}
+\leanok
+\uses{thm:rbm-node-count,thm:rbm-volume-law-mps}
+Let $\Psi_{\mathrm{vol},L}(v) = (-1)^{\sum_{r=1}^{L} v_r v_{L+r}}$ be the $L$-hidden-unit RBM state of Theorem~\ref{thm:rbm-volume-law-mps} on $2L$ qubits. If the nodes of an RBM with $m$ hidden units are exactly the configurations with $\Psi_{\mathrm{vol},L}(v) = 1$, then
+\[
+  2^L \le 4 m^2 .
+\]
+In particular no RBM with $4m^2 < 2^L$ hidden units, in the binary or the spin encoding, is a nonzero multiple of the superposition
+\[
+  \Phi_L = \ket{+}^{\otimes 2L} - \ket{\Psi_{\mathrm{vol},L}},
+  \qquad
+  \Phi_L(v) = 1 - (-1)^{\sum_r v_r v_{L+r}},
+\]
+whose two summands are RBM states with $0$ and $L$ hidden units.
+\end{theorem}
+\begin{proof}
+\leanok
+Across the half-chain cut the amplitudes of $\Psi_{\mathrm{vol},L}$ form the Walsh--Hadamard matrix $H$, with orthogonal rows of squared norm $2^L$ and a constant first row. The nodes of $\Phi_L$ are the entries with $H = 1$, at least $4^L/2$ of them by item~4 of Lemma~\ref{lem:equality-set-lindsey}, and no entry with $H = -1$ is a node. Theorem~\ref{thm:rbm-node-count} gives $4^L / 2 \le m \sqrt{8^L}$, that is $2^L \le 4 m^2$. The spin encoding reduces to the binary one with the same number of hidden units.
+\end{proof}
+
+\begin{theorem}[Products of rank-two factors]
+\label{thm:rank-two-product-nodes}
+\lean{RigorousNN.RBM.rankTwoLeft, RigorousNN.RBM.rankTwoRight, RigorousNN.RBM.rankTwo_eq_zero_iff, RigorousNN.RBM.rankTwoProduct_nodes_card_le, RigorousNN.RBM.rankTwoProduct_superposition_lower_bound}
+\leanok
+\uses{lem:equality-set-lindsey,thm:rbm-superposition-lower-bound}
+Let $F(x, y) = a(x) b(y) + c(x) d(y)$ be a complex matrix of rank at most two. Its zero set is the union of three equality sets: the rows with $(a, c)(x) = 0$, the columns with $(b, d)(y) = 0$, and the pairs with $[a(x) : c(x)] = [-d(y) : b(y)]$ on the projective line. Consequently, if $\psi$ vanishes exactly where one of $M$ such factors vanishes, the bound of Theorem~\ref{thm:rbm-node-count} holds with $3M$ in place of $m$, and a function on $2L$ qubits with the nodes of $\Phi_L$ satisfies $2^L \le 36 M^2$. The hypothesis covers RBM hidden units, two-site Jastrow and correlator factors, and bond-dimension-two strings that cross the cut once.
+\end{theorem}
+\begin{proof}
+\leanok
+If neither $(a, c)(x)$ nor $(b, d)(y)$ vanishes, then $a(x) b(y) + c(x) d(y) = 0$ says that $(b, d)(y)$ is orthogonal to $(a, c)(x)$ for the bilinear pairing, hence proportional to $(-c, a)(x)$. In dimension two this is equality of points of the projective line. Apply item~3 of Lemma~\ref{lem:equality-set-lindsey} to the $3M$ equality sets.
+\end{proof}
+
+\begin{theorem}[A bond-dimension-three MPS outside small RBMs]
+\label{thm:mps-exceeds-rbm}
+\lean{RigorousNN.RBM.BinaryRBM.reindex, RigorousNN.RBM.BinaryRBM.eval_reindex, RigorousNN.RBM.interleave, RigorousNN.RBM.pairCat, RigorousNN.RBM.pairCat_eq, RigorousNN.RBM.pairCatMPS, RigorousNN.RBM.pairCatMPS_eval, RigorousNN.RBM.pairCat_not_rbm, RigorousNN.RBM.openMPS_exceeds_rbm, RigorousNN.RBM.linearTensorialRNN_exceeds_rbm}
+\leanok
+\uses{thm:rbm-superposition-lower-bound,def:open-mps-trnn}
+For every $L$ the function
+\[
+  \Phi'_L(v) = 1 - (-1)^{\sum_{r=0}^{L-1} v_{2r} v_{2r+1}}
+\]
+on $2L$ qubits is an open-boundary matrix product state of bond dimension $3$, and a linear tensorial RNN with three hidden units. No RBM with $4m^2 < 2^L$ hidden units is a nonzero multiple of $\Phi'_L$. Together with Theorem~\ref{thm:rbm-volume-law-mps}, restricted Boltzmann machines and matrix product states are incomparable for exact representation.
+\end{theorem}
+\begin{proof}
+\leanok
+The recurrent vector $(1, s, t)$ stores the constant branch, the accumulated sign $s$ after each completed pair, and after the first site of a pair the sign split by the value of that bit. The site matrices are $\operatorname{diag}(1,1,0)$ and $E_{11} + E_{23}$ on even sites, and $E_{11} + E_{22} + (-1)^{b} E_{32}$ on odd sites; the boundary vectors are $(1, 1, 0)$ and $(1, -1, 0)$. Relabelling the visible units of an RBM by a permutation relabels its amplitude, and the permutation $r \mapsto 2r$, $L + r \mapsto 2r + 1$ carries $\Phi'_L$ to $\Phi_L$ of Theorem~\ref{thm:rbm-superposition-lower-bound}.
+\end{proof}
+
+\begin{theorem}[Residue-class projectors, particle-number sectors and GHZ states]
+\label{thm:rbm-sector-projection}
+\lean{RigorousNN.RBM.hammingWeight, RigorousNN.RBM.sectorRBM, RigorousNN.RBM.sectorRBM_theta, RigorousNN.RBM.sectorRBM_eval, RigorousNN.RBM.sectorRBM_eval_of_lt, RigorousNN.RBM.ghzRBM_eval}
+\leanok
+\uses{def:rbm-binary,lem:rbm-marginal}
+Let $|v|$ denote the Hamming weight. The RBM with $K$ hidden units, couplings $W_{t i} = \pi i / 2^t$ and biases $b_t = -\pi i k / 2^t$ for $t = 0, \dots, K - 1$, and scale $2^{-K}$ satisfies
+\[
+  \Psi_{n,k,K}(v) = \begin{cases} 1, & |v| \equiv k \pmod{2^K},\\ 0, & \text{otherwise.}\end{cases}
+\]
+If $k < 2^K$ and $n - k < 2^K$ it is the indicator of $|v| = k$, the unnormalized Dicke state. For $n = 2^K$ and $k = 0$ it is the unnormalized GHZ state $\ket{0 \cdots 0} + \ket{1 \cdots 1}$.
+\end{theorem}
+\begin{proof}
+\leanok
+The hidden factor $t$ equals $1 + \exp(\pi i (|v| - k) / 2^t)$. If $2^K$ divides $d = |v| - k$, each exponent is an even multiple of $\pi i$ and each factor is $2$. Otherwise $d = 2^t q$ with $q$ odd and $t < K$, and factor $t$ equals $1 + e^{\pi i q} = 0$.
+\end{proof}
+
+\begin{theorem}[Exact hidden-unit complexity of the half-filling sector]
+\label{thm:rbm-half-filling-tight}
+\lean{RigorousNN.RBM.rbm_halfFilling_hidden_lower_bound, RigorousNN.RBM.halfFilling_rbm_iff, RigorousNN.RBM.halfFilling_rbm_iff_size_le}
+\leanok
+\uses{thm:rbm-sector-projection,thm:rbm-area-law}
+An RBM with $m$ hidden units equals the indicator of Hamming weight $L$ on $2L$ qubits if and only if $L < 2^m$. The minimal number of hidden units is the number of binary digits of $L$, that is $\lceil \log_2 (L + 1) \rceil$.
+\end{theorem}
+\begin{proof}
+\leanok
+Sufficiency is Theorem~\ref{thm:rbm-sector-projection} with $n = 2L$ and $k = L$. For necessity, the rows with the first $a$ left sites excited and the columns with $L - b$ right sites excited, $0 \le a, b \le L$, select an $(L + 1) \times (L + 1)$ identity submatrix of the half-chain bipartition matrix. Its rank is at most $2^m$ by Theorem~\ref{thm:rbm-area-law}.
+\end{proof}
