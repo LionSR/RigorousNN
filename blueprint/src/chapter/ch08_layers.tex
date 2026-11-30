@@ -1,95 +1,157 @@
 \chapter{A library of composable layers}
 \label{chap:layers}
 
-The layer library supplies typed dense layers, activations, normalizations, attention heads, sequential composition and skip connections. Evaluation recurses on a network term. This supports induction proofs of continuity, linear-region bounds, causality and permutation equivariance, and defines parameter count, depth and width. The feedforward networks of Chapter~1 use \texttt{Layer} terms, including depth-indexed constructions whose evaluator is the native layer evaluator. The causal Transformer quantum states of Chapter~7 apply native masked attention heads to one-hot embedded tokens. The tensor-network and computation chapters also give explicit semantics for tensor contractions, streaming caches and tape updates.
+The layer library supplies a single native hierarchy of typed feedforward and sequence modules modeled on modern deep-learning libraries: dense layers, pointwise activations, gated linear units, groupwise max- and average-pooling, softmax, layer and root-mean-square normalization, batch normalization, multi-head softmax/linear/grouped-query/rotary attention, causal and circular one-dimensional convolutions, recurrent cells ($\mathrm{RNN}$, $\mathrm{GRU}$, $\mathrm{LSTM}$), sequential composition, and skip connections. Evaluation recurses directly on each network term without wrapper or bridge layers. This supports structural induction proofs of continuity, Lipschitz stability, linear-region bounds, causality, permutation and cyclic-shift equivariance, exact architectural separations, and quantitative approximation bounds, while defining exact parameter counts, depth, and width.
 
 \section{Activations and normalization}
 
-\begin{definition}[Standard activations]
+\begin{definition}[Activations and normalizations]
 \label{def:nn-activations}
-\lean{RigorousNN.NN.relu, RigorousNN.NN.ramp, RigorousNN.NN.IsSigmoidal, RigorousNN.NN.leakyRelu, RigorousNN.NN.softplus, RigorousNN.NN.softmax, RigorousNN.NN.mean, RigorousNN.NN.variance, RigorousNN.NN.layerNorm}
+\lean{RigorousNN.NN.relu, RigorousNN.NN.ramp, RigorousNN.NN.IsSigmoidal, RigorousNN.NN.leakyRelu, RigorousNN.NN.softplus, RigorousNN.NN.silu, RigorousNN.NN.elu, RigorousNN.NN.hardSigmoid, RigorousNN.NN.hardSwish, RigorousNN.NN.geluTanh, RigorousNN.NN.softmax, RigorousNN.NN.logSoftmax, RigorousNN.NN.glu, RigorousNN.NN.swiglu, RigorousNN.NN.geglu, RigorousNN.NN.reglu, RigorousNN.NN.mean, RigorousNN.NN.variance, RigorousNN.NN.layerNorm, RigorousNN.NN.meanSq, RigorousNN.NN.rmsNorm, RigorousNN.NN.rmsNormInv, RigorousNN.NN.groupNorm, RigorousNN.NN.batchNormTrain}
 \leanok
-Besides $\ReLU(t) = \max(t, 0)$, the logistic function $\varsigma(t) = (1 + e^{-t})^{-1}$ and $\tanh$, we use the \emph{leaky ReLU} $\max(t,0) + \alpha \min(t,0)$, the \emph{softplus} $\log(1 + e^{t})$, the \emph{softmax} $\mathrm{softmax}(x)_j = e^{x_j} / \sum_i e^{x_i}$ on $\R^n$, and \emph{layer normalization}
+Besides $\ReLU(t) = \max(t, 0)$, the logistic function $\varsigma(t) = (1 + e^{-t})^{-1}$ and $\tanh$, we include the \emph{leaky ReLU} $\max(t,0) + \alpha \min(t,0)$, \emph{softplus} $\log(1 + e^{t})$, \emph{SiLU/Swish} $t\,\varsigma(t)$, \emph{ELU} ($t$ for $t \ge 0$, $\alpha(e^t - 1)$ for $t < 0$), \emph{hard sigmoid} $\max(0, \min(1, t/6 + 1/2))$ and \emph{hard swish} $t \cdot \mathrm{hardSigmoid}(t)$, the tanh-approximated \emph{GELU} $\frac{t}{2}\bigl(1 + \tanh(\sqrt{2/\pi}\,(t + 0.044715\,t^3))\bigr)$, \emph{softmax} $\mathrm{softmax}(x)_j = e^{x_j} / \sum_i e^{x_i}$ and \emph{log-softmax} $x_j - \log \sum_i e^{x_i}$ on $\R^n$, \emph{gated linear units} $\mathrm{GLU}_\sigma(u, v) = u \odot \sigma(v)$ (in particular SwiGLU, GeGLU, and ReGLU), \emph{layer normalization}
 \[
   \mathrm{LN}_{\gamma,\beta,\varepsilon}(x)_j = \gamma_j\, \frac{x_j - \bar x}{\sqrt{\operatorname{var}(x) + \varepsilon}} + \beta_j ,
-  \qquad \bar x = \frac1n \sum_i x_i, \quad \operatorname{var}(x) = \frac1n \sum_i (x_i - \bar x)^2 .
+  \qquad \bar x = \frac1n \sum_i x_i, \quad \operatorname{var}(x) = \frac1n \sum_i (x_i - \bar x)^2 ,
 \]
+\emph{root-mean-square normalization} $\mathrm{RMSNorm}_{\gamma,\varepsilon}(x)_j = \gamma_j\, x_j / \sqrt{\frac{1}{n}\sum_i x_i^2 + \varepsilon}$, \emph{group normalization} (applying layer normalization independently to $G$ channel groups), and training-mode \emph{batch normalization} (normalizing each channel across a batch of $B$ examples).
 \end{definition}
 
-\begin{lemma}[Basic properties of the activations]
+\begin{lemma}[Basic properties of activations and normalizations]
 \label{lem:nn-activations}
-\lean{RigorousNN.NN.leakyRelu_eq_relu, RigorousNN.NN.continuous_leakyRelu, RigorousNN.NN.isSigmoidal_sigmoid, RigorousNN.NN.continuous_tanh, RigorousNN.NN.tanh_eq_sigmoid, RigorousNN.NN.isSigmoidal_tanh, RigorousNN.NN.continuous_softplus, RigorousNN.NN.relu_le_softplus, RigorousNN.NN.softplus_le_relu_add_log_two, RigorousNN.NN.abs_softplus_sub_relu_le, RigorousNN.NN.softmax_pos, RigorousNN.NN.softmax_sum, RigorousNN.NN.softmax_le_one, RigorousNN.NN.softmax_add_const, RigorousNN.NN.softmax_two, RigorousNN.NN.continuous_softmax, RigorousNN.NN.layerNorm_add_const, RigorousNN.NN.continuous_layerNorm}
+\lean{RigorousNN.NN.leakyRelu_eq_relu, RigorousNN.NN.continuous_leakyRelu, RigorousNN.NN.isSigmoidal_sigmoid, RigorousNN.NN.continuous_tanh, RigorousNN.NN.tanh_eq_sigmoid, RigorousNN.NN.isSigmoidal_tanh, RigorousNN.NN.continuous_softplus, RigorousNN.NN.relu_le_softplus, RigorousNN.NN.softplus_le_relu_add_log_two, RigorousNN.NN.abs_softplus_sub_relu_le, RigorousNN.NN.continuous_silu, RigorousNN.NN.silu_sub_silu_neg, RigorousNN.NN.abs_silu_sub_relu_le, RigorousNN.NN.continuous_elu, RigorousNN.NN.neg_le_elu, RigorousNN.NN.hasDerivAt_elu_one_zero, RigorousNN.NN.continuous_hardSigmoid, RigorousNN.NN.hardSigmoid_neg, RigorousNN.NN.continuous_hardSwish, RigorousNN.NN.continuous_geluTanh, RigorousNN.NN.geluTanh_sub_geluTanh_neg, RigorousNN.NN.softmax_pos, RigorousNN.NN.softmax_sum, RigorousNN.NN.softmax_le_one, RigorousNN.NN.softmax_add_const, RigorousNN.NN.softmax_two, RigorousNN.NN.continuous_softmax, RigorousNN.NN.exp_logSoftmax, RigorousNN.NN.logSoftmax_nonpos, RigorousNN.NN.logSoftmax_add_const, RigorousNN.NN.continuous_logSoftmax, RigorousNN.NN.continuous_glu, RigorousNN.NN.layerNorm_add_const, RigorousNN.NN.layerNorm_smul_pos, RigorousNN.NN.continuous_layerNorm, RigorousNN.NN.rmsNorm_neg, RigorousNN.NN.rmsNorm_smul_pos, RigorousNN.NN.rmsNorm_unit_sum_sq_le, RigorousNN.NN.rmsNorm_unit_sum_sq_eq, RigorousNN.NN.rmsNormInv_rmsNorm, RigorousNN.NN.rmsNorm_injective, RigorousNN.NN.continuous_rmsNorm, RigorousNN.NN.groupNorm_add_const, RigorousNN.NN.continuous_groupNorm, RigorousNN.NN.batchNormTrain_add_const, RigorousNN.NN.batchNormTrain_mean_eq_bias, RigorousNN.NN.continuous_batchNormTrain}
 \leanok
 \uses{def:nn-activations}
 \begin{enumerate}
-  \item The leaky ReLU with slope $\alpha$ equals $\ReLU(t) - \alpha\,\ReLU(-t)$ and is continuous.
-  \item The logistic function is sigmoidal; $\tanh t = 2\varsigma(2t) - 1$, so $\tanh$ is continuous and $(1 + \tanh)/2$ is sigmoidal.
-  \item Softplus is continuous and $\ReLU(t) \le \log(1 + e^t) \le \ReLU(t) + \log 2$ for all $t \in \R$.
-  \item Softmax is continuous, has entries in $(0, 1]$ summing to $1$ (for $n \ge 1$), is invariant under adding a constant to all logits, and for $n = 2$ satisfies $\mathrm{softmax}(a, b)_1 = \varsigma(a - b)$.
-  \item Layer normalization is invariant under adding a constant to all inputs and is continuous whenever $\varepsilon > 0$.
+  \item The leaky ReLU with slope $\alpha$ equals $\ReLU(t) - \alpha\,\ReLU(-t)$ and is continuous. The logistic function is sigmoidal; $\tanh t = 2\varsigma(2t) - 1$, so $\tanh$ is continuous and $(1 + \tanh)/2$ is sigmoidal.
+  \item Softplus satisfies $\ReLU(t) \le \log(1 + e^t) \le \ReLU(t) + \log 2$, SiLU satisfies $|\mathrm{SiLU}(t) - \ReLU(t)| \le e^{-1}$, and both SiLU and tanh-GELU satisfy $\sigma(t) - \sigma(-t) = t$. For $\alpha = 1$, ELU is differentiable at $0$ with derivative $1$.
+  \item Softmax is continuous with positive entries summing to $1$ (for $n \ge 1$), log-softmax satisfies $\exp(\mathrm{logSoftmax}(x)_j) = \mathrm{softmax}(x)_j$ and $\mathrm{logSoftmax}(x)_j \le 0$, and both are invariant under adding a constant to all logits.
+  \item Layer normalization is shift-invariant, positive-scale invariant at $\varepsilon = 0$, and continuous for $\varepsilon > 0$. Root-mean-square normalization is odd, positive-scale invariant at $\varepsilon = 0$, maps $\R^n$ into the sphere of radius $\sqrt{n}$ (onto the sphere for $\varepsilon = 0$, $x \ne 0$), and for $\varepsilon > 0$ with everywhere-nonzero gains is strictly injective with explicit inverse $u \mapsto \sqrt{\varepsilon / (1 - \frac{1}{n}\sum_i u_i^2)}\,u$ ($u_j = y_j/\gamma_j$).
+  \item Group normalization is invariant under per-group constant shifts, and training-mode batch normalization is invariant under per-channel shifts and sets each channel's batch mean to $\beta_j$.
 \end{enumerate}
 \end{lemma}
 \begin{proof}
 \leanok
-Each item is a direct computation. For (3), $e^{t} \le 1 + e^{t} \le 2 e^{\ReLU(t)}$ and $1 \le 1 + e^t$, and $\log$ is monotone. For (5), the denominator $\sqrt{\operatorname{var}(x) + \varepsilon}$ is positive because $\operatorname{var}(x) \ge 0$.
+Each item is a direct algebraic or analytic computation. For SiLU, $u / (1 + e^u) \le u e^{-u} \le e^{-1}$ for $u \ge 0$ since $u \le e^{u-1}$. For RMS normalization injectivity, the normalized vector $u = x / \sqrt{\frac{1}{n}\|x\|_2^2 + \varepsilon}$ satisfies $\frac{1}{n}\|u\|_2^2 = \frac{1}{n}\|x\|_2^2 / (\frac{1}{n}\|x\|_2^2 + \varepsilon) < 1$, which uniquely recovers $\frac{1}{n}\|x\|_2^2 + \varepsilon = \varepsilon / (1 - \frac{1}{n}\|u\|_2^2)$ and hence $x$.
 \end{proof}
 
 \section{Feedforward layers}
 
 \begin{definition}[Layers]
 \label{def:nn-layer}
-\lean{RigorousNN.NN.Layer, RigorousNN.NN.Layer.eval, RigorousNN.NN.Layer.numParams, RigorousNN.NN.Layer.depth, RigorousNN.NN.Layer.width, RigorousNN.NN.Layer.numNeurons, RigorousNN.NN.Layer.width_le_numNeurons, RigorousNN.NN.Layer.IsReLU, RigorousNN.NN.Layer.IsReLUMLP, RigorousNN.NN.Layer.IsReLUMLP.isReLU, RigorousNN.NN.Layer.shallow, RigorousNN.NN.Layer.shallow_eval, RigorousNN.NN.Layer.relu, RigorousNN.NN.Layer.leakyRelu, RigorousNN.NN.Layer.sigmoid, RigorousNN.NN.Layer.tanh, RigorousNN.NN.Layer.softplus, RigorousNN.NN.Layer.dropout, RigorousNN.NN.Layer.linear}
+\lean{RigorousNN.NN.Layer, RigorousNN.NN.Layer.eval, RigorousNN.NN.Layer.numParams, RigorousNN.NN.Layer.depth, RigorousNN.NN.Layer.width, RigorousNN.NN.Layer.numNeurons, RigorousNN.NN.Layer.width_le_numNeurons, RigorousNN.NN.Layer.IsReLU, RigorousNN.NN.Layer.IsReLUMLP, RigorousNN.NN.Layer.IsReLUMLP.isReLU, RigorousNN.NN.Layer.shallow, RigorousNN.NN.Layer.shallow_eval, RigorousNN.NN.Layer.relu, RigorousNN.NN.Layer.leakyRelu, RigorousNN.NN.Layer.sigmoid, RigorousNN.NN.Layer.tanh, RigorousNN.NN.Layer.softplus, RigorousNN.NN.Layer.silu, RigorousNN.NN.Layer.elu, RigorousNN.NN.Layer.hardSigmoid, RigorousNN.NN.Layer.hardSwish, RigorousNN.NN.Layer.geluTanh, RigorousNN.NN.Layer.bilinear, RigorousNN.NN.Layer.swiglu, RigorousNN.NN.Layer.geglu, RigorousNN.NN.Layer.reglu, RigorousNN.NN.Layer.gatedFFN, RigorousNN.NN.Layer.eval_gatedFFN, RigorousNN.NN.Layer.avgPool, RigorousNN.NN.Layer.eval_avgPool, RigorousNN.NN.Layer.batchNormEval, RigorousNN.NN.Layer.eval_batchNormEval, RigorousNN.NN.Layer.chain, RigorousNN.NN.Layer.dropout, RigorousNN.NN.Layer.linear}
 \leanok
 \uses{def:nn-activations}
-The \emph{layers} with $a$ real inputs and $b$ real outputs are generated by: a \emph{dense} layer $x \mapsto Wx + \beta$ with $W \in \R^{b \times a}$, $\beta \in \R^b$; a pointwise \emph{activation} $\sigma : \R \to \R$ ($a = b$); \emph{softmax}; \emph{layer normalization}; the \emph{identity}; \emph{sequential composition} $\ell_1 \lseq \ell_2 = \ell_2 \circ \ell_1$; \emph{parallel composition} $(x, y) \mapsto (\ell_1 x, \ell_2 y)$; \emph{concatenation} $x \mapsto (\ell_1 x, \ell_2 x)$; and the \emph{skip connection} $x \mapsto x + \ell x$. Each layer $\ell$ computes a function $\ell : \R^a \to \R^b$, has a parameter count (additive over all constructions, $ab + b$ for a dense layer and $2a$ for a layer normalization), a \emph{nonlinear depth} (additive under sequential composition, maximal under parallel composition and concatenation, unchanged by skip connections), and a \emph{width} (the largest number of units in a pointwise activation, where parallel towers and concatenated branches add up). A \emph{$\ReLU$ layer} uses only dense layers, $\ReLU$ activations, identities and the four combinators; a \emph{$\ReLU$ multilayer perceptron} uses only dense layers, $\ReLU$ activations, and sequential and parallel composition. The single-hidden-layer network of Definition~\ref{def:fnn} is $\mathrm{dense} \lseq \sigma \lseq \mathrm{linear}$.
+The \emph{layers} with $a$ real inputs and $b$ real outputs are generated natively by: a \emph{dense} layer $x \mapsto Wx + \beta$ with $W \in \R^{b \times a}$, $\beta \in \R^b$; a pointwise \emph{activation} $\sigma : \R \to \R$ ($a = b$); \emph{softmax}; \emph{layer normalization}; \emph{root-mean-square normalization}; a \emph{gated linear unit} $\mathrm{GLU}_\sigma : \R^{2a} \to \R^a$; \emph{groupwise max-pooling / Maxout} $\R^{a(k+1)} \to \R^a$; the \emph{identity}; \emph{sequential composition} $\ell_1 \lseq \ell_2 = \ell_2 \circ \ell_1$; \emph{parallel composition} $(x, y) \mapsto (\ell_1 x, \ell_2 y)$; \emph{concatenation} $x \mapsto (\ell_1 x, \ell_2 x)$; and the \emph{skip connection} $x \mapsto x + \ell x$. Gated feedforward blocks $x \mapsto W_{\mathrm{down}}(W_{\mathrm{up}} x \odot \sigma(W_{\mathrm{gate}} x))$, average pooling, inference-mode batch normalization, and sequential chains are defined directly as native terms without auxiliary wrapper types. Each layer carries recursive definitions of parameter count, nonlinear depth, width, and neuron count.
 \end{definition}
 
-\begin{theorem}[Continuity and collapse of linear stacks]
+\begin{theorem}[Continuity, linear collapse, and BatchNorm folding]
 \label{thm:nn-layer-continuous}
-\lean{RigorousNN.NN.Layer.IsContinuous, RigorousNN.NN.Layer.continuous_eval, RigorousNN.NN.Layer.eval_dense_seq_dense, RigorousNN.NN.Layer.eval_residual_zero, RigorousNN.NN.Layer.eval_par_append}
+\lean{RigorousNN.NN.Layer.IsContinuous, RigorousNN.NN.Layer.continuous_eval, RigorousNN.NN.Layer.eval_dense_seq_dense, RigorousNN.NN.Layer.eval_dense_seq_batchNormEval, RigorousNN.NN.Layer.eval_residual_zero, RigorousNN.NN.Layer.eval_par_append, RigorousNN.NN.Layer.isContinuous_chain}
 \leanok
 \uses{def:nn-layer,lem:nn-activations}
 \begin{enumerate}
-  \item A layer all of whose activations are continuous and all of whose normalization stabilizers $\varepsilon$ are positive computes a continuous function.
-  \item Two dense layers with no activation between them compute the same function as the single dense layer with weight $W_2 W_1$ and bias $W_2 \beta_1 + \beta_2$.
+  \item A layer all of whose activations and gates are continuous and all of whose normalization stabilizers $\varepsilon$ are positive computes a continuous function.
+  \item Two dense layers with no activation between them collapse identically to one dense layer with weight $W_2 W_1$ and bias $W_2 \beta_1 + \beta_2$.
+  \item A dense layer followed by inference-mode batch normalization collapses identically to a single dense layer with weights $\frac{\gamma_j}{\sqrt{v_j + \varepsilon}} W_{ji}$ and biases $\frac{\gamma_j}{\sqrt{v_j + \varepsilon}}(b_j - \mu_j) + \beta_j$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-(1) is an induction on the layer, using Lemma~\ref{lem:nn-activations} for softmax and layer normalization. (2) is the associativity of matrix multiplication.
+(1) is an induction on the layer using Lemma~\ref{lem:nn-activations} and continuity of finite maxima. (2) and (3) follow by expanding the matrix-vector products.
 \end{proof}
 
-\section{Attention and sequence layers}
+\section{Sequence layers: attention, convolutions, and recurrences}
 
-\begin{definition}[Attention heads and sequence layers]
+\begin{definition}[Attention, RoPE, recurrent cells, and sequence layers]
 \label{def:nn-attention}
-\lean{RigorousNN.NN.AttentionHead, RigorousNN.NN.AttentionHead.score, RigorousNN.NN.AttentionHead.value, RigorousNN.NN.AttentionHead.weight, RigorousNN.NN.AttentionHead.attend, RigorousNN.NN.AttentionHead.attendLinear, RigorousNN.NN.causalMask, RigorousNN.NN.fullMask, RigorousNN.NN.embedding, RigorousNN.NN.SeqLayer, RigorousNN.NN.SeqLayer.eval, RigorousNN.NN.SeqLayer.transformerBlock, RigorousNN.NN.SeqLayer.numParams}
+\lean{RigorousNN.NN.AttentionHead, RigorousNN.NN.AttentionHead.score, RigorousNN.NN.AttentionHead.value, RigorousNN.NN.AttentionHead.weight, RigorousNN.NN.AttentionHead.attend, RigorousNN.NN.AttentionHead.attendLinear, RigorousNN.NN.applyRoPE, RigorousNN.NN.AttentionHead.rotaryScore, RigorousNN.NN.AttentionHead.rotaryAttend, RigorousNN.NN.causalMask, RigorousNN.NN.fullMask, RigorousNN.NN.embedding, RigorousNN.NN.scanCarry, RigorousNN.NN.scan, RigorousNN.NN.bidirectional, RigorousNN.NN.RecurrentCell, RigorousNN.NN.RecurrentCell.step, RigorousNN.NN.RecurrentCell.unroll, RigorousNN.NN.RecurrentCell.numParams, RigorousNN.NN.shift1D, RigorousNN.NN.globalAvgPool, RigorousNN.NN.globalMaxPool, RigorousNN.NN.SeqLayer, RigorousNN.NN.SeqLayer.eval, RigorousNN.NN.SeqLayer.causalConv1D, RigorousNN.NN.SeqLayer.circularConv1D, RigorousNN.NN.SeqLayer.mqa, RigorousNN.NN.SeqLayer.rnn, RigorousNN.NN.SeqLayer.gru, RigorousNN.NN.SeqLayer.lstm, RigorousNN.NN.SeqLayer.stack, RigorousNN.NN.SeqLayer.transformerBlock, RigorousNN.NN.SeqLayer.preNormBlock, RigorousNN.NN.SeqLayer.postNormBlock, RigorousNN.NN.SeqLayer.llamaBlock, RigorousNN.NN.SeqLayer.numParams}
 \leanok
 \uses{def:nn-layer}
-A sequence of $T$ tokens with $d$ features is a map $X : \{1, \dots, T\} \to \R^d$. A \emph{dot-product attention head}~\cite{Vaswani2017} consists of matrices $W_Q, W_K \in \R^{d_k \times d}$ and $W_V \in \R^{d_v \times d}$ (the temperature $d_k^{-1/2}$ is absorbed into $W_Q$). Given a mask assigning to each position $t$ a finite set $M_t$ of positions, it computes
+A sequence of $T$ tokens with $d$ features is a map $X : \{1, \dots, T\} \to \R^d$. A \emph{dot-product attention head}~\cite{Vaswani2017} consists of matrices $W_Q, W_K \in \R^{d_k \times d}$ and $W_V \in \R^{d_v \times d}$ with masked softmax output
 \[
   \mathrm{Attn}(X)_t = \sum_{s \in M_t} \alpha_{ts}\, W_V X_s,
   \qquad
   \alpha_{ts} = \frac{\exp\langle W_Q X_t, W_K X_s\rangle}{\sum_{u \in M_t} \exp\langle W_Q X_t, W_K X_u\rangle}.
 \]
-The \emph{causal mask} is $M_t = \{s \le t\}$ and the \emph{full mask} is $M_t = \{1, \dots, T\}$. \emph{Sequence layers} are generated by: applying a layer of Definition~\ref{def:nn-layer} to every token; multi-head attention (several heads with a common mask, followed by a linear output projection), in its softmax form or in its \emph{linear} form, where the weights $\alpha_{ts}$ are replaced by the raw scores $\langle W_Q X_t, W_K X_s\rangle$; adding a positional embedding $P_t$; sequential composition; and skip connections. A \emph{Transformer block} is a residual multi-head attention followed by a residual token-wise feedforward layer.
+The split-half \emph{rotary positional embedding} (RoPE)~\cite{SuEtAl2024} rotates each pair $(x_k, x_{m+k})$ by angle $p \omega_k$ at position $p$. Standard \emph{recurrent cells} ($\mathrm{RNN}$, $\mathrm{GRU}$, and $\mathrm{LSTM}$) are unrolled left-to-right via a generic recurrence scan. Native \emph{sequence layers} are generated by: token-wise feedforward layers; multi-head softmax and linear attention; \emph{grouped-query attention} (GQA)~\cite{AinslieEtAl2023} sharing $G$ key/value heads across $H$ query heads (with multi-query attention~\cite{Shazeer2019} at $G = 1$); multi-head rotary attention; causal zero-padded and circular one-dimensional convolutions; unrolled recurrent cells; additive positional embeddings; sequential composition; and skip connections. Pre-Norm, Post-Norm, and LLaMA-style (Pre-RMSNorm + RoPE + SwiGLU) Transformer blocks and module stacks are native compositions of these constructors.
 \end{definition}
 
-\begin{theorem}[Attention weights, causality and permutation equivariance]
+\begin{theorem}[RoPE, recurrent invariants, causality, equivariance, and pooling]
 \label{thm:nn-attention-structure}
-\lean{RigorousNN.NN.AttentionHead.weight_nonneg, RigorousNN.NN.AttentionHead.sum_weight, RigorousNN.NN.AttentionHead.attend_congr, RigorousNN.NN.AttentionHead.attend_uniform, RigorousNN.NN.AttentionHead.attend_perm, RigorousNN.NN.AttentionHead.attendLinear_congr, RigorousNN.NN.AttentionHead.attendLinear_perm, RigorousNN.NN.SeqLayer.IsCausal, RigorousNN.NN.SeqLayer.eval_causal, RigorousNN.NN.SeqLayer.transformerBlock_isCausal, RigorousNN.NN.SeqLayer.IsPermEquivariant, RigorousNN.NN.SeqLayer.eval_perm, RigorousNN.NN.SeqLayer.transformerBlock_isPermEquivariant}
+\lean{RigorousNN.NN.AttentionHead.weight_nonneg, RigorousNN.NN.AttentionHead.sum_weight, RigorousNN.NN.AttentionHead.attend_congr, RigorousNN.NN.AttentionHead.attend_uniform, RigorousNN.NN.AttentionHead.attend_perm, RigorousNN.NN.AttentionHead.attendLinear_congr, RigorousNN.NN.AttentionHead.attendLinear_perm, RigorousNN.NN.applyRoPE_zero, RigorousNN.NN.applyRoPE_add, RigorousNN.NN.applyRoPE_sum_sq, RigorousNN.NN.applyRoPE_inner, RigorousNN.NN.AttentionHead.rotaryScore_eq_relative, RigorousNN.NN.AttentionHead.rotaryAttend_congr, RigorousNN.NN.scan_causal, RigorousNN.NN.scanCarry_invariant, RigorousNN.NN.continuous_scan, RigorousNN.NN.RecurrentCell.abs_rnn_unroll_lt_one, RigorousNN.NN.RecurrentCell.abs_gru_unroll_le_one, RigorousNN.NN.RecurrentCell.abs_lstm_hidden_lt_one, RigorousNN.NN.RecurrentCell.abs_lstm_cell_carry_le, RigorousNN.NN.SeqLayer.eval_gqa_eq_attention, RigorousNN.NN.SeqLayer.numParams_gqa_lt_attention, RigorousNN.NN.SeqLayer.eval_conv1D_kernelOne, RigorousNN.NN.SeqLayer.IsCausal, RigorousNN.NN.SeqLayer.eval_causal, RigorousNN.NN.SeqLayer.transformerBlock_isCausal, RigorousNN.NN.SeqLayer.preNormBlock_isCausal, RigorousNN.NN.SeqLayer.postNormBlock_isCausal, RigorousNN.NN.SeqLayer.llamaBlock_isCausal, RigorousNN.NN.SeqLayer.isCausal_stack, RigorousNN.NN.SeqLayer.IsPermEquivariant, RigorousNN.NN.SeqLayer.eval_perm, RigorousNN.NN.SeqLayer.transformerBlock_isPermEquivariant, RigorousNN.NN.SeqLayer.preNormBlock_isPermEquivariant, RigorousNN.NN.SeqLayer.IsShiftEquivariant, RigorousNN.NN.SeqLayer.eval_shift, RigorousNN.NN.globalAvgPool_seqLayer_perm_inv, RigorousNN.NN.globalMaxPool_seqLayer_perm_inv, RigorousNN.NN.globalAvgPool_seqLayer_shift_inv, RigorousNN.NN.globalMaxPool_seqLayer_shift_inv}
 \leanok
 \uses{def:nn-attention}
 \begin{enumerate}
-  \item The attention weights $\alpha_{ts}$ are nonnegative and sum to $1$ over a nonempty mask $M_t$; if $W_Q = 0$ the head outputs the plain average of the value vectors over $M_t$.
-  \item $\mathrm{Attn}(X)_t$ depends only on $X_t$ and on $(X_s)_{s \in M_t}$.
-  \item \emph{Autoregressive property.} If every attention mask of a sequence layer satisfies $M_t \subseteq \{s \le t\}$, then its output at position $t$ depends only on $(X_s)_{s \le t}$. This holds for every stack of causally masked Transformer blocks.
-  \item \emph{Permutation equivariance.} If every attention mask is full and every positional embedding is constant in the position, then the layer commutes with every permutation $\pi$ of the positions: $\ell(X \circ \pi) = \ell(X) \circ \pi$.
+  \item \emph{RoPE geometry.} Rotary embeddings form an additive orthogonal group action ($\mathrm{RoPE}_{p} \circ \mathrm{RoPE}_{q} = \mathrm{RoPE}_{p+q}$ and $\|\mathrm{RoPE}_p(x)\|_2 = \|x\|_2$) whose inner product depends only on relative displacement: $\langle \mathrm{RoPE}_p(q), \mathrm{RoPE}_r(k) \rangle = \langle \mathrm{RoPE}_{p-r}(q), k \rangle$.
+  \item \emph{Recurrent invariants.} Every recurrence scan is strictly causal and jointly continuous when its step map is continuous. Unrolled $\mathrm{RNN}$ and $\mathrm{LSTM}$ hidden states stay strictly in $(-1, 1)$, $\mathrm{GRU}$ hidden states initialized in $[-1, 1]^h$ remain in $[-1, 1]^h$ at every horizon, and $\mathrm{LSTM}$ cell states satisfy $|c_k|_j \le |c_0|_j + k$.
+  \item \emph{GQA and kernel-$1$ convolutions.} Grouped-query attention evaluates identically to multi-head attention with shared key/value heads while strictly reducing parameter count whenever $G < H$ (and $d, d_k + d_v > 0$). Kernel-size-$1$ convolutions coincide identically with token-wise dense layers.
+  \item \emph{Universal causality.} Any sequence stack mixing causally masked attention (softmax, linear, GQA, or RoPE), causal one-dimensional convolutions, recurrent cells ($\mathrm{RNN}$, $\mathrm{GRU}$, $\mathrm{LSTM}$), token-wise layers, positional embeddings, and skip connections is strictly autoregressive. In particular, causal Pre-Norm, Post-Norm, and LLaMA blocks are causal.
+  \item \emph{Equivariance and pooling invariance.} Stacks of full-mask attention/GQA with constant positional embeddings are permutation equivariant, and become strictly permutation invariant under global average or max pooling. Stacks of circular convolutions and full-mask attention are equivariant under cyclic shifts, and become strictly translation invariant under global pooling.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-(1) and (2) are immediate from the formula. (3) and (4) are inductions on the sequence layer: token-wise layers and embeddings act position by position, attention is handled by (2) respectively by reindexing the two sums over all positions along $\pi$, and sequential composition and skip connections preserve both properties.
+(1) follows directly from angle-addition and Pythagorean trigonometric identities. (2) follows by induction on the step index, using $|{\tanh}| < 1$ and gate values in $(0, 1)$. (3) is direct inspection of the definitions. (4) and (5) proceed by structural induction over the sequence layer, combining locality of attention, causal convolution, and scan causality for (4), and reindexing sums along permutations and cyclic shifts for (5).
+\end{proof}
+
+\section{Lipschitz stability calculus}
+
+\begin{theorem}[Sharp $\ell_\infty$ Lipschitz constants and structural certificate]
+\label{thm:nn-lipschitz}
+\lean{RigorousNN.NN.lipschitzWith_relu, RigorousNN.NN.lipschitzWith_ramp, RigorousNN.NN.lipschitzWith_leakyRelu, RigorousNN.NN.lipschitzWith_sigmoid, RigorousNN.NN.lipschitzWith_tanh, RigorousNN.NN.lipschitzWith_softplus, RigorousNN.NN.lipschitzWith_hardSigmoid, RigorousNN.NN.lipschitzWith_softmax, RigorousNN.NN.layerNormLipConst, RigorousNN.NN.lipschitzWith_layerNorm, RigorousNN.NN.rmsNormLipConst, RigorousNN.NN.lipschitzWith_rmsNorm, RigorousNN.NN.lipschitzWith_maxPool, RigorousNN.NN.matInfNorm, RigorousNN.NN.lipschitzWith_dense, RigorousNN.NN.Layer.HasLip, RigorousNN.NN.Layer.lipschitzWith_of_hasLip, RigorousNN.NN.Layer.norm_eval_sub_le, RigorousNN.NN.Layer.reluLipConst, RigorousNN.NN.Layer.lipschitzWith_of_isReLU, RigorousNN.NN.Layer.lipschitzWith_shallow}
+\leanok
+\uses{def:nn-layer,lem:nn-activations}
+Equipping $\R^n$ with the supremum norm $\|x\|_\infty = \max_i |x_i|$:
+\begin{enumerate}
+  \item The scalar activations $\ReLU$, ramp, $\tanh$, and softplus are $1$-Lipschitz; leaky ReLU is $\max(1, |\alpha|)$-Lipschitz; hard sigmoid is $\frac{1}{6}$-Lipschitz; the logistic sigmoid is $\frac{1}{4}$-Lipschitz.
+  \item Softmax on $\R^n$ is $\frac{1}{2}$-Lipschitz in $\|\cdot\|_\infty$ for every dimension $n$.
+  \item For $\varepsilon > 0$, layer normalization is $\|\gamma\|_\infty(2 + \sqrt{n})/\sqrt{\varepsilon}$-Lipschitz, root-mean-square normalization is $\|\gamma\|_\infty(1 + \sqrt{n})/\sqrt{\varepsilon}$-Lipschitz, groupwise max-pooling is $1$-Lipschitz, and a dense layer $x \mapsto Wx + b$ is $\|W\|_{\infty \to \infty}$-Lipschitz where $\|W\|_{\infty \to \infty} = \max_j \sum_i |W_{ji}|$.
+  \item Composing these constants inductively across sequential composition (product), parallel composition and concatenation (maximum), and residual skip connections ($1 + K$) yields a certified global Lipschitz bound for every feedforward layer, and in particular a computable bound for every $\ReLU$ network.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+The scalar bounds follow from piecewise linearity or the mean value theorem ($\varsigma'(t) = \varsigma(t)(1 - \varsigma(t)) \le 1/4$). For softmax, layer normalization, and root-mean-square normalization, differentiating along the line segment $t \mapsto x + t(y - x)$ on $[0, 1]$ reduces each vector bound to the one-dimensional mean value theorem: for softmax, $|\frac{d}{dt}\mathrm{softmax}(x + tv)_j| \le 2 p_j (1 - p_j)\|v\|_\infty \le \frac{1}{2}\|v\|_\infty$, while for the normalizations Cauchy--Schwarz bounds the radial derivative by $\sqrt{n}/\sqrt{\varepsilon}$. The structural certificate follows by induction on the layer.
+\end{proof}
+
+\section{Loss functions, convexity, and exact gradients}
+
+\begin{theorem}[Losses, Gibbs' inequality, convexity, and Fréchet gradients]
+\label{thm:nn-losses}
+\lean{RigorousNN.NN.mseLoss, RigorousNN.NN.l1Loss, RigorousNN.NN.huberScalar, RigorousNN.NN.huberLoss, RigorousNN.NN.huberLoss_le_half_mseLoss, RigorousNN.NN.huberLoss_le_mul_l1Loss, RigorousNN.NN.klDiv, RigorousNN.NN.shannonEntropy, RigorousNN.NN.crossEntropyLoss, RigorousNN.NN.crossEntropyIndex, RigorousNN.NN.bceWithLogits, RigorousNN.NN.klDiv_nonneg, RigorousNN.NN.klDiv_eq_zero_iff, RigorousNN.NN.crossEntropyLoss_eq_entropy_add_klDiv, RigorousNN.NN.entropy_le_crossEntropyLoss, RigorousNN.NN.crossEntropyLoss_eq_entropy_iff, RigorousNN.NN.crossEntropyLoss_add_const, RigorousNN.NN.crossEntropyLoss_eq_logSumExp_sub, RigorousNN.NN.convexOn_logSumExp, RigorousNN.NN.convexOn_crossEntropyLoss, RigorousNN.NN.hasFDerivAt_logSumExp, RigorousNN.NN.hasFDerivAt_crossEntropyLoss, RigorousNN.NN.hasDerivAt_bceWithLogits, RigorousNN.NN.hasFDerivAt_mseLoss, RigorousNN.NN.sgdStep, RigorousNN.NN.mseLoss_sgdStep, RigorousNN.NN.mseLoss_sgdStep_le}
+\leanok
+\uses{def:nn-activations,def:flash-attention}
+\begin{enumerate}
+  \item \emph{Regression losses.} Mean squared error, mean absolute error, and Huber loss are continuous, symmetric, nonnegative, and vanish iff prediction equals target (for $n \ge 1$, $\delta > 0$). Moreover, for every $\delta \in \R$, the Huber loss is bounded by both $\frac{1}{2}\mathrm{MSE}$ and $\delta\,\mathrm{L1}$.
+  \item \emph{Gibbs' inequality and cross-entropy.} For probability distributions $p, q$ with $q > 0$, the Kullback--Leibler divergence satisfies $D_{\mathrm{KL}}(p \| q) \ge 0$ with equality iff $p = q$. For any logits $z \in \R^n$, cross-entropy decomposes as $\mathrm{CE}(p, z) = H(p) + D_{\mathrm{KL}}(p \| \mathrm{softmax}(z)) \ge H(p)$, with equality iff $\mathrm{softmax}(z) = p$, and is invariant under adding a constant to $z$.
+  \item \emph{Convexity.} Both $z \mapsto \log \sum_i e^{z_i}$ and $z \mapsto \mathrm{CE}(p, z)$ (for $\sum_i p_i = 1$) are convex on all of $\R^n$.
+  \item \emph{Exact gradients and descent.} The Fréchet derivative of $\log \sum_i e^{z_i}$ is $\mathrm{softmax}(z)$, the Fréchet derivative of $\mathrm{CE}(p, z)$ (for $\sum_i p_i = 1$) is $\mathrm{softmax}(z) - p$, the derivative of binary cross-entropy with logits $\mathrm{softplus}(z) - y z$ is $\varsigma(z) - y$, and one gradient descent step on MSE with step size $0 \le \eta \le n$ contracts MSE by $(1 - 2\eta/n)^2 \le 1$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), $\frac{1}{2}e^2 - \delta(|e| - \frac{1}{2}\delta) = \frac{1}{2}(|e| - \delta)^2 \ge 0$. For (2), applying $\log u \le u - 1$ (strict for $u \ne 1$) to $u = q_i / p_i$ gives $-D_{\mathrm{KL}}(p \| q) \le \sum_i (q_i - p_i) = 0$. For (3), weighted AM--GM applied to $e^{x_i}/Z_x$ and $e^{y_i}/Z_y$ yields $\sum_i e^{ax_i + by_i} \le Z_x^a Z_y^b$, and taking logarithms gives convexity of log-sum-exp and hence of $\mathrm{CE}(p, z) = \log \sum_i e^{z_i} - \langle p, z \rangle$. Item (4) is a direct Fréchet differentiation and algebraic expansion.
+\end{proof}
+
+\section{Exact architectural expressivity and separations}
+
+\begin{theorem}[Architectural expressivity separations over native layers]
+\label{thm:nn-expressivity}
+\lean{RigorousNN.NN.Layer.IsGLU, RigorousNN.NN.Layer.mulOfOddGLU, RigorousNN.NN.eval_mulOfOddGLU, RigorousNN.NN.Layer.squareOfOddGLU, RigorousNN.NN.eval_squareOfOddGLU, RigorousNN.NN.glu_exact_pow_two_pow, RigorousNN.NN.glu_exact_polynomial, RigorousNN.NN.oddGLU_exact_square_separates_relu, RigorousNN.NN.swiglu_exact_square_separates_relu, RigorousNN.NN.geglu_exact_square_separates_relu, RigorousNN.NN.reglu_exact_square_separates_relu, RigorousNN.NN.bilinear_exact_square_separates_relu, RigorousNN.NN.Layer.resUnit, RigorousNN.NN.resnet_width_one_of_shallow, RigorousNN.NN.resnet_width_one_uat, RigorousNN.NN.Layer.absResNet, RigorousNN.NN.residual_width_one_separates_mlp, RigorousNN.NN.layerNorm_cannot_separate_constants, RigorousNN.NN.rmsNorm_layer_injective, RigorousNN.NN.rmsNorm_separates_constants, RigorousNN.NN.Layer.IsMaxout, RigorousNN.NN.maxPool_exact_max_affine, RigorousNN.NN.maxPool_exact_diff_max_affine, RigorousNN.NN.permEquiv_same_token_same_output, RigorousNN.NN.rotaryAttention_separates_permEquiv, RigorousNN.NN.causalConv1D_separates_permEquiv, RigorousNN.NN.rnn_separates_permEquiv}
+\leanok
+\uses{def:nn-layer,def:nn-attention,thm:square-separation,thm:width-one,thm:relu-uat}
+\begin{enumerate}
+  \item \emph{Gated linear units versus $\ReLU$.} For every gate activation $\sigma$ satisfying $\sigma(t) - \sigma(-t) = t$---in particular SwiGLU, GeGLU, ReGLU, and bilinear gating---a depth-$1$, width-$2$ gated layer computes $(u, v) \mapsto uv$ and $x \mapsto x^2$ identically on all of $\R$, a depth-$k$, width-$2$ gated layer computes $x \mapsto x^{2^k}$ identically, and every univariate polynomial of degree $D$ is computed identically in depth $D$ and width at most $2$. By Theorem~\ref{thm:square-separation}, no $\ReLU$ network of any depth or width computes $x^2$ identically on $[0, 1]$.
+  \item \emph{Skip connections versus plain MLPs at width $1$.} Every width-$m$ single-hidden-layer $\ReLU$ network on $\R^d$ is computed identically on all of $\R^d$ by a depth-$m$, width-$1$ residual $\ReLU$ network; hence width-$1$ residual $\ReLU$ networks are universal approximators in every dimension $d$. Moreover, a depth-$1$, width-$1$ residual $\ReLU$ layer with all signals one-dimensional computes $x \mapsto |x|$ identically on $\R$, whereas every plain $\ReLU$ multilayer perceptron with signal dimension at most $1$ has uniform error at least $\frac{1}{2}$ on $[-1, 1]$.
+  \item \emph{RMSNorm versus LayerNorm.} Every network prefixed by layer normalization maps all constant vectors to the same output, whereas root-mean-square normalization with $\varepsilon > 0$ and nonzero gain is injective on $\R^n$ and separates all distinct constant vectors.
+  \item \emph{Depth-$1$ Maxout representation.} Every finite maximum of affine functions on $\R^d$, and every difference of two finite maxima of affine functions on $\R^d$, is computed identically in depth $1$ using groupwise max-pooling.
+  \item \emph{Sequence-layer separations.} Any permutation-equivariant sequence layer maps identical tokens at distinct positions to identical outputs. By contrast, native rotary attention (with full mask and no additive positional embedding), causal one-dimensional convolutions, and recurrent layers all strictly separate identical tokens occurring at different positions.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), feeding $(u, -u, v, -v)$ into $\mathrm{GLU}_\sigma$ and summing yields $u\sigma(v) - u\sigma(-v) = uv$, from which $x^{2^k}$ follows by $k$-fold squaring and arbitrary polynomials follow by Horner's scheme. For (2), each width-$1$ residual unit maps $(x, y) \mapsto (x, y + c\,\ReLU(\langle w, x\rangle + b))$, accumulating all $m$ neurons exactly; for the width-$1$ separation, $-x + 2\ReLU(x) = |x|$ is a depth-$1$, width-$1$ skip block, while Theorem~\ref{thm:width-one} forces any plain width-$1$ MLP to be monotone or antitone. (3) combines shift invariance of layer normalization with injectivity of RMS normalization from Lemma~\ref{lem:nn-activations}. (4) composes dense affine maps with groupwise max-pooling. (5) applies Theorem~\ref{thm:nn-attention-structure} with a transposition swap and evaluates explicit low-dimensional witnesses for rotary attention (with frequency $\pi/2$), causal convolution, and an Elman RNN.
 \end{proof}
 
 \section{FlashAttention}

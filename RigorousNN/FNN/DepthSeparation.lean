@@ -233,6 +233,9 @@ def regionFactor : {a b : ℕ} → Layer a b → ℕ
   | a, _, .act _ => a + 1
   | _, _, .softmax => 1
   | _, _, .layerNorm _ _ _ => 1
+  | _, _, .rmsNorm _ _ => 1
+  | _, _, .glu _ => 1
+  | _, _, .maxPool => 1
   | _, _, .identity => 1
   | _, _, .seq l₁ l₂ => l₁.regionFactor * l₂.regionFactor
   | _, _, .par l₁ l₂ => l₁.regionFactor + l₂.regionFactor - 1
@@ -245,6 +248,9 @@ lemma regionFactor_pos {a b : ℕ} (l : Layer a b) : 1 ≤ l.regionFactor := by
   | act σ => exact Nat.le_add_left 1 _
   | softmax => exact le_rfl
   | layerNorm γ β ε => exact le_rfl
+  | rmsNorm γ ε => exact le_rfl
+  | glu σ => exact le_rfl
+  | maxPool => exact le_rfl
   | identity => exact le_rfl
   | seq l₁ l₂ ih₁ ih₂ => exact Nat.mul_le_mul ih₁ ih₂
   | par l₁ l₂ ih₁ ih₂ =>
@@ -300,6 +306,9 @@ theorem isCPWA_eval_relu {a b : ℕ} (l : Layer a b) (h : l.IsReLU) :
         (Finset.subset_biUnion_of_mem Z (Finset.mem_univ j)))
   | softmax => exact absurd h id
   | layerNorm γ β ε => exact absurd h id
+  | rmsNorm γ ε => exact absurd h id
+  | glu σ => exact absurd h id
+  | maxPool => exact absurd h id
   | identity =>
     intro g S hg
     exact ⟨S, Finset.Subset.refl S, by simp [regionFactor], hg⟩
@@ -410,6 +419,13 @@ theorem regionFactor_le_pow {a b : ℕ} (l : Layer a b) :
   | act σ => exact le_of_eq (pow_one _).symm
   | softmax => exact le_of_eq (by simp [regionFactor, width, depth])
   | layerNorm γ β ε => exact le_of_eq (by simp [regionFactor, width, depth])
+  | rmsNorm γ ε => exact le_of_eq (by simp [regionFactor, width, depth])
+  | glu σ =>
+    simp only [regionFactor, width, depth, pow_one]
+    exact Nat.le_add_left 1 _
+  | maxPool =>
+    simp only [regionFactor, width, depth, pow_one]
+    exact Nat.le_add_left 1 _
   | identity => exact le_rfl
   | seq l₁ l₂ ih₁ ih₂ =>
     change l₁.regionFactor * l₂.regionFactor ≤
@@ -913,6 +929,9 @@ def DimLE (n : ℕ) : {a b : ℕ} → Layer a b → Prop
   | a, _, .act _ => a ≤ n
   | a, _, .softmax => a ≤ n
   | a, _, .layerNorm _ _ _ => a ≤ n
+  | a, _, .rmsNorm _ _ => a ≤ n
+  | _, _, @Layer.glu a _ => a + a ≤ n ∧ a ≤ n
+  | _, _, @Layer.maxPool a k => a * (k + 1) ≤ n ∧ a ≤ n
   | a, _, .identity => a ≤ n
   | _, _, .seq l₁ l₂ => l₁.DimLE n ∧ l₂.DimLE n
   | _, _, @Layer.par a b c d l₁ l₂ => a + c ≤ n ∧ b + d ≤ n ∧ l₁.DimLE n ∧ l₂.DimLE n
@@ -940,6 +959,9 @@ theorem monotone_or_antitone_of_dimLE_one {a b : ℕ} (l : Layer a b) (h : l.IsR
     · exact Or.inr (relu_monotone.comp_antitone hj)
   | softmax => exact absurd h id
   | layerNorm γ β ε => exact absurd h id
+  | rmsNorm γ ε => exact absurd h id
+  | glu σ => exact absurd h id
+  | maxPool => exact absurd h id
   | identity => exact absurd h id
   | seq l₁ l₂ ih₁ ih₂ =>
     intro g hg j

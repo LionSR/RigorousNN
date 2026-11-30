@@ -346,6 +346,22 @@ Every single-hidden-layer $\ReLU$ network $\R \to \R$ of width $m$ agrees on a h
 Process the neurons $c_j\,\ReLU(w_j x + \beta_j)$ one per layer. Each hidden layer holds four nonnegative numbers: the shifted input $x - a$, the current neuron $\ReLU(w_j x + \beta_j)$, and the partial sums of the neurons already processed with positive and with negative output weight, the latter with its sign removed. All four pass through $\ReLU$ unchanged, the next layer computes its neuron from $x - a$, and the output layer returns the difference of the two partial sums. The approximation statement follows from the one-dimensional case of Theorem~\ref{thm:relu-uat}.
 \end{proof}
 
+\begin{theorem}[Sharper quantitative approximation constants and scalings]
+\label{thm:sharp-uat}
+\lean{RigorousNN.FNN.multiNarrowNet, RigorousNN.FNN.relu_deep_narrow_multiDim_of_shallow, RigorousNN.FNN.relu_deep_narrow_multiDim_uat, RigorousNN.FNN.relu_deep_narrow_width_three_uat, RigorousNN.FNN.pwLinearNet, RigorousNN.FNN.pwLinearNet_isReLUMLP, RigorousNN.FNN.pwLinearNet_depth, RigorousNN.FNN.pwLinearNet_width, RigorousNN.FNN.relu_oneDim_lipschitz_sharp, RigorousNN.FNN.abs_sub_linear_interp_le_of_hasDerivAt_lipschitz, RigorousNN.FNN.relu_oneDim_c1_lip_quadratic, RigorousNN.FNN.barron_l2_rate_variance_reduced, RigorousNN.FNN.barron_l2_rate_bounded_range, RigorousNN.FNN.barron_l2_rate_sigmoid_sharp, RigorousNN.FNN.barron_l2_rate_ramp_sharp}
+\leanok
+\uses{thm:deep-narrow, thm:barron-rate, thm:relu-quant-deep-uat}
+\begin{enumerate}
+  \item \emph{Multivariate narrow width $d + 2$ (width $3$ in one dimension).} Every single-hidden-layer $\ReLU$ network $\R^d \to \R$ of width $m$ agrees identically on any compact box $\prod_{i=1}^d [a_i, b_i]$ with a $\ReLU$ multilayer perceptron of depth $m$ and width at most $d + 2$. In particular, continuous functions on any compact $K \subset \R^d$ are uniformly approximated by $\ReLU$ networks of width at most $d + 2$, sharpening width $4$ to width $3$ when $d = 1$.
+  \item \emph{Sharp one-dimensional Lipschitz and quadratic $C^{1,1}$ rates.} For $a < b$ and $N \ge 1$, a depth-$1$, width-$N$ $\ReLU$ network interpolates any function $g$ on $N$ uniform subintervals of $[a, b]$ with uniform error at most $L(b - a)/(2N)$ when $g$ is $L$-Lipschitz, and at most $L_1 (b - a)^2 / (8 N^2)$ when $g$ is differentiable with $L_1$-Lipschitz derivative.
+  \item \emph{Variance-reduced and centered Barron $L^2$ rates.} In the setting of Theorem~\ref{thm:barron-rate}, retaining the mean-square variance term yields squared $L^2$ error at most $((M \sum_j |c_j|)^2 - \|f\|_{L^2}^2)/m$. Moreover, if the activation takes values in $[\alpha, \beta]$ and an output bias is permitted, centering by $(\alpha + \beta)/2$ gives $L^2$ error at most $\frac{\beta - \alpha}{2} (\sum_j |c_j|)/\sqrt{m}$; in particular, for the logistic sigmoid and the ramp activation ($[\alpha, \beta] = [0, 1]$), the error is at most $(\sum_j |c_j|)/(2\sqrt{m})$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1), shift the input to $x - a \ge 0$ and add a single constant offset $M \ge 0$ large enough that the running partial sum $M + \sum_{r < k} c_r \ReLU(\langle w_r, x \rangle + \beta_r)$ stays nonnegative on the box; each layer then needs only $d$ input slots, one active unit, and one accumulator slot, and the output layer subtracts $M$. For (2), absorbing $g(a)$ into the output bias and dropping the inactive knot at $b$ leaves $N$ units; on $[t_j, t_{j+1}]$ with $x = (1 - \lambda) t_j + \lambda t_{j+1}$, the Lipschitz error is bounded by $2\lambda(1 - \lambda) L h \le \frac{1}{2} L h$, while the $C^{1,1}$ error follows from applying Rolle's theorem twice to $g(t) - \hat g(t) - c(t - t_j)(t_{j+1} - t)$ to obtain $|c| \le L_1 / 2$ and hence error at most $\frac{1}{2} L_1 \cdot \frac{1}{4} h^2 = L_1 h^2 / 8$. For (3), the variance-reduced bound comes directly from Maurey's empirical averaging lemma, and replacing $\sigma$ by $\sigma - (\alpha + \beta)/2$ halves the radius to $(\beta - \alpha)/2$ while absorbing the constant shift into the output bias.
+\end{proof}
+
 \begin{theorem}[Deep $\ReLU$ approximation of the square]
 \label{thm:yarotsky-square}
 \lean{RigorousNN.FNN.yarotskySum, RigorousNN.FNN.tent_square_identity, RigorousNN.FNN.yarotskySum_sub_sq, RigorousNN.FNN.yarotskySum_error, RigorousNN.FNN.squareNet, RigorousNN.FNN.squareNet_eval, RigorousNN.FNN.squareNet_width, RigorousNN.FNN.squareNet_depth, RigorousNN.FNN.squareNet_isReLUMLP, RigorousNN.FNN.relu_square_approx}

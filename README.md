@@ -13,15 +13,15 @@
 | [**Quick start**](#quick-start)
 | [**Blueprint**](https://sirui-lu.com/RigorousNN/blueprint/)
 
-RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum many-body state representations, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Across 308 files (~2,170 theorems), every proof is verified with **zero `sorry`** and **only standard foundational axioms** (`propext`, `Classical.choice`, `Quot.sound`).
+RigorousNN is a Lean 4 formalization of neural-network expressivity and quantum many-body state representations, built over [Mathlib](https://github.com/leanprover-community/mathlib4), [QICLean](https://github.com/LionSR/QICLean), and [TNLean](https://github.com/LionSR/TNLean). Across 313 files (~2,400 theorems), every proof is verified with **zero `sorry`** and **only standard foundational axioms** (`propext`, `Classical.choice`, `Quot.sound`).
 
 ## Neural networks
 
 ![Neural networks: universal approximation, depth, attention, and computation](docs/assets/nn-theory.svg)
 
-* **Approximation, depth, and sample complexity** ([`RigorousNN/FNN`](RigorousNN/FNN/LLPS.lean)) — Cybenko, ReLU, Leshno–Lin–Pinkus–Schocken (iff non-polynomial), $L^p(\mu)$, $C^1$ derivatives, Barron $O(B/\sqrt{m})$ $L^2$ rates, Telgarsky and Yarotsky depth separations, finite-sample interpolation thresholds, and minimax Lipschitz recovery.
-* **Attention, memory, and computation** ([`RigorousNN/NN`](RigorousNN/NN/Layer.lean), [`FrozenAttentionAdapter`](RigorousNN/Autoregressive/FrozenAttentionAdapter.lean), [`UniversalGrid`](RigorousNN/Autoregressive/UniversalGrid.lean)) — exact frozen-head LoRA rank and KL bounds, ALiBi streaming caches, in-context Chebyshev ridge regression, pure-softmax collapse, softmax-vs-linear cache separations, and Turing-complete looped and autoregressive decoders.
-* **FlashAttention, cost models, and scaling laws** ([`FlashAttention`](RigorousNN/NN/FlashAttention.lean), [`AttentionCost`](RigorousNN/NN/AttentionCost.lean), [`Scaling.Law`](RigorousNN/Scaling/Law.lean), [`Scaling.Comparison`](RigorousNN/Scaling/Comparison.lean)) — exactness of blockwise online softmax and split-key recombination over $\mathbb{R}$, exact HBM traffic vs. compute ratios compared against published A100 benchmarks, compute-optimal scaling frontiers ($N^* \propto K^{\beta/(\alpha+\beta)}$), and algebraic checks of published GPT-3, Chinchilla, PaLM, LLaMA, and DeepSeek tables.
+* **Approximation, depth, and sample complexity** ([`RigorousNN/FNN`](RigorousNN/FNN/LLPS.lean), [`SharpUAT`](RigorousNN/FNN/SharpUAT.lean)) — Cybenko, ReLU, Leshno–Lin–Pinkus–Schocken (iff non-polynomial), $L^p(\mu)$, $C^1$ derivatives, variance-reduced and centered Barron $(\sum |c_j|)/(2\sqrt{m})$ $L^2$ rates, sharp 1D Lipschitz $L(b-a)/(2N)$ and quadratic $C^{1,1}$ $L_1(b-a)^2/(8N^2)$ rates, width-$(d+2)$ narrow ReLU UAT (width 3 in 1D), Telgarsky and Yarotsky depth separations, finite-sample interpolation thresholds, and minimax Lipschitz recovery.
+* **Native neural-network layer library & separations** ([`Layer`](RigorousNN/NN/Layer.lean), [`Attention`](RigorousNN/NN/Attention.lean), [`Recurrent`](RigorousNN/NN/Recurrent.lean), [`Lipschitz`](RigorousNN/NN/Lipschitz.lean), [`Loss`](RigorousNN/NN/Loss.lean), [`Expressivity`](RigorousNN/NN/Expressivity.lean)) — single native `Layer` and `SeqLayer` hierarchy covering dense layers, modern activations (`SiLU`, `ELU`, `GELU`, `LogSoftmax`), `LayerNorm`, `RMSNorm`, `GroupNorm`, `BatchNorm` (with exact Linear+BN folding), `GLU`/`SwiGLU`/`GeGLU`/`ReGLU`, `MaxPool`/`AvgPool`, causal and circular `Conv1D`, `GQA`/`MQA`, split-half `RoPE` attention, `RNN`/`GRU`/`LSTM` scan cells, Pre-/Post-Norm and LLaMA blocks, sharp $\ell_\infty$ Lipschitz calculus, Gibbs' inequality and exact Fréchet gradients ($\nabla \mathrm{CE} = \mathrm{softmax} - p$), and exact native architectural separations (`SwiGLU`/`GeGLU`/`ReGLU` vs. ReLU, width-1 ResNet vs. width-1 MLP, `RMSNorm` vs. `LayerNorm`, depth-1 Maxout, and RoPE/Conv1D/RNN vs. position-free attention).
+* **Attention computation, FlashAttention, and scaling laws** ([`FlashAttention`](RigorousNN/NN/FlashAttention.lean), [`AttentionCost`](RigorousNN/NN/AttentionCost.lean), [`FrozenAttentionAdapter`](RigorousNN/Autoregressive/FrozenAttentionAdapter.lean), [`UniversalGrid`](RigorousNN/Autoregressive/UniversalGrid.lean), [`Scaling.Law`](RigorousNN/Scaling/Law.lean)) — exact blockwise online softmax and split-key recombination, HBM traffic vs. compute ratios against A100 benchmarks, exact frozen-head LoRA rank/KL bounds, ALiBi streaming caches, in-context Chebyshev ridge regression, Turing-complete looped and autoregressive decoders, compute-optimal scaling frontiers ($N^* \propto K^{\beta/(\alpha+\beta)}$), and algebraic checks of GPT-3, Chinchilla, PaLM, LLaMA, and DeepSeek tables.
 
 ## Quantum states and tensor networks
 
@@ -102,14 +102,14 @@ texra-blueprint paper-gaps check
 
 | Ch. | Topic | Directory |
 | :-: | --- | --- |
-| 1 | Feedforward UAT, depth separations, sample complexity &amp; ReLU tensor compilers | `RigorousNN/FNN/` |
+| 1 | Feedforward UAT, sharp quantitative rates, depth separations &amp; ReLU tensor compilers | `RigorousNN/FNN/` |
 | 2 | RBM universal approximation, exact complex universality, area &amp; volume laws | `RigorousNN/RBM/` |
 | 3 | Stabilizer, XS-stabilizer, hypergraph, toric code, 2D CZX &amp; 1D AKLT RBMs | `RigorousNN/Stabilizer/` |
 | 4 | Entangled Plaquette States, String-Bond States, Jastrow, Laughlin &amp; DBM hierarchy | `RigorousNN/SBS/` |
 | 5 | Deep Boltzmann machines for quantum circuits, MPS/PEPS &amp; gapped ground states | `RigorousNN/DBM/` |
 | 6 | Constructive exact DBM imaginary-time evolution (Strang TFI &amp; 1d-3h Heisenberg) | `RigorousNN/ConstructiveDBM/` |
 | 7 | Autoregressive NQS, Tensorial RNNs, 1-head Transformer QS &amp; tensor separations | `RigorousNN/Autoregressive/` |
-| 8 | Composable neural-network layers, FlashAttention &amp; its I/O cost model | `RigorousNN/NN/`, `RigorousNN/Benchmarks/` |
+| 8 | Native neural-network layers, Lipschitz bounds, losses, separations &amp; FlashAttention | `RigorousNN/NN/`, `RigorousNN/Benchmarks/` |
 | 9 | Attention computation, LoRA, in-context ridge, streaming caches &amp; TM decoders | `RigorousNN/Autoregressive/` |
 | 10 | Scaling laws, compute budgets &amp; comparison with published model tables | `RigorousNN/Scaling/` |
 

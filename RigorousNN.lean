@@ -1,9 +1,13 @@
 import RigorousNN.Basic
 import RigorousNN.NN.Activation
 import RigorousNN.NN.Layer
+import RigorousNN.NN.Recurrent
 import RigorousNN.NN.Attention
 import RigorousNN.NN.FlashAttention
 import RigorousNN.NN.AttentionCost
+import RigorousNN.NN.Lipschitz
+import RigorousNN.NN.Loss
+import RigorousNN.NN.Expressivity
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
@@ -15,6 +19,7 @@ import RigorousNN.FNN.DeepSquare
 import RigorousNN.FNN.DeepPower
 import RigorousNN.FNN.DeepProduct
 import RigorousNN.FNN.DeepNarrow
+import RigorousNN.FNN.SharpUAT
 import RigorousNN.FNN.Memorization
 import RigorousNN.FNN.NarrowMemorization
 import RigorousNN.FNN.TensorNetworkReLU
