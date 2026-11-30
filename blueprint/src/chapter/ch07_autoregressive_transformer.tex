@@ -389,6 +389,24 @@ For every $L \in \N$ and every $\varepsilon > 0$, there exists a depth-$1$ pure 
 For bits $u, w \in \{0, 1\}$, $\ReLU(u + w - 1) = u w$, so a depth-$1$, $L$-neuron $\ReLU$ layer computes the exact log-phase $i\pi \sum_{r=1}^L v_r v_{L+r}$ of $\Psi_{\mathrm{vol},L}$ identically on $\{0, 1\}^{2L}$. Smoothing this layer via Theorem~\ref{thm:nn-softplus}(1) produces a depth-$1$, $L$-neuron pure softplus layer whose complex log-error is at most $\min(\varepsilon, 1)$ everywhere, giving fidelity at least $1 - \varepsilon^2$ by Theorem~\ref{thm:ntc-fidelity}(1). The periodic and open MPS impossibility statements follow from the half-chain Schmidt rank $2^L$ established in Theorems~\ref{thm:rbm-volume-law-mps} and~\ref{thm:trnn-tightness-2d}.
 \end{proof}
 
+\begin{theorem}[End-to-end neural quantum states for 1D gapped local Hamiltonian ground states]
+\label{thm:chain-ground-state-nqs}
+\lean{RigorousNN.NTC.obcChainTensor_to_openMPS_eval, RigorousNN.NTC.isOpenMPS_to_openMPS, RigorousNN.NTC.openMPS_to_dbm, RigorousNN.NTC.openMPSAddConst_eval, RigorousNN.NTC.openMPS_exists_nonvanishing_shift, RigorousNN.NTC.gapped_1d_chain_polynomial_openMPS, RigorousNN.NTC.gapped_1d_chain_polynomial_relu, RigorousNN.NTC.gapped_1d_chain_polynomial_tensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_dbm, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_sequential}
+\leanok
+\uses{thm:mps-exact-relu,thm:mps-trnn-exact,thm:gd-tns-dbm,thm:ntc-mps-corollaries}
+Let $H$ be a Hermitian range-$R$ chain Hamiltonian on $L \ge 1$ qubits with term norms bounded by $J \ge 0$, spectral gap $\Delta > 0$, and unique normalized ground state $|\Omega\rangle$. Set $C(R, J, \Delta)$ and $c(R, J, \Delta)$ to be the explicit area-law bond prefactor and exponent from \texttt{TNLean}. Then unconditionally for every $\varepsilon \in (0, 1]$, letting $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$, $|\Omega\rangle$ is approximated within Euclidean norm $\varepsilon$ by:
+\begin{enumerate}
+  \item a pair of native depth-$L$ $\ReLU$ multilayer perceptrons (for real and imaginary parts) of width at most $L + 4 D$;
+  \item a one-dimensional linear tensorial RNN of hidden dimension $D$;
+  \item a two-hidden-layer DBM with at most $32 L D^2$ hidden units and at most $(L + 1)\lceil \log_2 D\rceil + L$ deep units; and
+  \item pure softplus feedforward NQS compiled from both the balanced parallel ($O(\log L \cdot \log^2 D + K^2)$ depth, $O(L D^3 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons) and sequential ($O(L \log^2 D + K^2)$ depth, $O(L D^2 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons) MPS contractions of Theorem~\ref{thm:ntc-mps-corollaries}, achieving normalized $\ell^2$ error at most $\varepsilon$ up to a global phase.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+The one-dimensional area-law approximation theorem of \texttt{TNLean} yields a normalized open-boundary MPS $|\Phi\rangle$ with bond dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and $\|\Phi - \Omega\|_2 \le \varepsilon$. Zero-padding the rectangular chain tensors converts $|\Phi\rangle$ identically into a uniform-bond open MPS. Applying Theorem~\ref{thm:mps-exact-relu} gives~(1), the exact parameter bijection of Theorem~\ref{thm:mps-trnn-exact} gives~(2), and contracting the open-chain factor graph via Theorem~\ref{thm:gd-tns-dbm} (absorbing the endpoint vectors into the boundary sites) gives~(3). For~(4), take accuracy $\varepsilon/3$ for $|\Phi\rangle$, add a tiny rank-$1$ constant shift $\delta_r + i\delta_i$ (increasing bond dimension to $D + 1$ while avoiding the finitely many zeros of $\operatorname{Re}\Phi$ and $\operatorname{Im}\Phi$ within $\ell^2$ error $\varepsilon/6$), compile the shifted MPS via Theorem~\ref{thm:ntc-mps-corollaries} to fidelity at least $1 - (\varepsilon/6)^2$, and convert fidelity to normalized $\ell^2$ phase distance via $2 - 2|\braket{u}{w}| \le 2(1 - |\braket{u}{w}|^2)$.
+\end{proof}
+
 \section{Exact finite-prefix representation with one scalar head}
 
 \begin{theorem}[A scalar feature for every normalized finite wavefunction]

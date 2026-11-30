@@ -441,3 +441,39 @@ natively on `RigorousNN.NN.Layer` (`Layer.IsSoftplus` and `Layer.toSoftplus`).
   - Corollary 4 realizes volume-law NQS directly as native `Layer.IsSoftplus`
     networks (using `log(1 + exp(θ)) = softplus(θ)` or `toSoftplus` on ReLU
     graph states), separating `IsSoftplus` NQS from MPS.
+
+## 7. End-to-End Local Hamiltonian Ground-State Bridges (`TNLean` $\to$ `RigorousNN`)
+
+Connecting `TNLean`'s unconditional area-law and tensor-network approximation
+theorems directly to `RigorousNN`'s neural-network compilers produces
+zero-hypothesis, kernel-checked end-to-end theorems for gapped local
+Hamiltonians in both 1D and 2D:
+
+- **1D gapped chains (`RigorousNN/NTC/ChainGroundState.lean`)**:
+  - `TNLean.MPS.AreaLaw.exists_isOpenMPS_norm_sub_le_of_error_rpow` produces a
+    normalized open-boundary MPS `IsOpenMPS L 2 D Φ` with polynomial bond
+    dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and
+    $\|\Phi - \Omega\|_2 \le \varepsilon$.
+  - Zero-padding (`obcChainTensor_to_openMPS`) transports this identically to
+    `RigorousNN.Autoregressive.OpenMPS L (max 1 D)`, from which four neural
+    representations follow directly:
+    1. Native depth-$L$, width $\le L + 4D$ ReLU MLPs (`openMPS_exact_relu`);
+    2. 1D linear tensorial RNNs of hidden dimension $D$ (`openMPSLinearRNNEquiv`);
+    3. Two-hidden-layer DBMs with $m_1 \le 32 L D^2$, $m_2 \le (L+1)\lceil \log_2 D\rceil + L$
+       via `openMPS_to_dbm` (absorbing boundary vectors into end sites and
+       invoking `factorGraph_to_dbm`);
+    4. Pure softplus NQS via both parallel and sequential MPS contractions of
+       `arXiv:2103.10293`, using a rank-1 constant shift `openMPSAddConst` (bond
+       dimension $D + 1$) to avoid zeros of $\operatorname{Re}\Phi, \operatorname{Im}\Phi$
+       within $\ell^2$ error $\varepsilon/6$, then converting fidelity
+       $\ge 1 - (\varepsilon/6)^2$ into normalized $\ell^2$ phase distance $\le \varepsilon$.
+- **2D gapped square-lattice Hamiltonians (`RigorousNN/DBM/SquareLatticePEPS.lean`, `RigorousNN/DBM/SquareLatticeGroundState.lean`)**:
+  - `SquareLatticePEPS.lean` transports `TNLean.PEPS.Tensor (squareLatticeGraph L L) 2`
+    to a degree-$\le 4$ finite graph on `Fin (L * L)` (`squareFinGraph`), compiles
+    it identically to a two-hidden-layer DBM (`m₁ ≤ 128 L² D⁴`,
+    `m₂ ≤ 2 L² ⌈log₂ D⌉ + L²`), and lifts `HasPEPSApproximation` to
+    `HasDBMApproximation`.
+  - `SquareLatticeGroundState.lean` instantiates this directly with
+    `TNLean.PEPS.Approximation.polynomialPEPSApproximation`, yielding
+    unconditional end-to-end polynomial-size DBM approximation of unique gapped
+    2D square-lattice ground states (`gapped_2d_squareGroundState_polynomial_dbm`).

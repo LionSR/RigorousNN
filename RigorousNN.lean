@@ -48,6 +48,7 @@ import RigorousNN.DBM.Circuits
 import RigorousNN.DBM.TensorNetworks
 import RigorousNN.DBM.GroundState
 import RigorousNN.DBM.SquareLatticePEPS
+import RigorousNN.DBM.SquareLatticeGroundState
 import RigorousNN.ConstructiveDBM.Gadgets
 import RigorousNN.ConstructiveDBM.TFI
 import RigorousNN.ConstructiveDBM.Heisenberg
@@ -62,6 +63,7 @@ import RigorousNN.NTC.ComplexSplit
 import RigorousNN.NTC.SoftplusInverse
 import RigorousNN.NTC.LogPolarReadout
 import RigorousNN.NTC.TensorContraction
+import RigorousNN.NTC.ChainGroundState
 
 -- Further representation theorems, quantitative bounds and machine simulations.
 import RigorousNN.Autoregressive.AdapterCrossEntropy
