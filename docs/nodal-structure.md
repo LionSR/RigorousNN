@@ -84,7 +84,15 @@ $$
 
 This is an exponential lower bound at *fixed* contrast, with no exact zero. It leaves open only hidden units whose angle crosses $\operatorname{Re}\theta=0$ somewhere without producing an exact zero. [Gapped hidden units](../RigorousNN/RBM/GappedContrast.lean)
 
-**The remaining regime, not formalized.** For units that cross the unit circle, $\log|1+e^{\theta}|$ has a logarithmic singularity at $\theta=i\pi$. Two heuristic arguments suggest that the bound persists with bounded real parts $|\operatorname{Re}\theta_j|\le B$. First, near-zeros can be covered by equality sets after rounding the labels on a few shifted grids, which gives $2^L\le64m^2$ when the required suppression is below roughly $(1+e^{B})^{-m^2}$. Second, the correlation of $g(A(x)+B(y))$ with a Hadamard matrix is at most the Fourier-algebra norm of $g$ times $\sqrt{\kappa|X||Y|}$, and truncating the logarithm at depth $T\sim mB$ suggests $m\gtrsim2^{L/4}/\sqrt{B}$ at fixed contrast. Neither argument has been checked in Lean and both should be read as conjectures.
+**Crossing the unit circle with bounded dynamic range, formalized.** Hidden angles may also wind around the unit circle. Suppose only that every hidden factor has modulus in $[e^{-T},e^{T}]$. Put $t=|1+\alpha(x)\beta(y)|^2\in[e^{-2T},e^{2T}]$, $c$ the midpoint of this interval and $s=(t-c)/c$, so $|s|\le\tanh 2T<1$. Since $t=1+2\operatorname{Re}(\alpha\beta)+|\alpha|^2|\beta|^2$, every column of $s^k$ is a polynomial of degree $2k$ in $\operatorname{Re}\alpha$ and $\operatorname{Im}\alpha$ and lies in a space of dimension $(2k+1)^2$. Lindsey's lemma in rank-times-Frobenius form, applied term by term to $\log(1+s)=\sum_k(-1)^{k+1}s^k/k$, bounds the correlation of $\log|1+\alpha\beta|$ with the Hadamard pattern by $(T+e^{4T})\sqrt{\kappa|X||Y|}$. At fixed contrast this gives
+
+$$
+\frac{\Gamma}{2}\,2^{L/2}\le A+|\tau|+m\,(T+e^{4T}).
+$$
+
+For classical RBMs with real angles $|\theta_j|\le B$ the factors lie in $[1,e^{B+1}]$, so a real RBM distribution whose log-probabilities separate the two classes of the pattern by $\Gamma$ needs $m\ge(\Gamma 2^{L/2}/2-A-|\tau|)/(B+1+e^{4(B+1)})$ hidden units. This is a bounded-weight statement in the spirit of Martens et al., for a different distribution and with an explicit constant. [Bounded dynamic range](../RigorousNN/RBM/BoundedRangeContrast.lean) · [Classical RBMs](../RigorousNN/RBM/ClassicalContrast.lean)
+
+**The remaining regime, not formalized.** The bounds degrade when hidden factors come exponentially close to zero, $T\gtrsim L$. Exact zeros are covered by the first theorem of this note. Between the two lies the regime of deep near-zeros, which is exactly where the counting of equality sets and the Fourier argument have to be combined. We have not done this.
 
 **Related work.** Zero patterns of *real* RBM distributions and of mixtures of products are studied by Montúfar and Morton in the closure of the model. Lindsey's lemma and rectangle arguments are standard in communication complexity. We did not find the equality-set description of the nodes of complex RBM wavefunctions, the exponential bound for $\Phi_L$, or the logarithmic sector construction in the literature we searched; this is a statement about our search, not a priority claim. [Montúfar and Morton, SIAM J. Discrete Math. 2015](https://arxiv.org/abs/1206.0387)
 
@@ -96,7 +104,7 @@ This is an exponential lower bound at *fixed* contrast, with no exact zero. It l
 
 ## Open problems
 
-1. Does every RBM that approximates $\Phi_L$ to constant fidelity need superpolynomially many hidden units? The exact case and the case without unit-circle crossings are settled above; the crossing case is open.
+1. Does every RBM that approximates $\Phi_L$ to constant fidelity need superpolynomially many hidden units? Exact representation and fixed contrast with hidden factors of modulus in $[e^{-T},e^T]$, $e^{4T}\ll 2^{L/2}$, are settled above. Factors with deep near-zeros remain open, as does fidelity, which allows errors on a vanishing fraction of configurations.
 2. What is the exact hidden-unit complexity of the W state? The sector construction gives $\lceil\log_2 n\rceil$ and the Schmidt rank gives only one.
 3. Which physically natural constraints have node sets with large equality-cover number? Candidates are sectors of non-onsite symmetries and kinematic constraints such as blockade or dimer rules.
 4. Does an analogous obstruction exist for factors of rank three, where orthogonality is no longer equality?

@@ -120,6 +120,23 @@ The Cauchy--Schwarz argument of Lindsey's lemma gives $|\sum_{x,y} H(x,y) p(x) q
 $\log|1 + \alpha_j\beta_j| = \operatorname{Re}\sum_{n \ge 1} (-1)^{n+1} (\alpha_j\beta_j)^n / n$ converges absolutely; the $n$-th term is rank one with entries bounded by $e^{-n\gamma}/n$, and $\sum_{n \ge 1} 2 e^{-n\gamma} = 2/(e^\gamma - 1)$. The prefactor contributes a constant, a function of $x$ and a function of $y$. For the contrast statement sum $H(x,y)(\log|\Psi| - \tau) \le -\Gamma/2$ over all entries and use $\sum_{x,y} H = 2^L$. An always-on unit is turned off by $1 + e^{\theta} = e^{\theta}(1 + e^{-\theta})$, which moves its affine part into the prefactor.
 \end{proof}
 
+\begin{theorem}[Fixed contrast with bounded dynamic range]
+\label{thm:rbm-bounded-range-contrast}
+\lean{RigorousNN.RBM.span_bilinear_sum_sq_le, RigorousNN.RBM.abs_span_sum_le, RigorousNN.RBM.monoSpan, RigorousNN.RBM.mul_mem_monoSpan, RigorousNN.RBM.pow_mem_monoSpan, RigorousNN.RBM.norm_one_add_mul_sq, RigorousNN.RBM.abs_sum_log_norm_one_add_le_of_range, RigorousNN.RBM.abs_sum_log_norm_one_add_le_of_exp_range, RigorousNN.RBM.rbm_boundedRange_logAmplitude_correlation_le, RigorousNN.RBM.rbm_boundedRange_contrast_lower_bound, RigorousNN.RBM.RealBinaryRBM.toComplex, RigorousNN.RBM.RealBinaryRBM.eval_toComplex, RigorousNN.RBM.realRBM_contrast_lower_bound}
+\leanok
+\uses{thm:rbm-gapped-contrast}
+\begin{enumerate}
+  \item If every column of $M$ lies in a space spanned by $r$ functions and $|M| \le B$, then $|\sum_{x,y} H(x,y) M(x,y)| \le B\sqrt{r}\sqrt{\kappa |X| |Y|}$.
+  \item If $e^{-T} \le |1 + \alpha(x)\beta(y)| \le e^{T}$ for all $x, y$, then $\bigl|\sum_{x,y} H(x,y)\log|1 + \alpha(x)\beta(y)|\bigr| \le (T + e^{4T})\sqrt{\kappa|X||Y|}$.
+  \item If every hidden factor of an RBM on $2L$ qubits has modulus in $[e^{-T}, e^{T}]$ and the contrast hypotheses of Theorem~\ref{thm:rbm-gapped-contrast} hold, then $\frac{\Gamma}{2} 2^L \le (A + |\tau| + m(T + e^{4T}))\, 2^{L/2}$. Hidden angles may cross the unit circle.
+  \item For a real RBM with hidden angles $|\theta_j| \le B$, the same holds for its log-weights with $T = B + 1$; normalizing to probabilities shifts $\tau$ by $\log Z$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+For (1) choose an orthonormal basis $\beta_1, \dots, \beta_R$, $R \le r$, of the column space, expand $M(x, y) = \sum_k c_k(y)\beta_k(x)$, apply Lindsey's lemma in vector form to each $k$, and use the Cauchy--Schwarz inequality over $k$ together with Parseval's identity. For (2) let $t = |1 + \alpha\beta|^2 \in [a, b]$ with $a = e^{-2T}$, $b = e^{2T}$, let $c$ be the midpoint and $s = (t - c)/c$, so $|s| \le q = (b - a)/(b + a)$. Since $t = 1 + 2(\operatorname{Re}\alpha\operatorname{Re}\beta - \operatorname{Im}\alpha\operatorname{Im}\beta) + |\alpha|^2|\beta|^2$, each column of $s^k$ is a combination of the monomials $(\operatorname{Re}\alpha)^i(\operatorname{Im}\alpha)^j$ with $i, j \le 2k$. Item (1) bounds the $k$-th term of $\tfrac12\log(1 + s) = \tfrac12\sum_k (-1)^{k+1}s^k/k$ by $\tfrac12 q^k (2k+1) k^{-1} \sqrt{\kappa|X||Y|}$, and summing gives $\tfrac32\, q/(1-q) = \tfrac34(e^{4T} - 1)$; the constant $\tfrac12\log c$ contributes at most $T$. Items (3) and (4) follow as in Theorem~\ref{thm:rbm-gapped-contrast}.
+\end{proof}
+
 \begin{theorem}[A bond-dimension-three MPS outside small RBMs]
 \label{thm:mps-exceeds-rbm}
 \lean{RigorousNN.RBM.BinaryRBM.reindex, RigorousNN.RBM.BinaryRBM.eval_reindex, RigorousNN.RBM.interleave, RigorousNN.RBM.pairCat, RigorousNN.RBM.pairCat_eq, RigorousNN.RBM.pairCatMPS, RigorousNN.RBM.pairCatMPS_eval, RigorousNN.RBM.pairCat_not_rbm, RigorousNN.RBM.openMPS_exceeds_rbm, RigorousNN.RBM.linearTensorialRNN_exceeds_rbm}
