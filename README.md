@@ -117,6 +117,14 @@ texra-blueprint paper-gaps check
 
 </details>
 
+## Citations & Downstream Use
+
+If you use RigorousNN in your research, use GitHub's **Cite this repository** button (backed by [`CITATION.cff`](CITATION.cff)).
+
+- **Transformers & bounded-memory forgetting:** J. Wang, L. Brunswic, and B. Sengupta (*What exact recall costs, and what it misses*, [arXiv:2612.13325](https://arxiv.org/abs/2612.13325)) cite `RigorousNN/Autoregressive/SparseRoutingError.lean` in their analysis of sparse key routing and bounded-memory forgetting laws.
+
+See the full impact and source catalog at [sirui-lu.com/projects/rigorousnn/impact/](https://sirui-lu.com/projects/rigorousnn/impact/).
+
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE). Started from [oh-my-formalization](https://github.com/LionSR/oh-my-formalization).
