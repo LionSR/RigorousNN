@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "RigorousNN: Machine-checked neural-network theory in Lean 4"
+message: "If you use RigorousNN in your research, please cite this repository."
+type: software
+authors:
+  - family-names: Lu
+    given-names: Sirui
+    affiliation: "Max-Planck-Institut für Quantenoptik and Munich Center for Quantum Science and Technology"
+repository-code: "https://github.com/LionSR/RigorousNN"
+url: "https://sirui-lu.com/RigorousNN/"
+license: Apache-2.0
+date-released: "2026-12-17"
+keywords:
+  - Lean 4
+  - neural networks
+  - universal approximation
+  - transformers
+  - restricted Boltzmann machines
+  - formal verification
