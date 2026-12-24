@@ -1564,21 +1564,9 @@ private lemma matChainParCircuit_depth_le {χ : ℕ} (k : ℕ)
       set l := (m + 2) / 2 - 1
       set r := (m + 2) - (m + 2) / 2 - 1
       set d := Nat.clog 2 (m + 2)
-      have hd_pos : 0 < d := by
-        by_contra h0
-        have hd0 : d = 0 := by omega
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        rw [show Nat.clog 2 (m + 2) = 0 from hd0, pow_zero] at hle
-        omega
-      have hpow : m + 2 ≤ 2 * 2 ^ (d - 1) := by
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        have hdeq : d = (d - 1) + 1 := by omega
-        rw [show Nat.clog 2 (m + 2) = d from rfl, hdeq, pow_succ'] at hle
-        exact hle
-      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
-      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
+      have hd : Nat.clog 2 (l + 1) < d ∧ Nat.clog 2 (r + 1) < d := clog_halves_lt m
+      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.1
+      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.2
       have hlr : (l + 1) + (r + 1) = m + 2 := by omega
       let AL : Fin (l + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
         fun i => A (Fin.cast hlr (Fin.castAdd (r + 1) i))
@@ -2619,16 +2607,6 @@ lemma volumeLawReLULogAmp_depth (L : ℕ) : (volumeLawReLULogAmp L).depth = 1 :=
 lemma volumeLawReLULogAmp_numNeurons (L : ℕ) : (volumeLawReLULogAmp L).numNeurons = L := by
   simp [volumeLawReLULogAmp, Layer.shallow, Layer.linear, Layer.numNeurons]
 
-private lemma sum_fin_two_mul_real {L : ℕ} (f : Fin (2 * L) → ℝ) :
-    (∑ i : Fin (2 * L), f i) =
-      ∑ r : Fin L, (f ⟨r.val, by omega⟩ + f ⟨L + r.val, by omega⟩) := by
-  rw [← Finset.sum_add_sum_compl (leftHalf L), Finset.sum_add_distrib]
-  congr 1
-  · rw [← Finset.sum_coe_sort (leftHalf L)]
-    exact (Fintype.sum_equiv (leftHalfEquiv L) _ _ fun _ => rfl).symm
-  · rw [← Finset.sum_coe_sort (leftHalf L)ᶜ]
-    exact (Fintype.sum_equiv (rightHalfEquiv L) _ _ fun _ => rfl).symm
-
 private lemma relu_bit_and (a b : Fin 2) :
     NN.relu ((a : ℕ) + (b : ℕ) + (-1 : ℝ)) = (((a : ℕ) * (b : ℕ) : ℕ) : ℝ) := by
   fin_cases a <;> fin_cases b <;> norm_num [NN.relu]
@@ -2653,7 +2631,7 @@ theorem volumeLawReLULogAmp_eval_exp (L : ℕ) (v : Fin (2 * L) → Fin 2) :
         (∑ i : Fin (2 * L),
           (if i.val = r.val ∨ i.val = L + r.val then (1 : ℝ) else 0) * bitEmbed v i) =
         ((v ⟨r.val, by omega⟩ : ℕ) : ℝ) + ((v ⟨L + r.val, by omega⟩ : ℕ) : ℝ) := by
-      rw [sum_fin_two_mul_real]
+      rw [sum_fin_two_mul]
       rw [Finset.sum_eq_single r]
       · simp [bitEmbed]
       · intro k _ hkr

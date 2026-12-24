@@ -687,6 +687,14 @@ theorem logSumTree_numEdges_le (k : ℕ) : (logSumTree k).numEdges ≤ 5 * k := 
       have h := logAddLayer_numEdges_le
       omega
 
+/-- Halving a list of `m + 2 ≥ 2` items lowers `Nat.clog 2` by one on both sides. -/
+lemma clog_halves_lt (m : ℕ) :
+    Nat.clog 2 ((m + 2) / 2 - 1 + 1) < Nat.clog 2 (m + 2) ∧
+      Nat.clog 2 ((m + 2) - (m + 2) / 2 - 1 + 1) < Nat.clog 2 (m + 2) := by
+  rw [Nat.clog_of_two_le one_lt_two (Nat.le_add_left 2 m)]
+  exact ⟨Nat.lt_succ_of_le (Nat.clog_mono_right 2 (by omega)),
+    Nat.lt_succ_of_le (Nat.clog_mono_right 2 (by omega))⟩
+
 /-- A balanced sum-tree over `k + 1` inputs has logarithmic depth `≤ Nat.clog 2 (k + 1)`. -/
 theorem logSumTree_depth_le (k : ℕ) : (logSumTree k).depth ≤ Nat.clog 2 (k + 1) := by
   induction k using Nat.strong_induction_on with
@@ -700,21 +708,9 @@ theorem logSumTree_depth_le (k : ℕ) : (logSumTree k).depth ≤ Nat.clog 2 (k +
       set l := (m + 2) / 2 - 1
       set r := (m + 2) - (m + 2) / 2 - 1
       set d := Nat.clog 2 (m + 2)
-      have hd_pos : 0 < d := by
-        by_contra h0
-        have hd0 : d = 0 := by omega
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        rw [show Nat.clog 2 (m + 2) = 0 from hd0, pow_zero] at hle
-        omega
-      have hpow : m + 2 ≤ 2 * 2 ^ (d - 1) := by
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        have hdeq : d = (d - 1) + 1 := by omega
-        rw [show Nat.clog 2 (m + 2) = d from rfl, hdeq, pow_succ'] at hle
-        exact hle
-      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
-      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
+      have hd : Nat.clog 2 (l + 1) < d ∧ Nat.clog 2 (r + 1) < d := clog_halves_lt m
+      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.1
+      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.2
       have h1 : (logSumTree l).depth ≤ d - 1 := (ih l (by omega)).trans hl_clog
       have h2 : (logSumTree r).depth ≤ d - 1 := (ih r (by omega)).trans hr_clog
       change 0 + max (logSumTree l).depth (logSumTree r).depth + 1 ≤ d

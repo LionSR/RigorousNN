@@ -429,21 +429,9 @@ lemma complexProdTree_logDepth_le (k : ℕ) :
       set l := (m + 2) / 2 - 1
       set r := (m + 2) - (m + 2) / 2 - 1
       set d := Nat.clog 2 (m + 2)
-      have hd_pos : 0 < d := by
-        by_contra h0
-        have hd0 : d = 0 := by omega
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        rw [show Nat.clog 2 (m + 2) = 0 from hd0, pow_zero] at hle
-        omega
-      have hpow : m + 2 ≤ 2 * 2 ^ (d - 1) := by
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        have hdeq : d = (d - 1) + 1 := by omega
-        rw [show Nat.clog 2 (m + 2) = d from rfl, hdeq, pow_succ'] at hle
-        exact hle
-      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
-      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
+      have hd : Nat.clog 2 (l + 1) < d ∧ Nat.clog 2 (r + 1) < d := clog_halves_lt m
+      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.1
+      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.2
       have h1 : (complexProdTree l).logDepth ≤ 3 * (d - 1) :=
         (ih l (by omega)).trans (Nat.mul_le_mul_left 3 hl_clog)
       have h2 : (complexProdTree r).logDepth ≤ 3 * (d - 1) :=

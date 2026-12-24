@@ -5,6 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.SpecialFunctions.Complex.Arg
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.ArctanDeriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import RigorousNN.NN.Lipschitz
 import RigorousNN.FNN.SharpUAT
 import RigorousNN.NTC.SoftplusInverse
@@ -325,11 +326,7 @@ lemma atanExp_lipschitz (u v : ℝ) : |atanExp u - atanExp v| ≤ (1 / 2) * |u -
       ‖1 / (Real.exp t + Real.exp (-t))‖ ≤ (1 / 2 : ℝ) := by
     intro t _
     have hamgm : 2 ≤ Real.exp t + Real.exp (-t) := by
-      have hmul : Real.exp t * Real.exp (-t) = 1 := by
-        rw [← Real.exp_add, add_neg_cancel, Real.exp_zero]
-      have hsq : 0 ≤ (Real.exp t - 1) ^ 2 * Real.exp (-t) :=
-        mul_nonneg (sq_nonneg _) (Real.exp_pos _).le
-      nlinarith
+      linarith [Real.one_le_cosh t, Real.cosh_eq t]
     have hpos : 0 < Real.exp t + Real.exp (-t) := by linarith
     rw [Real.norm_eq_abs, abs_of_pos (one_div_pos.mpr hpos)]
     exact one_div_le_one_div_of_le (by norm_num) hamgm
@@ -360,11 +357,7 @@ theorem atanExp_deriv_lipschitz (u v : ℝ) :
   have hbound : ∀ t ∈ Set.Icc (min u v) (max u v), ‖g'' t‖ ≤ (1 / 2 : ℝ) := by
     intro t _
     have hamgm : 2 ≤ Real.exp t + Real.exp (-t) := by
-      have hmul : Real.exp t * Real.exp (-t) = 1 := by
-        rw [← Real.exp_add, add_neg_cancel, Real.exp_zero]
-      have hsq : 0 ≤ (Real.exp t - 1) ^ 2 * Real.exp (-t) :=
-        mul_nonneg (sq_nonneg _) (Real.exp_pos _).le
-      nlinarith
+      linarith [Real.one_le_cosh t, Real.cosh_eq t]
     have hpos : 0 < Real.exp t + Real.exp (-t) := by linarith
     have habs : |Real.exp t - Real.exp (-t)| ≤ Real.exp t + Real.exp (-t) := by
       rw [abs_le]

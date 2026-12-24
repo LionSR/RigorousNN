@@ -682,7 +682,8 @@ def rightHalfEquiv (L : ℕ) : Fin L ≃ ↥(leftHalf L)ᶜ where
       simpa [leftHalf] using Finset.mem_compl.mp i.2
     simp; omega
 
-private lemma sum_fin_two_mul {L : ℕ} (f : Fin (2 * L) → ℂ) :
+/-- A sum over `2 L` sites, grouped into the pairs `(r, L + r)`. -/
+lemma sum_fin_two_mul {M : Type*} [AddCommMonoid M] {L : ℕ} (f : Fin (2 * L) → M) :
     (∑ i : Fin (2 * L), f i) =
       ∑ r : Fin L, (f ⟨r.val, by omega⟩ + f ⟨L + r.val, by omega⟩) := by
   rw [← Finset.sum_add_sum_compl (leftHalf L), Finset.sum_add_distrib]

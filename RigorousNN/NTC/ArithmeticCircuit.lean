@@ -224,6 +224,22 @@ theorem exists_eval_gt_numEdges_mul_maxWeight_pow :
   rw [repeatedSquaring_eval, repeatedSquaring_maxWeight, repeatedSquaring_numEdges]
   norm_num
 
+/-- The bound `(W F) ^ (d F ^ d) * B ^ (F ^ d)` is monotone in the weight, the fan-in and the
+depth. -/
+private lemma evalBound_mono {W₁ W B : ℝ} {F₁ F d₁ d : ℕ} (hW₁ : 1 ≤ W₁) (hW : W₁ ≤ W)
+    (hF₁ : 1 ≤ F₁) (hF : F₁ ≤ F) (hd : d₁ ≤ d) (hB : 1 ≤ B) :
+    (W₁ * F₁) ^ (d₁ * F₁ ^ d₁) * B ^ (F₁ ^ d₁) ≤ (W * F) ^ (d * F ^ d) * B ^ (F ^ d) := by
+  have hFr : (F₁ : ℝ) ≤ F := by exact_mod_cast hF
+  have h1 : (1 : ℝ) ≤ F := by exact_mod_cast hF₁.trans hF
+  have hA : W₁ * F₁ ≤ W * F := mul_le_mul hW hFr (Nat.cast_nonneg _) (by linarith)
+  have hA1 : 1 ≤ W * F := one_le_mul_of_one_le_of_one_le (hW₁.trans hW) h1
+  have he : F₁ ^ d₁ ≤ F ^ d :=
+    (Nat.pow_le_pow_left hF _).trans (Nat.pow_le_pow_right (hF₁.trans hF) hd)
+  exact mul_le_mul
+    ((pow_le_pow_left₀ (by positivity) hA _).trans
+      (pow_le_pow_right₀ hA1 (Nat.mul_le_mul hd he)))
+    (pow_le_pow_right₀ hB he) (by positivity) (by positivity)
+
 /-- Explicit magnitude bound on circuit outputs in terms of `maxWeight`, `maxFanIn`, `depth`,
 and the input bound `B ≥ 1`. -/
 theorem eval_le_bound {K : Type} [NormedField K] {a b : ℕ} (c : ArithCircuit K a b)
@@ -366,81 +382,23 @@ theorem eval_le_bound {K : Type} [NormedField K] {a b : ℕ} (c : ArithCircuit K
             B ^ (F ^ (c₁.depth + c₂.depth)) :=
           mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hA1 hexp_le) (by positivity)
   | par c₁ c₂ ih₁ ih₂ =>
-    set M := (par c₁ c₂).maxWeight
-    set F := (par c₁ c₂).maxFanIn
-    set d := (par c₁ c₂).depth
-    set A := M * (F : ℝ)
-    have hF1 : 1 ≤ F := one_le_maxFanIn (par c₁ c₂)
-    have hM1 : 1 ≤ M := one_le_maxWeight (par c₁ c₂)
-    have hA1 : 1 ≤ A := by
-      have : (1 : ℝ) ≤ (F : ℝ) := by exact_mod_cast hF1
-      nlinarith
     rw [eval_par]
     refine Fin.addCases (fun i => ?_) (fun i => ?_) j
     · rw [Fin.append_left]
-      have h1 := ih₁ hB (fun k => hx (Fin.castAdd _ k)) i
-      have hF : c₁.maxFanIn ≤ F := le_max_left _ _
-      have hd : c₁.depth ≤ d := le_max_left _ _
-      have hAnn : 0 ≤ c₁.maxWeight * (c₁.maxFanIn : ℝ) :=
-        mul_nonneg (by linarith [one_le_maxWeight c₁]) (Nat.cast_nonneg _)
-      have hA : c₁.maxWeight * (c₁.maxFanIn : ℝ) ≤ A :=
-        mul_le_mul (le_max_left _ _) (by exact_mod_cast hF) (Nat.cast_nonneg _) (by linarith)
-      have he1 : c₁.maxFanIn ^ c₁.depth ≤ F ^ d :=
-        (Nat.pow_le_pow_left hF _).trans (Nat.pow_le_pow_right hF1 hd)
-      have he2 : c₁.depth * c₁.maxFanIn ^ c₁.depth ≤ d * F ^ d := Nat.mul_le_mul hd he1
-      refine h1.trans (mul_le_mul ?_ (pow_le_pow_right₀ hB he1) (by positivity) (by positivity))
-      exact (pow_le_pow_left₀ hAnn hA _).trans (pow_le_pow_right₀ hA1 he2)
+      exact (ih₁ hB (fun k => hx (Fin.castAdd _ k)) i).trans (evalBound_mono (one_le_maxWeight c₁) (le_max_left _ _)
+        (one_le_maxFanIn c₁) (le_max_left _ _) (le_max_left _ _) hB)
     · rw [Fin.append_right]
-      have h2 := ih₂ hB (fun k => hx (Fin.natAdd _ k)) i
-      have hF : c₂.maxFanIn ≤ F := le_max_right _ _
-      have hd : c₂.depth ≤ d := le_max_right _ _
-      have hAnn : 0 ≤ c₂.maxWeight * (c₂.maxFanIn : ℝ) :=
-        mul_nonneg (by linarith [one_le_maxWeight c₂]) (Nat.cast_nonneg _)
-      have hA : c₂.maxWeight * (c₂.maxFanIn : ℝ) ≤ A :=
-        mul_le_mul (le_max_right _ _) (by exact_mod_cast hF) (Nat.cast_nonneg _) (by linarith)
-      have he1 : c₂.maxFanIn ^ c₂.depth ≤ F ^ d :=
-        (Nat.pow_le_pow_left hF _).trans (Nat.pow_le_pow_right hF1 hd)
-      have he2 : c₂.depth * c₂.maxFanIn ^ c₂.depth ≤ d * F ^ d := Nat.mul_le_mul hd he1
-      refine h2.trans (mul_le_mul ?_ (pow_le_pow_right₀ hB he1) (by positivity) (by positivity))
-      exact (pow_le_pow_left₀ hAnn hA _).trans (pow_le_pow_right₀ hA1 he2)
+      exact (ih₂ hB (fun k => hx (Fin.natAdd _ k)) i).trans (evalBound_mono (one_le_maxWeight c₂) (le_max_right _ _)
+        (one_le_maxFanIn c₂) (le_max_right _ _) (le_max_right _ _) hB)
   | concat c₁ c₂ ih₁ ih₂ =>
-    set M := (concat c₁ c₂).maxWeight
-    set F := (concat c₁ c₂).maxFanIn
-    set d := (concat c₁ c₂).depth
-    set A := M * (F : ℝ)
-    have hF1 : 1 ≤ F := one_le_maxFanIn (concat c₁ c₂)
-    have hM1 : 1 ≤ M := one_le_maxWeight (concat c₁ c₂)
-    have hA1 : 1 ≤ A := by
-      have : (1 : ℝ) ≤ (F : ℝ) := by exact_mod_cast hF1
-      nlinarith
     rw [eval_concat]
     refine Fin.addCases (fun i => ?_) (fun i => ?_) j
     · rw [Fin.append_left]
-      have h1 := ih₁ hB hx i
-      have hF : c₁.maxFanIn ≤ F := le_max_left _ _
-      have hd : c₁.depth ≤ d := le_max_left _ _
-      have hAnn : 0 ≤ c₁.maxWeight * (c₁.maxFanIn : ℝ) :=
-        mul_nonneg (by linarith [one_le_maxWeight c₁]) (Nat.cast_nonneg _)
-      have hA : c₁.maxWeight * (c₁.maxFanIn : ℝ) ≤ A :=
-        mul_le_mul (le_max_left _ _) (by exact_mod_cast hF) (Nat.cast_nonneg _) (by linarith)
-      have he1 : c₁.maxFanIn ^ c₁.depth ≤ F ^ d :=
-        (Nat.pow_le_pow_left hF _).trans (Nat.pow_le_pow_right hF1 hd)
-      have he2 : c₁.depth * c₁.maxFanIn ^ c₁.depth ≤ d * F ^ d := Nat.mul_le_mul hd he1
-      refine h1.trans (mul_le_mul ?_ (pow_le_pow_right₀ hB he1) (by positivity) (by positivity))
-      exact (pow_le_pow_left₀ hAnn hA _).trans (pow_le_pow_right₀ hA1 he2)
+      exact (ih₁ hB hx i).trans (evalBound_mono (one_le_maxWeight c₁) (le_max_left _ _)
+        (one_le_maxFanIn c₁) (le_max_left _ _) (le_max_left _ _) hB)
     · rw [Fin.append_right]
-      have h2 := ih₂ hB hx i
-      have hF : c₂.maxFanIn ≤ F := le_max_right _ _
-      have hd : c₂.depth ≤ d := le_max_right _ _
-      have hAnn : 0 ≤ c₂.maxWeight * (c₂.maxFanIn : ℝ) :=
-        mul_nonneg (by linarith [one_le_maxWeight c₂]) (Nat.cast_nonneg _)
-      have hA : c₂.maxWeight * (c₂.maxFanIn : ℝ) ≤ A :=
-        mul_le_mul (le_max_right _ _) (by exact_mod_cast hF) (Nat.cast_nonneg _) (by linarith)
-      have he1 : c₂.maxFanIn ^ c₂.depth ≤ F ^ d :=
-        (Nat.pow_le_pow_left hF _).trans (Nat.pow_le_pow_right hF1 hd)
-      have he2 : c₂.depth * c₂.maxFanIn ^ c₂.depth ≤ d * F ^ d := Nat.mul_le_mul hd he1
-      refine h2.trans (mul_le_mul ?_ (pow_le_pow_right₀ hB he1) (by positivity) (by positivity))
-      exact (pow_le_pow_left₀ hAnn hA _).trans (pow_le_pow_right₀ hA1 he2)
+      exact (ih₂ hB hx i).trans (evalBound_mono (one_le_maxWeight c₂) (le_max_right _ _)
+        (one_le_maxFanIn c₂) (le_max_right _ _) (le_max_right _ _) hB)
 
 /-! ### Positivity, nonnegativity, and exact Step 1 softplus compilation -/
 
