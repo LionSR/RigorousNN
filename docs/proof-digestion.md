@@ -137,25 +137,24 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   $$
   We prove an exact bidirectional equivalence between binary and spin RBMs with
   identical hidden-unit count $m$ (up to global prefactor $e^c$).
-- **Le Roux & Bengio (2008) classical RBM UAT (Theorem 2)**:
-  For every probability distribution $p$ on $\{0,1\}^n$ and every $\varepsilon > 0$,
-  there exists a real-parameter RBM with $m \le |\supp(p)|$ (in particular
-  $m \le 2^n$) hidden units whose normalized distribution $q_{\mathrm{RBM}}$
-  satisfies $D_{\mathrm{KL}}(p \| q_{\mathrm{RBM}}) < \varepsilon$ and
-  $\|p - q_{\mathrm{RBM}}\|_1 < \varepsilon$.
-  *Proof mechanism: one hidden unit for each point of the support.* For $u \in \{0,1\}^n$ the
-  affine function
-  $\ell_u(v) = \sum_{u_i = 1} v_i + \sum_{u_i = 0} (1 - v_i) - n$ is minus the Hamming distance
-  $d(u,v)$, so it vanishes at $u$ and is at most $-1$ elsewhere. A hidden unit with angle
-  $\log\gamma_u + \alpha\,\ell_u(v)$ contributes the factor $1 + \gamma_u e^{-\alpha d(u,v)}$,
-  which is $1 + \gamma_u$ at $u$ and tends to $1$ elsewhere as $\alpha \to \infty$. Choose
-  $1 + \gamma_u = p(u)/\delta$ for $0 < \delta < \min_{u \in \supp(p)} p(u)$. As
-  $\alpha \to \infty$ the product times $\delta$ tends to $p(u)$ on the support and to $\delta$
-  off it, so normalizing and letting $\delta \to 0$ gives convergence in $\ell^1$ and in
-  $D_{\mathrm{KL}}(p \| q)$ at once, without the induction of the source.
-- **Complex wavefunctions (`complex_rbm_quantum_uat`)**: the same construction with
-  $1 + e^{b_u} = \psi(u)/\delta$. The equation has a complex solution $b_u$ when
-  $\psi(u) \ne \delta$, which holds for small $\delta$.
+- **Classical RBM UAT (Le Roux & Bengio 2008; Montúfar & Ay 2011, Theorem 1 and its corollary)**
+  (`classical_rbm_uat_of_edges`, `classical_rbm_uat`):
+  if the support of $p$ is covered by $k$ pairs of configurations that differ in one entry, then
+  $k - 1$ hidden units suffice to approximate $p$ in $\ell^1$ and in $D_{\mathrm{KL}}(p \| q)$.
+  Hence $2^{n-1} - 1$ hidden units suffice for every $p$.
+  *Proof mechanism: one hidden unit adds arbitrary mass on one edge of the cube.* An affine
+  function of $v$ can take any two values on the edge $\{x, x'\}$ and be very negative elsewhere:
+  use $v_i$ for the values and subtract a multiple of $\#\{j \ne i : v_j \ne x_j\}$. If $g > 0$ is
+  the current weight and $h$ the mass to be added, a unit with $e^\theta = h/g$ on the edge and
+  $e^\theta \approx 0$ elsewhere turns $g$ into $g(1 + e^\theta) \approx g + h$. The visible biases
+  give the first edge. Working with unnormalized weights avoids the bookkeeping of the source,
+  which rescales the other probabilities in each step. The theorem of Montúfar and Ay on deep
+  belief networks is not formalized.
+- **Complex wavefunctions (`complex_rbm_quantum_uat`)**: one hidden unit for each point $u$ of the
+  support, with angle $b_u - \alpha\,d(u,v)$ for the Hamming distance $d$. As $\alpha \to \infty$
+  its factor tends to $1 + e^{b_u}$ at $u$ and to $1$ elsewhere. The equation
+  $1 + e^{b_u} = \psi(u)/\delta$ has a complex solution $b_u$ when $\psi(u) \ne \delta$, which
+  holds for small $\delta$.
 - **Exact representation (`exactNonvanishing_rbm_tight`, `complex_rbm_quantum_exact`)**: for a
   nowhere zero $\psi$, expand $\log\psi = \sum_S \hat g_S \prod_{i \in S} s_i$ in the
   Walsh--Hadamard basis. The terms with $|S| \le 1$ are the scale and the visible biases, and
