@@ -81,21 +81,6 @@ theorem multiProdNet_isReLU (r k : ℕ) : (multiProdNet r k).IsReLU := by
     | succ m =>
       exact ⟨⟨⟨trivial, ih⟩, trivial⟩, signedProductNet_isReLU k 2⟩
 
-private lemma prod_le_one_of_mem_unit {ι : Type*} (s : Finset ι) (f : ι → ℝ)
-    (h0 : ∀ i ∈ s, 0 ≤ f i) (h1 : ∀ i ∈ s, f i ≤ 1) : ∏ i ∈ s, f i ≤ 1 := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert a s ha ih =>
-    rw [Finset.prod_insert ha]
-    have ha0 := h0 a (Finset.mem_insert_self a s)
-    have ha1 := h1 a (Finset.mem_insert_self a s)
-    have hs0 : 0 ≤ ∏ i ∈ s, f i :=
-      Finset.prod_nonneg fun i hi => h0 i (Finset.mem_insert_of_mem hi)
-    have hs1 : ∏ i ∈ s, f i ≤ 1 := ih (fun i hi => h0 i (Finset.mem_insert_of_mem hi))
-      (fun i hi => h1 i (Finset.mem_insert_of_mem hi))
-    nlinarith
-
 /-- `multiProdNet r k` has nonlinear depth at most `r * (k + 1)`. -/
 theorem multiProdNet_depth (r k : ℕ) : (multiProdNet r k).depth ≤ r * (k + 1) := by
   induction r with
@@ -123,28 +108,6 @@ theorem multiProdNet_numNeurons (r k : ℕ) : (multiProdNet r k).numNeurons ≤ 
         9 * (m + 2) * (k + 1)
       rw [signedProductNet_numNeurons]
       nlinarith
-
-private lemma squareNet_numParams (k : ℕ) : (squareNet k).numParams = 12 * k + 10 := by
-  have htail : ∀ k s : ℕ, (sqTail s k).numParams = 12 * k + 4 := by
-    intro k
-    induction k with
-    | zero => exact fun _ => rfl
-    | succ k ih =>
-      intro s
-      change (3 * 3 + 3 + 0) + (sqTail (s + 1) k).numParams = 12 * (k + 1) + 4
-      rw [ih (s + 1)]
-      ring
-  change (3 * 1 + 3 + 0) + (sqTail 0 k).numParams = 12 * k + 10
-  rw [htail]
-  ring
-
-private lemma signedProductNet_numParams (k : ℕ) (B : ℝ) :
-    (signedProductNet k B).numParams = 36 * k + 55 := by
-  change ((2 * 2 + 2) + (((3 * 2 + 3) + ((squareNet k).numParams +
-    ((squareNet k).numParams + (squareNet k).numParams))) + (1 * 3 + 1)) + (1 * 2 + 1)) +
-      (1 * 2 + 1) = 36 * k + 55
-  rw [squareNet_numParams]
-  ring
 
 /-- The number of weights of `multiProdNet r k` is linear in `k + 1`. -/
 theorem multiProdNet_numParams (r k : ℕ) :
@@ -191,7 +154,7 @@ theorem multiProdNet_error (r k : ℕ)
       have hP : |P| ≤ 1 := by
         change |∏ i : Fin (m + 1), xInit i| ≤ 1
         rw [Finset.abs_prod]
-        exact prod_le_one_of_mem_unit _ _ (fun i _ => abs_nonneg _) (fun i _ => hxInit i)
+        exact Finset.prod_le_one₀ (fun i _ => abs_nonneg _) (fun i _ => hxInit i)
       have hp : |p| ≤ 2 := by
         have htri : |p| ≤ |p - P| + |P| := by
           have := abs_add_le (p - P) P
@@ -382,7 +345,7 @@ lemma partUnity_nonneg (d N : ℕ) (m : Fin d → Fin (N + 1)) (x : Fin d → �
 /-- Every partition-of-unity function is at most `1`. -/
 lemma partUnity_le_one (d N : ℕ) (m : Fin d → Fin (N + 1)) (x : Fin d → ℝ) :
     partUnity d N m x ≤ 1 :=
-  prod_le_one_of_mem_unit _ _ (fun _ _ => hat1D_nonneg _) (fun _ _ => hat1D_le_one _)
+  Finset.prod_le_one₀ (fun _ _ => hat1D_nonneg _) (fun _ _ => hat1D_le_one _)
 
 /-- The tensor-product hat functions sum identically to `1` on `[0, 1]^d`. -/
 theorem partUnity_sum_eq_one (d N : ℕ) (hN : 1 ≤ N) {x : Fin d → ℝ}
