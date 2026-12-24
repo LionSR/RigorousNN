@@ -60,14 +60,14 @@ Initialize the uniform state $|+\rangle^{\otimes n}$ as a general Boltzmann mach
 
 \begin{theorem}[Gao--Duan tensor network theorem]
 \label{thm:gd-tns-dbm}
-\lean{RigorousNN.RBM.spinInteractionRBM, RigorousNN.RBM.spinWalsh_inversion, RigorousNN.DBM.exactNonvanishing_rbm, RigorousNN.DBM.exactFunction_to_dbm, RigorousNN.DBM.factorGraph_to_dbm, RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm}
+\lean{RigorousNN.RBM.spinInteractionRBM, RigorousNN.RBM.spinWalsh_inversion, RigorousNN.DBM.exactNonvanishing_rbm, RigorousNN.DBM.exactFunction_to_dbm, RigorousNN.DBM.factorGraph_to_dbm, RigorousNN.DBM.matrixProductTrace_to_dbm, RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm}
 \leanok
 \uses{thm:gd-circuit-dbm,lem:dbm-fusion}
 Every translation-invariant periodic Matrix Product State on $n \ge 1$ qubits with bond dimension $D \le 2^k$ is realized identically by a two-hidden-layer DBM with $8 n (2^k)^2$ hidden units and $n(k+1)$ deep units. More generally, every finite-graph Projected Entangled Pair State (PEPS) on $n$ vertices with $|E|$ edges, bond dimensions $D_e \le 2^k$, and maximum vertex degree at most $d$ is realized identically by a two-hidden-layer DBM with at most $8 n (2^k)^d$ hidden units and $|E| k + n$ deep units~\cite{Gao2017}.
 \end{theorem}
 \begin{proof}
 \leanok
-Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units (see the companion paper-gap note on the direct Walsh--RBM route). Wiring all vertex gadgets onto the shared visible and virtual deep spins yields a general factor-graph-to-DBM contraction that specializes directly to both periodic MPS and finite-graph PEPS.
+Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units (see the companion paper-gap note on the direct Walsh--RBM route). Wiring all vertex gadgets onto the shared visible and virtual deep spins yields a general factor-graph-to-DBM contraction. The trace of an ordered product of site-dependent matrices is such a contraction, over closed paths of bond indices; periodic MPS are the translation-invariant instance, and the strings of Theorem~\ref{thm:ansatz-hierarchy} are the general one. Finite-graph PEPS are factor graphs directly.
 \end{proof}
 
 \section{Gapped local Hamiltonians and ground-state DBM approximation}

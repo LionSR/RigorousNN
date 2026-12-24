@@ -209,6 +209,7 @@ DECLARATIONS = [
     "RigorousNN.DBM.UniversalGate.Z_eq_phaseShift",
     "RigorousNN.DBM.quantumCircuit_to_dbm",
     "RigorousNN.DBM.factorGraph_to_dbm",
+    "RigorousNN.DBM.matrixProductTrace_to_dbm",
     "RigorousNN.DBM.mps_to_dbm",
     "RigorousNN.DBM.peps_to_dbm",
     "RigorousNN.DBM.spectral_filter_groundState_bound",
