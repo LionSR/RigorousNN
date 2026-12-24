@@ -956,11 +956,23 @@ theorem ramp_layer_to_relu_mlp {d m : ℕ}
   unfold ramp
   ring
 
-/-- **Classical Fourier Barron `L²` Rate (`NN.ramp`, Barron 1993 Theorem 1 — 2× sharp)**:
-any real finite trigonometric polynomial `f(x) = c₀ + ∑_j a_j cos(⟨ω_j, x⟩ + θ_j)` on points
-in the closed Euclidean ball of radius `r` is approximated in weighted `L²(μ)` by a native
-depth-`1`, width-`m` `NN.ramp` network within `r · fourierBarronNorm a ω / √m + η`. -/
-theorem fourier_barron_l2_rate_ramp {d N K m : ℕ} (hm : 1 ≤ m)
+/-- The Fourier--Barron rate for a ridge function `σ`, from two facts about `σ`: cosines on bounded
+intervals are combinations of `σ`-ridges of total variation cost `2 A` (`hcos`), and sampling a
+combination of ridges with output weights `C` costs `‖C‖₁ / (2 √m)` (`hsample`). -/
+private lemma fourier_barron_l2_rate_of_ridge {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
+    (hcos : ∀ (A : ℝ), 0 < A → ∀ (θ : ℝ) (zs : Fin K → ℝ),
+      (∀ k : Fin K, |zs k| ≤ A) → ∀ (ε : ℝ), 0 < ε →
+      ∃ (L : ℕ) (c u b : Fin L → ℝ),
+        (∑ q : Fin L, |c q| ≤ 2 * A) ∧
+        ∀ k : Fin K,
+          |(Real.cos (zs k + θ) - Real.cos θ) - ∑ q : Fin L, c q * σ (u q * zs k + b q)| ≤ ε)
+    (hsample : ∀ {N' : ℕ} (C : Fin N' → ℝ) (W : Fin N' → Fin d → ℝ) (B : Fin N' → ℝ)
+      (pts : Fin K → Fin d → ℝ) (μ : Fin K → ℝ), (∀ k, 0 ≤ μ k) → ∑ k, μ k = 1 →
+      ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ) (bOut : ℝ),
+        Real.sqrt (∑ k, μ k * ((∑ q, C q * σ ((∑ i, W q i * pts k i) + B q)) -
+          (Layer.dense netW netB ⨟ Layer.act σ ⨟
+            Layer.dense (fun _ => netC) (fun _ => bOut) : Layer d 1).eval (pts k) 0) ^ 2) ≤
+          (∑ q, |C q|) / (2 * Real.sqrt m))
     (c₀ : ℝ) (a : Fin N → ℝ) (ω : Fin N → Fin d → ℝ) (θ : Fin N → ℝ)
     (pts : Fin K → Fin d → ℝ) {r : ℝ} (hr : 0 ≤ r) (hpts : ∀ k : Fin K, eucNorm (pts k) ≤ r)
     (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) (hμ_sum : ∑ k : Fin K, μ k = 1)
@@ -969,28 +981,23 @@ theorem fourier_barron_l2_rate_ramp {d N K m : ℕ} (hm : 1 ≤ m)
       c₀ + ∑ j : Fin N, a j * Real.cos ((∑ i : Fin d, ω j i * x i) + θ j)
     ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ) (bOut : ℝ),
       let net : Layer d 1 :=
-        Layer.dense netW netB ⨟ Layer.act ramp ⨟
+        Layer.dense netW netB ⨟ Layer.act σ ⨟
           Layer.dense (fun _ => netC) (fun _ => bOut)
       net.depth = 1 ∧ net.width = m ∧
       Real.sqrt (∑ k : Fin K, μ k * (f (pts k) - net.eval (pts k) 0) ^ 2) ≤
         r * fourierBarronNorm a ω / Real.sqrt m + η := by
   intro f
   obtain ⟨N', C', W', B', hl1, happ⟩ :=
-    fourier_trig_approx_by_ridge ramp
-      (fun A hA θ' zs hzs ε hε => by
-        obtain ⟨L, c, u, b, h1, h2⟩ := cos_approx_by_ramp hA θ' hε
-        exact ⟨L, c, u, b, h1, fun k => h2 (zs k) (hzs k)⟩)
-      a ω θ pts hr hpts hη
+    fourier_trig_approx_by_ridge σ hcos a ω θ pts hr hpts hη
   let C₀ : ℝ := c₀ + ∑ j : Fin N, a j * Real.cos (θ j)
   let g : (Fin d → ℝ) → ℝ := fun x =>
-    ∑ q : Fin N', C' q * ramp ((∑ i : Fin d, W' q i * x i) + B' q)
-  obtain ⟨netW, netB, netC, bOut', _, _, hbarron⟩ :=
-    barron_l2_rate_ramp_sharp hm C' W' B' pts μ hμ_nonneg hμ_sum
+    ∑ q : Fin N', C' q * σ ((∑ i : Fin d, W' q i * x i) + B' q)
+  obtain ⟨netW, netB, netC, bOut', hbarron⟩ := hsample C' W' B' pts μ hμ_nonneg hμ_sum
   let bOut : ℝ := bOut' + C₀
   let net : Layer d 1 :=
-    Layer.dense netW netB ⨟ Layer.act ramp ⨟ Layer.dense (fun _ => netC) (fun _ => bOut)
+    Layer.dense netW netB ⨟ Layer.act σ ⨟ Layer.dense (fun _ => netC) (fun _ => bOut)
   let net' : Layer d 1 :=
-    Layer.dense netW netB ⨟ Layer.act ramp ⨟ Layer.dense (fun _ => netC) (fun _ => bOut')
+    Layer.dense netW netB ⨟ Layer.act σ ⨟ Layer.dense (fun _ => netC) (fun _ => bOut')
   refine ⟨netW, netB, netC, bOut, rfl, by simp [Layer.width], ?_⟩
   have hshift : ∀ k : Fin K, f (pts k) - net.eval (pts k) 0 =
       (f (pts k) - C₀) - net'.eval (pts k) 0 := by
@@ -1039,6 +1046,33 @@ theorem fourier_barron_l2_rate_ramp {d N K m : ℕ} (hm : 1 ≤ m)
     _ ≤ η + r * fourierBarronNorm a ω / Real.sqrt m := add_le_add hfg_l2 hbarron'
     _ = r * fourierBarronNorm a ω / Real.sqrt m + η := add_comm _ _
 
+/-- **Classical Fourier Barron `L²` Rate (`NN.ramp`, Barron 1993 Theorem 1 — 2× sharp)**:
+any real finite trigonometric polynomial `f(x) = c₀ + ∑_j a_j cos(⟨ω_j, x⟩ + θ_j)` on points
+in the closed Euclidean ball of radius `r` is approximated in weighted `L²(μ)` by a native
+depth-`1`, width-`m` `NN.ramp` network within `r · fourierBarronNorm a ω / √m + η`. -/
+theorem fourier_barron_l2_rate_ramp {d N K m : ℕ} (hm : 1 ≤ m)
+    (c₀ : ℝ) (a : Fin N → ℝ) (ω : Fin N → Fin d → ℝ) (θ : Fin N → ℝ)
+    (pts : Fin K → Fin d → ℝ) {r : ℝ} (hr : 0 ≤ r) (hpts : ∀ k : Fin K, eucNorm (pts k) ≤ r)
+    (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) (hμ_sum : ∑ k : Fin K, μ k = 1)
+    {η : ℝ} (hη : 0 < η) :
+    let f : (Fin d → ℝ) → ℝ := fun x =>
+      c₀ + ∑ j : Fin N, a j * Real.cos ((∑ i : Fin d, ω j i * x i) + θ j)
+    ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ) (bOut : ℝ),
+      let net : Layer d 1 :=
+        Layer.dense netW netB ⨟ Layer.act ramp ⨟
+          Layer.dense (fun _ => netC) (fun _ => bOut)
+      net.depth = 1 ∧ net.width = m ∧
+      Real.sqrt (∑ k : Fin K, μ k * (f (pts k) - net.eval (pts k) 0) ^ 2) ≤
+        r * fourierBarronNorm a ω / Real.sqrt m + η := by
+  exact fourier_barron_l2_rate_of_ridge hm _
+    (fun A hA θ' zs hzs ε hε => by
+      obtain ⟨L, c, u, b, h1, h2⟩ := cos_approx_by_ramp hA θ' hε
+      exact ⟨L, c, u, b, h1, fun k => h2 (zs k) (hzs k)⟩)
+    (fun C W B pts μ h₁ h₂ => by
+      obtain ⟨netW, netB, netC, bOut, _, _, h⟩ := barron_l2_rate_ramp_sharp hm C W B pts μ h₁ h₂
+      exact ⟨netW, netB, netC, bOut, h⟩)
+    c₀ a ω θ pts hr hpts μ hμ_nonneg hμ_sum hη
+
 /-- **Classical Fourier Barron `L²` Rate (`Layer.sigmoid`, Barron 1993 Theorem 1 — 2× sharp)**:
 any real finite trigonometric polynomial `f(x) = c₀ + ∑_j a_j cos(⟨ω_j, x⟩ + θ_j)` on points
 in the closed Euclidean ball of radius `r` is approximated in weighted `L²(μ)` by a native
@@ -1058,68 +1092,12 @@ theorem fourier_barron_l2_rate_sigmoid {d N K m : ℕ} (hm : 1 ≤ m)
       net.depth = 1 ∧ net.width = m ∧
       Real.sqrt (∑ k : Fin K, μ k * (f (pts k) - net.eval (pts k) 0) ^ 2) ≤
         r * fourierBarronNorm a ω / Real.sqrt m + η := by
-  intro f
-  obtain ⟨N', C', W', B', hl1, happ⟩ :=
-    fourier_trig_approx_by_ridge Real.sigmoid
-      (fun A hA θ' zs hzs ε hε => cos_approx_by_sigmoid hA θ' zs hzs hε)
-      a ω θ pts hr hpts hη
-  let C₀ : ℝ := c₀ + ∑ j : Fin N, a j * Real.cos (θ j)
-  let g : (Fin d → ℝ) → ℝ := fun x =>
-    ∑ q : Fin N', C' q * Real.sigmoid ((∑ i : Fin d, W' q i * x i) + B' q)
-  obtain ⟨netW, netB, netC, bOut', _, _, hbarron⟩ :=
-    barron_l2_rate_sigmoid_sharp hm C' W' B' pts μ hμ_nonneg hμ_sum
-  let bOut : ℝ := bOut' + C₀
-  let net : Layer d 1 :=
-    Layer.dense netW netB ⨟ Layer.sigmoid ⨟ Layer.dense (fun _ => netC) (fun _ => bOut)
-  let net' : Layer d 1 :=
-    Layer.dense netW netB ⨟ Layer.sigmoid ⨟ Layer.dense (fun _ => netC) (fun _ => bOut')
-  refine ⟨netW, netB, netC, bOut, rfl, by simp [Layer.width, Layer.sigmoid], ?_⟩
-  have hshift : ∀ k : Fin K, f (pts k) - net.eval (pts k) 0 =
-      (f (pts k) - C₀) - net'.eval (pts k) 0 := by
-    intro k
-    have hnet_eq : net.eval (pts k) 0 = net'.eval (pts k) 0 + C₀ := by
-      simp only [net, net', bOut, Layer.sigmoid, Layer.eval_seq, Layer.eval_dense, Layer.eval_act]
-      ring
-    linarith
-  have hsub_eq : ∀ k : Fin K,
-      f (pts k) - C₀ =
-        ∑ j : Fin N, a j * (Real.cos ((∑ i : Fin d, ω j i * pts k i) + θ j) - Real.cos (θ j)) := by
-    intro k
-    dsimp [f, C₀]
-    simp_rw [mul_sub, Finset.sum_sub_distrib]
-    ring
-  have hfg_l2 : Real.sqrt (∑ k : Fin K, μ k * ((f (pts k) - C₀) - g (pts k)) ^ 2) ≤ η := by
-    refine weighted_l2_le_of_abs_le μ hμ_nonneg hμ_sum
-      (fun k => f (pts k) - C₀) (fun k => g (pts k)) hη.le fun k => ?_
-    rw [hsub_eq k]
-    exact happ k
-  have hbarron' :
-      Real.sqrt (∑ k : Fin K, μ k * (g (pts k) - net'.eval (pts k) 0) ^ 2) ≤
-        r * fourierBarronNorm a ω / Real.sqrt m := by
-    have hden_pos : 0 < 2 * Real.sqrt m := by
-      have hm_pos : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr (by omega)
-      exact mul_pos zero_lt_two (Real.sqrt_pos.mpr hm_pos)
-    calc
-      Real.sqrt (∑ k : Fin K, μ k * (g (pts k) - net'.eval (pts k) 0) ^ 2)
-          ≤ (∑ q : Fin N', |C' q|) / (2 * Real.sqrt m) := hbarron
-      _ ≤ (2 * r * fourierBarronNorm a ω) / (2 * Real.sqrt m) :=
-            div_le_div_of_nonneg_right hl1 hden_pos.le
-      _ = r * fourierBarronNorm a ω / Real.sqrt m := by ring
-  have hsum_shift :
-      (∑ k : Fin K, μ k * (f (pts k) - net.eval (pts k) 0) ^ 2) =
-        ∑ k : Fin K, μ k * ((f (pts k) - C₀) - net'.eval (pts k) 0) ^ 2 :=
-    Finset.sum_congr rfl fun k _ => by rw [hshift k]
-  change Real.sqrt (∑ k : Fin K, μ k * (f (pts k) - net.eval (pts k) 0) ^ 2) ≤
-    r * fourierBarronNorm a ω / Real.sqrt m + η
-  rw [hsum_shift]
-  calc
-    Real.sqrt (∑ k : Fin K, μ k * ((f (pts k) - C₀) - net'.eval (pts k) 0) ^ 2)
-        ≤ Real.sqrt (∑ k : Fin K, μ k * ((f (pts k) - C₀) - g (pts k)) ^ 2) +
-            Real.sqrt (∑ k : Fin K, μ k * (g (pts k) - net'.eval (pts k) 0) ^ 2) :=
-          weighted_l2_triangle μ hμ_nonneg
-            (fun k => f (pts k) - C₀) (fun k => g (pts k)) (fun k => net'.eval (pts k) 0)
-    _ ≤ η + r * fourierBarronNorm a ω / Real.sqrt m := add_le_add hfg_l2 hbarron'
-    _ = r * fourierBarronNorm a ω / Real.sqrt m + η := add_comm _ _
+  exact fourier_barron_l2_rate_of_ridge hm _
+    (fun A hA θ' zs hzs ε hε => cos_approx_by_sigmoid hA θ' zs hzs hε)
+    (fun C W B pts μ h₁ h₂ => by
+      obtain ⟨netW, netB, netC, bOut, _, _, h⟩ := barron_l2_rate_sigmoid_sharp hm C W B pts μ h₁ h₂
+      exact ⟨netW, netB, netC, bOut, h⟩)
+    c₀ a ω θ pts hr hpts μ hμ_nonneg hμ_sum hη
 
 /-- **Classical Fourier Barron `L²` Rate (`IsReLUMLP`)**: expanding each `NN.ramp` unit into
 two ReLUs gives a native depth-`1`, width-`2 * m` ReLU MLP approximating any real finite
