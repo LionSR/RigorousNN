@@ -204,6 +204,21 @@ lemma sqTail_isReLUMLP (k : ℕ) : ∀ s : ℕ, (sqTail s k).IsReLUMLP := by
 noncomputable def squareNet (k : ℕ) : Layer 1 1 :=
   sqInLayer ⨟ Layer.relu ⨟ sqTail 0 k
 
+lemma sqTail_numParams (k : ℕ) : ∀ s : ℕ, (sqTail s k).numParams = 12 * k + 4 := by
+  induction k with
+  | zero => exact fun _ => rfl
+  | succ k ih =>
+    intro s
+    change 12 + 0 + (sqTail (s + 1) k).numParams = _
+    rw [ih]
+    ring
+
+/-- `squareNet k` has `12 k + 10` real parameters. -/
+lemma squareNet_numParams (k : ℕ) : (squareNet k).numParams = 12 * k + 10 := by
+  change 6 + 0 + (sqTail 0 k).numParams = _
+  rw [sqTail_numParams]
+  ring
+
 /-- On `[0, 1]` the square network computes Yarotsky's partial sum of order `k + 1`. -/
 theorem squareNet_eval (k : ℕ) {x : ℝ} (h0 : 0 ≤ x) (h1 : x ≤ 1) :
     (squareNet k).eval (fun _ => x) 0 = yarotskySum (k + 1) x := by

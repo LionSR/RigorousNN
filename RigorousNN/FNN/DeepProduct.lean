@@ -171,6 +171,14 @@ noncomputable def signedProductNet (k : ℕ) (B : ℝ) : Layer 2 1 :=
 theorem signedProductNet_isReLU (k : ℕ) (B : ℝ) : (signedProductNet k B).IsReLU :=
   ⟨⟨⟨trivial, (productNet_isReLUMLP k).isReLU⟩, trivial⟩, trivial⟩
 
+/-- `signedProductNet k B` has `36 k + 55` real parameters. -/
+theorem signedProductNet_numParams (k : ℕ) (B : ℝ) :
+    (signedProductNet k B).numParams = 36 * k + 55 := by
+  change 6 + (9 + ((squareNet k).numParams + ((squareNet k).numParams + (squareNet k).numParams))
+    + 4) + 3 + 3 = _
+  rw [squareNet_numParams]
+  ring
+
 /-- `signedProductNet k B` has nonlinear depth `k + 1`. -/
 theorem signedProductNet_depth (k : ℕ) (B : ℝ) : (signedProductNet k B).depth = k + 1 := by
   change max (0 + (productNet k).depth) 0 + 0 = k + 1

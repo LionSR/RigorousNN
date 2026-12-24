@@ -6,7 +6,7 @@
 
 \input{command}
 
-\title{Fidelity Bounds, Finite-Cutoff Perturbations, and Readout Corrections in Sharir, Shashua and Carleo (2022)}
+\title{Fidelity Bounds, Output Bounds, and Finite Cutoffs in Sharir, Shashua and Carleo (2022)}
 \author{}
 \date{\today}
 
@@ -16,7 +16,12 @@
 
 \section{The cited results}
 
-In~\cite{Sharir2022} (Claims~1 and~2, Theorem~1, and Appendices~C--D), the authors analyze neural tensor contractions through logarithmic $\ell_\infty$ approximation of complex wavefunctions $\psi, \phi : \{0,1\}^N \to \C$ and compile general complex arithmetic circuits into log-space softplus neural networks. Four steps in the printed appendices require local corrections or sharpening when formalized over $\R$ and $\C$:
+In~\cite{Sharir2022} (Claims~1 and~2, Theorem~1, and Appendices~C--D), the authors analyze neural tensor contractions through logarithmic $\ell_\infty$ approximation of complex wavefunctions $\psi, \phi : \{0,1\}^N \to \C$ and compile general complex arithmetic circuits into log-space softplus neural networks. Theorem~1 converts a circuit with $n$ nodes, $m$ edges and depth $l$ into a network of depth $O(l \log m + c)$ with $O(n + m + c)$ nodes and $O(m + c)$ edges, where
+\begin{align}
+  c = O\Bigl(\ln^2\Bigl(\frac{m}{\varepsilon}\ln\frac{W_{\max}}{f_{\min}}\Bigr) + \ln\frac{1}{\varepsilon}\sqrt{\frac{1}{\varepsilon}}\Bigr) ,
+  \tag{\path{source}}
+\end{align}
+$W_{\max}$ is the largest weight, and $f_{\min}$ bounds $|\operatorname{Re} f|$ and $|\operatorname{Im} f|$ from below. Five steps of the printed appendices need a correction:
 \begin{enumerate}
   \item \emph{Claim~1 (Appendix~C.1).} Assuming $\|\ln \psi - \ln \phi\|_\infty \le \varepsilon$ with $\varepsilon \in [0, \pi/2)$, the source bounds $|\braket{\psi}{\phi}| \ge \|\psi\|_2^2\, e^{-\varepsilon} \cos \varepsilon$ and $\|\phi\|_2^2 \le \|\psi\|_2^2\, e^{2\varepsilon}$, and concludes
   \begin{align}
@@ -27,14 +32,15 @@ In~\cite{Sharir2022} (Claims~1 and~2, Theorem~1, and Appendices~C--D), the autho
     \tag{\path{source}}
   \end{align}
   In the printed calculation, the ratio $e^{-2\varepsilon} / e^{2\varepsilon} = e^{-4\varepsilon}$ is inadvertently dropped to $1$.
-  \item \emph{Claim~2 (Appendix~C.2).} To show that linear $\ell_\infty$ closeness $\|\psi - \phi\|_\infty \le \varepsilon$ can fail to preserve fidelity, the source considers $\psi(s) = \delta_{s,0}$ and $\phi(s) = (1 - \varepsilon)\delta_{s,0} + \varepsilon(1 - \delta_{s,0})$ and asserts $F(\psi, \phi) < 2^{-N}$ for $\varepsilon > 0$.
+  \item \emph{Claim~2 (Appendix~C.2).} To show that linear $\ell_\infty$ closeness $\|\psi - \phi\|_\infty \le \varepsilon$ can fail to preserve fidelity, the source considers $\psi(s) = \delta_{s,0}$ and $\phi(s) = (1 - \varepsilon)\delta_{s,0} + \varepsilon(1 - \delta_{s,0})$ and asserts $F(\psi, \phi) < 2^{-N}$ for $\varepsilon > 0$. The claim itself only asks for some pair with $F(\psi, \phi) < 2^{-N}$ when $\varepsilon^{-2} \ll 2^N$.
   \item \emph{Step~2 (Appendix~D.2).} After splitting each complex value into four nonnegative parts $(r_+, r_-, i_+, i_-)$, the source compiles the nonnegative circuit into log-space by invoking the extended-real convention $\log 0 = -\infty$ for zero weights and zero input coordinates.
   \item \emph{Step~3 (Appendix~D.3).} In the imaginary-part decomposition of the four-component readout, the printed display writes $[x_- - y_-]$ where the difference of nonnegative parts requires $[x_- + y_-]$.
+  \item \emph{Output bound (Appendix~D.3).} The readout needs an upper bound on the values of the four nonnegative circuits. The source asserts, by induction over the graph, that a nonnegative circuit with $m$ edges has output at most $(m W_{\max})^m$.
 \end{enumerate}
 
 \section{The formal results}
 
-The formal development\footnote{Formal declarations: \leanid{RigorousNN.NTC.exp_log_inf_norm_fidelity_ge_cos_sq}, \leanid{RigorousNN.NTC.complex_log_inf_norm_fidelity_ge}, \leanid{RigorousNN.NTC.log_box_fidelity_ge_one_sub_two_sq}, \leanid{RigorousNN.NTC.badFidelity_exact}, \leanid{RigorousNN.NTC.linear_inf_norm_bad_fidelity}, and \leanid{RigorousNN.NTC.linear_inf_norm_zero_fidelity} in \doclink{RigorousNN/NTC/Fidelity}; \leanid{RigorousNN.NTC.ArithCircuit.perturbPos}, \leanid{RigorousNN.NTC.ArithCircuit.eval_perturbPos_tendsto}, and \leanid{RigorousNN.NTC.complexAC_softplus_approx_finset} in \doclink{RigorousNN/NTC/ComplexSplit}; \leanid{RigorousNN.NTC.logPolarReadoutNet_approx} in \doclink{RigorousNN/NTC/LogPolarReadout}; and \leanid{RigorousNN.NTC.complexAC_to_softplus_nqs} in \doclink{RigorousNN/NTC/TensorContraction}.} establishes repaired and sharp versions of all four steps.
+The formal development\footnote{Formal declarations: \leanid{RigorousNN.NTC.exp_log_inf_norm_fidelity_ge_cos_sq}, \leanid{RigorousNN.NTC.complex_log_inf_norm_fidelity_ge}, \leanid{RigorousNN.NTC.log_box_fidelity_ge_one_sub_two_sq}, \leanid{RigorousNN.NTC.badFidelity_exact}, \leanid{RigorousNN.NTC.linear_inf_norm_bad_fidelity}, and \leanid{RigorousNN.NTC.linear_inf_norm_zero_fidelity} in \doclink{RigorousNN/NTC/Fidelity}; \leanid{RigorousNN.NTC.ArithCircuit.perturbPos}, \leanid{RigorousNN.NTC.ArithCircuit.eval_perturbPos_tendsto}, \leanid{RigorousNN.NTC.ArithCircuit.splitComplex_logDepth_le}, and \leanid{RigorousNN.NTC.complexAC_softplus_approx_finset} in \doclink{RigorousNN/NTC/ComplexSplit}; \leanid{RigorousNN.NTC.ArithCircuit.exists_eval_gt_numEdges_mul_maxWeight_pow} and \leanid{RigorousNN.NTC.ArithCircuit.eval_le_bound} in \doclink{RigorousNN/NTC/ArithmeticCircuit}; \leanid{RigorousNN.NTC.logPolarReadoutNet_approx} in \doclink{RigorousNN/NTC/LogPolarReadout}; \leanid{RigorousNN.NN.Layer.numEdges} in \doclink{RigorousNN/NN/EdgeCount}; and \leanid{RigorousNN.NTC.complexAC_to_softplus_nqs_of_bound}, \leanid{RigorousNN.NTC.complexAC_to_softplus_nqs}, \leanid{RigorousNN.NTC.splitComplexOutBound_mpsSeqCircuit_le}, and \leanid{RigorousNN.NTC.splitComplexOutBound_mpsParCircuit_le} in \doclink{RigorousNN/NTC/TensorContraction}.} proves the corrected steps and Theorem~1.
 \begin{enumerate}
   \item \emph{Sharp disk inequality for Claim~1.} For all $x, y \in \R$ with $x^2 + y^2 \le \varepsilon^2$ and $0 \le \varepsilon \le \pi/2$,
   \begin{align}
@@ -60,15 +66,35 @@ The formal development\footnote{Formal declarations: \leanid{RigorousNN.NTC.exp_
   For $0 < \varepsilon < \tfrac{1}{2}$ one has $(1 - \varepsilon)^2 > \varepsilon^2$ and therefore $F(\psi, \phi) > 2^{-N}$ (with $F(\psi, \phi) = 2^{-N}$ at $\varepsilon = \tfrac{1}{2}$ and $F(\psi, \phi) < 2^{-N}$ for $\tfrac{1}{2} < \varepsilon < 1$). To realize the strict inequality $F(\psi, \phi) < 2^{-N}$ for small $\varepsilon > 0$ as well, the formal development also constructs an explicit orthogonal pair of normalized uniform superpositions differing by a single-qubit $Z$ flip, achieving $\|\psi - \phi\|_\infty = 2 \cdot 2^{-N/2} < \varepsilon$ and $F(\psi, \phi) = 0 < 2^{-N}$ whenever $4 < 2^N \varepsilon^2$.
   \item \emph{Finite-cutoff sparse positive perturbation.} Instead of infinite biases $-\infty$, every nonnegative split circuit $c_R$ with nonempty sum rows is perturbed to a strictly positive circuit $c_R^{(\eta)}$ ($\eta > 0$) by adding $\eta$ to inputs and replacing zero weights along existing support edges while preserving circuit topology, depth, and edge count. Continuity as $\eta \to 0^+$ yields uniform approximation on any finite input set (in particular $\{0,1\}^N$) using strictly finite real parameters in the log-space softplus network.
   \item \emph{Readout sign correction.} The four-quadrant complex arithmetic and log-polar readout use the corrected identity for the real and imaginary differences of nonnegative parts, with exact log-modulus and phase identities formalized before approximating $\operatorname{softplus}^{-1}$ and $\arctan(\exp u)$ by native feedforward layers.
+  \item \emph{Output bound.} The asserted bound fails when an intermediate value is used more than once. Start from the input $1$ with an edge of weight $2$, and $l$ times copy the value and multiply the two copies. This circuit has $m = 4l + 1$ edges and $W_{\max} = 2$, and its output is $2^{2^l}$. For $l = 8$,
+  \begin{align}
+    (m W_{\max})^m = 66^{33} < 2^{200} < 2^{256} .
+  \end{align}
+  Theorem~1 is therefore stated with an upper bound $B \ge f_{\min}$ on the four nonnegative circuits over the finite input set. With $l$ the depth, $F$ the largest fan-in, $r$ the number of sum rows, $Q = 24(1 + \ln((B+1)/f_{\min}))/\varepsilon$ and $K = 1 + \log_2(12 Q)$, the network has
+  \begin{align}
+    \text{depth} &\le 3 l \lceil \log_2 (4F) \rceil + 10K^2 + 6K + 5 , \nonumber \\
+    \text{neurons} &\le 116 m + 4 r + 5 n + 360 K^2 + 84 K + 2\,\frac{\ln(96/\varepsilon)}{\sqrt{\varepsilon/24}} + 24 , \nonumber \\
+    \text{edges} &\le 696 m + 24 r + 30 n + 5400 K^2 + 2580 K + 24\,\frac{\ln(96/\varepsilon)}{\sqrt{\varepsilon/24}} + 732 .
+    \tag{\path{formal}}
+  \end{align}
+  Edges are the nonzero weights and the inputs of the activation units; rows of a weight matrix that only copy a coordinate are wires and are not counted.
 \end{enumerate}
 
 \section{Comparison}
 
-Every main conclusion of~\cite{Sharir2022}---Claims~1 and~2, Theorem~1, and Corollaries~1, 2, and~4---holds as stated once these four local adjustments are made. The only genuine strengthening needed in Claim~1 is that the $\ell_\infty$ error is measured in the Euclidean disk $|\ln \phi(s) - \ln \psi(s)| \le \varepsilon$ rather than a coordinate box; for Claim~2, the source's witness already proves exponential decay $O(\varepsilon^{-2} 2^{-N})$ while the orthogonal witness achieves $F = 0 < 2^{-N}$ in the regime $2^N > 4\varepsilon^{-2}$. The finite-cutoff perturbation eliminates extended-real arithmetic with no asymptotic overhead in depth or neuron count.
+Claims~1 and~2 hold as stated. In Claim~1 the error must be measured by the complex modulus, as the source does, and not coordinatewise. In Claim~2 the printed witness proves only the decay $O(\varepsilon^{-2} 2^{-N})$; the orthogonal pair proves the claim when $4 < 2^N\varepsilon^2$.
+
+Since $F \le m$ and, when every input and every gate is used, $n$ and $r$ are $O(m)$, the bounds of Theorem~1 have the form $O(l \log m + c)$ and $O(m + c)$ of the source with
+\begin{align}
+  c = O\Bigl(\ln^2\Bigl(\frac{1}{\varepsilon}\ln\frac{B + 1}{f_{\min}}\Bigr) + \ln\frac{1}{\varepsilon}\sqrt{\frac{1}{\varepsilon}}\Bigr) .
+\end{align}
+Substituting $B = (mW_{\max})^m$ gives the constant printed in the source, so the printed theorem is recovered for every circuit whose values obey that bound. In general $\ln B$ may grow like $F^l$, and the source's argument gives $c$ only with $\ln B$ in place of $m \ln(m W_{\max})$. Whether the printed constant can be reached for such circuits by another network is not decided here.
+
+Corollary~2 is not affected. For a matrix product state on $N$ sites with bond dimension $\chi$ and entries of modulus at most $1$, both contraction circuits have $B \le (16\chi)^{N+1}$ whenever $f_{\min}$ is at most this number, so $\ln B$ is linear in $N$. The depths are $O(N \log\chi + c)$ and $O(\log N \log\chi + c)$.
 
 \section{Conclusion}
 
-All four discrepancies are local corrections whose repaired proofs are completely formalized without modifying the main theorems of~\cite{Sharir2022}.
+The two claims and the corollaries stand. Theorem~1 holds with the rates of the source once the bound $(m W_{\max})^m$, which is false for circuits that reuse intermediate values, is replaced by the actual size of the values.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

@@ -303,10 +303,10 @@ For (1), writing $w_s - z_s = x_s + i y_s$ with $x_s^2 + y_s^2 \le \varepsilon^2
 
 \begin{theorem}[Exact log-space compilation of positive arithmetic circuits]
 \label{thm:ntc-pos-ac}
-\lean{RigorousNN.NTC.ArithCircuit, RigorousNN.NTC.ArithCircuit.toSoftplusLayer, RigorousNN.NTC.ArithCircuit.toSoftplusLayer_eval_log, RigorousNN.NTC.posAC_exact_softplus}
+\lean{RigorousNN.NTC.ArithCircuit, RigorousNN.NTC.ArithCircuit.toSoftplusLayer, RigorousNN.NTC.ArithCircuit.toSoftplusLayer_eval_log, RigorousNN.NTC.posAC_exact_softplus, RigorousNN.NN.Layer.numEdges}
 \leanok
 \uses{thm:nn-softplus}
-Let $c$ be a layered arithmetic circuit with $a$ inputs, $b$ outputs, depth $L$, $n$ gates, $m$ nonzero edges, and maximum gate fan-in $F$, built from weighted sum layers (with nonempty nonnegative rows) and product layers. If $c$ has strictly positive support weights on every sum row, then there exists an exact pure softplus layer $\ell : \R^a \to \R^b$ of depth at most $L \lceil \log_2 F \rceil$ and at most $m$ softplus neurons such that for every strictly positive input $x \in (0, \infty)^a$,
+Let $c$ be a layered arithmetic circuit with $a$ inputs, $b$ outputs, depth $L$, $n$ gates, $m$ nonzero edges, and maximum gate fan-in $F$, built from weighted sum layers (with nonempty nonnegative rows) and product layers. If $c$ has strictly positive support weights on every sum row, then there exists an exact pure softplus layer $\ell : \R^a \to \R^b$ of depth at most $L \lceil \log_2 F \rceil$ with at most $m$ softplus neurons and $6m$ edges such that for every strictly positive input $x \in (0, \infty)^a$,
 \[
   \ell\bigl(\log x_1, \dots, \log x_a\bigr) = \log c(x)
 \]
@@ -314,40 +314,42 @@ coordinatewise~\cite[Step~1]{Sharir2022}.
 \end{theorem}
 \begin{proof}
 \leanok
-Proceed by structural induction on the circuit. Product gates become exact linear additions in log-space with zero nonlinear depth or neurons. Each weighted sum row is compiled identically into a balanced log-sum-exp softplus tree by Theorem~\ref{thm:nn-softplus}(2) using depth at most $\lceil \log_2 F \rceil$ and at most $|S| - 1$ softplus neurons, where $|S|$ is the row's edge count. Parallel stacking of rows within a layer takes the maximum depth and sums the neuron counts across edges.
+Proceed by structural induction on the circuit. Product gates become exact linear additions in log-space with zero nonlinear depth or neurons. Each weighted sum row is compiled identically into a balanced log-sum-exp softplus tree by Theorem~\ref{thm:nn-softplus}(2) using depth at most $\lceil \log_2 F \rceil$ and at most $|S| - 1$ softplus neurons, where $|S|$ is the row's edge count. Parallel stacking of rows within a layer takes the maximum depth and sums the neuron counts across edges. Each node of the tree reads two values and has at most five edges; dense rows that only copy a coordinate are wires and are not counted.
 \end{proof}
 
 \begin{theorem}[Complex splitting, finite-cutoff perturbation, and log-polar readout]
 \label{thm:ntc-readout}
-\lean{RigorousNN.NTC.ArithCircuit.splitComplex, RigorousNN.NTC.ArithCircuit.splitComplex_eval, RigorousNN.NTC.ArithCircuit.perturbPos, RigorousNN.NTC.ArithCircuit.eval_perturbPos_tendsto, RigorousNN.NTC.complexAC_softplus_approx_finset, RigorousNN.NTC.softplusInv, RigorousNN.NTC.log_abs_sub_eq_softplusInv, RigorousNN.NTC.softplusInvNet, RigorousNN.NTC.softplusInvNet_approx, RigorousNN.NTC.softplusInvNet_depth_le, RigorousNN.NTC.softplusInvNet_numNeurons_le, RigorousNN.NTC.log_norm_eq_softplus, RigorousNN.NTC.arg_eq_atan_exp, RigorousNN.NTC.atanExpNet, RigorousNN.NTC.atanExpNet_approx, RigorousNN.NTC.logPolarReadoutNet, RigorousNN.NTC.logPolarReadoutNet_approx, RigorousNN.NTC.logPolarReadoutNet_depth_le, RigorousNN.NTC.logPolarReadoutNet_numNeurons_le}
+\lean{RigorousNN.NTC.ArithCircuit.splitComplex, RigorousNN.NTC.ArithCircuit.splitComplex_eval, RigorousNN.NTC.ArithCircuit.perturbPos, RigorousNN.NTC.ArithCircuit.eval_perturbPos_tendsto, RigorousNN.NTC.complexAC_softplus_approx_finset, RigorousNN.NTC.softplusInv, RigorousNN.NTC.log_abs_sub_eq_softplusInv, RigorousNN.NTC.softplusInvCoreNet, RigorousNN.NTC.softplusInvCore_params_le, RigorousNN.NTC.logAbsDiffNet, RigorousNN.NTC.logAbsDiffNet_approx, RigorousNN.NTC.log_norm_eq_softplus, RigorousNN.NTC.arg_eq_atan_exp, RigorousNN.NTC.atanExpNet, RigorousNN.NTC.atanExpNet_approx, RigorousNN.NTC.logPolarReadoutNet, RigorousNN.NTC.logPolarReadoutNet_approx, RigorousNN.NTC.logPolarReadoutNet_depth_le, RigorousNN.NTC.logPolarReadoutNet_numNeurons_le, RigorousNN.NTC.logPolarReadoutNet_numEdges_le, RigorousNN.NTC.ArithCircuit.splitComplex_logDepth_le}
 \leanok
 \uses{thm:ntc-pos-ac,thm:yarotsky-product,thm:sharp-uat}
 \begin{enumerate}
-  \item \emph{Four-component complex splitting and finite-cutoff perturbation.} Encoding each complex number $z$ by its four nonnegative parts $(z_{\mathrm{re},+}, z_{\mathrm{re},-}, z_{\mathrm{im},+}, z_{\mathrm{im},-})$ lifts every complex arithmetic circuit $c : \C^a \to \C^b$ (with nonempty sum rows) to a nonnegative real circuit $c_R : \R^{4a} \to \R^{4b}$ recovering $c(z)$ identically via $(r_+ - r_-) + i(i_+ - i_-)$, with depth at most $3 L(\lceil \log_2 F \rceil + 1)$ and fan-in at most $4 F$. Perturbing inputs and support weights by $\eta > 0$ yields a strictly positive circuit converging uniformly to $c_R$ on any finite set $S \subset \C^a$ as $\eta \to 0^+$, hence an exact finite-parameter log-space softplus network approximating the four split components arbitrarily closely on $S$.
+  \item \emph{Four-component complex splitting and finite-cutoff perturbation.} Encoding each complex number $z$ by its four nonnegative parts $(z_{\mathrm{re},+}, z_{\mathrm{re},-}, z_{\mathrm{im},+}, z_{\mathrm{im},-})$ lifts every complex arithmetic circuit $c : \C^a \to \C^b$ (with nonempty sum rows) to a nonnegative real circuit $c_R : \R^{4a} \to \R^{4b}$ recovering $c(z)$ identically via $(r_+ - r_-) + i(i_+ - i_-)$, whose compilation by Theorem~\ref{thm:ntc-pos-ac} has depth at most $3 L \lceil \log_2(4F) \rceil$. Perturbing inputs and support weights by $\eta > 0$ yields a strictly positive circuit converging uniformly to $c_R$ on any finite set $S \subset \C^a$ as $\eta \to 0^+$, hence an exact finite-parameter log-space softplus network approximating the four split components arbitrarily closely on $S$.
   \item \emph{Log-polar readout.} For any complex number $z = (e^{u_0} - e^{u_1}) + i(e^{u_2} - e^{u_3})$ with $f_{\min} \le |\operatorname{Re} z|, |\operatorname{Im} z|$ and $e^{u_r} \le B$, the exact identities
   \begin{align*}
     \log|e^x - e^y| &= \min(x, y) + \mathrm{softplus}^{-1}(|x - y|), \\
     \log|z| &= \log|\operatorname{Re} z| + \tfrac{1}{2}\,\mathrm{softplus}\bigl(2\log|\operatorname{Im} z| - 2\log|\operatorname{Re} z|\bigr),
   \end{align*}
-  and the four-quadrant phase reduction to $\arctan(\exp u)$ are approximated uniformly within $\varepsilon \in (0, 1]$ by a mixed $\ReLU$/softplus layer $\R^4 \to \R^2$ of depth $O(\log^2(B/(f_{\min}\varepsilon)))$ and $O(\log^2(B/(f_{\min}\varepsilon)) + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons~\cite[Steps~2--3]{Sharir2022}.
+  and the four-quadrant phase reduction to $\arctan(\exp u)$ are approximated uniformly within $\varepsilon \in (0, 1]$ by a mixed $\ReLU$/softplus layer $\R^4 \to \R^2$. With $K = 1 + \log_2\bigl(72(1 + \log(B/f_{\min}))/\varepsilon\bigr)$, it has depth $O(K^2)$ and $O(K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons and edges~\cite[Steps~2--3]{Sharir2022}.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-For (1), each complex sum splits linearly across the four nonnegative components, and each complex product tree of fan-in $F$ reduces in binary depth $\lceil \log_2 F \rceil$ via $4$-component multiplication layers; continuity of circuit evaluation in the perturbation parameter $\eta \ge 0$ gives uniform convergence on finite sets $S$, and Theorem~\ref{thm:ntc-pos-ac} compiles the perturbed circuit identically. For (2), $\mathrm{softplus}^{-1}(t) = \log(e^t - 1)$ is approximated on a bounded interval by bisection using $O(\log(1/\delta))$ steps of the signed product network from Theorem~\ref{thm:yarotsky-product} and glued smoothly to $t$ for large $t$, giving $O(\log^2(B/(f_{\min}\varepsilon)))$ depth; meanwhile $u \mapsto \arctan(e^u)$ is folded onto $(-\infty, 0]$ via $\arctan(e^u) = \arctan(e^{-\ReLU(-u)}) - \arctan(e^{-\ReLU(u)}) + \pi/4$, where it is $C^{1,1}$ with Lipschitz derivative and is approximated uniformly on $\R$ within $\delta$ by $O(\delta^{-1/2}\log(1/\delta))$ piecewise-linear $\ReLU$ hinges via Theorem~\ref{thm:sharp-uat}(2).
+For (1), each complex sum splits linearly across the four nonnegative components, and each complex product tree of fan-in $F$ reduces in binary depth $\lceil \log_2 F \rceil$ via $4$-component multiplication layers. In logarithmic space only sums cost depth: a split sum has fan-in at most $4F$, and a split product is a tree of $\lceil \log_2 F\rceil$ levels each with sums of bounded fan-in, so a gate costs $O(\log F)$ in either case; continuity of circuit evaluation in the perturbation parameter $\eta \ge 0$ gives uniform convergence on finite sets $S$, and Theorem~\ref{thm:ntc-pos-ac} compiles the perturbed circuit identically. For (2), $\mathrm{softplus}^{-1}(t) = \log(e^t - 1)$ is approximated by bisection on an interval $[x_{\min}, x_{\max}]$, the input being clamped at $x_{\max} = \log(8/\delta) + 2$, beyond which $\mathrm{softplus}^{-1}(t)$ is within $\delta$ of $t$. Here $x_{\min} \ge f_{\min}/B$, while the values searched lie in an interval of length $W = O(\log(1/x_{\min}) + \log(1/\delta))$. So $O(\log(W/\delta))$ steps suffice, each with a signed product network of Theorem~\ref{thm:yarotsky-product} of depth $O(\log(W/\delta))$: the cost depends on $B/f_{\min}$ only through the logarithm of its logarithm. meanwhile $u \mapsto \arctan(e^u)$ is folded onto $(-\infty, 0]$ via $\arctan(e^u) = \arctan(e^{-\ReLU(-u)}) - \arctan(e^{-\ReLU(u)}) + \pi/4$, where it is $C^{1,1}$ with Lipschitz derivative and is approximated uniformly on $\R$ within $\delta$ by $O(\delta^{-1/2}\log(1/\delta))$ piecewise-linear $\ReLU$ hinges via Theorem~\ref{thm:sharp-uat}(2).
 \end{proof}
 
 \begin{theorem}[Neural tensor contraction theorem and fidelity corollary]
 \label{thm:ntc-theorem1}
-\lean{RigorousNN.NTC.logPolarReadoutNet_isReLUOrSoftplus, RigorousNN.NTC.exists_softplus_logPolarReadoutNet, RigorousNN.NTC.complexAC_to_softplus_nqs_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity}
+\lean{RigorousNN.NTC.logPolarReadoutNet_isReLUOrSoftplus, RigorousNN.NTC.exists_softplus_logPolarReadoutNet, RigorousNN.NTC.complexAC_to_softplus_nqs_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity, RigorousNN.NTC.ArithCircuit.exists_eval_gt_numEdges_mul_maxWeight_pow}
 \leanok
 \uses{thm:ntc-fidelity,thm:ntc-readout,thm:nn-softplus}
-Let $c : \C^a \to \C$ be a complex arithmetic circuit (with nonempty sum rows) of depth $L$, $n$ gates, $m$ edges, $r_{\mathrm{sum}}$ sum rows, and maximum fan-in $F$, and let $S \subset \C^a$ be a finite input set on which $|\operatorname{Re} c(z)|, |\operatorname{Im} c(z)| \ge f_{\min} > 0$ and the four split outputs are bounded by $B \ge f_{\min}$. Set $Q = 24(B + 1)/(f_{\min}\varepsilon)$ and $K = \log_2(12 Q) + 1$. Then for every $\varepsilon \in (0, 1]$, there exist a finite cutoff $\eta > 0$ and a pure softplus feedforward layer $\ell : \R^{4a} \to \R^2$ satisfying~\cite[Theorem~1]{Sharir2022}
+Let $c : \C^a \to \C$ be a complex arithmetic circuit (with nonempty sum rows) of depth $L$, $n$ gates, $m$ edges, $r_{\mathrm{sum}}$ sum rows, and maximum fan-in $F$, and let $S \subset \C^a$ be a finite input set on which $|\operatorname{Re} c(z)|, |\operatorname{Im} c(z)| \ge f_{\min} > 0$ and the four split outputs are bounded by $B \ge f_{\min}$. Set $Q = 24\bigl(1 + \log((B + 1)/f_{\min})\bigr)/\varepsilon$ and $K = \log_2(12 Q) + 1$. Then for every $\varepsilon \in (0, 1]$, there exist a finite cutoff $\eta > 0$ and a pure softplus feedforward layer $\ell : \R^{4a} \to \R^2$ satisfying~\cite[Theorem~1]{Sharir2022}
 \begin{align*}
   \operatorname{depth}(\ell)
-  &\le 3 L (\lceil \log_2 F \rceil + 1)\lceil \log_2(4F)\rceil + 10 K^2 + 6 K + 5, \\
+  &\le 3 L \lceil \log_2(4F)\rceil + 10 K^2 + 6 K + 5, \\
   \operatorname{neurons}(\ell)
-  &\le 116 m + 4 r_{\mathrm{sum}} + 5 n + 360 K^2 + 84 K + 2\frac{\log(96/\varepsilon)}{\sqrt{\varepsilon/24}} + 24,
+  &\le 116 m + 4 r_{\mathrm{sum}} + 5 n + 360 K^2 + 84 K + 2\frac{\log(96/\varepsilon)}{\sqrt{\varepsilon/24}} + 24, \\
+  \operatorname{edges}(\ell)
+  &\le 696 m + 24 r_{\mathrm{sum}} + 30 n + 5400 K^2 + 2580 K + 24\frac{\log(96/\varepsilon)}{\sqrt{\varepsilon/24}} + 732,
 \end{align*}
 such that, writing $g(z) = \ell(\log(\operatorname{enc}(z) + \eta))$, we have
 \[
@@ -355,10 +357,12 @@ such that, writing $g(z) = \ell(\log(\operatorname{enc}(z) + \eta))$, we have
   \qquad (z \in S).
 \]
 In particular, when $S = \{\operatorname{enc}(s) : s \in \mathcal{S}\}$ encodes a finite quantum configuration space, the wavefunction $\phi(s) = \exp(g_0(\operatorname{enc}(s)) + i\,g_1(\operatorname{enc}(s)))$ approximates $\psi(s) = c(\operatorname{enc}(s))$ with fidelity $F(\psi, \phi) \ge 1 - \varepsilon^2$~\cite[Corollary~1]{Sharir2022}.
+
+The bound $B$ cannot be replaced by $(mW)^m$ with $W$ the largest weight, as~\cite[Appendix~D]{Sharir2022} does. A circuit may reuse intermediate values: eight squarings of the number $2$ have $33$ edges and weights at most $2$, but the output $2^{256}$ exceeds $66^{33}$.
 \end{theorem}
 \begin{proof}
 \leanok
-Compose the finite-cutoff perturbed softplus network of Theorem~\ref{thm:ntc-readout}(1) with the log-polar readout of Theorem~\ref{thm:ntc-readout}(2) after converting the mixed $\ReLU$/softplus readout into a pure softplus layer of identical depth and neuron count via Theorem~\ref{thm:nn-softplus}(1). Budgeting error $\varepsilon/3$ each for the perturbation $\eta$, the log-polar readout, and the softplus smoothing yields $|\log\phi - \log\psi| \le \varepsilon$ on $S$, and Theorem~\ref{thm:ntc-fidelity}(1) converts this directly into $F(\psi, \phi) \ge 1 - \varepsilon^2$.
+Compose the finite-cutoff perturbed softplus network of Theorem~\ref{thm:ntc-readout}(1) with the log-polar readout of Theorem~\ref{thm:ntc-readout}(2) after converting the mixed $\ReLU$/softplus readout into a pure softplus layer of identical depth and neuron count, and at most three times the edges, via Theorem~\ref{thm:nn-softplus}(1). Budgeting error $\varepsilon/3$ each for the perturbation $\eta$, the log-polar readout, and the softplus smoothing yields $|\log\phi - \log\psi| \le \varepsilon$ on $S$, and Theorem~\ref{thm:ntc-fidelity}(1) converts this directly into $F(\psi, \phi) \ge 1 - \varepsilon^2$.
 \end{proof}
 
 \begin{theorem}[Sequential and $O(\log N)$-depth parallel MPS compilation into softplus NQS]
@@ -368,8 +372,8 @@ Compose the finite-cutoff perturbed softplus network of Theorem~\ref{thm:ntc-rea
 \uses{thm:ntc-theorem1,thm:mps-trnn-exact}
 Let $\psi$ be an open-boundary Matrix Product State on $N \ge 1$ qubits of bond dimension $\chi \ge 1$ satisfying $|\operatorname{Re}\psi(v)|, |\operatorname{Im}\psi(v)| \ge f_{\min} > 0$ on all $v \in \{0,1\}^N$, and let $\varepsilon \in (0, 1]$. Encoding each bit string $v \in \{0,1\}^N$ via one-hot site vectors yields two pure softplus neural quantum states achieving uniform complex log-error at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$~\cite[Corollary~2]{Sharir2022}:
 \begin{enumerate}
-  \item \emph{Sequential contraction:} depth $O(N \log^2 \chi + K^2)$ and $O(N \chi^2 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ softplus neurons, where $K = \log_2(12 Q_{\mathrm{seq}}) + 1$;
-  \item \emph{Balanced parallel contraction:} depth $O(\log N \cdot \log^2 \chi + K^2)$ and $O(N \chi^3 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ softplus neurons, where $K = \log_2(12 Q_{\mathrm{par}}) + 1$.
+  \item \emph{Sequential contraction:} depth $O(N \log \chi + K^2)$ and $O(N \chi^2 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ softplus neurons and edges, where $K = \log_2(12 Q_{\mathrm{seq}}) + 1$;
+  \item \emph{Balanced parallel contraction:} depth $O(\log N \cdot \log \chi + K^2)$ and $O(N \chi^3 + K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ softplus neurons and edges, where $K = \log_2(12 Q_{\mathrm{par}}) + 1$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
@@ -416,16 +420,16 @@ Let $H$ be a Hermitian range-$R$ chain Hamiltonian on $L \ge 1$ qubits with term
   \item a one-dimensional linear tensorial RNN of hidden dimension $D$;
   \item an exact normalized autoregressive tensorial RNN (\texttt{ARState}) of hidden dimension at most $D$;
   \item a two-hidden-layer DBM with at most $32 L D^2$ hidden units and the tight path-graph count of at most $(L - 1)\lceil \log_2 D\rceil + L$ deep units; and
-  \item pure softplus feedforward NQS compiled from both the balanced parallel and sequential MPS contractions of Theorem~\ref{thm:ntc-mps-corollaries} (at bond dimension $D \le C(R, J, \Delta)(2L/\varepsilon)^{c(R, J, \Delta)}$), achieving normalized $\ell^2$ error at most $\varepsilon$ up to a global phase and fidelity at least $1 - \varepsilon^2$, with explicit logarithmic readout scale
+  \item pure softplus feedforward NQS compiled from both the balanced parallel and sequential MPS contractions of Theorem~\ref{thm:ntc-mps-corollaries} (at bond dimension $D \le C(R, J, \Delta)(2L/\varepsilon)^{c(R, J, \Delta)}$), achieving normalized $\ell^2$ error at most $\varepsilon$ up to a global phase and fidelity at least $1 - \varepsilon^2$, with explicit readout scale
   \[
-    K = 18 + (2L + 1)\log_2\bigl(16(D + 1)\bigr) + 2\log_2(2/\varepsilon) = O\bigl(L \log(L/\varepsilon)\bigr),
+    K = 1 + \log_2\Bigl(\tfrac{2304}{\varepsilon}\bigl(6 + (2L + 1)\log(16(D + 1)) + \log(2/\varepsilon)\bigr)\Bigr) = O\bigl(\log(L/\varepsilon)\bigr),
   \]
-  giving explicit polynomial depth $O(L^2 \log^2(L/\varepsilon))$ and explicit polynomial neuron count $\operatorname{poly}(L, 1/\varepsilon)$ with no unquantified existential parameters.
+  giving depth $O(\log^2(L/\varepsilon))$ from the parallel contraction, depth $O(L\log(L/\varepsilon) + \log^2(L/\varepsilon))$ from the sequential one, and explicit polynomial neuron count $\operatorname{poly}(L, 1/\varepsilon)$, with no unquantified existential parameters.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-The one-dimensional area-law approximation theorem of \texttt{TNLean} yields a normalized open-boundary MPS $|\Phi\rangle$ with bond dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and $\|\Phi - \Omega\|_2 \le \varepsilon$, hence fidelity $F(\Omega, \Phi) \ge 1 - \varepsilon^2$. Zero-padding converts $|\Phi\rangle$ identically into a uniform-bond open MPS. Applying Theorem~\ref{thm:mps-exact-relu} gives~(1), Theorem~\ref{thm:mps-trnn-exact} gives~(2), Theorem~\ref{thm:right-canonical-mps-ar}(1) gives~(3), and contracting the boundary vectors into sites $0$ and $L - 1$ before invoking Theorem~\ref{thm:gd-tns-dbm} on the $L - 1$ internal virtual bonds gives~(4). For~(5), take MPS error $\varepsilon/2$, right-canonicalize $|\Phi\rangle$ via Theorem~\ref{thm:right-canonical-mps-ar}(2) so every tensor entry has modulus at most $1$, and add a rank-$1$ constant shift chosen by quantitative pigeonhole within $\ell^2$ distance $\varepsilon/8$, which preserves entrywise modulus at most $1$ while guaranteeing $|\operatorname{Re}\Phi'(v)|, |\operatorname{Im}\Phi'(v)| \ge f_{\min} = \varepsilon / (64 \cdot 4^L)$ on all $2^L$ basis states. Structural induction on both \texttt{mpsParCircuit} and \texttt{mpsSeqCircuit} bounds every four-component split output by $B \le (16(D + 1))^{L + 1}$, forcing $\log_2(12 Q) + 1 \le K$ explicitly; combining the shift error with fidelity at least $1 - (\varepsilon/8)^2$ yields normalized $\ell^2$ phase distance at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$.
+The one-dimensional area-law approximation theorem of \texttt{TNLean} yields a normalized open-boundary MPS $|\Phi\rangle$ with bond dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and $\|\Phi - \Omega\|_2 \le \varepsilon$, hence fidelity $F(\Omega, \Phi) \ge 1 - \varepsilon^2$. Zero-padding converts $|\Phi\rangle$ identically into a uniform-bond open MPS. Applying Theorem~\ref{thm:mps-exact-relu} gives~(1), Theorem~\ref{thm:mps-trnn-exact} gives~(2), Theorem~\ref{thm:right-canonical-mps-ar}(1) gives~(3), and contracting the boundary vectors into sites $0$ and $L - 1$ before invoking Theorem~\ref{thm:gd-tns-dbm} on the $L - 1$ internal virtual bonds gives~(4). For~(5), take MPS error $\varepsilon/2$, right-canonicalize $|\Phi\rangle$ via Theorem~\ref{thm:right-canonical-mps-ar}(2) so every tensor entry has modulus at most $1$, and add a rank-$1$ constant shift chosen by quantitative pigeonhole within $\ell^2$ distance $\varepsilon/8$, which preserves entrywise modulus at most $1$ while guaranteeing $|\operatorname{Re}\Phi'(v)|, |\operatorname{Im}\Phi'(v)| \ge f_{\min} = \varepsilon / (64 \cdot 4^L)$ on all $2^L$ basis states. Structural induction on both \texttt{mpsParCircuit} and \texttt{mpsSeqCircuit} bounds every four-component split output by $B \le (16(D + 1))^{L + 1}$, so $\log((B+1)/f_{\min})$ is linear in $L$ and $\log_2(12 Q) + 1 \le K$; combining the shift error with fidelity at least $1 - (\varepsilon/8)^2$ yields normalized $\ell^2$ phase distance at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$.
 \end{proof}
 
 \begin{theorem}[End-to-end neural quantum states for quasi-1D bounded-width strip ground states]

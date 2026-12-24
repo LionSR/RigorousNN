@@ -491,8 +491,9 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
        and structural induction on `mpsParCircuit` and `mpsSeqCircuit`
        (`mpsParCircuit_splitComplex_le`, `mpsSeqCircuit_splitComplex_le`) bounds
        all split outputs by $B \le (16(D + 1))^{L + 1}$, eliminating all
-       unquantified parameters and yielding explicit polynomial depth
-       $O(L^2 \log^2(L/\varepsilon))$ and neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.
+       unquantified parameters. The bisection readout sees only
+       $\log\log(B/f_{\min})$, so the depth is $O(\log^2(L/\varepsilon))$ in the
+       parallel case, with neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.
 - **Quasi-1D bounded-width strips (`RigorousNN/NTC/StripGroundState.lean`)**:
   - Lifts `TNLean.MPS.AreaLaw.exists_stripMPS_norm_sub_le` on rectangular
     strips $L \times w$ ($L, w \ge 1$) into end-to-end ReLU FNN, exact

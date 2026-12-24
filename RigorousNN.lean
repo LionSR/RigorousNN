@@ -12,6 +12,7 @@ import RigorousNN.NN.MatmulIO
 import RigorousNN.NN.Lipschitz
 import RigorousNN.NN.Loss
 import RigorousNN.NN.Expressivity
+import RigorousNN.NN.EdgeCount
 import RigorousNN.NN.Softplus
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT

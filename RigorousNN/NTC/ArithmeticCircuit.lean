@@ -126,6 +126,17 @@ noncomputable def maxFanIn {K : Type} [Zero K] : {a b : ℕ} → ArithCircuit K 
   | _, _, .par c₁ c₂ => max c₁.maxFanIn c₂.maxFanIn
   | _, _, .concat c₁ c₂ => max c₁.maxFanIn c₂.maxFanIn
 
+/-- Depth of the circuit when it is evaluated in the logarithmic domain by binary softplus
+trees: a weighted-sum gate costs `⌈log₂ F⌉` levels for its largest row support `F`, and a product
+gate, which is a sum of logarithms, costs none. -/
+noncomputable def logDepth {K : Type} [Zero K] : {a b : ℕ} → ArithCircuit K a b → ℕ
+  | _, _, .identity => 0
+  | _, _, .wsum W => Nat.clog 2 (wsum W).maxFanIn
+  | _, _, .prod => 0
+  | _, _, .seq c₁ c₂ => c₁.logDepth + c₂.logDepth
+  | _, _, .par c₁ c₂ => max c₁.logDepth c₂.logDepth
+  | _, _, .concat c₁ c₂ => max c₁.logDepth c₂.logDepth
+
 /-- Every circuit has `maxFanIn ≥ 1`. -/
 lemma one_le_maxFanIn {K : Type} [Zero K] {a b : ℕ} (c : ArithCircuit K a b) :
     1 ≤ c.maxFanIn := by
@@ -175,6 +186,43 @@ lemma one_le_maxWeight {K : Type} [NNNorm K] {a b : ℕ} (c : ArithCircuit K a b
   | seq _ _ ih₁ _ => exact ih₁.trans (le_max_left _ _)
   | par _ _ ih₁ _ => exact ih₁.trans (le_max_left _ _)
   | concat _ _ ih₁ _ => exact ih₁.trans (le_max_left _ _)
+
+/-- Repeated squaring: double the input, then `l` times copy the value and multiply the copies. -/
+def repeatedSquaring : ℕ → ArithCircuit ℝ 1 1
+  | 0 => .wsum fun _ _ => 2
+  | l + 1 => .seq (.seq (repeatedSquaring l) (.wsum fun (_ : Fin 2) _ => 1)) .prod
+
+lemma repeatedSquaring_eval (l : ℕ) (j : Fin 1) :
+    (repeatedSquaring l).eval (fun _ => 1) j = 2 ^ 2 ^ l := by
+  induction l generalizing j with
+  | zero => simp [repeatedSquaring]
+  | succ l ih =>
+    simp only [repeatedSquaring, eval, Fin.sum_univ_one, Fin.prod_univ_two, ih, one_mul]
+    rw [pow_succ 2 l, pow_mul, sq]
+
+lemma repeatedSquaring_numEdges (l : ℕ) : (repeatedSquaring l).numEdges = 4 * l + 1 := by
+  induction l with
+  | zero => simp [repeatedSquaring, numEdges]
+  | succ l ih =>
+    simp only [repeatedSquaring, numEdges, ih]
+    simp
+    ring
+
+lemma repeatedSquaring_maxWeight (l : ℕ) : (repeatedSquaring l).maxWeight = 2 := by
+  induction l with
+  | zero => simp [repeatedSquaring, maxWeight]
+  | succ l ih => simp [repeatedSquaring, maxWeight, ih]
+
+/-- **The output of a circuit is not bounded by `(m W)^m`**, where `m` is the number of edges and
+`W` the largest weight: a circuit may use the same intermediate value many times. After eight
+squarings, with `33` edges and weights at most `2`, the output `2 ^ 256` exceeds `66 ^ 33`. The
+correct bound `eval_le_bound` is doubly exponential in the depth. -/
+theorem exists_eval_gt_numEdges_mul_maxWeight_pow :
+    ∃ c : ArithCircuit ℝ 1 1,
+      ((c.numEdges : ℝ) * c.maxWeight) ^ c.numEdges < c.eval (fun _ => 1) 0 := by
+  refine ⟨repeatedSquaring 8, ?_⟩
+  rw [repeatedSquaring_eval, repeatedSquaring_maxWeight, repeatedSquaring_numEdges]
+  norm_num
 
 /-- Explicit magnitude bound on circuit outputs in terms of `maxWeight`, `maxFanIn`, `depth`,
 and the input bound `B ≥ 1`. -/
@@ -496,15 +544,15 @@ lemma toSoftplusLayer_isSoftplus {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.
   | par _ _ ih₁ ih₂ => exact (ih₁ hc.1).par (ih₂ hc.2)
   | concat _ _ ih₁ ih₂ => exact (ih₁ hc.1).concat (ih₂ hc.2)
 
-lemma toSoftplusLayer_depth_le {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.IsPositive) :
-    (c.toSoftplusLayer hc).depth ≤ c.depth * Nat.clog 2 c.maxFanIn := by
+/-- The compiled softplus network has depth at most `c.logDepth`. -/
+lemma toSoftplusLayer_depth_le_logDepth {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.IsPositive) :
+    (c.toSoftplusLayer hc).depth ≤ c.logDepth := by
   induction c with
   | identity => exact Nat.zero_le _
   | @wsum a b W =>
     classical
     refine stackOutputs_depth_le fun j => ?_
     refine (logWeightedSumRow_depth_le_card (W j) (hc.2 j)).trans ?_
-    simp only [depth, one_mul]
     refine Nat.clog_mono_right 2 ?_
     have hsub : posSupport (W j) ⊆ Finset.univ.filter fun i => W j i ≠ 0 := by
       intro i hi
@@ -515,31 +563,29 @@ lemma toSoftplusLayer_depth_le {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.Is
     exact Finset.le_sup (f := fun r : Fin b => (Finset.univ.filter fun i => W r i ≠ 0).card)
       (Finset.mem_univ j)
   | prod => exact Nat.zero_le _
+  | seq _ _ ih₁ ih₂ => exact Nat.add_le_add (ih₁ hc.1) (ih₂ hc.2)
+  | par _ _ ih₁ ih₂ => exact max_le_max (ih₁ hc.1) (ih₂ hc.2)
+  | concat _ _ ih₁ ih₂ => exact max_le_max (ih₁ hc.1) (ih₂ hc.2)
+
+lemma logDepth_le {K : Type} [Zero K] {a b : ℕ} (c : ArithCircuit K a b) :
+    c.logDepth ≤ c.depth * Nat.clog 2 c.maxFanIn := by
+  induction c with
+  | identity => exact Nat.zero_le _
+  | wsum W => exact (one_mul _).ge
+  | prod => exact Nat.zero_le _
   | seq c₁ c₂ ih₁ ih₂ =>
-    change (c₁.toSoftplusLayer hc.1).depth + (c₂.toSoftplusLayer hc.2).depth ≤
-      (c₁.depth + c₂.depth) * Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn)
-    have h1 := (ih₁ hc.1).trans
-      (Nat.mul_le_mul_left _ (Nat.clog_mono_right 2 (le_max_left c₁.maxFanIn c₂.maxFanIn)))
-    have h2 := (ih₂ hc.2).trans
-      (Nat.mul_le_mul_left _ (Nat.clog_mono_right 2 (le_max_right c₁.maxFanIn c₂.maxFanIn)))
-    rw [Nat.add_mul]
-    exact Nat.add_le_add h1 h2
-  | par c₁ c₂ ih₁ ih₂ =>
-    change max (c₁.toSoftplusLayer hc.1).depth (c₂.toSoftplusLayer hc.2).depth ≤
-      max c₁.depth c₂.depth * Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn)
-    refine max_le ?_ ?_
-    · exact (ih₁ hc.1).trans (Nat.mul_le_mul (le_max_left _ _)
-        (Nat.clog_mono_right 2 (le_max_left _ _)))
-    · exact (ih₂ hc.2).trans (Nat.mul_le_mul (le_max_right _ _)
-        (Nat.clog_mono_right 2 (le_max_right _ _)))
-  | concat c₁ c₂ ih₁ ih₂ =>
-    change max (c₁.toSoftplusLayer hc.1).depth (c₂.toSoftplusLayer hc.2).depth ≤
-      max c₁.depth c₂.depth * Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn)
-    refine max_le ?_ ?_
-    · exact (ih₁ hc.1).trans (Nat.mul_le_mul (le_max_left _ _)
-        (Nat.clog_mono_right 2 (le_max_left _ _)))
-    · exact (ih₂ hc.2).trans (Nat.mul_le_mul (le_max_right _ _)
-        (Nat.clog_mono_right 2 (le_max_right _ _)))
+    refine (Nat.add_le_add
+      (ih₁.trans (Nat.mul_le_mul_left _ (Nat.clog_mono_right 2 (le_max_left _ c₂.maxFanIn))))
+      (ih₂.trans (Nat.mul_le_mul_left _ (Nat.clog_mono_right 2 (le_max_right c₁.maxFanIn _))))
+      ).trans (Nat.add_mul _ _ _).ge
+  | par _ _ ih₁ ih₂ | concat _ _ ih₁ ih₂ =>
+    exact max_le
+      (ih₁.trans (Nat.mul_le_mul (le_max_left _ _) (Nat.clog_mono_right 2 (le_max_left _ _))))
+      (ih₂.trans (Nat.mul_le_mul (le_max_right _ _) (Nat.clog_mono_right 2 (le_max_right _ _))))
+
+lemma toSoftplusLayer_depth_le {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.IsPositive) :
+    (c.toSoftplusLayer hc).depth ≤ c.depth * Nat.clog 2 c.maxFanIn :=
+  (c.toSoftplusLayer_depth_le_logDepth hc).trans c.logDepth_le
 
 lemma toSoftplusLayer_numNeurons_le {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.IsPositive) :
     (c.toSoftplusLayer hc).numNeurons ≤ c.numEdges := by
@@ -558,6 +604,25 @@ lemma toSoftplusLayer_numNeurons_le {a b : ℕ} (c : ArithCircuit ℝ a b) (hc :
   | seq c₁ c₂ ih₁ ih₂ => exact Nat.add_le_add (ih₁ hc.1) (ih₂ hc.2)
   | par c₁ c₂ ih₁ ih₂ => exact Nat.add_le_add (ih₁ hc.1) (ih₂ hc.2)
   | concat c₁ c₂ ih₁ ih₂ => exact Nat.add_le_add (ih₁ hc.1) (ih₂ hc.2)
+
+/-- The compiled network has at most `6` edges for each edge of the circuit. -/
+lemma toSoftplusLayer_numEdges_le {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.IsPositive) :
+    (c.toSoftplusLayer hc).numEdges ≤ 6 * c.numEdges := by
+  induction c with
+  | identity => exact Nat.zero_le _
+  | @wsum a b W =>
+    classical
+    simp only [toSoftplusLayer, stackOutputs_numEdges, numEdges, Finset.mul_sum]
+    refine Finset.sum_le_sum fun j _ => (logWeightedSumRow_numEdges_le (W j) (hc.2 j)).trans ?_
+    refine Nat.mul_le_mul_left 6 (Finset.card_le_card fun i hi => ?_)
+    simp only [posSupport, Finset.mem_filter, Finset.mem_univ, true_and] at hi ⊢
+    exact hi.ne'
+  | @prod a =>
+    refine (Layer.numEdges_dense_le _ _).trans ?_
+    change 1 * a ≤ 6 * a
+    omega
+  | seq c₁ c₂ ih₁ ih₂ | par c₁ c₂ ih₁ ih₂ | concat c₁ c₂ ih₁ ih₂ =>
+    exact (Nat.add_le_add (ih₁ hc.1) (ih₂ hc.2)).trans_eq (Nat.mul_add 6 _ _).symm
 
 /-- Exact log-space identity for `toSoftplusLayer`: on strictly positive inputs `x`,
 `(c.toSoftplusLayer hc).eval (log ∘ x) j = log (c.eval x j)`. -/
@@ -597,20 +662,22 @@ end ArithCircuit
 
 /-- **Step 1 of Theorem 1 (Sharir–Shashua–Carleo 2022).** Every positive real arithmetic circuit
 `c : ArithCircuit ℝ a b` compiles *exactly* into a native softplus `Layer a b` in log space, with
-depth at most `c.depth * Nat.clog 2 c.maxFanIn` and at most `c.numEdges` softplus neurons. -/
+depth at most `c.depth * Nat.clog 2 c.maxFanIn`, at most `c.numEdges` softplus neurons, and at
+most `6 * c.numEdges` edges. -/
 theorem posAC_exact_softplus {a b : ℕ} (c : ArithCircuit ℝ a b) (hc : c.IsPositive) :
     ∃ net : Layer a b,
       net.IsSoftplus ∧
       net.depth ≤ c.depth * Nat.clog 2 c.maxFanIn ∧
       net.numNeurons ≤ c.numEdges ∧
+      net.numEdges ≤ 6 * c.numEdges ∧
       ∀ (x : Fin a → ℝ), (∀ i, 0 < x i) → ∀ j : Fin b,
         net.eval (fun i => Real.log (x i)) j = Real.log (c.eval x j) :=
   ⟨c.toSoftplusLayer hc,
     c.toSoftplusLayer_isSoftplus hc,
     c.toSoftplusLayer_depth_le hc,
     c.toSoftplusLayer_numNeurons_le hc,
+    c.toSoftplusLayer_numEdges_le hc,
     fun _ hx j => c.toSoftplusLayer_eval_log hc hx j⟩
-
 
 end NTC
 end RigorousNN

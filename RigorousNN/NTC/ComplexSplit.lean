@@ -14,8 +14,8 @@ finite real `RigorousNN.NN.Layer` weights via sparse positive perturbation `pert
 
 * `quadIdx`, `quadEquiv`, `decodeQuad`, `decodeComplex`, `encodeComplex` — redundant 4-component
   nonnegative encoding `(Re_+, Re_-, Im_+, Im_-)` of complex vectors.
-* `ArithCircuit.splitComplex` — exact 4-component nonnegative reduction preserving linear edge
-  count and `O(depth · log maxFanIn)` depth.
+* `ArithCircuit.splitComplex` — exact 4-component nonnegative reduction with linearly many edges
+  and logarithmic-domain depth `O(depth · log maxFanIn)` (`splitComplex_logDepth_le`).
 * `ArithCircuit.perturbPos`, `ArithCircuit.eval_perturbPos_tendsto`,
   `ArithCircuit.exists_perturbPos_approx_finset` — sparse positive perturbation ensuring
   `IsPositive` with continuity as `η → 0⁺`.
@@ -143,6 +143,11 @@ def castCircuit {K : Type} {a a' b b' : ℕ} (ha : a = a') (hb : b = b')
     (castCircuit ha hb c).depth = c.depth := by
   subst ha; subst hb; rfl
 
+@[simp] lemma castCircuit_logDepth {K : Type} [Zero K] {a a' b b' : ℕ}
+    (ha : a = a') (hb : b = b') (c : ArithCircuit K a b) :
+    (castCircuit ha hb c).logDepth = c.logDepth := by
+  subst ha; subst hb; rfl
+
 @[simp] lemma castCircuit_numEdges {K : Type} [Zero K] {a a' b b' : ℕ}
     (ha : a = a') (hb : b = b') (c : ArithCircuit K a b) :
     (castCircuit ha hb c).numEdges = c.numEdges := by
@@ -199,12 +204,12 @@ lemma stackCircuits_hasNonemptySumInputs {K : Type} {a : ℕ} :
   | 0, _, _ => Or.inl rfl
   | b + 1, _, hf => ⟨stackCircuits_hasNonemptySumInputs fun j => hf j.castSucc, hf (Fin.last b)⟩
 
-lemma stackCircuits_depth_le {K : Type} {a : ℕ} :
+lemma stackCircuits_logDepth_le {K : Type} [Zero K] {a : ℕ} :
     {b : ℕ} → {f : Fin b → ArithCircuit K a 1} → {d : ℕ} →
-      1 ≤ d → (∀ j, (f j).depth ≤ d) → (stackCircuits f).depth ≤ d
-  | 0, _, _, hd1, _ => hd1
-  | b + 1, _, _, hd1, hd =>
-    max_le (stackCircuits_depth_le hd1 fun j => hd j.castSucc) (hd (Fin.last b))
+      (∀ j, (f j).logDepth ≤ d) → (stackCircuits f).logDepth ≤ d
+  | 0, _, _, _ => by classical simp [stackCircuits, logDepth, maxFanIn]
+  | b + 1, _, _, hd =>
+    max_le (stackCircuits_logDepth_le fun j => hd j.castSucc) (hd (Fin.last b))
 
 lemma stackCircuits_numEdges {K : Type} [Zero K] {a : ℕ} :
     {b : ℕ} → (f : Fin b → ArithCircuit K a 1) →
@@ -254,8 +259,6 @@ private lemma complexMulPair_hasNonemptySumInputs (r s : Fin 4) :
     (complexMulPair r s).HasNonemptySumInputs :=
   ⟨Or.inr (by omega), trivial⟩
 
-private lemma complexMulPair_depth (r s : Fin 4) : (complexMulPair r s).depth = 2 := rfl
-
 private lemma complexMulPair_numEdges (r s : Fin 4) : (complexMulPair r s).numEdges = 4 := by
   classical
   simp only [complexMulPair, numEdges, Fin.sum_univ_two, ↓reduceIte, Fin.one_eq_zero_iff,
@@ -278,21 +281,16 @@ private lemma complexMulPair_numEdges (r s : Fin 4) : (complexMulPair r s).numEd
 
 private lemma complexMulPair_maxFanIn (r s : Fin 4) : (complexMulPair r s).maxFanIn ≤ 2 := by
   classical
-  simp only [complexMulPair, maxFanIn]
-  refine max_le (max_le (by omega) ?_) (by omega)
-  refine Finset.sup_le fun k _ => ?_
+  have hrow (t : Fin (4 + 4)) :
+      (Finset.univ.filter fun i => (if i = t then (1 : ℝ) else 0) ≠ 0).card = 1 := by
+    simp [Finset.filter_eq']
+  refine max_le (max_le (by omega) (Finset.sup_le fun k _ => ?_)) le_rfl
   fin_cases k
-  · have hset : (Finset.univ.filter fun i : Fin (4 + 4) =>
-        (if i = Fin.castAdd 4 r then (1 : ℝ) else 0) ≠ 0) = {Fin.castAdd 4 r} := by
-      ext i; simp
-    simp only [Fin.zero_eta, ↓reduceIte, hset, Finset.card_singleton]
-    omega
-  · have hset : (Finset.univ.filter fun i : Fin (4 + 4) =>
-        (if i = Fin.natAdd 4 s then (1 : ℝ) else 0) ≠ 0) = {Fin.natAdd 4 s} := by
-      ext i; simp
-    simp only [Fin.mk_one, Fin.one_eq_zero_iff, Nat.reduceEqDiff, ↓reduceIte, hset,
-      Finset.card_singleton]
-    omega
+  · exact (hrow (Fin.castAdd 4 r)).le.trans one_le_two
+  · exact (hrow (Fin.natAdd 4 s)).le.trans one_le_two
+
+private lemma complexMulPair_logDepth (r s : Fin 4) : (complexMulPair r s).logDepth ≤ 1 :=
+  Nat.clog_mono_right 2 ((le_max_left _ _).trans (complexMulPair_maxFanIn r s))
 
 private lemma complexMulPair_numSumRows (r s : Fin 4) : (complexMulPair r s).numSumRows = 2 := rfl
 
@@ -329,13 +327,6 @@ lemma complexMul2_isNonneg : complexMul2.IsNonneg := by
 lemma complexMul2_hasNonemptySumInputs : complexMul2.HasNonemptySumInputs :=
   ⟨stackCircuits_hasNonemptySumInputs fun _ => complexMulPair_hasNonemptySumInputs _ _,
     Or.inr (by omega)⟩
-
-lemma complexMul2_depth_le : complexMul2.depth ≤ 3 := by
-  have h1 : (stackCircuits fun idx : Fin (4 * 4) =>
-      complexMulPair (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2).depth ≤ 2 :=
-    stackCircuits_depth_le (by omega) fun _ => by rw [complexMulPair_depth]
-  change _ + 1 ≤ 3
-  omega
 
 private lemma complexMul2_comb_row_card (q : Fin 4) :
     (Finset.univ.filter fun idx : Fin (4 * 4) =>
@@ -379,6 +370,10 @@ lemma complexMul2_maxFanIn_le : complexMul2.maxFanIn ≤ 4 := by
   · refine max_le (by omega) (Finset.sup_le fun q _ => ?_)
     rw [complexMul2_comb_row_card q]
 
+lemma complexMul2_logDepth_le : complexMul2.logDepth ≤ 3 :=
+  Nat.add_le_add (stackCircuits_logDepth_le fun _ => complexMulPair_logDepth _ _)
+    (Nat.clog_mono_right 2 ((le_max_right _ _).trans complexMul2_maxFanIn_le))
+
 lemma complexMul2_numSumRows : complexMul2.numSumRows = 36 := by
   change (stackCircuits fun idx : Fin (4 * 4) =>
       complexMulPair (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2).numSumRows + 4 = 36
@@ -386,7 +381,7 @@ lemma complexMul2_numSumRows : complexMul2.numSumRows = 36 := by
   simp [complexMulPair_numSumRows]
 
 /-- Balanced binary tree of `complexMul2` gates multiplying `k + 1` complex inputs in
-4-component nonnegative representation, with depth `≤ 3 * Nat.clog 2 (k + 1)` and `80 * k`
+4-component nonnegative representation, with logarithmic-domain depth `≤ 3 * Nat.clog 2 (k + 1)` and `80 * k`
 edges. -/
 def complexProdTree : (k : ℕ) → ArithCircuit ℝ (4 * (k + 1)) 4
   | 0 => .identity
@@ -421,8 +416,8 @@ lemma complexProdTree_hasNonemptySumInputs (k : ℕ) :
       rw [complexProdTree, castCircuit_hasNonemptySumInputs]
       exact ⟨⟨ih _ (by omega), ih _ (by omega)⟩, complexMul2_hasNonemptySumInputs⟩
 
-lemma complexProdTree_depth_le (k : ℕ) :
-    (complexProdTree k).depth ≤ 3 * Nat.clog 2 (k + 1) := by
+lemma complexProdTree_logDepth_le (k : ℕ) :
+    (complexProdTree k).logDepth ≤ 3 * Nat.clog 2 (k + 1) := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
     cases k with
@@ -430,7 +425,7 @@ lemma complexProdTree_depth_le (k : ℕ) :
       rw [complexProdTree]
       exact Nat.zero_le _
     | succ m =>
-      rw [complexProdTree, castCircuit_depth]
+      rw [complexProdTree, castCircuit_logDepth]
       set l := (m + 2) / 2 - 1
       set r := (m + 2) - (m + 2) / 2 - 1
       set d := Nat.clog 2 (m + 2)
@@ -449,12 +444,12 @@ lemma complexProdTree_depth_le (k : ℕ) :
         (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
       have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 :=
         (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
-      have h1 : (complexProdTree l).depth ≤ 3 * (d - 1) :=
+      have h1 : (complexProdTree l).logDepth ≤ 3 * (d - 1) :=
         (ih l (by omega)).trans (Nat.mul_le_mul_left 3 hl_clog)
-      have h2 : (complexProdTree r).depth ≤ 3 * (d - 1) :=
+      have h2 : (complexProdTree r).logDepth ≤ 3 * (d - 1) :=
         (ih r (by omega)).trans (Nat.mul_le_mul_left 3 hr_clog)
-      have h3 := complexMul2_depth_le
-      change max (complexProdTree l).depth (complexProdTree r).depth + complexMul2.depth ≤ 3 * d
+      have h3 := complexMul2_logDepth_le
+      change max (complexProdTree l).logDepth (complexProdTree r).logDepth + complexMul2.logDepth ≤ 3 * d
       omega
 
 lemma complexProdTree_numEdges (k : ℕ) : (complexProdTree k).numEdges = 80 * k := by
@@ -717,54 +712,6 @@ theorem splitComplex_eval {a b : ℕ} (c : ArithCircuit ℂ a b) (x : Fin (4 * a
       rw [hcoord]
       exact congrFun (ih₂ x) i
 
-lemma splitComplex_depth_le {a b : ℕ} (c : ArithCircuit ℂ a b) :
-    c.splitComplex.depth ≤ 3 * c.depth * (Nat.clog 2 c.maxFanIn + 1) := by
-  induction c with
-  | identity => exact Nat.zero_le _
-  | wsum _ =>
-    change 1 ≤ 3 * 1 * (Nat.clog 2 _ + 1)
-    omega
-  | @prod a =>
-    cases a with
-    | zero =>
-      change 2 ≤ 3 * 1 * (Nat.clog 2 (max 1 0) + 1)
-      omega
-    | succ k =>
-      have h := complexProdTree_depth_le k
-      have hmax : max 1 (k + 1) = k + 1 := max_eq_right (by omega)
-      change (complexProdTree k).depth ≤ 3 * 1 * (Nat.clog 2 (max 1 (k + 1)) + 1)
-      rw [hmax]
-      omega
-  | seq c₁ c₂ ih₁ ih₂ =>
-    change c₁.splitComplex.depth + c₂.splitComplex.depth ≤
-      3 * (c₁.depth + c₂.depth) * (Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn) + 1)
-    have h1 := ih₁.trans (Nat.mul_le_mul_left _
-      (Nat.add_le_add_right (Nat.clog_mono_right 2 (le_max_left c₁.maxFanIn c₂.maxFanIn)) 1))
-    have h2 := ih₂.trans (Nat.mul_le_mul_left _
-      (Nat.add_le_add_right (Nat.clog_mono_right 2 (le_max_right c₁.maxFanIn c₂.maxFanIn)) 1))
-    have hlin : 3 * (c₁.depth + c₂.depth) * (Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn) + 1) =
-        3 * c₁.depth * (Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn) + 1) +
-        3 * c₂.depth * (Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn) + 1) := by ring
-    omega
-  | par c₁ c₂ ih₁ ih₂ =>
-    rw [splitComplex, castCircuit_depth]
-    change max c₁.splitComplex.depth c₂.splitComplex.depth ≤
-      3 * max c₁.depth c₂.depth * (Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn) + 1)
-    refine max_le ?_ ?_
-    · exact ih₁.trans (Nat.mul_le_mul (Nat.mul_le_mul_left 3 (le_max_left _ _))
-        (Nat.add_le_add_right (Nat.clog_mono_right 2 (le_max_left _ _)) 1))
-    · exact ih₂.trans (Nat.mul_le_mul (Nat.mul_le_mul_left 3 (le_max_right _ _))
-        (Nat.add_le_add_right (Nat.clog_mono_right 2 (le_max_right _ _)) 1))
-  | concat c₁ c₂ ih₁ ih₂ =>
-    rw [splitComplex, castCircuit_depth]
-    change max c₁.splitComplex.depth c₂.splitComplex.depth ≤
-      3 * max c₁.depth c₂.depth * (Nat.clog 2 (max c₁.maxFanIn c₂.maxFanIn) + 1)
-    refine max_le ?_ ?_
-    · exact ih₁.trans (Nat.mul_le_mul (Nat.mul_le_mul_left 3 (le_max_left _ _))
-        (Nat.add_le_add_right (Nat.clog_mono_right 2 (le_max_left _ _)) 1))
-    · exact ih₂.trans (Nat.mul_le_mul (Nat.mul_le_mul_left 3 (le_max_right _ _))
-        (Nat.add_le_add_right (Nat.clog_mono_right 2 (le_max_right _ _)) 1))
-
 private lemma wsum_split_row_card_le {a b : ℕ} (W : Fin b → Fin a → ℂ) (p_out : Fin (4 * b)) :
     (Finset.univ.filter fun p_in : Fin (4 * a) =>
       complexQuad (W ((quadEquiv b).symm p_out).1 ((quadEquiv a).symm p_in).1)
@@ -892,6 +839,46 @@ lemma splitComplex_maxFanIn_le {a b : ℕ} (c : ArithCircuit ℂ a b) :
     change max _ _ ≤ 4 * max _ _
     omega
 
+/-- In the logarithmic domain the split circuit is deeper than `c` by at most a factor
+`3 ⌈log₂ (4 F)⌉`, with `F` the largest fan-in: sums cost a binary tree each, and a complex product
+of fan-in `F` costs a tree of `⌈log₂ F⌉` complex multiplications of bounded depth. -/
+lemma splitComplex_logDepth_le {a b : ℕ} (c : ArithCircuit ℂ a b) :
+    c.splitComplex.logDepth ≤ 3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) := by
+  have hmono {F G : ℕ} (h : F ≤ G) : Nat.clog 2 (4 * F) ≤ Nat.clog 2 (4 * G) :=
+    Nat.clog_mono_right 2 (Nat.mul_le_mul_left 4 h)
+  induction c with
+  | identity => exact Nat.zero_le _
+  | wsum W =>
+    have h := Nat.clog_mono_right 2 (splitComplex_maxFanIn_le (wsum W))
+    change Nat.clog 2 (wsum W).splitComplex.maxFanIn ≤ 3 * 1 * _
+    omega
+  | @prod a =>
+    cases a with
+    | zero =>
+      have h := Nat.clog_mono_right 2 ((le_max_right _ _).trans
+        (splitComplex_maxFanIn_le (prod (K := ℂ) (a := 0))))
+      change 0 + Nat.clog 2 _ ≤ 3 * 1 * _
+      omega
+    | succ k =>
+      have h := complexProdTree_logDepth_le k
+      have h' : Nat.clog 2 (k + 1) ≤ Nat.clog 2 (4 * max 1 (k + 1)) :=
+        Nat.clog_mono_right 2 (by omega)
+      change (complexProdTree k).logDepth ≤ 3 * 1 * Nat.clog 2 (4 * max 1 (k + 1))
+      omega
+  | seq c₁ c₂ ih₁ ih₂ =>
+    refine (Nat.add_le_add
+      (ih₁.trans (Nat.mul_le_mul_left _ (hmono (le_max_left _ c₂.maxFanIn))))
+      (ih₂.trans (Nat.mul_le_mul_left _ (hmono (le_max_right c₁.maxFanIn _))))).trans ?_
+    rw [← Nat.add_mul, ← Nat.mul_add]
+    exact le_rfl
+  | par _ _ ih₁ ih₂ | concat _ _ ih₁ ih₂ =>
+    rw [splitComplex, castCircuit_logDepth]
+    exact max_le
+      (ih₁.trans (Nat.mul_le_mul (Nat.mul_le_mul_left 3 (le_max_left _ _))
+        (hmono (le_max_left _ _))))
+      (ih₂.trans (Nat.mul_le_mul (Nat.mul_le_mul_left 3 (le_max_right _ _))
+        (hmono (le_max_right _ _))))
+
 lemma splitComplex_numSumRows_le {a b : ℕ} (c : ArithCircuit ℂ a b) :
     c.splitComplex.numSumRows ≤ 4 * c.numSumRows + 36 * c.numEdges + 4 * c.numGates := by
   induction c with
@@ -924,7 +911,7 @@ lemma splitComplex_numSumRows_le {a b : ℕ} (c : ArithCircuit ℂ a b) :
 
 /-- Sparse positive perturbation of a nonnegative real arithmetic circuit: on any `wsum` row
 that lacks a strictly positive entry, set column `0` to `η`; leave all other entries unchanged.
-This adds at most `1` edge per zero row while preserving `depth` and `maxFanIn`. -/
+This adds at most `1` edge per zero row while preserving `logDepth` and `maxFanIn`. -/
 noncomputable def perturbPos (η : ℝ) : {a b : ℕ} → ArithCircuit ℝ a b → ArithCircuit ℝ a b
   | _, _, .identity => .identity
   | _, _, .wsum W =>
@@ -962,22 +949,6 @@ lemma perturbPos_isPositive {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsNon
   | seq _ _ ih₁ ih₂ => exact ⟨ih₁ hc.1 hne.1, ih₂ hc.2 hne.2⟩
   | par _ _ ih₁ ih₂ => exact ⟨ih₁ hc.1 hne.1, ih₂ hc.2 hne.2⟩
   | concat _ _ ih₁ ih₂ => exact ⟨ih₁ hc.1 hne.1, ih₂ hc.2 hne.2⟩
-
-lemma perturbPos_depth {a b : ℕ} (c : ArithCircuit ℝ a b) (η : ℝ) :
-    (c.perturbPos η).depth = c.depth := by
-  induction c with
-  | identity => rfl
-  | wsum _ => rfl
-  | prod => rfl
-  | seq c₁ c₂ ih₁ ih₂ =>
-    change (c₁.perturbPos η).depth + (c₂.perturbPos η).depth = c₁.depth + c₂.depth
-    rw [ih₁, ih₂]
-  | par c₁ c₂ ih₁ ih₂ =>
-    change max (c₁.perturbPos η).depth (c₂.perturbPos η).depth = max c₁.depth c₂.depth
-    rw [ih₁, ih₂]
-  | concat c₁ c₂ ih₁ ih₂ =>
-    change max (c₁.perturbPos η).depth (c₂.perturbPos η).depth = max c₁.depth c₂.depth
-    rw [ih₁, ih₂]
 
 private lemma perturbPos_row_card_le {a : ℕ} {w : Fin a → ℝ} (hw : ∀ i, 0 ≤ w i) (η : ℝ) :
     (Finset.univ.filter fun i : Fin a =>
@@ -1025,6 +996,14 @@ lemma perturbPos_maxFanIn_le {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsNo
   | seq _ _ ih₁ ih₂ => exact max_le_max (ih₁ hc.1) (ih₂ hc.2)
   | par _ _ ih₁ ih₂ => exact max_le_max (ih₁ hc.1) (ih₂ hc.2)
   | concat _ _ ih₁ ih₂ => exact max_le_max (ih₁ hc.1) (ih₂ hc.2)
+
+lemma perturbPos_logDepth_le {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsNonneg) (η : ℝ) :
+    (c.perturbPos η).logDepth ≤ c.logDepth := by
+  induction c with
+  | identity | prod => exact le_rfl
+  | wsum W => exact Nat.clog_mono_right 2 (perturbPos_maxFanIn_le (c := wsum W) hc η)
+  | seq _ _ ih₁ ih₂ => exact Nat.add_le_add (ih₁ hc.1) (ih₂ hc.2)
+  | par _ _ ih₁ ih₂ | concat _ _ ih₁ ih₂ => exact max_le_max (ih₁ hc.1) (ih₂ hc.2)
 
 lemma perturbPos_numEdges_le {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsNonneg) (η : ℝ) :
     (c.perturbPos η).numEdges ≤ c.numEdges + c.numSumRows := by
@@ -1202,7 +1181,7 @@ theorem complexAC_softplus_approx_finset {a b : ℕ} (c : ArithCircuit ℂ a b)
     ∃ (η : ℝ) (net : Layer (4 * a) (4 * b)),
       0 < η ∧
       net.IsSoftplus ∧
-      net.depth ≤ 3 * c.depth * (Nat.clog 2 c.maxFanIn + 1) * Nat.clog 2 (4 * c.maxFanIn) ∧
+      net.depth ≤ 3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) ∧
       net.numNeurons ≤ 116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates ∧
       ∀ z ∈ S, ∀ j : Fin b,
         ‖decodeComplex (fun p =>
@@ -1218,12 +1197,8 @@ theorem complexAC_softplus_approx_finset {a b : ℕ} (c : ArithCircuit ℂ a b)
     ArithCircuit.exists_perturbPos_approx_finset hcR_nn hcR_ne S_R hδ4
   let net := (cR.perturbPos η).toSoftplusLayer hcP_pos
   refine ⟨η, net, hη_pos, (cR.perturbPos η).toSoftplusLayer_isSoftplus hcP_pos, ?_, ?_, ?_⟩
-  · have hdepth := (cR.perturbPos η).toSoftplusLayer_depth_le hcP_pos
-    rw [ArithCircuit.perturbPos_depth] at hdepth
-    have hF1 := ArithCircuit.perturbPos_maxFanIn_le hcR_nn η
-    have hF2 := c.splitComplex_maxFanIn_le
-    have hD := c.splitComplex_depth_le
-    exact hdepth.trans (Nat.mul_le_mul hD (Nat.clog_mono_right 2 (hF1.trans hF2)))
+  · exact ((cR.perturbPos η).toSoftplusLayer_depth_le_logDepth hcP_pos).trans
+      ((ArithCircuit.perturbPos_logDepth_le hcR_nn η).trans c.splitComplex_logDepth_le)
   · have hN := (cR.perturbPos η).toSoftplusLayer_numNeurons_le hcP_pos
     have hE1 := ArithCircuit.perturbPos_numEdges_le hcR_nn η
     have hE2 := c.splitComplex_numEdges_le

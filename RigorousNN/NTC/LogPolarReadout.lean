@@ -22,7 +22,8 @@ Carleo (2022) (`arXiv:2103.10293`) natively over `RigorousNN.NN.Layer`, building
   using the folding identity `t(u) = t(-relu(-u)) - t(-relu u) + π / 4` and `pwLinearNet`.
 * `logPolarReadoutNet`, `logPolarReadoutNet_approx`, `logPolarReadoutNet_depth_le`,
   `logPolarReadoutNet_numNeurons_le` — combined `Layer 4 2` log-polar readout with explicit
-  `O(log²(B / (fMin * ε)))` depth and `O(log²(B / (fMin * ε)) + log(1 / ε) √(1 / ε))` neurons.
+  `O(log²(log(B / fMin) / ε))` depth and `O(log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))`
+  neurons.
 -/
 
 open scoped BigOperators
@@ -934,6 +935,32 @@ lemma logPolarReadoutNet_numNeurons (fMin B ε : ℝ) :
   rw [hdiv]
   omega
 
+/-- Exact parameter count of `logPolarReadoutNet fMin B ε`. -/
+lemma logPolarReadoutNet_numParams (fMin B ε : ℝ) :
+    (logPolarReadoutNet fMin B ε).numParams =
+      2 * (softplusInvBisectSteps (fMin / B) (ε / 6) *
+          (72 * softplusInvProdDepth (fMin / B) (ε / 6) + 194)) +
+        6 * (Nat.ceil (Real.log (24 / ε) / Real.sqrt (ε / 6)) + 1) + 208 := by
+  have hmag (xMin δ : ℝ) :
+      (logAbsDiffNet xMin δ).numParams = (softplusInvCoreNet xMin δ).numParams + 31 := by
+    change 6 + 0 + 3 + 8 + (3 + 0 + 0) + 8 + ((softplusInvCoreNet xMin δ).numParams + 0) + 3 = _
+    ring
+  have hatan (δ : ℝ) : (atanExpNet δ).numParams =
+      6 * (Nat.ceil (Real.log (4 / δ) / Real.sqrt δ) + 1) + 23 := by
+    have hhalf (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).numParams = 3 * N + 8 := by
+      change 4 + 0 + 3 + (N * 1 + N + 0 + (1 * N + 1)) = _
+      ring
+    unfold atanExpNet
+    change 4 + ((atanExpHalfNet _ _).numParams + (atanExpHalfNet _ _).numParams) + 3 = _
+    rw [hhalf]
+    ring
+  unfold logPolarReadoutNet readoutStageA
+  change (logAbsDiffNet (fMin / B) (ε / 6)).numParams +
+      (logAbsDiffNet (fMin / B) (ε / 6)).numParams + (10 + (7 + 7)) +
+      (13 + (5 + (atanExpNet (ε / 6)).numParams + (10 + 21) + 12 + (15 + 0) + 3)) = _
+  rw [hmag, hatan, softplusInvCoreNet_numParams, show (4 : ℝ) / (ε / 6) = 24 / ε by ring]
+  ring
+
 private lemma readoutStageA_eval (xMin εMag : ℝ) (o : Fin 4 → ℝ) :
     (readoutStageA xMin εMag).eval o =
       ![(logAbsDiffNet xMin εMag).eval ![o 0, o 1] 0,
@@ -1291,76 +1318,61 @@ theorem logPolarReadoutNet_approx {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fM
       _ = ε := by ring
   exact ⟨hmod, harg, hcomplex⟩
 
-/-- Explicit `O(log²(B / (fMin * ε)))` depth bound for `logPolarReadoutNet fMin B ε`. -/
-theorem logPolarReadoutNet_depth_le {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fMin ≤ B)
+/-- The bisection inside `logPolarReadoutNet fMin B ε` takes `O(log(log(B / fMin) / ε))` steps,
+each with a product network of the same order of depth. -/
+lemma readout_params_le {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fMin ≤ B)
     (hε : 0 < ε) (hε1 : ε ≤ 1) :
-    let Q := 6 * B / (fMin * ε)
+    let Q := 6 * (1 + Real.log (B / fMin)) / ε
     let L := Real.log (12 * Q) / Real.log 2 + 1
-    ((logPolarReadoutNet fMin B ε).depth : ℝ) ≤ 10 * L ^ 2 + 6 * L + 5 := by
+    1 ≤ L ∧ (softplusInvBisectSteps (fMin / B) (ε / 6) : ℝ) ≤ 2 * L ∧
+      (softplusInvProdDepth (fMin / B) (ε / 6) : ℝ) ≤ 5 * L := by
   intro Q L
   have hB_pos : 0 < B := lt_of_lt_of_le hfMin hfB
-  have hxMin_pos : 0 < fMin / B := div_pos hfMin hB_pos
-  have hxMin1 : fMin / B ≤ 1 := (div_le_one hB_pos).mpr hfB
-  have hQ_eq : 1 / ((fMin / B) * (ε / 6)) = Q := by
-    dsimp [Q]; field_simp [hfMin.ne', hB_pos.ne', hε.ne']
-  have hcore := softplusInvCore_params_le hxMin_pos hxMin1 (by linarith : 0 < ε / 6)
-    (by linarith : ε / 6 ≤ 1)
+  have hcore := softplusInvCore_params_le (div_pos hfMin hB_pos) ((div_le_one hB_pos).mpr hfB)
+    (by linarith : 0 < ε / 6) (by linarith : ε / 6 ≤ 1)
+  have hQ_eq : (1 + Real.log (1 / (fMin / B))) / (ε / 6) = Q := by
+    rw [one_div_div]
+    dsimp only [Q]
+    field_simp
   dsimp only at hcore
   rw [hQ_eq] at hcore
   have hQ_ge : 1 ≤ Q := by
-    rw [← hQ_eq, one_le_div (mul_pos hxMin_pos (by linarith))]
-    nlinarith
+    have hl : 0 ≤ Real.log (B / fMin) := Real.log_nonneg ((one_le_div hfMin).mpr hfB)
+    rw [one_le_div hε]
+    linarith
   have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hL_ge : 1 ≤ L := by
-    have : 0 ≤ Real.log (12 * Q) := Real.log_nonneg (by linarith)
-    dsimp [L]; linarith [div_nonneg this hlog2_pos.le]
+  have h0 : 0 ≤ Real.log (12 * Q) / Real.log 2 :=
+    div_nonneg (Real.log_nonneg (by linarith)) hlog2_pos.le
   have hlog8 : Real.log (8 * Q) / Real.log 2 ≤ Real.log (12 * Q) / Real.log 2 :=
     div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hT : (softplusInvBisectSteps (fMin / B) (ε / 6) : ℝ) ≤ 2 * L := by
-    have h2 : 2 * Real.log (12 * Q) / Real.log 2 = 2 * (Real.log (12 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [hcore.1, h2]
-  have hk : (softplusInvProdDepth (fMin / B) (ε / 6) : ℝ) ≤ 5 * L := by
-    have h2 : 5 * Real.log (8 * Q) / Real.log 2 = 5 * (Real.log (8 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [hcore.2, h2, hlog8]
+  rw [mul_div_assoc, mul_div_assoc] at hcore
+  dsimp only [L]
+  exact ⟨by linarith, by linarith [hcore.1], by linarith [hcore.2]⟩
+
+/-- Explicit `O(log²(log(B / fMin) / ε))` depth bound for `logPolarReadoutNet fMin B ε`. -/
+theorem logPolarReadoutNet_depth_le {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fMin ≤ B)
+    (hε : 0 < ε) (hε1 : ε ≤ 1) :
+    let Q := 6 * (1 + Real.log (B / fMin)) / ε
+    let L := Real.log (12 * Q) / Real.log 2 + 1
+    ((logPolarReadoutNet fMin B ε).depth : ℝ) ≤ 10 * L ^ 2 + 6 * L + 5 := by
+  intro Q L
+  obtain ⟨hL, hT, hk⟩ := readout_params_le hfMin hfB hε hε1
   rw [logPolarReadoutNet_depth]
   push_cast
   have hT_nn : 0 ≤ (softplusInvBisectSteps (fMin / B) (ε / 6) : ℝ) := Nat.cast_nonneg _
   have hk_nn : 0 ≤ (softplusInvProdDepth (fMin / B) (ε / 6) : ℝ) := Nat.cast_nonneg _
-  nlinarith only [hT, hk, hT_nn, hk_nn, hL_ge]
+  nlinarith only [hT, hk, hT_nn, hk_nn, hL]
 
-/-- Explicit `O(log²(B / (fMin * ε)) + log(1 / ε) √(1 / ε))` neuron-count bound for
+/-- Explicit `O(log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))` neuron-count bound for
 `logPolarReadoutNet fMin B ε`. -/
 theorem logPolarReadoutNet_numNeurons_le {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fMin ≤ B)
     (hε : 0 < ε) (hε1 : ε ≤ 1) :
-    let Q := 6 * B / (fMin * ε)
+    let Q := 6 * (1 + Real.log (B / fMin)) / ε
     let L := Real.log (12 * Q) / Real.log 2 + 1
     ((logPolarReadoutNet fMin B ε).numNeurons : ℝ) ≤
       360 * L ^ 2 + 84 * L + 2 * (Real.log (24 / ε) / Real.sqrt (ε / 6)) + 24 := by
   intro Q L
-  have hB_pos : 0 < B := lt_of_lt_of_le hfMin hfB
-  have hxMin_pos : 0 < fMin / B := div_pos hfMin hB_pos
-  have hxMin1 : fMin / B ≤ 1 := (div_le_one hB_pos).mpr hfB
-  have hQ_eq : 1 / ((fMin / B) * (ε / 6)) = Q := by
-    dsimp [Q]; field_simp [hfMin.ne', hB_pos.ne', hε.ne']
-  have hcore := softplusInvCore_params_le hxMin_pos hxMin1 (by linarith : 0 < ε / 6)
-    (by linarith : ε / 6 ≤ 1)
-  dsimp only at hcore
-  rw [hQ_eq] at hcore
-  have hQ_ge : 1 ≤ Q := by
-    rw [← hQ_eq, one_le_div (mul_pos hxMin_pos (by linarith))]
-    nlinarith
-  have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hL_ge : 1 ≤ L := by
-    have : 0 ≤ Real.log (12 * Q) := Real.log_nonneg (by linarith)
-    dsimp [L]; linarith [div_nonneg this hlog2_pos.le]
-  have hlog8 : Real.log (8 * Q) / Real.log 2 ≤ Real.log (12 * Q) / Real.log 2 :=
-    div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hT : (softplusInvBisectSteps (fMin / B) (ε / 6) : ℝ) ≤ 2 * L := by
-    have h2 : 2 * Real.log (12 * Q) / Real.log 2 = 2 * (Real.log (12 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [hcore.1, h2]
-  have hk : (softplusInvProdDepth (fMin / B) (ε / 6) : ℝ) ≤ 5 * L := by
-    have h2 : 5 * Real.log (8 * Q) / Real.log 2 = 5 * (Real.log (8 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [hcore.2, h2, hlog8]
+  obtain ⟨hL, hT, hk⟩ := readout_params_le hfMin hfB hε hε1
   have harg_nn : 0 ≤ Real.log (24 / ε) / Real.sqrt (ε / 6) :=
     div_nonneg (Real.log_nonneg (by rw [one_le_div hε]; linarith)) (Real.sqrt_nonneg _)
   have hceil : (Nat.ceil (Real.log (24 / ε) / Real.sqrt (ε / 6)) : ℝ) ≤
@@ -1370,7 +1382,7 @@ theorem logPolarReadoutNet_numNeurons_le {fMin B ε : ℝ} (hfMin : 0 < fMin) (h
   push_cast
   have hT_nn : 0 ≤ (softplusInvBisectSteps (fMin / B) (ε / 6) : ℝ) := Nat.cast_nonneg _
   have hk_nn : 0 ≤ (softplusInvProdDepth (fMin / B) (ε / 6) : ℝ) := Nat.cast_nonneg _
-  nlinarith only [hT, hk, hT_nn, hk_nn, hL_ge, hceil]
+  nlinarith only [hT, hk, hT_nn, hk_nn, hL, hceil]
 
 end NTC
 end RigorousNN
