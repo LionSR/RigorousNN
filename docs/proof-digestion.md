@@ -172,17 +172,14 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
      realized by **1 hidden unit** via
      $\frac{1}{2}\bigl(1 + e^{i\pi (c_r + \sum_j M_{rj} v_j)}\bigr)$. Count $R \le n$.
   - **Total hidden units**: at most $\binom{n}{2} + n = \frac{n(n+1)}{2} = O(n^2)$.
-- **Recorded paper gaps in `arXiv:1810.02352`**:
-  1. Appendix A (`lgd19_hypergraph_lagrange_formula`): Eq. for $f(\sum v_i)$ has
-     product range $i = 0 \dots k$ instead of $0 \dots k-1$ and denominator
-     $t(i) - t(1)$ instead of $t(k) - t(i)$; Eq. (2) omits the scaling $4\pi/3$
-     and shift $-\pi/3$ inside $v$.
-  2. Appendix C (`lgd19_stabilizer_elimination_cases`): Case (2) writes the
-     coefficient-$1$ Gauss sum $(1+i)i^{3(L_i^p)^2}$ and notes "the case for 3
-     is similar" — explicitly, $\sum_h (-1)^{h A} i^{3h} = (1-i) i^{A^2}$;
-     also in Case (1.1), a constant odd constraint $L_i^p \equiv 1 \pmod 2$
-     produces the zero wavefunction (which cannot occur for a nonzero stabilizer
-     state).
+- **Two points in `arXiv:1810.02352`**:
+  1. Appendix A prints two formulas with slips: the Lagrange product for $f(\sum v_i)$ and the
+     rescaling in Eq. (2). The corrected formulas are in the paper-gap note
+     `lgd19_hypergraph_lagrange_formula`.
+  2. Appendix C leaves out one case of the elimination as similar to another; it reads
+     $\sum_h (-1)^{hA} i^{3h} = (1-i)\, i^{A^2}$. A constraint that is constantly odd gives the
+     zero function, which cannot occur for a stabilizer state. Both are part of the formal
+     elimination in `Stabilizer/GaussSum.lean`; nothing in the source needs correction there.
 
 ## 4. Glasser et al. (2018, `arXiv:1710.04045`), Gao & Duan (2017, `arXiv:1701.05039`), and Carleo, Nomura & Imada (2018, `arXiv:1802.09558`)
 
