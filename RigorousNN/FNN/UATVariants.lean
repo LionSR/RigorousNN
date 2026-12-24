@@ -23,8 +23,9 @@ Universal Approximation Theorem for feedforward neural networks:
 
 1. **Vector-Valued & Complex-Valued UAT** (`Layer.shallow`,
    `vector_llps_uat`, `complex_llps_uat`).
-2. **Hornik (1991) `L^p` Universal Approximation Theorem**
-   (`hornik_lp_uat_continuous`, `hornik_lp_uat`).
+2. **`L^p` approximation on compact sets for continuous activations**
+   (`hornik_lp_uat_continuous`, `hornik_lp_uat`). The theorem of Hornik (1991) for bounded
+   activations and finite measures on `ℝ^d` is in `HornikLp`.
 3. **Hornik--Stinchcombe--White (1990) `C^1` Derivative UAT**
    (`deriv_not_polynomial_of_not_polynomial`, `hsw_c1_oneDim_uat`,
    `hsw_c1_ridge_sum_uat`); all `C¹` functions are in `C1Approximation`.
@@ -250,7 +251,7 @@ theorem hornik_lp_uat_continuous {d : ℕ} {σ : ℝ → ℝ} (hσ : Continuous 
       _ ≤ ε / 2 := hM_prod
       _ < ε := half_lt_self hε
 
-/-- **Hornik (1991) General `L^p` Universal Approximation Theorem**: for any
+/-- **`L^p` approximation on compact sets** (compare `hornik_lp_uat_of_bounded`): for any
 continuous non-polynomial activation `σ`, compact `K ⊂ ℝ^d`, Borel measure `μ` with
 `IsFiniteMeasure (μ.restrict K)`, `1 ≤ p < ∞`, arbitrary `f : Lp ℝ p (μ.restrict K)`,
 and `ε > 0`, there is `u ∈ fnnSpace d σ` approximating `f` within `ε` in
