@@ -731,6 +731,8 @@ private lemma cz_single_factor (x y : Fin 2) :
     rw [show -(Real.pi * Complex.I / 2) + Real.pi * Complex.I + Real.pi * Complex.I =
         -(Real.pi * Complex.I / 2) + 2 * Real.pi * Complex.I by ring,
       Complex.exp_add, hneg_pi2, Complex.exp_two_pi_mul_I, mul_one]
+  have hprod : -Complex.I * (1 + Complex.I) = 1 - Complex.I := by
+    linear_combination -Complex.I_sq
   fin_cases x <;> fin_cases y
   · -- (0, 0)
     simp only [Fin.mk_zero, bitVal_zero, mul_zero, sub_zero, add_zero, pow_zero]
@@ -743,10 +745,6 @@ private lemma cz_single_factor (x y : Fin 2) :
     rw [sub_eq_add_neg, Complex.exp_add, hlog, hneg_pi2,
       show -(Real.pi * Complex.I / 2) + Real.pi * Complex.I = Real.pi * Complex.I / 2 by ring,
       hpi2]
-    have hprod : -Complex.I * (1 + Complex.I) = 1 - Complex.I := by
-      calc -Complex.I * (1 + Complex.I) = -Complex.I - Complex.I ^ 2 := by ring
-        _ = -Complex.I - (-1) := by rw [Complex.I_sq]
-        _ = 1 - Complex.I := by ring
     rw [mul_assoc, hprod, inv_mul_cancel₀ h1i]
   · -- (1, 0)
     simp only [Fin.mk_zero, Fin.mk_one, bitVal_zero, bitVal_one, mul_zero, mul_one,
@@ -754,10 +752,6 @@ private lemma cz_single_factor (x y : Fin 2) :
     rw [sub_eq_add_neg, Complex.exp_add, hlog, hneg_pi2,
       show -(Real.pi * Complex.I / 2) + Real.pi * Complex.I = Real.pi * Complex.I / 2 by ring,
       hpi2]
-    have hprod : -Complex.I * (1 + Complex.I) = 1 - Complex.I := by
-      calc -Complex.I * (1 + Complex.I) = -Complex.I - Complex.I ^ 2 := by ring
-        _ = -Complex.I - (-1) := by rw [Complex.I_sq]
-        _ = 1 - Complex.I := by ring
     rw [mul_assoc, hprod, inv_mul_cancel₀ h1i]
   · -- (1, 1)
     simp only [Fin.mk_one, bitVal_one, mul_one, pow_one]

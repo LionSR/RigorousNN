@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Data.Nat.Log
 import RigorousNN.FNN.DeepProduct
@@ -945,25 +946,6 @@ lemma clog_two_ceil_le {x : ℝ} (hx : 1 ≤ x) :
     have hdiv : (m : ℝ) - 1 < Real.log (2 * x) / Real.log 2 := (lt_div_iff₀ hlog2_pos).mpr hlog_lt
     linarith
 
-private lemma exp_one_le_four : Real.exp 1 ≤ 4 := by
-  have hhalf : (1 / 2 : ℝ) ≤ Real.exp (-(1 / 2)) := by
-    linarith [Real.add_one_le_exp (-(1 / 2 : ℝ))]
-  have hinv : Real.exp (1 / 2) ≤ 2 := by
-    rw [Real.exp_neg] at hhalf
-    have hpos : 0 < Real.exp (1 / 2) := Real.exp_pos _
-    have hmul : (1 / 2 : ℝ) * Real.exp (1 / 2) ≤ 1 := by
-      calc (1 / 2 : ℝ) * Real.exp (1 / 2)
-          ≤ (Real.exp (1 / 2))⁻¹ * Real.exp (1 / 2) :=
-            mul_le_mul_of_nonneg_right hhalf hpos.le
-        _ = 1 := inv_mul_cancel₀ hpos.ne'
-    linarith
-  have hsq : Real.exp 1 = Real.exp (1 / 2) * Real.exp (1 / 2) := by
-    rw [← Real.exp_add]
-    norm_num
-  rw [hsq]
-  have hpos : 0 ≤ Real.exp (1 / 2) := (Real.exp_pos _).le
-  nlinarith
-
 /-- `Nat.clog 4 n ≤ Nat.clog 2 n` for all `n : ℕ`. -/
 lemma clog_four_le_clog_two (n : ℕ) : Nat.clog 4 n ≤ Nat.clog 2 n := by
   refine (Nat.clog_le_iff_le_pow (by norm_num : 1 < 4)).mpr ?_
@@ -988,7 +970,7 @@ theorem softplusInvCore_params_le {xMin ε : ℝ} (hxMin : 0 < xMin) (hxMin1 : x
   have hlog8_gt : 1 < Real.log (8 / ε) := by
     have h8 : Real.exp 1 < 8 / ε := by
       have : (8 : ℝ) ≤ 8 / ε := by rw [le_div_iff₀ hε]; linarith
-      linarith [exp_one_le_four]
+      linarith [Real.exp_one_lt_d9]
     have := Real.log_lt_log (Real.exp_pos 1) h8
     rwa [Real.log_exp] at this
   have hclamp : softplusInvClamp xMin ε = Real.log (8 / ε) + 2 :=

@@ -339,22 +339,12 @@ theorem fbm_to_dbm {n k : ℕ} (gbm : GeneralBM n k) :
            (if (gbm.edges.get e).2.1 = Fin.natAdd n r then w e else 0))) * bitVal (d r)) =
       ∑ e : Fin E, w e * (bitVal (x (gbm.edges.get e).1) + bitVal (x (gbm.edges.get e).2.1)) := by
     intro w
-    have hlhs :
-        (∑ i : Fin n,
-          (∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = Fin.castAdd k i then w e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.castAdd k i then w e else 0))) * bitVal (v i)) +
-        (∑ r : Fin k,
-          (∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = Fin.natAdd n r then w e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.natAdd n r then w e else 0))) * bitVal (d r)) =
-        ∑ u : Fin (n + k),
-          (∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = u then w e else 0) +
-             (if (gbm.edges.get e).2.1 = u then w e else 0))) * bitVal (x u) := by
-      rw [Fin.sum_univ_add]
+    trans ∑ u : Fin (n + k),
+        (∑ e : Fin E,
+          ((if (gbm.edges.get e).1 = u then w e else 0) +
+           (if (gbm.edges.get e).2.1 = u then w e else 0))) * bitVal (x u)
+    · rw [Fin.sum_univ_add]
       simp [x]
-    rw [hlhs]
     simp_rw [Finset.sum_mul]
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl fun e _ => ?_
@@ -433,124 +423,13 @@ theorem fbm_to_dbm {n k : ℕ} (gbm : GeneralBM n k) :
       simp only [add_mul, Finset.sum_add_distrib, ite_mul, zero_mul, Finset.sum_ite_eq,
         Finset.mem_univ, ↓reduceIte]
       ring
-    have hvis_split :
-        (∑ i : Fin n,
-          (gbm.bias (Fin.castAdd k i) +
-            ∑ e : Fin E,
-              ((if (gbm.edges.get e).1 = Fin.castAdd k i then dE e else 0) +
-               (if (gbm.edges.get e).2.1 = Fin.castAdd k i then dE e else 0))) * bitVal (v i)) =
-        (∑ i : Fin n, gbm.bias (Fin.castAdd k i) * bitVal (v i)) +
-        ∑ i : Fin n,
-          (∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = Fin.castAdd k i then dE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.castAdd k i then dE e else 0))) * bitVal (v i) := by
-      rw [← Finset.sum_add_distrib]
-      exact Finset.sum_congr rfl fun _ _ => add_mul _ _ _
-    have hdeep_split :
-        (∑ r : Fin k,
-          (gbm.bias (Fin.natAdd n r) +
-            ∑ e : Fin E,
-              ((if (gbm.edges.get e).1 = Fin.natAdd n r then dE e else 0) +
-               (if (gbm.edges.get e).2.1 = Fin.natAdd n r then dE e else 0))) * bitVal (d r)) =
-        (∑ r : Fin k, gbm.bias (Fin.natAdd n r) * bitVal (d r)) +
-        ∑ r : Fin k,
-          (∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = Fin.natAdd n r then dE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.natAdd n r then dE e else 0))) * bitVal (d r) := by
-      rw [← Finset.sum_add_distrib]
-      exact Finset.sum_congr rfl fun _ _ => add_mul _ _ _
-    have hD := hsum_ind dE
-    rw [hvis_split, hdeep_split, hbias_split]
-    calc
-      (∑ e : Fin E, sE e) +
-        (((∑ i : Fin n, gbm.bias (Fin.castAdd k i) * bitVal (v i)) +
-          ∑ i : Fin n,
-            (∑ e : Fin E,
-              ((if (gbm.edges.get e).1 = Fin.castAdd k i then dE e else 0) +
-               (if (gbm.edges.get e).2.1 = Fin.castAdd k i then dE e else 0))) * bitVal (v i)) +
-         (∑ e : Fin E, cE e * bitVal (h e)) +
-         ((∑ r : Fin k, gbm.bias (Fin.natAdd n r) * bitVal (d r)) +
-          ∑ r : Fin k,
-            (∑ e : Fin E,
-              ((if (gbm.edges.get e).1 = Fin.natAdd n r then dE e else 0) +
-               (if (gbm.edges.get e).2.1 = Fin.natAdd n r then dE e else 0))) * bitVal (d r)) +
-         (∑ e : Fin E, ∑ i : Fin n,
-            ((if (gbm.edges.get e).1 = Fin.castAdd k i then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.castAdd k i then bE e else 0)) *
-              bitVal (h e) * bitVal (v i)) +
-         (∑ r : Fin k, ∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = Fin.natAdd n r then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.natAdd n r then bE e else 0)) *
-              bitVal (d r) * bitVal (h e)))
-          = ((∑ i : Fin n, gbm.bias (Fin.castAdd k i) * bitVal (v i)) +
-             (∑ r : Fin k, gbm.bias (Fin.natAdd n r) * bitVal (d r))) +
-            ((∑ e : Fin E, sE e) +
-             ((∑ i : Fin n,
-                (∑ e : Fin E,
-                  ((if (gbm.edges.get e).1 = Fin.castAdd k i then dE e else 0) +
-                   (if (gbm.edges.get e).2.1 = Fin.castAdd k i then dE e else 0))) *
-                  bitVal (v i)) +
-              (∑ r : Fin k,
-                (∑ e : Fin E,
-                  ((if (gbm.edges.get e).1 = Fin.natAdd n r then dE e else 0) +
-                   (if (gbm.edges.get e).2.1 = Fin.natAdd n r then dE e else 0))) *
-                  bitVal (d r))) +
-             (∑ e : Fin E, cE e * bitVal (h e)) +
-             ((∑ e : Fin E, ∑ i : Fin n,
-                ((if (gbm.edges.get e).1 = Fin.castAdd k i then bE e else 0) +
-                 (if (gbm.edges.get e).2.1 = Fin.castAdd k i then bE e else 0)) *
-                  bitVal (h e) * bitVal (v i)) +
-              (∑ r : Fin k, ∑ e : Fin E,
-                ((if (gbm.edges.get e).1 = Fin.natAdd n r then bE e else 0) +
-                 (if (gbm.edges.get e).2.1 = Fin.natAdd n r then bE e else 0)) *
-                  bitVal (d r) * bitVal (h e)))) := by ring
-      _ = ((∑ i : Fin n, gbm.bias (Fin.castAdd k i) * bitVal (v i)) +
-           (∑ r : Fin k, gbm.bias (Fin.natAdd n r) * bitVal (d r))) +
-          ((∑ e : Fin E, sE e) +
-           (∑ e : Fin E, dE e * (bitVal (x (gbm.edges.get e).1) +
-              bitVal (x (gbm.edges.get e).2.1))) +
-           (∑ e : Fin E, cE e * bitVal (h e)) +
-           (∑ e : Fin E, bE e * (bitVal (x (gbm.edges.get e).1) +
-              bitVal (x (gbm.edges.get e).2.1)) * bitVal (h e))) := by rw [hD, hvh_hd]
-      _ = _ := by
-            congr 1
-            simp_rw [← Finset.sum_add_distrib]
-  rw [Finset.mul_sum]
-  have hsum_eq :
-      (∑ h : Fin E → Fin 2,
-        Complex.exp (∑ e : Fin E, sE e) *
-          Complex.exp
-            ((∑ i : Fin n,
-                (gbm.bias (Fin.castAdd k i) +
-                  ∑ e : Fin E,
-                    ((if (gbm.edges.get e).1 = Fin.castAdd k i then dE e else 0) +
-                     (if (gbm.edges.get e).2.1 = Fin.castAdd k i then dE e else 0))) *
-                  bitVal (v i)) +
-             (∑ e : Fin E, cE e * bitVal (h e)) +
-             (∑ r : Fin k,
-                (gbm.bias (Fin.natAdd n r) +
-                  ∑ e : Fin E,
-                    ((if (gbm.edges.get e).1 = Fin.natAdd n r then dE e else 0) +
-                     (if (gbm.edges.get e).2.1 = Fin.natAdd n r then dE e else 0))) *
-                  bitVal (d r)) +
-             (∑ e : Fin E, ∑ i : Fin n,
-                ((if (gbm.edges.get e).1 = Fin.castAdd k i then bE e else 0) +
-                 (if (gbm.edges.get e).2.1 = Fin.castAdd k i then bE e else 0)) *
-                  bitVal (h e) * bitVal (v i)) +
-             (∑ r : Fin k, ∑ e : Fin E,
-                ((if (gbm.edges.get e).1 = Fin.natAdd n r then bE e else 0) +
-                 (if (gbm.edges.get e).2.1 = Fin.natAdd n r then bE e else 0)) *
-                  bitVal (d r) * bitVal (h e)))) =
-      ∑ h : Fin E → Fin 2,
-        Complex.exp (∑ a : Fin (n + k), gbm.bias a * bitVal (x a)) *
-          ∏ e : Fin E,
-            Complex.exp (sE e + dE e * (bitVal (x (gbm.edges.get e).1) +
-                bitVal (x (gbm.edges.get e).2.1)) +
-              cE e * bitVal (h e) +
-              bE e * (bitVal (x (gbm.edges.get e).1) +
-                bitVal (x (gbm.edges.get e).2.1)) * bitVal (h e)) :=
-    Finset.sum_congr rfl fun h _ => hterm h
-  rw [hsum_eq, ← Finset.mul_sum]
+    have hsplit : ∀ {m : ℕ} (a b c : Fin m → ℂ),
+        ∑ i, (a i + b i) * c i = ∑ i, a i * c i + ∑ i, b i * c i := fun a b c => by
+      simp_rw [add_mul, Finset.sum_add_distrib]
+    rw [hsplit, hsplit, hbias_split, Finset.sum_add_distrib, Finset.sum_add_distrib,
+      Finset.sum_add_distrib]
+    linear_combination hsum_ind dE + hvh_hd
+  rw [Finset.mul_sum, Finset.sum_congr rfl fun h _ => hterm h, ← Finset.mul_sum]
   rw [Complex.exp_add]
   congr 1
   rw [← Fintype.prod_sum (fun (e : Fin E) (h : Fin 2) =>

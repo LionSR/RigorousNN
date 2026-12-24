@@ -5,6 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.SpecialFunctions.Complex.Arg
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.ArctanDeriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import RigorousNN.NN.Lipschitz
 import RigorousNN.FNN.SharpUAT
@@ -287,25 +288,8 @@ lemma atanExp_symm (u : ℝ) : atanExp u + atanExp (-u) = Real.pi / 2 := by
   ring
 
 /-- Tail bound `arctan (exp u) ≤ exp u` on all of `ℝ`. -/
-lemma atanExp_le_exp (u : ℝ) : atanExp u ≤ Real.exp u := by
-  have harctan : ∀ t : ℝ, 0 ≤ t → Real.arctan t ≤ t := by
-    intro t ht
-    have hd : ∀ s ∈ Set.Icc (0 : ℝ) t,
-        HasDerivWithinAt (fun x => x - Real.arctan x) (1 - 1 / (1 + s ^ 2)) (Set.Icc 0 t) s :=
-      fun s _ => ((hasDerivAt_id s).sub (Real.hasDerivAt_arctan s)).hasDerivWithinAt
-    have hnn : ∀ s ∈ Set.Icc (0 : ℝ) t, 0 ≤ 1 - 1 / (1 + s ^ 2) := by
-      intro s _
-      have h1 : 1 / (1 + s ^ 2) ≤ 1 := by
-        rw [div_le_one (by positivity)]
-        linarith [sq_nonneg s]
-      linarith
-    have hmono := monotoneOn_of_hasDerivWithinAt_nonneg (convex_Icc (0 : ℝ) t)
-      (fun s hs => (hd s hs).continuousWithinAt)
-      (fun s hs => ((hasDerivAt_id s).sub (Real.hasDerivAt_arctan s)).hasDerivWithinAt)
-      (fun s hs => hnn s (interior_subset hs))
-    have h0t := hmono ⟨le_rfl, ht⟩ ⟨ht, le_rfl⟩ ht
-    simpa only [Real.arctan_zero, sub_zero, sub_nonneg] using h0t
-  exact harctan (Real.exp u) (Real.exp_pos u).le
+lemma atanExp_le_exp (u : ℝ) : atanExp u ≤ Real.exp u :=
+  Real.arctan_le_self (Real.exp_pos u).le
 
 /-- Exact derivative of `atanExp`: `(atanExp)'(u) = 1 / (exp u + exp (-u))`. -/
 lemma hasDerivAt_atanExp (u : ℝ) :
