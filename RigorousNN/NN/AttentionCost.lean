@@ -49,7 +49,8 @@ in closed form.
 
 The model charges every load of a block to slow memory. It has no cache between the two
 memory levels, does not let communication overlap with computation, and does not count the
-non-matrix-product operations of the softmax.
+non-matrix-product operations of the softmax. The size of the fast memory does not enter; for
+programs with a bounded number of registers see `RigorousNN.NN.ExternalMemory`.
 -/
 
 open scoped BigOperators

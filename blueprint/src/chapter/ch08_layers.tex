@@ -203,7 +203,68 @@ and the output is $a / \ell$. In~\cite{Dao2022} the reference logit is the runni
 \end{proof}
 
 \begin{remark}
-Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, the input/output complexity $\Theta(N^2 d^2 M^{-1})$ of its Theorem~2 in a two-level memory model, the matching lower bound of its Proposition~3, the backward pass, and floating-point rounding are not formalized.
+Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, its Theorem~2 and its Proposition~3 are the subject of the next section. The backward pass and floating-point rounding are not formalized.
+\end{remark}
+
+\section{Attention with a small fast memory}
+
+The gain of FlashAttention is in the traffic between a slow memory, which holds the matrices, and a fast memory of $M$ words, $d \le M \le Nd$. To speak of all algorithms one needs a machine.
+
+\begin{definition}[External-memory programs]
+\label{def:external-memory}
+\lean{RigorousNN.NN.Expr, RigorousNN.NN.Expr.eval, RigorousNN.NN.Expr.ops, RigorousNN.NN.MemState, RigorousNN.NN.Program, RigorousNN.NN.Program.run, RigorousNN.NN.Program.accesses, RigorousNN.NN.Program.flops, RigorousNN.NN.AttentionAddr, RigorousNN.NN.scoreOf, RigorousNN.NN.attentionOut, RigorousNN.NN.Program.ComputesAttention}
+\leanok
+\uses{def:flash-attention}
+The slow memory is a function from addresses to $\R$, the fast memory a function from registers to $\R$. A \emph{program} is built from loads of words into registers, stores of registers to addresses, simultaneous assignments of arithmetic expressions in the registers to the registers, composition, and branching on the contents of the fast memory. Its \emph{accesses} are the words loaded and stored, its \emph{operations} the arithmetic operations in the expressions. For attention the slow memory holds $Q, K, V \in \R^{N \times d}$, the output and further words. A program \emph{computes exact attention} if, from every initial state, it ends with $\operatorname{softmax}(QK^\top)V$ at the output addresses.
+\end{definition}
+
+\begin{theorem}[FlashAttention with fast memory $M$]
+\label{thm:flash-io}
+\lean{RigorousNN.NN.flashProgram, RigorousNN.NN.flashProgram_computesAttention, RigorousNN.NN.flashProgram_accesses, RigorousNN.NN.flashProgram_flops_le, RigorousNN.NN.AttentionReg.card, RigorousNN.NN.flashAttention_io}
+\leanok
+\uses{def:external-memory,thm:flash-attention-exact}
+Let $1 \le d \le M \le Nd$. Algorithm~1 of~\cite{Dao2022} with blocks of $\lfloor M/d \rfloor$ keys and $\min(\lfloor M/d\rfloor, d)$ queries computes exact attention with at most $9M$ registers, $2N$ further words of slow memory, at most $52\,N^2 d$ operations, and a number $A$ of accesses with
+\[
+  3\,\frac{N^2 d^2}{M} \;\le\; A \;\le\; 33\,\frac{N^2 d^2}{M}.
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+\emph{Correctness.} After the key blocks $1, \dots, j$, slow memory holds for each row the state of Theorem~\ref{thm:flash-attention-exact} for the keys of these blocks, with the output normalized. An inner step replaces the rows of one query block by their next state and changes no other row. \emph{Accesses.} The keys and values are loaded once, and each of the $T_c = \lceil N / \lfloor M/d \rfloor \rceil$ passes moves $N(3d+4)$ words, so $A = N(d+2) + 2Nd + T_c N(3d+4)$; and $Nd/M \le T_c \le 4 Nd/M$. \emph{Operations.} An inner step costs $O(B_r B_c d)$ operations.
+\end{proof}
+
+\begin{theorem}[No algorithm is better for all $M$]
+\label{thm:attention-io-lower}
+\lean{RigorousNN.NN.Program.card_changed_le, RigorousNN.NN.Program.ComputesAttention.le_accesses, RigorousNN.NN.no_attention_algorithm_little_o}
+\leanok
+\uses{def:external-memory}
+A program that computes exact attention makes at least $Nd$ accesses on some input, with any number of registers. Consequently, for every family of such programs, one for each $N$, $d$ and $M$, and every $d \ge 1$, the worst-case number of accesses is not $o(N^2 d^2 / M)$ as $N \to \infty$ uniformly in $M \in [d, Nd]$.
+\end{theorem}
+\begin{proof}
+\leanok
+An address whose content changes has been stored to. If all values are $1$, all $Nd$ entries of the output are $1$; start with zeros at the output addresses. For $M = Nd$ the bound $N^2d^2/M$ equals $Nd$.
+\end{proof}
+
+Standard attention stores the $N \times N$ matrices of scores and probabilities. Its cost is $\Theta(Nd + N^2)$ once $d \times d$ blocks fit into the fast memory, and larger below.
+
+\begin{theorem}[Standard attention with fast memory $M$]
+\label{thm:standard-io}
+\lean{RigorousNN.NN.standardProgram, RigorousNN.NN.standardProgram_computesAttention, RigorousNN.NN.standardProgram_accesses, RigorousNN.NN.standardAttention_io, RigorousNN.NN.card_triples_sq_le, RigorousNN.NN.ProductSchedule, RigorousNN.NN.ProductSchedule.card_le, RigorousNN.NN.not_product_traffic_le}
+\leanok
+\uses{def:external-memory}
+\begin{enumerate}
+  \item Let $1 \le d$ and $d^2 \le M \le Nd$. Algorithm~0 of~\cite{Dao2022} in $d \times d$ blocks computes exact attention with at most $9M$ registers and between $Nd + N^2$ and $11(Nd + N^2)$ accesses.
+  \item Let $S = QK^\top$ be computed from the products $Q_{ic}K_{jc}$ with a fast memory of $M$ words and $T$ accesses, where a partial sum of an entry of $S$ leaves the fast memory only by being stored. Then $N^2 d \le (\lfloor T/M \rfloor + 1)(2M)^{3/2}$.
+  \item Hence for no constants $a, C$ is $T \le C(Nd + N^2)$ possible with a fast memory of $aM$ words for all $d \le M \le Nd$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) The three phases compute $S$, then $P$, then $O$, block by block; the number of accesses is $Nd + 5N^2 + 3TNd$ with $T = \lceil N/d \rceil$. (2) Cut the accesses into segments of length $M$. During a segment at most $2M$ entries of each of the three matrices are ever in fast memory: those present at the start and those loaded, for $S$ those present at the end and those stored. By the Loomis--Whitney inequality, that is Cauchy--Schwarz, $a$ entries of $Q$, $b$ of $K$ and $s$ of $S$ take part in at most $\sqrt{abs}$ products. (3) For $M = d$ and $N = d^2$, (2) gives $T \ge c\,d^{4.5}$, while $Nd + N^2 \le 2d^4$.
+\end{proof}
+
+\begin{remark}
+Theorems~\ref{thm:flash-io}--\ref{thm:standard-io} are Theorem~2 and Proposition~3 of~\cite{Dao2022} and the counts of its Theorem~1. The source states $\Theta(Nd + N^2)$ for standard attention for all $M \in [d, Nd]$ by letting each step read its inputs and write its output once, which a fast memory with $M \ll d^2$ does not permit. Its comparison is made for $M \gg d^2$, where $N^2d^2/M \ll N^2$.
 \end{remark}
 
 \section{Communication versus computation in attention}
@@ -240,7 +301,7 @@ All counts are sums of constants over the loop ranges. (2) holds because Algorit
 \end{proof}
 
 \begin{remark}
-The closed forms in (1) make the constants of the bounds $\Theta(Nd + N^2)$ and $\Theta(N^2 d^2 M^{-1})$ of Theorem~2 of~\cite{Dao2022} explicit for given block sizes ($T_c = N/B_c$ with $B_c$ proportional to $M/d$); the statement in terms of the fast-memory size $M$ and the lower bound are not formalized. The model charges every block load to slow memory, has no cache between the two memory levels, does not let communication overlap with computation, and omits the non-matrix-product work of the softmax. The comparison with published measurements is Theorem~\ref{thm:attention-cost-vs-data}.
+The closed forms in (1) make the constants of the bounds $\Theta(Nd + N^2)$ and $\Theta(N^2 d^2 M^{-1})$ of Theorem~2 of~\cite{Dao2022} explicit for given block sizes ($T_c = N/B_c$ with $B_c$ proportional to $M/d$). Theorems~\ref{thm:flash-io} and~\ref{thm:standard-io} are the statements in terms of $M$. The model charges every block load to slow memory, has no cache between the two memory levels, does not let communication overlap with computation, and omits the non-matrix-product work of the softmax. The comparison with published measurements is Theorem~\ref{thm:attention-cost-vs-data}.
 \end{remark}
 
 \begin{theorem}[The model against published throughput]

@@ -140,8 +140,12 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      Chapter 7 defines causal Transformer quantum states as these attention
      layers on one-hot embedded tokens.
    - FlashAttention: the blockwise online-softmax pass is exact for every
-     tiling and every choice of reference logits; its operation counts and
-     input/output complexity in a two-level memory model are not formalized.
+     tiling and every choice of reference logits. In a two-level memory model
+     with a program semantics it takes `Θ(N² d² / M)` accesses and `O(N² d)`
+     operations, no exact algorithm does better for all sizes `M` of the fast
+     memory, and standard attention takes `Θ(N d + N²)` accesses for `d² ≤ M`
+     (`FlashAttentionIO`, `ExternalMemory`, `StandardAttentionIO`, `MatmulIO`).
+     The backward pass and block sparsity are not formalized.
    - Not yet covered: convolution and pooling layers, batch normalization,
      encoder–decoder cross-attention, gradients and training dynamics.
 

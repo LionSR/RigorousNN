@@ -5,6 +5,10 @@ import RigorousNN.NN.Recurrent
 import RigorousNN.NN.Attention
 import RigorousNN.NN.FlashAttention
 import RigorousNN.NN.AttentionCost
+import RigorousNN.NN.ExternalMemory
+import RigorousNN.NN.FlashAttentionIO
+import RigorousNN.NN.StandardAttentionIO
+import RigorousNN.NN.MatmulIO
 import RigorousNN.NN.Lipschitz
 import RigorousNN.NN.Loss
 import RigorousNN.NN.Expressivity
