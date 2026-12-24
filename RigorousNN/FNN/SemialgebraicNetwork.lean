@@ -47,7 +47,7 @@ def IsSemialgebraicGate (t α β : ℕ) {ι : Type*} (f : (ι → ℝ) → ℝ) 
       ((∏ i ∈ L j, if MvPolynomial.eval v (q i) < 0 then 1 else 0) *
         ∏ i ∈ U j, if 0 ≤ MvPolynomial.eval v (q i) then 1 else 0)
 
-private lemma totalDegree_affine_le {ι : Type*} [Fintype ι] (a : ι → ℝ) (b : ℝ) :
+lemma totalDegree_affine_le {ι : Type*} [Fintype ι] (a : ι → ℝ) (b : ℝ) :
     ((∑ i, MvPolynomial.C (a i) * MvPolynomial.X i) + MvPolynomial.C b :
       MvPolynomial ι ℝ).totalDegree ≤ 1 := by
   refine (MvPolynomial.totalDegree_add _ _).trans (max_le ?_ (by simp))
