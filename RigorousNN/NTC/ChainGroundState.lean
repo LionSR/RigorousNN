@@ -876,46 +876,12 @@ theorem fidelity_ge_one_sub_sq_of_normalized_dist_le {n : ℕ}
       ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
           Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ≤ δ) :
     1 - δ ^ 2 ≤ fidelity (fun v => Ω v) ψ := by
-  let u : EuclideanSpace ℂ (Fin n → Fin 2) := ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ
-  have hψp : 0 < ‖qubitVec ψ‖ := norm_pos_iff.mpr hψ
-  have hu : ‖u‖ = 1 := by
-    rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hψp.le),
-      inv_mul_cancel₀ hψp.ne']
-  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := by simp [mul_comm]
-  have hfid_eq : fidelity (fun v => Ω v) ψ = ‖@inner ℂ _ _ Ω u‖ ^ 2 := by
-    have hΩvec : qubitVec (fun v => Ω v) = Ω := rfl
-    have hinner : @inner ℂ _ _ Ω u =
-        ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) * innerProd (fun v => Ω v) ψ := by
-      change @inner ℂ _ _ (qubitVec (fun v => Ω v)) u = _
-      dsimp only [u]
-      rw [inner_smul_right, inner_qubitVec]
-    have hΩsq : normSq (fun v => Ω v) = 1 := by
-      rw [← norm_qubitVec_sq, hΩvec, hΩ, one_pow]
-    rw [hinner, norm_mul, mul_pow, Complex.norm_real,
-      Real.norm_of_nonneg (inv_nonneg.mpr hψp.le), inv_pow, norm_qubitVec_sq]
-    unfold fidelity
-    rw [hΩsq, one_mul, div_eq_inv_mul]
-  rw [hfid_eq]
-  by_cases hδ2 : 2 ≤ δ ^ 2
-  · nlinarith [sq_nonneg ‖@inner ℂ _ _ Ω u‖]
-  · push Not at hδ2
-    have hsq : ‖u - Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ^ 2 ≤ δ ^ 2 := by
-      have hδ0 : 0 ≤ δ := (norm_nonneg _).trans hdist
-      exact pow_le_pow_left₀ (norm_nonneg _) hdist 2
-    rw [@norm_sub_sq ℂ _ _ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω),
-      hu, norm_smul, hphase, hΩ, one_mul] at hsq
-    have hre_le :
-        RCLike.re (@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω)) ≤
-          ‖@inner ℂ _ _ Ω u‖ := by
-      calc RCLike.re (@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω))
-          ≤ ‖@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω)‖ := Complex.re_le_norm _
-        _ = ‖@inner ℂ _ _ (Complex.exp ((θ : ℂ) * Complex.I) • Ω) u‖ := by
-            rw [← inner_conj_symm, RCLike.norm_conj]
-        _ = ‖@inner ℂ _ _ Ω u‖ := by
-            rw [inner_smul_left, norm_mul, RCLike.norm_conj, hphase, one_mul]
-    have h1 : 1 - δ ^ 2 / 2 ≤ ‖@inner ℂ _ _ Ω u‖ := by linarith
-    have hpos : 0 ≤ 1 - δ ^ 2 / 2 := by linarith
-    nlinarith [sq_nonneg (δ ^ 2 / 2)]
+  have h := one_sub_sq_le_norm_inner_sq_div hΩ hψ hdist
+  have hΩsq : normSq (fun v => Ω v) = 1 := by
+    rw [← norm_qubitVec_sq, show qubitVec (fun v => Ω v) = Ω from rfl, hΩ, one_pow]
+  rw [show inner ℂ Ω (qubitVec ψ) = innerProd (fun v => Ω v) ψ from inner_qubitVec _ _,
+    norm_qubitVec_sq] at h
+  rwa [fidelity, hΩsq, one_mul]
 
 /-- Unit-vector `ℓ²` closeness `‖qubitVec ψ - Ω‖ ≤ δ` implies quantum state fidelity
 `1 - δ ^ 2 ≤ fidelity (fun v => Ω v) ψ`. -/
