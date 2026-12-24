@@ -142,8 +142,10 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   the pattern below/above/below a level on three ordered points (uniform separation), and
   on three *equally spaced* points it has weighted $\ell^1$ distance at least $1$ from the
   pattern $0, 1, 0$ (mean separation). The same gap count gives the lower bound
-  $(n+1)^{-2} \le 8\varepsilon$ for $x^2$ from the second difference
-  $p^2 + q^2 - 2\bigl(\tfrac{p+q}{2}\bigr)^2 = \tfrac12 (q-p)^2$.
+  $\kappa\,(w-u)^2 \le 4\varepsilon (n+1)^2$ for any function on $[u,w]$ whose second differences
+  $F(p) + F(q) - 2F\bigl(\tfrac{p+q}{2}\bigr)$ are at least $\kappa (q-p)^2$; for $x^2$ this
+  holds with equality and $\kappa = \tfrac12$. Every $C^2$ function on the cube that is not
+  affine has such a curved segment (Yarotsky 2017, Theorem 6).
 - **Tent map.** With $T(x) = 2\ReLU(x) - 4\ReLU(x - \tfrac12)$, $T^k(j/2^k) = j \bmod 2$
   for $0 \le j \le 2^k$ (induction on $k$, parity preserved by $j \mapsto 2^{k+1} - j$).
   This single identity yields the sawtooth separation, parity in logarithmic depth, and,
@@ -324,10 +326,17 @@ bridge layers or wrapper architectures.
     and neurons $\le 9 r(k+1)$.
   - Combine the tensor-product hat partition of unity $\phi_{\mathbf{m}}(x) = \prod_i \psi(N x_i - m_i)$
     ($3d$ ReLUs per anchor, depth $1$) with local Taylor polynomials of order $< s$
-    (`HasTaylorOrder d s M f`, verified for $L$-Lipschitz functions at $s = 1$
-    and 1D $C^{1,1}$ functions at $s = 2$). Choosing $N = \lceil (2M/\varepsilon)^{1/s}\rceil$
+    (`HasTaylorOrder d s M f`). Choosing $N = \lceil (2M/\varepsilon)^{1/s}\rceil$
     and $k = O_{d,s,M}(\log(1/\varepsilon))$ yields depth $O_{d,s,M}(\log(1/\varepsilon) + 1)$
-    and neuron count $O_{d,s,M}(\varepsilon^{-d/s}(\log(1/\varepsilon) + 1))$.
+    and $O_{d,s,M}(\varepsilon^{-d/s}(\log(1/\varepsilon) + 1))$ neurons and weights. The terms do
+    not depend on $f$: one architecture serves the class, and the Taylor coefficients are the
+    weights of the output unit.
+  - *From weak derivatives to Taylor polynomials* (`RigorousNN/FNN/SobolevTaylor.lean`): at a
+    point at distance more than the bump radius from the boundary, the translated bump is a
+    test function, so mollifying the weak derivatives of $f$ gives the partial derivatives of
+    the mollified $f$, bounded by the same constant. Taylor's formula with these uniform
+    bounds passes to the limit: a.e. convergence is convergence on a dense set, and the
+    coefficients at each point range in a compact set. No Sobolev embedding is needed.
 - **Classical Fourier Barron theorem (Barron 1993 Theorem 1, `RigorousNN/FNN/FourierBarron.lean`)**:
   - *Cosine-to-ramp decomposition*: On $[-a, a]$, splitting $z \ge 0$ and $z \le 0$
     and applying MVT on $M$ equal subintervals of width $h = a/M$ represents

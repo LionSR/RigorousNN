@@ -3,7 +3,7 @@ Copyright (c) 2026 RigorousNN contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
-import RigorousNN.FNN.DepthSeparation
+import RigorousNN.FNN.PiecewisePolynomial
 
 /-!
 # Deep ReLU Approximation of the Square Function (Yarotsky)
@@ -269,80 +269,16 @@ theorem relu_square_approx (k : ℕ) :
 
 /-! ## Lower bound for bounded depth -/
 
-/-- An affine function within `ε` of `x ^ 2` at the endpoints and midpoint of `[p, q]`
-forces `(q - p) ^ 2 ≤ 8 ε`. -/
-lemma sq_affine_gap {c d p q ε : ℝ} (hp : |c * p + d - p ^ 2| ≤ ε)
-    (hm : |c * ((p + q) / 2) + d - ((p + q) / 2) ^ 2| ≤ ε)
-    (hq : |c * q + d - q ^ 2| ≤ ε) : (q - p) ^ 2 ≤ 8 * ε := by
-  have h1 := abs_le.mp hp
-  have h2 := abs_le.mp hm
-  have h3 := abs_le.mp hq
-  nlinarith [h1.1, h1.2, h2.1, h2.2, h3.1, h3.2]
-
-/-- On a breakpoint-free interval `[p, q] ⊆ [0, 1]`, a continuous piecewise-affine
-function within `ε` of `x ^ 2` forces `(q - p) ^ 2 ≤ 8 ε`. -/
-lemma IsCPWA.sq_gap_on_free {g : ℝ → ℝ} {S : Finset ℝ} (hg : IsCPWA g S) {ε p q : ℝ}
-    (hpq : p < q) (h0 : 0 ≤ p) (h1 : q ≤ 1) (hfree : ∀ s ∈ S, s ≤ p ∨ q ≤ s)
-    (hε : ∀ x : ℝ, 0 ≤ x → x ≤ 1 → |g x - x ^ 2| ≤ ε) : (q - p) ^ 2 ≤ 8 * ε := by
-  obtain ⟨c, d, hcd⟩ := hg p q hpq hfree
-  have hm0 : p ≤ (p + q) / 2 := by linarith
-  have hm1 : (p + q) / 2 ≤ q := by linarith
-  have ep := hε p h0 (by linarith)
-  have em := hε ((p + q) / 2) (by linarith) (by linarith)
-  have eq := hε q (by linarith) h1
-  rw [hcd p le_rfl hpq.le] at ep
-  rw [hcd _ hm0 hm1] at em
-  rw [hcd q hpq.le le_rfl] at eq
-  exact sq_affine_gap ep em eq
-
 /-- **Piecewise-affine lower bound for the square.** A continuous piecewise-affine function
 with `n` breakpoints that is within `ε` of `x ^ 2` on `[0, 1]` satisfies
-`1 ≤ 8 ε (n + 1)^2`. -/
+`1 ≤ 8 ε (n + 1)^2`: the second difference of `x ^ 2` over an interval of length `ℓ` is
+`ℓ ^ 2 / 2`. -/
 theorem IsCPWA.square_error {g : ℝ → ℝ} {S : Finset ℝ} (hg : IsCPWA g S) {ε : ℝ}
     (hε : ∀ x : ℝ, 0 ≤ x → x ≤ 1 → |g x - x ^ 2| ≤ ε) :
     1 ≤ 8 * ε * ((S.card : ℝ) + 1) ^ 2 := by
-  by_contra hcon
-  have hNpos : (0 : ℝ) < (S.card : ℝ) + 1 := by positivity
-  obtain ⟨δ, hδ⟩ : ∃ δ : ℝ, δ = 1 / ((S.card : ℝ) + 1) := ⟨_, rfl⟩
-  have hδpos : 0 < δ := by
-    rw [hδ]
-    positivity
-  have hδN : δ * ((S.card : ℝ) + 1) = 1 := by
-    rw [hδ]
-    exact one_div_mul_cancel hNpos.ne'
-  have hhit : ∀ i : ℕ, i < S.card + 1 →
-      ∃ s : ℝ, s ∈ S ∧ (i : ℝ) * δ < s ∧ s < ((i + 1 : ℕ) : ℝ) * δ := by
-    intro i hi
-    by_contra hno
-    have hstep : ((i + 1 : ℕ) : ℝ) * δ - (i : ℝ) * δ = δ := by
-      push_cast
-      ring
-    have hpq : (i : ℝ) * δ < ((i + 1 : ℕ) : ℝ) * δ := by linarith
-    have hfree : ∀ s ∈ S, s ≤ (i : ℝ) * δ ∨ ((i + 1 : ℕ) : ℝ) * δ ≤ s := by
-      intro s hs
-      by_cases h : (i : ℝ) * δ < s
-      · by_cases h' : s < ((i + 1 : ℕ) : ℝ) * δ
-        · exact absurd ⟨s, hs, h, h'⟩ hno
-        · exact Or.inr (not_lt.mp h')
-      · exact Or.inl (not_lt.mp h)
-    have hi0 : (0 : ℝ) ≤ (i : ℝ) * δ := by positivity
-    have hi1 : ((i + 1 : ℕ) : ℝ) * δ ≤ 1 := by
-      have hle : ((i + 1 : ℕ) : ℝ) ≤ (S.card : ℝ) + 1 := by
-        exact_mod_cast Nat.succ_le_of_lt hi
-      have hmul := mul_le_mul_of_nonneg_right hle hδpos.le
-      linarith
-    have hgap := hg.sq_gap_on_free hpq hi0 hi1 hfree hε
-    rw [hstep] at hgap
-    apply hcon
-    have hscale : (δ * ((S.card : ℝ) + 1)) ^ 2 ≤ 8 * ε * ((S.card : ℝ) + 1) ^ 2 := by
-      rw [mul_pow]
-      exact mul_le_mul_of_nonneg_right hgap (sq_nonneg _)
-    rw [hδN] at hscale
-    linarith
-  have hcard := card_ge_of_gaps_hit S (fun i : ℕ => (i : ℝ) * δ)
-    (fun a b hab => mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hab) hδpos.le)
-    (S.card + 1) hhit
-  omega
+  have h := hg.isPiecewisePoly.curvature_error (F := fun x => x ^ 2) (κ := 1 / 2) zero_le_one
+    (fun p q _ _ _ => le_of_eq (by ring)) hε
+  linarith
 
 /-- **Bounded-depth lower bound for the square.** A ReLU network with `L` hidden layers of
 width at most `m` that is within `ε` of `x ^ 2` on `[0, 1]` satisfies

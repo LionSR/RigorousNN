@@ -30,6 +30,8 @@ import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.FNN.Euclidean
 import RigorousNN.FNN.MinWidthUAT
 import RigorousNN.FNN.YarotskySobolev
+import RigorousNN.FNN.SobolevTaylor
+import RigorousNN.FNN.DepthLowerBoundC2
 import RigorousNN.FNN.FourierBarron
 import RigorousNN.FNN.SuperConvergence
 import RigorousNN.RBM.Defs

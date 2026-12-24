@@ -6,13 +6,13 @@
 
 \input{command}
 
-\title{Yarotsky (2017): Square, Product, and Sobolev Upper Bounds versus the General $C^2$ Lower Bound}
+\title{Yarotsky (2017): Square and Product Networks, Sobolev Functions, and the $C^2$ Lower Bound}
 \author{}
 \date{\today}
 
 \begin{document}
 \maketitle
-\gapnote{scope-restriction}{open}
+\gapnote{scope-restriction}{resolved}
 
 \section{The cited results}
 
@@ -21,33 +21,45 @@ Proposition~2 of~\cite{Yarotsky2017} states that $f(x) = x^2$ on $[0,1]$ can be 
   x^2 = x - \sum_{s=1}^{\infty} \frac{T^{s}(x)}{4^{s}},
   \tag{\path{source}}
 \end{align}
-where $T$ is the tent map. Proposition~3 derives, for every $M > 0$ and $\varepsilon \in (0,1)$, a $\operatorname{ReLU}$ network $\widetilde\times$ with $|\widetilde\times(x, y) - xy| \le \varepsilon$ for $|x|, |y| \le M$. Theorem~1 of~\cite{Yarotsky2017} uses these networks together with a partition of unity and local Taylor polynomials to approximate every function $f$ in the unit ball of the Sobolev space $W^{n,\infty}([0,1]^d)$ to accuracy $\varepsilon \in (0,1)$ by a $\operatorname{ReLU}$ network of depth $O(\ln(1/\varepsilon) + 1)$ and $O(\varepsilon^{-d/n}(\ln(1/\varepsilon) + 1))$ weights and units. Finally, Theorem~6 states that for a nonlinear $f \in C^2([0,1]^d)$ and fixed $L$ a depth-$L$ $\operatorname{ReLU}$ network approximating $f$ with error $\varepsilon \in (0,1)$ must have at least $c\,\varepsilon^{-1/(2(L-2))}$ weights and computation units, with $c = c(f, L) > 0$.
+where $T$ is the tent map. Proposition~3 derives, for every $M > 0$ and $\varepsilon \in (0,1)$, a $\operatorname{ReLU}$ network $\widetilde\times$ with $|\widetilde\times(x, y) - xy| \le \varepsilon$ for $|x|, |y| \le M$.
+
+Let $F_{n,d}$ be the unit ball of the Sobolev space $W^{n,\infty}([0,1]^d)$, the functions whose weak derivatives up to order $n$ are bounded by $1$ almost everywhere. Theorem~1 states that for all $d$, $n$ and $\varepsilon \in (0,1)$ there is a $\operatorname{ReLU}$ network architecture that expresses every function of $F_{n,d}$ with error $\varepsilon$ after a choice of its weights, has depth at most $c(\ln(1/\varepsilon) + 1)$, and has at most $c\,\varepsilon^{-d/n}(\ln(1/\varepsilon) + 1)$ weights and computation units, with $c = c(d, n)$.
+
+Theorem~6 states that for $f \in C^2([0,1]^d)$ not affine on the cube and for fixed $L$, a depth-$L$ $\operatorname{ReLU}$ network approximating $f$ with error $\varepsilon \in (0,1)$ has at least $c\,\varepsilon^{-1/(2(L-2))}$ weights and computation units, with $c = c(f, L) > 0$. The source counts the input and the output as layers, so $L - 2$ is the number of hidden layers.
 
 \section{The formal results}
 
-The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.NN.Layer.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} and \leanid{RigorousNN.FNN.signedProductNet_error} in \doclink{RigorousNN/FNN/DeepProduct}; \leanid{RigorousNN.FNN.relu_pow_two_pow_approx} in \doclink{RigorousNN/FNN/DeepPower}; \leanid{RigorousNN.FNN.HasTaylorOrder}, \leanid{RigorousNN.FNN.yarotsky_sobolev_approx_explicit}, and \leanid{RigorousNN.FNN.yarotsky_sobolev_approx} in \doclink{RigorousNN/FNN/YarotskySobolev}.} proves the exact remainder formula
+\paragraph{Square and product.} The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.NN.Layer.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} and \leanid{RigorousNN.FNN.signedProductNet_error} in \doclink{RigorousNN/FNN/DeepProduct}; \leanid{RigorousNN.FNN.relu_pow_two_pow_approx} in \doclink{RigorousNN/FNN/DeepPower}.} proves the exact remainder formula
 \begin{align}
   x - \sum_{s=1}^{m} \frac{T^{s}(x)}{4^{s}} - x^2 = \frac{T^{m}(x) - T^{m}(x)^2}{4^{m}} \in \bigl[0, 4^{-(m+1)}\bigr]
-  \qquad (0 \le x \le 1),
+  \qquad (0 \le x \le 1).
   \tag{\path{formal}}
 \end{align}
-and from it the following statements.
-\begin{itemize}
-  \item A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $3$ approximates $x^2$ on $[0,1]$ within $4^{-(k+2)}$, and composing it $j$ times approximates $x^{2^j}$ within $(2^j - 1)\,4^{-(k+2)}$ using $(k+1)j$ hidden layers of width $3$.
-  \item A $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width at most $9$ approximates $x y$ on $[0,1]^2$ within $2 \cdot 4^{-(k+2)}$, and a rescaled signed version approximates $xy$ on $[-M, M]^2$ within $8 M^2 \cdot 4^{-(k+2)}$.
-  \item For every dimension $d \ge 1$, smoothness order $s \ge 1$, and constant $M > 0$, every function $f : [0,1]^d \to \R$ admitting local Taylor polynomials of order $s$ with coefficients bounded by $M$ and remainder at most $M\,\|x - a\|_\infty^s$ (including Lipschitz functions for $s = 1$ and $C^1$ functions with Lipschitz derivative for $s = 2$) is approximated uniformly on $[0,1]^d$ to any accuracy $\varepsilon \in (0,1)$ by a native $\operatorname{ReLU}$ network of depth at most $C_{\mathrm{depth}}(\ln(1/\varepsilon) + 1)$ and at most $C_{\mathrm{neurons}}\,\varepsilon^{-d/s}(\ln(1/\varepsilon) + 1)$ hidden neurons.
-  \item A $\operatorname{ReLU}$ network with $L$ hidden layers of width at most $m$ (or $N$ total hidden neurons) within $\varepsilon$ of $x^2$ on $[0,1]$ satisfies $(m + 1)^{2L} \ge 1/(8\varepsilon)$ and $(N + 1)^{2L} \ge 1/(8\varepsilon)$.
-\end{itemize}
+From it, a $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $3$ approximates $x^2$ on $[0,1]$ within $4^{-(k+2)}$; a network with $k + 1$ hidden layers of width at most $9$ approximates $xy$ on $[0,1]^2$ within $2 \cdot 4^{-(k+2)}$; and a rescaled signed version approximates $xy$ on $[-M, M]^2$ within $8 M^2 \cdot 4^{-(k+2)}$. Composition gives $x^{2^j}$ within $(2^j - 1)\,4^{-(k+2)}$ with $(k+1)j$ hidden layers of width $3$.
+
+\paragraph{Theorem~1.} The theorem\footnote{\leanid{RigorousNN.FNN.yarotsky_sobolevBall_approx} in \doclink{RigorousNN/FNN/SobolevTaylor}, from \leanid{RigorousNN.FNN.sobolevBall_hasTaylorOrder} there and \leanid{RigorousNN.FNN.yarotsky_sobolev_approx} in \doclink{RigorousNN/FNN/YarotskySobolev}. The class $F_{n,d}$ is \leanid{RigorousNN.FNN.sobolevBall}.} is proved for all $d, n \ge 1$ with the hypotheses of the source. Weak derivatives are derivatives of the distribution that $f$ defines on the open cube. For each $\varepsilon$ one layer of hidden units, with fixed weights, serves the whole class, and only the weights of the output unit depend on $f$; the bounds hold for the depth, the number of hidden units, and the number of weights. The error is bounded almost everywhere, that is, in the norm of $L^\infty$, and at every point of the cube when $f$ is continuous there.
+
+\paragraph{Theorem~6.} The lower bound\footnote{\leanid{RigorousNN.FNN.c2_depth_lower_bound} in \doclink{RigorousNN/FNN/DepthLowerBoundC2}; the network model is \leanid{RigorousNN.FNN.ReLUNetwork}.} is proved for every $C^2$ function on the cube that is not affine there, and for the networks of the source: hidden units in layers, connections from any layer to any later one, and an affine output unit. With $H \ge 1$ hidden layers there are at least $c\,\varepsilon^{-1/(2H)}$ computation units, and at least as many weights, counted as in the source by one weight for each connection and one for each unit.
 
 \section{Comparison}
 
-The remainder formula is proved through the self-similarity $q(y) = \tfrac{1}{4}\bigl(T(y) + q(T(y))\bigr)$ of $q(y) = y - y^2$ rather than through piecewise-linear interpolation on dyadic grids; the two routes give the same partial sums. For the multivariate upper bound, instead of defining Sobolev weak derivatives in $W^{s,\infty}([0,1]^d)$ and appealing to Bramble--Hilbert or Morrey-type Taylor embeddings, the formal theorem takes the local Taylor-polynomial remainder condition directly as its hypothesis, which is then discharged explicitly for Lipschitz functions ($s = 1$) and $C^{1,1}$ functions ($s = 2$). The complexity rates $O(\ln(1/\varepsilon) + 1)$ in depth and $O(\varepsilon^{-d/s}(\ln(1/\varepsilon) + 1))$ in neurons match Theorem~1 of~\cite{Yarotsky2017} directly.
+The source quotes the description of $W^{n,\infty}([0,1]^d)$ as the $C^{n-1}$ functions with Lipschitz derivatives of order $n - 1$ and applies Taylor's formula to them. The formal proof obtains the Taylor polynomials directly from the weak derivatives. Near a point of the open cube the convolutions of the weak derivatives with a bump function are the derivatives of the convolution of $f$, with the same bound. Their Taylor polynomials have bounded coefficients and uniformly bounded remainders, and both pass to the limit.
 
-The formal lower bound is stated only for the function $x^2$ on $[0,1]$ and is expressed through width, depth, and neuron count ($(N + 1)^{2L} \ge 1/(8\varepsilon)$, i.e.\ $N \ge (8\varepsilon)^{-1/(2L)} - 1$); Theorem~6 of~\cite{Yarotsky2017} bounds the number of weights for every nonlinear $C^2$ function, with exponent $1/(2(L-2))$ in its own depth convention.
+For Theorem~6 the source bounds the number of affine pieces by $(2U)^{L-2}$, where $U$ is the number of units; the formal bound is $U^{L-2}$. The rest of the argument is the same: on a segment where $f$ or $-f$ is uniformly convex, one long affine piece already forces the error.
+
+\section{Other theorems of the source}
+
+The following results of~\cite{Yarotsky2017} are not formalized, and no formal statement refers to them.
+\begin{itemize}
+  \item Theorem~2: networks of depth $6$ with architecture depending on $f$ approximate the functions of $F_{1,1}$ with $O\bigl(1/(\varepsilon \ln(1/\varepsilon))\bigr)$ weights.
+  \item Theorem~3, quoted there from DeVore, Howard, and Micchelli: a lower bound of order $\varepsilon^{-d/n}$ for the number of weights when these depend continuously on $f$. Its proof uses the Borsuk--Ulam theorem.
+  \item Theorem~4: lower bounds for one architecture serving $F_{n,d}$, from upper bounds on the Vapnik--Chervonenkis dimension of $\operatorname{ReLU}$ networks. These rest on Warren's bound for the number of sign patterns of a family of polynomials.
+  \item Theorem~5: a lower bound for a single function with architecture depending on $\varepsilon$. Its proof uses Theorem~4.
+\end{itemize}
 
 \section{Conclusion}
 
-The formal statements cover the square, product, and multivariate Sobolev/Taylor upper-bound theorems of~\cite{Yarotsky2017} (Propositions~2--3 and Theorem~1 under the explicit local Taylor hypothesis), together with the depth--width lower bound for $x^2$. The weak-derivative Sobolev embedding into local Taylor remainders and the general lower bound for arbitrary nonlinear $C^2$ functions (Theorem~6) remain open.
+Propositions~2 and~3 and Theorems~1 and~6 of~\cite{Yarotsky2017} are proved with the hypotheses of the source.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

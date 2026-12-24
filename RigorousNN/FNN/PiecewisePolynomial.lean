@@ -23,10 +23,13 @@ contains indicator functions of intervals, whatever the shape of their end point
   breakpoint set `S` have constant sign on every interval avoiding a set `T ⊇ S` with
   `|T| + 1 ≤ (|S| + 1) (1 + n γ)`. This is the counting step in the argument of Telgarsky:
   a polynomial of degree at most `γ` has at most `γ` zeros on each of the `|S| + 1` pieces.
+* `IsPiecewisePoly.curvature_error`: a piecewise affine function with few breakpoints is far
+  from a function with curvature, because it is affine on a long interval.
 * `IsCPWA.isPiecewisePoly`: continuous piecewise-affine functions are the case `γ = 1`.
 -/
 
 open Polynomial
+open scoped Topology
 
 namespace RigorousNN
 namespace FNN
@@ -159,6 +162,68 @@ theorem IsPiecewisePoly.exists_constantSide {f : ℝ → ℝ} {S : Finset ℝ} {
   obtain ⟨T, _, hcard, hT⟩ := exists_constant_sign hr
   refine ⟨T, by simpa using hcard, fun I hI hd => ?_⟩
   simpa [ConstantSide] using hT I hI hd ()
+
+/-! ## Curvature against pieces -/
+
+/-- If `F` has curvature at least `κ` on `[u, w]` in the sense of second differences, a piecewise
+affine function with `n` breakpoints within `ε` of `F` satisfies
+`κ (w - u) ^ 2 ≤ 4 ε (n + 1) ^ 2`. -/
+theorem IsPiecewisePoly.curvature_error {g F : ℝ → ℝ} {S : Finset ℝ}
+    (hg : IsPiecewisePoly g S 1) {κ ε u w : ℝ} (huw : u ≤ w)
+    (hF : ∀ p q, u ≤ p → p ≤ q → q ≤ w → κ * (q - p) ^ 2 ≤ F p + F q - 2 * F ((p + q) / 2))
+    (hε : ∀ x, u ≤ x → x ≤ w → |g x - F x| ≤ ε) :
+    κ * (w - u) ^ 2 ≤ 4 * ε * ((S.card : ℝ) + 1) ^ 2 := by
+  rcases huw.eq_or_lt with rfl | huw
+  · have : 0 ≤ ε := (abs_nonneg _).trans (hε u le_rfl le_rfl)
+    simp only [sub_self, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, mul_zero]
+    positivity
+  have hn : (0 : ℝ) < (S.card : ℝ) + 1 := by positivity
+  set δ : ℝ := (w - u) / ((S.card : ℝ) + 1) with hδ
+  have hδ0 : 0 < δ := div_pos (sub_pos.mpr huw) hn
+  have hδn : δ * ((S.card : ℝ) + 1) = w - u := div_mul_cancel₀ _ hn.ne'
+  -- One of the `n + 1` intervals of length `δ` contains no breakpoint.
+  obtain ⟨i, hi, hfree⟩ : ∃ i : ℕ, i < S.card + 1 ∧
+      Disjoint (Set.Ioo (u + i * δ) (u + (i + 1 : ℕ) * δ)) (S : Set ℝ) := by
+    by_contra hno
+    push Not at hno
+    have := card_ge_of_gaps_hit S (fun i : ℕ => u + i * δ)
+      (fun a b hab => by simpa using mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hab) hδ0.le)
+      (S.card + 1) fun i hi => by
+        obtain ⟨s, hs, hsS⟩ := Set.not_disjoint_iff.mp (hno i hi)
+        exact ⟨s, hsS, hs.1, hs.2⟩
+    omega
+  set a : ℝ := u + i * δ with ha
+  have hb : u + ((i + 1 : ℕ) : ℝ) * δ = a + δ := by push_cast; ring
+  rw [hb] at hfree
+  have hua : u ≤ a := le_add_of_nonneg_right (by positivity)
+  have haw : a + δ ≤ w := by
+    have : ((i + 1 : ℕ) : ℝ) ≤ (S.card : ℝ) + 1 := by exact_mod_cast hi
+    nlinarith
+  obtain ⟨P, hP, hPg⟩ := hg _ Set.ordConnected_Ioo hfree
+  have haff : ∀ x, P.eval x = P.coeff 1 * x + P.coeff 0 := fun x => by
+    conv_lhs => rw [Polynomial.eq_X_add_C_of_natDegree_le_one hP]
+    simp
+  -- Second differences on the slightly smaller intervals, then the limit.
+  have hinner : ∀ᶠ η in 𝓝[>] (0 : ℝ), κ * (δ - 2 * η) ^ 2 ≤ 4 * ε := by
+    filter_upwards [Ioo_mem_nhdsGT (half_pos hδ0)] with η hη
+    obtain ⟨h0, h1⟩ := hη
+    have hF' := hF (a + η) (a + δ - η) (by linarith) (by linarith) (by linarith)
+    have e1 := hε (a + η) (by linarith) (by linarith)
+    have e2 := hε (a + δ - η) (by linarith) (by linarith)
+    have e3 := hε ((a + η + (a + δ - η)) / 2) (by linarith) (by linarith)
+    rw [hPg _ ⟨by linarith, by linarith⟩, haff] at e1 e2 e3
+    have h1 := abs_le.mp e1
+    have h2 := abs_le.mp e2
+    have h3 := abs_le.mp e3
+    have : (a + δ - η - (a + η)) = δ - 2 * η := by ring
+    rw [this] at hF'
+    linarith [h1.1, h2.1, h3.2]
+  have hlim : Filter.Tendsto (fun η : ℝ => κ * (δ - 2 * η) ^ 2) (𝓝[>] 0) (𝓝 (κ * δ ^ 2)) := by
+    have : ContinuousAt (fun η : ℝ => κ * (δ - 2 * η) ^ 2) 0 := by fun_prop
+    simpa using this.tendsto.mono_left nhdsWithin_le_nhds
+  have hδε := le_of_tendsto hlim hinner
+  calc κ * (w - u) ^ 2 = κ * δ ^ 2 * ((S.card : ℝ) + 1) ^ 2 := by rw [← hδn]; ring
+    _ ≤ 4 * ε * ((S.card : ℝ) + 1) ^ 2 := mul_le_mul_of_nonneg_right hδε (sq_nonneg _)
 
 end FNN
 end RigorousNN

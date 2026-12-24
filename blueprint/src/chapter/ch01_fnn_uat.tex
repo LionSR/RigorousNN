@@ -481,7 +481,7 @@ The network $s_k$ of Theorem~\ref{thm:yarotsky-square} satisfies $y^2 \le s_k(y)
 
 \begin{theorem}[Bounded depth cannot match the deep rate for the square]
 \label{thm:square-separation}
-\lean{RigorousNN.FNN.sq_affine_gap, RigorousNN.FNN.IsCPWA.square_error, RigorousNN.NN.Layer.square_error_lower_bound, RigorousNN.FNN.relu_square_shallow_lower_bound, RigorousNN.NN.Layer.square_error_lower_bound_neurons, RigorousNN.FNN.squareNet_numNeurons, RigorousNN.FNN.relu_never_exact_square, RigorousNN.FNN.relu_square_depth_separation}
+\lean{RigorousNN.FNN.IsPiecewisePoly.curvature_error, RigorousNN.FNN.IsCPWA.square_error, RigorousNN.NN.Layer.square_error_lower_bound, RigorousNN.FNN.relu_square_shallow_lower_bound, RigorousNN.NN.Layer.square_error_lower_bound_neurons, RigorousNN.FNN.squareNet_numNeurons, RigorousNN.FNN.relu_never_exact_square, RigorousNN.FNN.relu_square_depth_separation}
 \leanok
 \uses{thm:linear-regions, thm:yarotsky-square}
 If a continuous piecewise-affine function with $n$ breakpoints is within $\varepsilon$ of $x^2$ on $[0, 1]$, then $1 \le 8 \varepsilon (n + 1)^2$. Hence a $\ReLU$ network with $L$ hidden layers of width at most $m$ that is within $\varepsilon$ of $x^2$ on $[0, 1]$ satisfies
@@ -507,7 +507,7 @@ Two networks of equal depth can be placed side by side, adding their widths, and
 By the polarization identity $x y = 2\bigl(\tfrac{x+y}{2}\bigr)^2 - \tfrac{1}{2}x^2 - \tfrac{1}{2}y^2$, apply three copies of the network of Theorem~\ref{thm:yarotsky-square} to $\tfrac{x+y}{2}$, $x$, and $y$, all of which lie in $[0, 1]$. Each copy overestimates its square by at most $\varepsilon = 4^{-(k+2)}$, so the combination errs by at least $-\varepsilon$ and at most $2\varepsilon$.
 \end{proof}
 
-\begin{theorem}[Yarotsky multivariate smooth approximation rate]
+\begin{theorem}[Deep $\ReLU$ approximation from local Taylor polynomials]
 \label{thm:yarotsky-sobolev}
 \lean{RigorousNN.FNN.signedProductNet, RigorousNN.FNN.signedProductNet_error, RigorousNN.FNN.multiProdNet, RigorousNN.FNN.multiProdNet_error, RigorousNN.FNN.partUnity, RigorousNN.FNN.partUnity_sum_eq_one, RigorousNN.FNN.hatLayer, RigorousNN.FNN.hatLayer_eval, RigorousNN.FNN.HasTaylorOrder, RigorousNN.FNN.hasTaylorOrder_one_of_lipschitz, RigorousNN.FNN.hasTaylorOrder_two_of_c1_lip_oneDim, RigorousNN.FNN.yarotsky_sobolev_approx_explicit, RigorousNN.FNN.yarotsky_sobolev_approx}
 \leanok
@@ -518,11 +518,48 @@ Fix input dimension $d \ge 1$, smoothness order $s \ge 1$, and constant $M > 0$.
   \le M\,\|x - a\|_\infty^s
   \qquad (x \in [0, 1]^d).
 \]
-(This includes $M$-Lipschitz functions for $s = 1$, and $C^{1,1}$ functions on $[0, 1]$ for $s = 2$.) Then there exist constants $C_{\mathrm{depth}}, C_{\mathrm{neurons}} > 0$, depending only on $(d, s, M)$, such that for every such $f$ and every $\varepsilon \in (0, 1]$ there is a $\ReLU$ network $\R^d \to \R$ of depth at most $C_{\mathrm{depth}}(\log(1/\varepsilon) + 1)$ and at most $C_{\mathrm{neurons}}\,\varepsilon^{-d/s}(\log(1/\varepsilon) + 1)$ hidden neurons approximating $f$ uniformly on $[0, 1]^d$ within $\varepsilon$~\cite[Theorem~1]{Yarotsky2017}.
+(This includes $M$-Lipschitz functions for $s = 1$, and $C^{1,1}$ functions on $[0, 1]$ for $s = 2$.) Then there is a constant $C > 0$, depending only on $(d, s, M)$, such that for every $\varepsilon \in (0, 1]$ one $\ReLU$ architecture of depth at most $C(\log(1/\varepsilon) + 1)$, with at most $C\,\varepsilon^{-d/s}(\log(1/\varepsilon) + 1)$ weights and hidden neurons, approximates every such $f$ uniformly on $[0, 1]^d$ within $\varepsilon$. Only the weights of the output unit depend on $f$.
 \end{theorem}
 \begin{proof}
 \leanok
-On the uniform grid of mesh size $1/N$ in $[0, 1]^d$, the tensor-product hat functions $\phi_m(x) = \prod_{i=1}^d \psi(N x_i - m_i)$ ($m \in \{0, \dots, N\}^d$) form a partition of unity supported on cells of $\ell_\infty$ radius $1/N$. Weighting the local Taylor polynomial $P_m$ at each grid vertex $m/N$ by $\phi_m$ gives a global polynomial-blend approximant $f_1(x) = \sum_m \phi_m(x) P_m(x)$ with uniform error at most $M / N^s$. Each term $\phi_m(x) \prod_i (x_i - m_i/N)^{\alpha_i}$ is a product of at most $d + s$ bounded scalars in $[-1, 1]$ and is approximated by a sequential chain of rescaled signed product networks built from Theorem~\ref{thm:yarotsky-product} with depth $O(\log(1/\delta))$ and error $O((d+s) 4^{-k})$. Choosing $N \asymp (M/\varepsilon)^{1/s}$ and $4^k \asymp (N+1)^d s^d M (d+s) / \varepsilon$ balances the Taylor truncation and product approximation errors at $\varepsilon/2$ each, yielding the stated depth and neuron bounds.
+On the uniform grid of mesh size $1/N$ in $[0, 1]^d$, the tensor-product hat functions $\phi_m(x) = \prod_{i=1}^d \psi(N x_i - m_i)$ ($m \in \{0, \dots, N\}^d$) form a partition of unity supported on cells of $\ell_\infty$ radius $1/N$. Weighting the local Taylor polynomial $P_m$ at each grid vertex $m/N$ by $\phi_m$ gives a global polynomial-blend approximant $f_1(x) = \sum_m \phi_m(x) P_m(x)$ with uniform error at most $M / N^s$. Each term $\phi_m(x) \prod_i (x_i - m_i/N)^{\alpha_i}$ is a product of at most $d + s$ bounded scalars in $[-1, 1]$ and is approximated by a sequential chain of rescaled signed product networks built from Theorem~\ref{thm:yarotsky-product} with depth $O(\log(1/\delta))$ and error $O((d+s) 4^{-k})$. Choosing $N \asymp (M/\varepsilon)^{1/s}$ and $4^k \asymp (N+1)^d s^d M (d+s) / \varepsilon$ balances the Taylor truncation and product approximation errors at $\varepsilon/2$ each, yielding the stated bounds. The networks for the terms do not depend on $f$, whose Taylor coefficients enter as the weights of the output unit.
+\end{proof}
+
+\begin{theorem}[Local Taylor polynomials in the Sobolev ball]
+\label{thm:sobolev-taylor}
+\lean{RigorousNN.FNN.sobolevBall, RigorousNN.FNN.HasDerivTable, RigorousNN.FNN.HasDerivTable.exists_taylor, RigorousNN.FNN.hasTaylorOrder_of_tendsto, RigorousNN.FNN.hasDerivTable_cubeMollify, RigorousNN.FNN.sobolevBall_hasTaylorOrder}
+\leanok
+Let $n \ge 1$ and let $f$ belong to the unit ball $F_{n,d}$ of $W^{n,\infty}([0,1]^d)$: all weak derivatives of $f$ of order at most $n$ on the open cube are functions bounded by $1$ almost everywhere. Then $f$ agrees almost everywhere on the cube with a continuous function of local Taylor order $(n, M)$, where $M = (n + 1)(d + 1)^n$.
+\end{theorem}
+\begin{proof}
+\leanok
+Convolve $f$ and its weak derivatives with a bump function supported in a ball of radius $\eta/2$. At points of the smaller cube $[\eta, 1 - \eta]^d$ the translated bump function is a test function on the open cube, so the definition of the weak derivative says exactly that the mollified weak derivatives are the partial derivatives of the mollified $f$; and they are still bounded by $1$. Taylor's formula along segments gives local Taylor polynomials of order $n$ for the mollified functions on the smaller cubes, with coefficients and remainders bounded by $M$ independently of $\eta$.
+
+Now let $\eta \to 0$. The mollified functions converge to $f$ almost everywhere, hence on a dense set, and they are Lipschitz with constant $d$. So $f$ is Lipschitz on the dense set and extends to a continuous function $F$. For a point $a$ of the cube choose $a_\eta \to a$ in the smaller cubes; the coefficients at $a_\eta$ lie in a compact set, and a limit point of them gives a Taylor polynomial of $F$ at $a$.
+\end{proof}
+
+\begin{theorem}[Yarotsky's approximation theorem for Sobolev functions]
+\label{thm:yarotsky-one}
+\lean{RigorousNN.FNN.yarotsky_sobolevBall_approx}
+\leanok
+\uses{thm:yarotsky-sobolev, thm:sobolev-taylor}
+For all $d, n \ge 1$ there is a constant $C > 0$ such that for every $\varepsilon \in (0, 1)$ there is a $\ReLU$ network architecture that expresses every function in the unit ball $F_{n,d}$ of $W^{n,\infty}([0,1]^d)$ with error $\varepsilon$, has depth at most $C(\log(1/\varepsilon) + 1)$, and has at most $C\,\varepsilon^{-d/n}(\log(1/\varepsilon) + 1)$ weights and hidden units~\cite[Theorem~1]{Yarotsky2017}.
+\end{theorem}
+\begin{proof}
+\leanok
+Apply Theorem~\ref{thm:yarotsky-sobolev} to the continuous functions of Theorem~\ref{thm:sobolev-taylor}.
+\end{proof}
+
+\begin{theorem}[Fixed depth approximates curved functions slowly]
+\label{thm:c2-lower-bound}
+\lean{RigorousNN.FNN.ReLUNetwork, RigorousNN.FNN.ReLUNetwork.numUnits_le_numWeights, RigorousNN.FNN.ReLUNetwork.isPiecewisePoly, RigorousNN.FNN.exists_curved_line, RigorousNN.FNN.c2_depth_lower_bound}
+\leanok
+\uses{def:semialgebraic-network, thm:semialgebraic-crossings, thm:square-separation}
+Let $f \in C^2([0, 1]^d)$ be a function that is not affine on the cube, and let $L \ge 1$. There is a constant $c = c(f, L) > 0$ such that every $\ReLU$ network with $L$ hidden layers, with connections allowed between any two layers, that approximates $f$ on the cube within $\varepsilon \in (0, 1)$ has at least $c\,\varepsilon^{-1/(2L)}$ computation units and at least as many weights~\cite[Theorem~6]{Yarotsky2017}.
+\end{theorem}
+\begin{proof}
+\leanok
+If all second derivatives $\partial_v^2 f$ vanished in the open cube, polarization would make the second derivative zero and $f$ affine. So there is a segment on which $g = \pm f$ satisfies $g(p) + g(q) - 2 g(\tfrac{p+q}{2}) \ge \kappa (q - p)^2$ with $\kappa > 0$. On this segment a network with $N$ hidden units is affine on at most $(N + 1)^L$ intervals, one of which has length $\ell \ge 2r / (N + 1)^L$, where $2r$ is the length of the segment. The second difference of an affine function is zero, so $\kappa \ell^2 \le 4 \varepsilon$, as for $x^2$ in Theorem~\ref{thm:square-separation}. Hence $(N + 1)^{2L} \ge \kappa r^2 / \varepsilon$. Every computation unit has a bias, so there are at least as many weights as units.
 \end{proof}
 
 \begin{theorem}[Deep $\ReLU$ super-convergence via bit extraction]

@@ -23,13 +23,15 @@ natively over `RigorousNN.NN.Layer`:
    `[0, 1]^d` with grid spacing `1 / N`, each coordinate realized in depth `1` with `3 d`
    ReLU neurons.
 3. **Local Taylor class and term assembly** (`multiIndices`, `monomial`, `HasTaylorOrder`,
-   `hasTaylorOrder_one_of_lipschitz`, `hasTaylorOrder_two_of_c1_lip_oneDim`, `sumLayers`,
-   `termNet`): functions admitting uniform degree-`< s` local Taylor approximations with
+   `hasTaylorOrder_one_of_lipschitz`, `hasTaylorOrder_two_of_c1_lip_oneDim`,
+   `stackLayers`, `termNet`): functions admitting uniform degree-`< s` local Taylor approximations with
    remainder `M ‖x - a‖^s`, and ReLU realization of each localized monomial term.
 4. **Yarotsky (2017) Theorem 1** (`yarotsky_sobolev_approx_explicit`,
-   `yarotsky_sobolev_approx`): every function `f` in `HasTaylorOrder d s M` is approximated
-   uniformly on `[0, 1]^d` within `ε ∈ (0, 1]` by a ReLU network of depth
-   `O(log(1 / ε) + 1)` and `O(ε^{-d/s} (log(1 / ε) + 1))` hidden neurons.
+   `yarotsky_sobolev_approx`): for each `ε ∈ (0, 1]` one ReLU architecture of depth
+   `O(log(1 / ε) + 1)` with `O(ε^{-d/s} (log(1 / ε) + 1))` hidden neurons and weights
+   approximates every function in `HasTaylorOrder d s M` uniformly on `[0, 1]^d` within `ε`; only
+   its output weights depend on the function. `RigorousNN.FNN.SobolevTaylor` places the unit ball
+   of `W^{s,∞}([0, 1]^d)` in such a class.
 -/
 
 open scoped BigOperators
@@ -121,6 +123,45 @@ theorem multiProdNet_numNeurons (r k : ℕ) : (multiProdNet r k).numNeurons ≤ 
         9 * (m + 2) * (k + 1)
       rw [signedProductNet_numNeurons]
       nlinarith
+
+private lemma squareNet_numParams (k : ℕ) : (squareNet k).numParams = 12 * k + 10 := by
+  have htail : ∀ k s : ℕ, (sqTail s k).numParams = 12 * k + 4 := by
+    intro k
+    induction k with
+    | zero => exact fun _ => rfl
+    | succ k ih =>
+      intro s
+      change (3 * 3 + 3 + 0) + (sqTail (s + 1) k).numParams = 12 * (k + 1) + 4
+      rw [ih (s + 1)]
+      ring
+  change (3 * 1 + 3 + 0) + (sqTail 0 k).numParams = 12 * k + 10
+  rw [htail]
+  ring
+
+private lemma signedProductNet_numParams (k : ℕ) (B : ℝ) :
+    (signedProductNet k B).numParams = 36 * k + 55 := by
+  change ((2 * 2 + 2) + (((3 * 2 + 3) + ((squareNet k).numParams +
+    ((squareNet k).numParams + (squareNet k).numParams))) + (1 * 3 + 1)) + (1 * 2 + 1)) +
+      (1 * 2 + 1) = 36 * k + 55
+  rw [squareNet_numParams]
+  ring
+
+/-- The number of weights of `multiProdNet r k` is linear in `k + 1`. -/
+theorem multiProdNet_numParams (r k : ℕ) :
+    (multiProdNet r k).numParams ≤ (r + 1) * ((r + 1) ^ 2 + 55) * (k + 1) := by
+  induction r with
+  | zero =>
+    change 1 * 0 + 1 ≤ _
+    nlinarith
+  | succ n ih =>
+    cases n with
+    | zero => exact Nat.zero_le _
+    | succ m =>
+      change (((m + 1) * (m + 2) + (m + 1) + (multiProdNet (m + 1) k).numParams) +
+        (1 * (m + 2) + 1)) + (signedProductNet k 2).numParams ≤ _
+      rw [signedProductNet_numParams]
+      have h : (m + 2) * (m + 3) ≤ (m + 2) * (m + 3) * (k + 1) := Nat.le_mul_of_pos_right _ k.succ_pos
+      nlinarith [Nat.zero_le (m * k), Nat.zero_le (m ^ 2 * k)]
 
 /-- Uniform error bound for `multiProdNet r k` on `[-1, 1]^r`. -/
 theorem multiProdNet_error (r k : ℕ)
@@ -608,63 +649,47 @@ theorem hasTaylorOrder_two_of_c1_lip_oneDim {M : ℝ} (hM : 0 ≤ M)
             mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hξ_dist hM) (abs_nonneg _)
         _ = M * |x 0 - a 0| ^ 2 := by ring
 
-/-- Weighted two-input adder `(a, b) ↦ w * a + b`. -/
-noncomputable def combineTwoLayer (w : ℝ) : Layer (1 + 1) 1 :=
-  .dense (fun _ => Fin.append (fun _ => w) (fun _ => 1)) 0
+/-- The layer `x ↦ (l₀ x, …, l_{n-1} x)` running `n` scalar layers side by side. -/
+noncomputable def stackLayers {d : ℕ} : (n : ℕ) → (Fin n → Layer d 1) → Layer d n
+  | 0, _ => Layer.dense 0 0
+  | n + 1, l => Layer.concat (stackLayers n fun i => l i.castSucc) (l (Fin.last n))
 
-lemma combineTwoLayer_eval (w : ℝ) (a b : Fin 1 → ℝ) :
-    (combineTwoLayer w).eval (Fin.append a b) 0 = w * a 0 + b 0 := by
-  unfold combineTwoLayer
-  rw [Layer.eval_dense, Fin.sum_univ_add (a := 1) (b := 1)]
-  simp only [Fin.append_left, Fin.append_right, Fin.sum_univ_one, Pi.zero_apply, add_zero, one_mul]
+theorem stackLayers_eval {d n : ℕ} (l : Fin n → Layer d 1) (x : Fin d → ℝ) (i : Fin n) :
+    (stackLayers n l).eval x i = (l i).eval x 0 := by
+  induction n with
+  | zero => exact i.elim0
+  | succ n ih =>
+    refine Fin.lastCases ?_ (fun i => ?_) i
+    · exact Fin.append_right _ ((l (Fin.last n)).eval x) (0 : Fin 1)
+    · exact (Fin.append_left _ ((l (Fin.last n)).eval x) i).trans (ih _ i)
 
-/-- Native weighted sum of a list of scalar-output layers on `ℝ^d`. -/
-noncomputable def sumLayers {d : ℕ} : List (ℝ × Layer d 1) → Layer d 1
-  | [] => Layer.dense 0 0
-  | (w, l) :: ls => Layer.concat l (sumLayers ls) ⨟ combineTwoLayer w
+theorem stackLayers_isReLU {d n : ℕ} {l : Fin n → Layer d 1} (h : ∀ i, (l i).IsReLU) :
+    (stackLayers n l).IsReLU := by
+  induction n with
+  | zero => exact trivial
+  | succ n ih => exact ⟨ih fun i => h i.castSucc, h (Fin.last n)⟩
 
-/-- `sumLayers` evaluates to the weighted sum of its component layers. -/
-theorem eval_sumLayers {d : ℕ} (ls : List (ℝ × Layer d 1)) (x : Fin d → ℝ) :
-    (sumLayers ls).eval x 0 = (ls.map (fun p => p.1 * p.2.eval x 0)).sum := by
-  induction ls with
-  | nil => simp [sumLayers]
-  | cons p ls ih =>
-    rcases p with ⟨w, l⟩
-    change (combineTwoLayer w).eval (Fin.append (l.eval x) ((sumLayers ls).eval x)) 0 = _
-    rw [combineTwoLayer_eval, ih]
-    simp
+theorem stackLayers_depth_le {d n D : ℕ} {l : Fin n → Layer d 1} (h : ∀ i, (l i).depth ≤ D) :
+    (stackLayers n l).depth ≤ D := by
+  induction n with
+  | zero => exact Nat.zero_le D
+  | succ n ih => exact max_le (ih fun i => h i.castSucc) (h (Fin.last n))
 
-/-- `sumLayers` preserves `Layer.IsReLU`. -/
-theorem sumLayers_isReLU {d : ℕ} {ls : List (ℝ × Layer d 1)}
-    (h : ∀ p ∈ ls, p.2.IsReLU) : (sumLayers ls).IsReLU := by
-  induction ls with
-  | nil => exact trivial
-  | cons p ls ih =>
-    rcases p with ⟨w, l⟩
-    exact ⟨⟨h (w, l) List.mem_cons_self, ih fun q hq => h q (List.mem_cons_of_mem _ hq)⟩, trivial⟩
+theorem stackLayers_numNeurons {d n : ℕ} (l : Fin n → Layer d 1) :
+    (stackLayers n l).numNeurons = ∑ i, (l i).numNeurons := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [Fin.sum_univ_castSucc, ← ih]
+    rfl
 
-/-- `sumLayers` does not increase nonlinear depth. -/
-theorem sumLayers_depth_le {d D : ℕ} {ls : List (ℝ × Layer d 1)}
-    (h : ∀ p ∈ ls, p.2.depth ≤ D) : (sumLayers ls).depth ≤ D := by
-  induction ls with
-  | nil => exact Nat.zero_le D
-  | cons p ls ih =>
-    rcases p with ⟨w, l⟩
-    have hl : l.depth ≤ D := h (w, l) List.mem_cons_self
-    have hls := ih fun q hq => h q (List.mem_cons_of_mem _ hq)
-    change max l.depth (sumLayers ls).depth + 0 ≤ D
-    omega
-
-/-- The hidden neuron count of `sumLayers` is the sum of the neuron counts of its branches. -/
-theorem sumLayers_numNeurons {d : ℕ} (ls : List (ℝ × Layer d 1)) :
-    (sumLayers ls).numNeurons = (ls.map (fun p => p.2.numNeurons)).sum := by
-  induction ls with
-  | nil => rfl
-  | cons p ls ih =>
-    rcases p with ⟨w, l⟩
-    change (l.numNeurons + (sumLayers ls).numNeurons) + 0 = _
-    rw [ih]
-    simp
+theorem stackLayers_numParams {d n : ℕ} (l : Fin n → Layer d 1) :
+    (stackLayers n l).numParams = ∑ i, (l i).numParams := by
+  induction n with
+  | zero => simp [stackLayers, Layer.numParams]
+  | succ n ih =>
+    rw [Fin.sum_univ_castSucc, ← ih]
+    rfl
 
 /-- The grid node `m / N ∈ [0, 1]^d`. -/
 noncomputable def gridPt {d : ℕ} (N : ℕ) (m : Fin d → Fin (N + 1)) : Fin d → ℝ :=
@@ -705,11 +730,6 @@ private lemma list_prod_flatMap {α : Type*} (L : List α) (f : α → List ℝ)
   induction L with
   | nil => simp
   | cons a as ih => simp [List.flatMap_cons, List.prod_append, ih]
-
-private lemma list_sum_map_toList {α M : Type*} [AddCommMonoid M] (s : Finset α) (f : α → M) :
-    (s.toList.map f).sum = ∑ x ∈ s, f x := by
-  rw [← Multiset.sum_coe, ← Multiset.map_coe, Finset.coe_toList]
-  rfl
 
 /-- The length of `monomialCoords α` equals the total degree `∑ i, α i`. -/
 lemma monomialCoords_length {d s : ℕ} (α : Fin d → Fin s) :
@@ -789,6 +809,29 @@ theorem termNet_numNeurons {d s N : ℕ} (m : Fin d → Fin (N + 1)) {α : Fin d
     Nat.mul_le_mul_right (k + 1) (Nat.mul_le_mul_left 9 hle)
   omega
 
+/-- The number of weights of `termNet d s N m α k` per unit of `k + 1`. -/
+def termWeights (d s : ℕ) : ℕ :=
+  6 * d ^ 2 + 4 * d + s * (d + 1) + (d + s + 1) * ((d + s + 1) ^ 2 + 55)
+
+/-- Weight bound for `termNet` when `α ∈ multiIndices d s`. -/
+theorem termNet_numParams {d s N : ℕ} (m : Fin d → Fin (N + 1)) {α : Fin d → Fin s}
+    (hα : α ∈ multiIndices d s) (k : ℕ) :
+    (termNet d s N m α k).numParams ≤ termWeights d s * (k + 1) := by
+  have hdeg : (monomialCoords α).length ≤ s := by
+    rw [monomialCoords_length]
+    exact (Finset.mem_filter.mp hα).2.le
+  set r := (monomialCoords α).length
+  change ((((3 * d) * d + 3 * d) + 0 + (d * (3 * d) + d)) + (r * d + r)) +
+    (multiProdNet (d + r) k).numParams ≤ _
+  have h1 : (multiProdNet (d + r) k).numParams ≤
+      (d + s + 1) * ((d + s + 1) ^ 2 + 55) * (k + 1) :=
+    (multiProdNet_numParams _ k).trans (by gcongr)
+  have h2 : r * d + r ≤ s * (d + 1) := by nlinarith
+  have h3 : 6 * d ^ 2 + 4 * d + s * (d + 1) ≤ (6 * d ^ 2 + 4 * d + s * (d + 1)) * (k + 1) :=
+    Nat.le_mul_of_pos_right _ k.succ_pos
+  rw [termWeights, add_mul]
+  nlinarith
+
 /-- Approximation error bound for `termNet` on `[0, 1]^d`. -/
 theorem termNet_error {d s N : ℕ} (hN : 1 ≤ N) (m : Fin d → Fin (N + 1))
     {α : Fin d → Fin s} (hα : α ∈ multiIndices d s) (k : ℕ)
@@ -843,68 +886,72 @@ end TaylorAssembly
 section YarotskyTheorem
 
 /-- **Explicit Yarotsky approximation bound.** Given grid resolution `N ≥ 1` and product
-precision `k` with `2 (d + s) · 4^{-k} ≤ 1`, any function in `HasTaylorOrder d s M` is
-approximated on `[0, 1]^d` by a ReLU network of depth `≤ 1 + (d + s) (k + 1)` and at most
-`(N + 1)^d s^d (3 d + 9 (d + s) (k + 1))` hidden neurons, with uniform error at most
-`M / N^s + (N + 1)^d s^d M · 2 (d + s) · 4^{-k}`. -/
+precision `k` with `2 (d + s) · 4^{-k} ≤ 1`, one ReLU layer `hidden`, followed by linear output
+units, serves all functions in `HasTaylorOrder d s M`: only the output weights `c` depend on `f`.
+The network has depth `≤ 1 + (d + s) (k + 1)`, at most
+`(N + 1)^d s^d (3 d + 9 (d + s) (k + 1))` hidden neurons and at most
+`(N + 1)^d s^d (termWeights d s (k + 1) + 1) + 1` weights, and its uniform error on `[0, 1]^d` is
+at most `M / N^s + (N + 1)^d s^d M · 2 (d + s) · 4^{-k}`. -/
 theorem yarotsky_sobolev_approx_explicit {d s : ℕ} {M : ℝ} (hM : 0 < M)
-    {f : (Fin d → ℝ) → ℝ} (hf : HasTaylorOrder d s M f)
     (N : ℕ) (hN : 1 ≤ N) (k : ℕ)
     (hk : 2 * ((d : ℝ) + (s : ℝ)) * (1 / 4 : ℝ) ^ k ≤ 1) :
-    ∃ net : Layer d 1,
-      net.IsReLU ∧
-      net.depth ≤ 1 + (d + s) * (k + 1) ∧
-      net.numNeurons ≤ (N + 1) ^ d * s ^ d * (3 * d + 9 * (d + s) * (k + 1)) ∧
-      ∀ x : Fin d → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) →
-        |f x - net.eval x 0| ≤
-          M / (N : ℝ) ^ s +
-            ((N + 1 : ℝ) ^ d * (s : ℝ) ^ d * M * (2 * ((d : ℝ) + (s : ℝ)))) *
-              (1 / 4 : ℝ) ^ k := by
-  have hgrid : ∀ m : Fin d → Fin (N + 1),
-      ∃ c : (Fin d → Fin s) → ℝ,
-        (∀ α ∈ multiIndices d s, |c α| ≤ M) ∧
+    ∃ (n : ℕ) (hidden : Layer d n),
+      hidden.IsReLU ∧
+      hidden.depth ≤ 1 + (d + s) * (k + 1) ∧
+      hidden.numNeurons ≤ (N + 1) ^ d * s ^ d * (3 * d + 9 * (d + s) * (k + 1)) ∧
+      hidden.numParams + (n + 1) ≤ (N + 1) ^ d * s ^ d * (termWeights d s * (k + 1) + 1) + 1 ∧
+      ∀ f : (Fin d → ℝ) → ℝ, HasTaylorOrder d s M f → ∃ c : Fin n → ℝ,
         ∀ x : Fin d → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) →
-          |f x - ∑ α ∈ multiIndices d s, c α * monomial α (gridPt N m) x| ≤
-            M * ‖x - gridPt N m‖ ^ s :=
-    fun m => hf.2 (gridPt N m) (gridPt_mem_unit hN m)
-  choose c hc_bound hc_err using hgrid
+          |f x - (hidden ⨟ Layer.linear fun _ : Fin 1 => c).eval x 0| ≤
+            M / (N : ℝ) ^ s +
+              ((N + 1 : ℝ) ^ d * (s : ℝ) ^ d * M * (2 * ((d : ℝ) + (s : ℝ)))) *
+                (1 / 4 : ℝ) ^ k := by
   let pairs : Finset ((Fin d → Fin (N + 1)) × (Fin d → Fin s)) :=
     (Finset.univ : Finset (Fin d → Fin (N + 1))) ×ˢ multiIndices d s
-  let ls : List (ℝ × Layer d 1) :=
-    pairs.toList.map (fun p => (c p.1 p.2, termNet d s N p.1 p.2 k))
-  refine ⟨sumLayers ls, ?_, ?_, ?_, ?_⟩
-  · refine sumLayers_isReLU fun q hq => ?_
-    rcases List.mem_map.mp hq with ⟨p, _, rfl⟩
-    exact termNet_isReLU d s N p.1 p.2 k
-  · refine sumLayers_depth_le fun q hq => ?_
-    rcases List.mem_map.mp hq with ⟨p, hp, rfl⟩
-    have hp' : p ∈ pairs := Finset.mem_toList.mp hp
-    exact termNet_depth p.1 (Finset.mem_product.mp hp').2 k
-  · rw [sumLayers_numNeurons, List.map_map]
-    dsimp only [Function.comp_def]
-    rw [list_sum_map_toList pairs (fun p => (termNet d s N p.1 p.2 k).numNeurons)]
-    have hle : ∑ p ∈ pairs, (termNet d s N p.1 p.2 k).numNeurons ≤
-        ∑ _p ∈ pairs, (3 * d + 9 * (d + s) * (k + 1)) :=
-      Finset.sum_le_sum fun p hp => termNet_numNeurons p.1 (Finset.mem_product.mp hp).2 k
-    rw [Finset.sum_const, smul_eq_mul] at hle
-    have hcard : pairs.card ≤ (N + 1) ^ d * s ^ d := by
-      simp only [pairs, Finset.card_product, Finset.card_univ, Fintype.card_pi_const,
-        Fintype.card_fin]
-      exact Nat.mul_le_mul_left _ (multiIndices_card_le d s)
-    exact hle.trans (Nat.mul_le_mul_right _ hcard)
-  · intro x hx
+  have hmem : ∀ p ∈ pairs, p.2 ∈ multiIndices d s := fun p hp => (Finset.mem_product.mp hp).2
+  have hcard : pairs.card ≤ (N + 1) ^ d * s ^ d := by
+    simp only [pairs, Finset.card_product, Finset.card_univ, Fintype.card_pi_const,
+      Fintype.card_fin]
+    exact Nat.mul_le_mul_left _ (multiIndices_card_le d s)
+  let e := pairs.equivFin
+  let l : Fin pairs.card → Layer d 1 := fun i =>
+    termNet d s N (e.symm i).1.1 (e.symm i).1.2 k
+  have hl : ∀ i, (e.symm i).1.2 ∈ multiIndices d s := fun i => hmem _ (e.symm i).2
+  have hsum : ∀ (g : Fin pairs.card → ℕ) (B : ℕ), (∀ i, g i ≤ B) →
+      ∑ i, g i ≤ (N + 1) ^ d * s ^ d * B := fun g B hg => by
+    refine (Finset.sum_le_card_nsmul _ _ B fun i _ => hg i).trans ?_
+    simpa using Nat.mul_le_mul_right B hcard
+  refine ⟨pairs.card, stackLayers _ l, stackLayers_isReLU fun i => termNet_isReLU ..,
+    stackLayers_depth_le fun i => termNet_depth _ (hl i) k, ?_, ?_, fun f hf => ?_⟩
+  · rw [stackLayers_numNeurons]
+    exact hsum _ _ fun i => termNet_numNeurons _ (hl i) k
+  · rw [stackLayers_numParams]
+    have := hsum (fun i => (l i).numParams) _ fun i => termNet_numParams _ (hl i) k
+    rw [Nat.mul_add, mul_one]
+    omega
+  · have hgrid : ∀ m : Fin d → Fin (N + 1),
+        ∃ c : (Fin d → Fin s) → ℝ,
+          (∀ α ∈ multiIndices d s, |c α| ≤ M) ∧
+          ∀ x : Fin d → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) →
+            |f x - ∑ α ∈ multiIndices d s, c α * monomial α (gridPt N m) x| ≤
+              M * ‖x - gridPt N m‖ ^ s :=
+      fun m => hf.2 (gridPt N m) (gridPt_mem_unit hN m)
+    choose c hc_bound hc_err using hgrid
+    refine ⟨fun i => c (e.symm i).1.1 (e.symm i).1.2, fun x hx => ?_⟩
     have hNpos : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr (by omega)
-    have heval : (sumLayers ls).eval x 0 =
+    set out : ℝ := (stackLayers _ l ⨟ Layer.linear fun _ : Fin 1 =>
+      fun i => c (e.symm i).1.1 (e.symm i).1.2).eval x 0 with hout
+    have heval : out =
         ∑ p ∈ pairs, c p.1 p.2 * (termNet d s N p.1 p.2 k).eval x 0 := by
-      rw [eval_sumLayers, List.map_map]
-      dsimp only [Function.comp_def]
-      exact list_sum_map_toList pairs (fun p => c p.1 p.2 * (termNet d s N p.1 p.2 k).eval x 0)
+      rw [← Finset.sum_coe_sort pairs, ← e.symm.sum_comp, hout]
+      simp only [Layer.linear, Layer.eval_seq, Layer.eval_dense, stackLayers_eval, Pi.zero_apply,
+        add_zero, l]
     let f1 : ℝ :=
       ∑ m : Fin d → Fin (N + 1),
         partUnity d N m x * (∑ α ∈ multiIndices d s, c m α * monomial α (gridPt N m) x)
-    have htri : |f x - (sumLayers ls).eval x 0| ≤
-        |f x - f1| + |f1 - (sumLayers ls).eval x 0| := by
-      have := abs_add_le (f x - f1) (f1 - (sumLayers ls).eval x 0)
+    have htri : |f x - out| ≤
+        |f x - f1| + |f1 - out| := by
+      have := abs_add_le (f x - f1) (f1 - out)
       simpa [sub_add_sub_cancel] using this
     have hpart1 : |f x - f1| ≤ M / (N : ℝ) ^ s := by
       have hpu := partUnity_sum_eq_one d N hN hx
@@ -940,7 +987,7 @@ theorem yarotsky_sobolev_approx_explicit {d s : ℕ} {M : ℝ} (hM : 0 < M)
                   _ = M / (N : ℝ) ^ s := by ring
               exact mul_le_mul_of_nonneg_left herr (partUnity_nonneg d N m x)
         _ = M / (N : ℝ) ^ s := by rw [← Finset.sum_mul, hpu, one_mul]
-    have hpart2 : |f1 - (sumLayers ls).eval x 0| ≤
+    have hpart2 : |f1 - out| ≤
         ((N + 1 : ℝ) ^ d * (s : ℝ) ^ d * M * (2 * ((d : ℝ) + (s : ℝ)))) * (1 / 4 : ℝ) ^ k := by
       have hf1_eq : f1 = ∑ p ∈ pairs,
           c p.1 p.2 * (partUnity d N p.1 x * monomial p.2 (gridPt N p.1) x) := by
@@ -973,23 +1020,17 @@ theorem yarotsky_sobolev_approx_explicit {d s : ℕ} {M : ℝ} (hM : 0 < M)
               (1 / 4 : ℝ) ^ k := by ring
     linarith
 
-/-- **Yarotsky (2017) Theorem 1: Deep ReLU approximation of smooth multivariate functions.**
-For every dimension `d ≥ 1`, smoothness order `s ≥ 1`, and Taylor bound `M > 0`, there exist
-constants `C_depth, C_neurons > 0` depending only on `(d, s, M)` such that every function `f`
-with `HasTaylorOrder d s M f` and every accuracy `ε ∈ (0, 1]` can be uniformly approximated on
-`[0, 1]^d` within `ε` by a native `Layer d 1` ReLU network of depth at most
-`C_depth * (Real.log (1 / ε) + 1)` and at most
-`C_neurons * ε ^ (-(d : ℝ) / (s : ℝ)) * (Real.log (1 / ε) + 1)` hidden neurons. -/
-theorem yarotsky_sobolev_approx (d s : ℕ) (hd : 1 ≤ d) (hs : 1 ≤ s) (M : ℝ) (hM : 0 < M) :
-    ∃ C_depth C_neurons : ℝ, 0 < C_depth ∧ 0 < C_neurons ∧
-      ∀ f : (Fin d → ℝ) → ℝ, HasTaylorOrder d s M f →
-      ∀ ε : ℝ, 0 < ε → ε ≤ 1 →
-        ∃ net : Layer d 1,
-          net.IsReLU ∧
-          (net.depth : ℝ) ≤ C_depth * (Real.log (1 / ε) + 1) ∧
-          (net.numNeurons : ℝ) ≤
-            C_neurons * ε ^ (-(d : ℝ) / (s : ℝ)) * (Real.log (1 / ε) + 1) ∧
-          ∀ x : Fin d → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) → |f x - net.eval x 0| ≤ ε := by
+/-- The choice of the grid resolution `N` and of the product precision `k` for accuracy `ε`: both
+error terms of `yarotsky_sobolev_approx_explicit` are at most `ε / 2`, while `(N + 1) ^ d` is of
+order `ε ^ (-d / s)` and `k` of order `log (1 / ε)`. -/
+private lemma exists_grid_and_precision (d s : ℕ) (hd : 1 ≤ d) (hs : 1 ≤ s) (M : ℝ)
+    (hM : 0 < M) :
+    ∃ A K : ℝ, 0 < A ∧ 0 < K ∧ ∀ ε : ℝ, 0 < ε → ε ≤ 1 → ∃ N k : ℕ, 1 ≤ N ∧
+      2 * ((d : ℝ) + (s : ℝ)) * (1 / 4 : ℝ) ^ k ≤ 1 ∧
+      M / (N : ℝ) ^ s ≤ ε / 2 ∧
+      ((N + 1 : ℝ) ^ d * (s : ℝ) ^ d * M * (2 * ((d : ℝ) + (s : ℝ)))) * (1 / 4 : ℝ) ^ k ≤ ε / 2 ∧
+      (N + 1 : ℝ) ^ d ≤ A * ε ^ (-(d : ℝ) / (s : ℝ)) ∧
+      (k : ℝ) + 1 ≤ K * (Real.log (1 / ε) + 1) := by
   have hd_pos : (0 : ℝ) < (d : ℝ) := Nat.cast_pos.mpr (by omega)
   have hs_pos : (0 : ℝ) < (s : ℝ) := Nat.cast_pos.mpr (by omega)
   have hlog4_pos : 0 < Real.log 4 := Real.log_pos (by norm_num)
@@ -1011,9 +1052,7 @@ theorem yarotsky_sobolev_approx (d s : ℕ) (hd : 1 ≤ d) (hs : 1 ≤ s) (M : �
   have hCk_pos : 0 < C_k := by
     have : 0 < Real.log B₀ / Real.log 4 + 2 := by positivity
     exact this.trans_le (le_max_right _ _)
-  let C_depth : ℝ := 1 + ((d : ℝ) + (s : ℝ)) * C_k
-  let C_neurons : ℝ := A ^ d * (s : ℝ) ^ d * (3 * (d : ℝ) + 9 * ((d : ℝ) + (s : ℝ)) * C_k)
-  refine ⟨C_depth, C_neurons, by positivity, by positivity, fun f hf ε hε hε1 => ?_⟩
+  refine ⟨A ^ d, C_k, by positivity, hCk_pos, fun ε hε hε1 => ?_⟩
   have hinv_ge1 : 1 ≤ 1 / ε := (one_le_div hε).mpr hε1
   have hinv_pos : 0 < 1 / ε := by positivity
   have hlog_nn : 0 ≤ Real.log (1 / ε) := Real.log_nonneg hinv_ge1
@@ -1141,41 +1180,68 @@ theorem yarotsky_sobolev_approx (d s : ℕ) (hd : 1 ≤ d) (hs : 1 ≤ s) (M : �
             have := mul_le_mul_of_nonneg_right h1 hlog_nn
             linarith
       _ = C_k * (Real.log (1 / ε) + 1) := by ring
-  -- Invoke the explicit bound
-  obtain ⟨net, hrelu, hdepth, hneurons, herr⟩ :=
-    yarotsky_sobolev_approx_explicit hM hf N hN1 k hk_cond
-  refine ⟨net, hrelu, ?_, ?_, ?_⟩
-  · have hdepth_r : (net.depth : ℝ) ≤ 1 + ((d : ℝ) + (s : ℝ)) * ((k : ℝ) + 1) := by
-      exact_mod_cast hdepth
-    calc (net.depth : ℝ)
-        ≤ 1 + ((d : ℝ) + (s : ℝ)) * ((k : ℝ) + 1) := hdepth_r
-      _ ≤ (Real.log (1 / ε) + 1) +
-            ((d : ℝ) + (s : ℝ)) * (C_k * (Real.log (1 / ε) + 1)) := by
-          have := mul_le_mul_of_nonneg_left hk1_le (by positivity : (0 : ℝ) ≤ (d : ℝ) + (s : ℝ))
-          linarith
-      _ = C_depth * (Real.log (1 / ε) + 1) := by dsimp only [C_depth]; ring
-  · have hneurons_r : (net.numNeurons : ℝ) ≤
-        (N + 1 : ℝ) ^ d * (s : ℝ) ^ d *
-          (3 * (d : ℝ) + 9 * ((d : ℝ) + (s : ℝ)) * ((k : ℝ) + 1)) := by
-      exact_mod_cast hneurons
-    have hfactor : 3 * (d : ℝ) + 9 * ((d : ℝ) + (s : ℝ)) * ((k : ℝ) + 1) ≤
-        (3 * (d : ℝ) + 9 * ((d : ℝ) + (s : ℝ)) * C_k) * (Real.log (1 / ε) + 1) := by
-      have h1 : 3 * (d : ℝ) ≤ 3 * (d : ℝ) * (Real.log (1 / ε) + 1) := by nlinarith
-      have h2 := mul_le_mul_of_nonneg_left hk1_le
-        (by positivity : (0 : ℝ) ≤ 9 * ((d : ℝ) + (s : ℝ)))
-      linarith
-    calc (net.numNeurons : ℝ)
-        ≤ (N + 1 : ℝ) ^ d * (s : ℝ) ^ d *
-            (3 * (d : ℝ) + 9 * ((d : ℝ) + (s : ℝ)) * ((k : ℝ) + 1)) := hneurons_r
-      _ ≤ (A ^ d * ε ^ (-(d : ℝ) / (s : ℝ))) * (s : ℝ) ^ d *
-            ((3 * (d : ℝ) + 9 * ((d : ℝ) + (s : ℝ)) * C_k) * (Real.log (1 / ε) + 1)) := by
-          refine mul_le_mul (mul_le_mul_of_nonneg_right hN1_pow_le (by positivity))
-            hfactor (by positivity) (by positivity)
-      _ = C_neurons * ε ^ (-(d : ℝ) / (s : ℝ)) * (Real.log (1 / ε) + 1) := by
-          dsimp only [C_neurons]; ring
-  · intro x hx
-    have h := herr x hx
-    linarith
+  exact ⟨N, k, hN1, hk_cond, herr1, herr2, hN1_pow_le, hk1_le⟩
+
+/-- **Yarotsky (2017), Theorem 1, for local Taylor classes.** For every dimension `d ≥ 1`,
+smoothness order `s ≥ 1` and Taylor bound `M > 0` there is a constant `C > 0` such that for every
+accuracy `ε ∈ (0, 1]` one ReLU architecture serves the whole class `HasTaylorOrder d s M`: there
+is a ReLU layer `hidden` such that every `f` in the class is within `ε` on `[0, 1]^d` of
+`hidden` followed by a linear output unit. The network has depth at most `C (log (1 / ε) + 1)`,
+and its numbers of hidden neurons and of weights are at most
+`C ε ^ (-d / s) (log (1 / ε) + 1)`. -/
+theorem yarotsky_sobolev_approx (d s : ℕ) (hd : 1 ≤ d) (hs : 1 ≤ s) (M : ℝ) (hM : 0 < M) :
+    ∃ C : ℝ, 0 < C ∧ ∀ ε : ℝ, 0 < ε → ε ≤ 1 →
+      ∃ (n : ℕ) (hidden : Layer d n), hidden.IsReLU ∧
+        (hidden.depth : ℝ) ≤ C * (Real.log (1 / ε) + 1) ∧
+        (hidden.numNeurons : ℝ) ≤ C * ε ^ (-(d : ℝ) / (s : ℝ)) * (Real.log (1 / ε) + 1) ∧
+        ((hidden.numParams + (n + 1) : ℕ) : ℝ) ≤
+          C * ε ^ (-(d : ℝ) / (s : ℝ)) * (Real.log (1 / ε) + 1) ∧
+        ∀ f : (Fin d → ℝ) → ℝ, HasTaylorOrder d s M f → ∃ c : Fin n → ℝ,
+          ∀ x : Fin d → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) →
+            |f x - (hidden ⨟ Layer.linear fun _ : Fin 1 => c).eval x 0| ≤ ε := by
+  obtain ⟨A, K, hA, hK, hpar⟩ := exists_grid_and_precision d s hd hs M hM
+  have hs0 : (0 : ℝ) < s := Nat.cast_pos.mpr hs
+  obtain ⟨C₁, h₁⟩ : ∃ C₁ : ℝ, C₁ = 1 + ((d : ℝ) + s) * K := ⟨_, rfl⟩
+  obtain ⟨C₂, h₂⟩ : ∃ C₂ : ℝ, C₂ = A * (s : ℝ) ^ d * (3 * d + 9 * ((d : ℝ) + s) * K) := ⟨_, rfl⟩
+  obtain ⟨C₃, h₃⟩ : ∃ C₃ : ℝ, C₃ = A * (s : ℝ) ^ d * (termWeights d s * K + 1) + 1 := ⟨_, rfl⟩
+  have p₁ : 0 < C₁ := by rw [h₁]; positivity
+  have p₂ : 0 < C₂ := by rw [h₂]; positivity
+  have p₃ : 0 < C₃ := by rw [h₃]; positivity
+  refine ⟨C₁ + C₂ + C₃, by positivity, fun ε hε hε1 => ?_⟩
+  obtain ⟨N, k, hN, hk, herr₁, herr₂, hNε, hkε⟩ := hpar ε hε hε1
+  obtain ⟨n, net, hrelu, hdepth, hneurons, hweights, herr⟩ :=
+    yarotsky_sobolev_approx_explicit hM N hN k hk
+  have hinv : 1 ≤ 1 / ε := (one_le_div hε).mpr hε1
+  set P : ℝ := ε ^ (-(d : ℝ) / (s : ℝ)) with hP
+  have hP1 : 1 ≤ P := by
+    rw [hP, neg_div, Real.rpow_neg hε.le, ← Real.inv_rpow hε.le, ← one_div]
+    exact Real.one_le_rpow hinv (by positivity)
+  set Λ : ℝ := Real.log (1 / ε) + 1 with hΛ
+  have hΛ1 : 1 ≤ Λ := le_add_of_nonneg_left (Real.log_nonneg hinv)
+  have hAP : 0 ≤ A * P := by positivity
+  have hbase : (N + 1 : ℝ) ^ d * (s : ℝ) ^ d ≤ A * P * (s : ℝ) ^ d :=
+    mul_le_mul_of_nonneg_right hNε (by positivity)
+  refine ⟨n, net, hrelu, ?_, ?_, ?_, fun f hf => ?_⟩
+  · calc (net.depth : ℝ) ≤ 1 + ((d : ℝ) + s) * ((k : ℝ) + 1) := by exact_mod_cast hdepth
+      _ ≤ 1 * Λ + ((d : ℝ) + s) * (K * Λ) := by gcongr; linarith
+      _ = C₁ * Λ := by rw [h₁]; ring
+      _ ≤ _ := by gcongr; linarith
+  · calc (net.numNeurons : ℝ)
+        ≤ (N + 1 : ℝ) ^ d * (s : ℝ) ^ d * (3 * d * 1 + 9 * ((d : ℝ) + s) * ((k : ℝ) + 1)) := by
+          rw [mul_one]; exact_mod_cast hneurons
+      _ ≤ A * P * (s : ℝ) ^ d * (3 * d * Λ + 9 * ((d : ℝ) + s) * (K * Λ)) := by gcongr
+      _ = C₂ * P * Λ := by rw [h₂]; ring
+      _ ≤ _ := by gcongr; linarith
+  · calc ((net.numParams + (n + 1) : ℕ) : ℝ)
+        ≤ (N + 1 : ℝ) ^ d * (s : ℝ) ^ d * (termWeights d s * ((k : ℝ) + 1) + 1) + 1 := by
+          exact_mod_cast hweights
+      _ ≤ A * P * (s : ℝ) ^ d * (termWeights d s * (K * Λ) + Λ) + P * Λ := by
+          gcongr
+          exact one_le_mul_of_one_le_of_one_le hP1 hΛ1
+      _ = C₃ * P * Λ := by rw [h₃]; ring
+      _ ≤ _ := by gcongr; linarith
+  · obtain ⟨c, hc⟩ := herr f hf
+    exact ⟨c, fun x hx => (hc x hx).trans (by linarith)⟩
 
 end YarotskyTheorem
 

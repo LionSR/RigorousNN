@@ -25,16 +25,21 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      representation of arbitrary $n$-qubit wavefunctions
      $\psi : \{0,1\}^n \to \mathbb{C}$ by real/complex FNNs.
    - Depth versus width for $\ReLU$ networks (`FNN.DepthSeparation`,
-     `FNN.DepthSeparationAverage`, `FNN.PiecewiseAffine`, `FNN.DeepSquare`,
+     `FNN.DepthSeparationAverage`, `FNN.DepthSeparationL1`, `FNN.DepthLowerBoundC2`, `FNN.PiecewiseAffine`, `FNN.DeepSquare`,
      `FNN.DeepPower`, `FNN.DeepProduct`, `FNN.DeepNarrow`, `FNN.Memorization`,
      `FNN.NarrowMemorization`): the $(m+1)^L$ linear-region bound, Telgarsky's
      sawtooth depth separation (uniform norm, mean absolute error, neuron count,
-     any input dimension), parity in logarithmic depth, non-universality of width
+     any input dimension, and in $L^1$ against networks of semi-algebraic gates and
+     sums of decision trees), parity in logarithmic depth, non-universality of width
      one and universality of width four, Yarotsky's $O(\log(1/\varepsilon))$-size
-     networks for $x^2$, $xy$, and $x^{2^j}$ with a bounded-depth lower bound, the
+     networks for $x^2$, $xy$, and $x^{2^j}$, his fixed-depth lower bound for every
+     $C^2$ function that is not affine, the
      identification of one-variable shallow networks with piecewise-affine
      functions, and exact memorization of $n$ samples by $n$ neurons in one layer
      or by width four in $n + 1$ layers.
+   - Yarotsky's approximation theorem for the unit ball of $W^{n,\infty}([0,1]^d)$
+     (`FNN.YarotskySobolev`, `FNN.SobolevTaylor`): one architecture of depth
+     $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights.
    - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
      `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every
      open-boundary MPS amplitude, is computed exactly on basis states by a deep
