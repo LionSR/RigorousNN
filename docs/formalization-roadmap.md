@@ -161,7 +161,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      operations, no exact algorithm does better for all sizes `M` of the fast
      memory, and standard attention takes `Θ(N d + N²)` accesses for `d² ≤ M`
      (`FlashAttentionIO`, `ExternalMemory`, `StandardAttentionIO`, `MatmulIO`).
-     The backward pass and block sparsity are not formalized.
+     With a block mask that keeps the fraction `σ` of the pairs of blocks it takes
+     `Θ(N d + σ N² d² / M)` accesses. The backward pass is not formalized.
    - Convolution (`causalConv1D`, `circularConv1D`), max and average pooling, batch
      normalization, recurrent cells, `ℓ∞` Lipschitz constants, and the gradients of the
      cross-entropy and squared losses. `Layer.numEdges` counts the connections of a

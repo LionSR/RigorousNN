@@ -23,11 +23,12 @@ Algorithm~1 of~\cite{Dao2022} computes $O = \operatorname{softmax}(Q K^\top) V$ 
   O \leftarrow \operatorname{diag}(\ell^{\mathrm{new}})^{-1}\bigl(\operatorname{diag}(\ell)\, e^{m - m^{\mathrm{new}}} O + e^{\tilde m - m^{\mathrm{new}}} \tilde P V_j\bigr),
   \tag{\path{source}}
 \end{align}
-where $\tilde m$, $\tilde\ell$ and $\tilde P$ are the row maximum, the row sum and the exponentials of the block scores relative to $\tilde m$. The paper states three results about it.
+where $\tilde m$, $\tilde\ell$ and $\tilde P$ are the row maximum, the row sum and the exponentials of the block scores relative to $\tilde m$. The paper states four results about it.
 \begin{itemize}
   \item Theorem~1: the algorithm returns $O = \operatorname{softmax}(Q K^\top) V$ with $O(N^2 d)$ floating-point operations and $O(N)$ additional memory.
   \item Theorem~2: for fast memory of size $M$ with $d \le M \le N d$, standard attention needs $\Theta(N d + N^2)$ accesses to slow memory, and the algorithm needs $\Theta(N^2 d^2 M^{-1})$.
   \item Proposition~3: no algorithm computes exact attention with $o(N^2 d^2 M^{-1})$ accesses to slow memory for all $M \in [d, N d]$.
+  \item Proposition~4: if a block mask keeps the fraction $s$ of the blocks of the attention matrix, the algorithm that skips the other blocks needs $\Theta(N d + N^2 d^2 M^{-1} s)$ accesses.
 \end{itemize}
 
 \section{The formal results}
@@ -48,6 +49,7 @@ hence that the blockwise pass equals masked softmax attention for every attentio
 \begin{itemize}
   \item \emph{Algorithm~1.}\footnote{\leanid{RigorousNN.NN.flashProgram_computesAttention}, \leanid{RigorousNN.NN.flashProgram_accesses} and \leanid{RigorousNN.NN.flashAttention_io} in \doclink{RigorousNN/NN/FlashAttentionIO}.} For $1 \le d \le M \le Nd$ the algorithm is a program that computes exact attention with at most $9M$ registers, $2N$ additional words of slow memory, at most $52 N^2 d$ operations, and between $3 N^2d^2/M$ and $33 N^2 d^2/M$ accesses.
   \item \emph{Proposition~3.}\footnote{\leanid{RigorousNN.NN.Program.ComputesAttention.le_accesses} and \leanid{RigorousNN.NN.no_attention_algorithm_little_o} in \doclink{RigorousNN/NN/ExternalMemory}.} Every program that computes exact attention makes at least $Nd$ accesses on some input. Hence the worst-case cost of a family of such programs is not $o(N^2d^2/M)$ uniformly in $M \in [d, Nd]$.
+  \item \emph{Proposition~4.}\footnote{\leanid{RigorousNN.NN.blockSparseProgram_run} and \leanid{RigorousNN.NN.blockSparseAttention_io} in \doclink{RigorousNN/NN/FlashAttentionIO}.} For $1 \le d \le M \le Nd$ and every block mask, the algorithm that skips the excluded blocks computes attention with this mask with at most $9M$ registers, and its number of accesses is between $Nd + s N^2d^2/M$ and $56$ times this quantity. A query for which all keys are excluded has the output $0$; the source does not discuss this case.
   \item \emph{Algorithm~0.}\footnote{\leanid{RigorousNN.NN.standardProgram_computesAttention} and \leanid{RigorousNN.NN.standardAttention_io} in \doclink{RigorousNN/NN/StandardAttentionIO}.} For $1 \le d$ and $d^2 \le M \le Nd$ standard attention, which stores $S$ and $P$, is a program with at most $9M$ registers that computes exact attention with between $Nd + N^2$ and $11(Nd + N^2)$ accesses.
 \end{itemize}
 
@@ -68,7 +70,7 @@ by the segment argument of Irony, Toledo and Tiskin, and for no constants $a, C$
   \item \emph{Real numbers.} The formal statement is over $\R$. The source's purpose for the running maximum is numerical stability in floating point, which is represented here only by the bounds on the exponentials and on $\ell$; rounding errors are not modelled.
   \item \emph{Constants.} The source allows blocks of size $O(M)$; the formal theorems have at most $9M$ registers for all blocks and intermediate results together. The last block may be shorter than the others.
   \item \emph{Loop nests.} The exact counts for given block sizes, including the loop order of the later kernel, are also stated without reference to a machine.\footnote{\leanid{RigorousNN.NN.standardTraffic_eq}, \leanid{RigorousNN.NN.flash1Traffic_eq} and \leanid{RigorousNN.NN.flash2Traffic_eq} in \doclink{RigorousNN/NN/AttentionCost}.}
-  \item \emph{Outside this note.} Block sparsity and the backward pass, which the source treats separately.
+  \item \emph{Outside this note.} The backward pass, which the source treats separately, and dropout.
 \end{itemize}
 
 \section{The reference implementation}
@@ -90,7 +92,7 @@ The following aspects of the implementation are not modelled.
 
 \section{Conclusion}
 
-Theorem~1, the statement of Theorem~2 about FlashAttention, and Proposition~3 are formalized for programs in a two-level memory model, in exact real arithmetic. The statement of Theorem~2 about standard attention is formalized for $d^2 \le M$; for smaller fast memories it fails for the conventional matrix product.
+Theorem~1, the statement of Theorem~2 about FlashAttention, and Propositions~3 and~4 are formalized for programs in a two-level memory model, in exact real arithmetic. The statement of Theorem~2 about standard attention is formalized for $d^2 \le M$; for smaller fast memories it fails for the conventional matrix product.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

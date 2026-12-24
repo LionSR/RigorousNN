@@ -185,14 +185,14 @@ lemma accesses_forEach [Fintype A] [Fintype R] {ι : Type} {p : ι → Program A
   | nil => rfl
   | cons i l ih => rw [forEach, accesses, h, ih, List.map_cons, List.sum_cons]
 
-lemma flops_forEach_le [Fintype R] {ι : Type} {p : ι → Program A R} {a : ℕ}
-    (h : ∀ i s, (p i).flops s ≤ a) (l : List ι) (s : MemState A R) :
-    (forEach p l).flops s ≤ l.length * a := by
+lemma flops_forEach_le [Fintype R] {ι : Type} {p : ι → Program A R} {a : ι → ℕ}
+    (h : ∀ i s, (p i).flops s ≤ a i) (l : List ι) (s : MemState A R) :
+    (forEach p l).flops s ≤ (l.map a).sum := by
   induction l generalizing s with
   | nil => simp [forEach, flops]
   | cons i l ih =>
-    rw [forEach, flops, List.length_cons, Nat.succ_mul, add_comm]
-    exact Nat.add_le_add (ih _) (h i s)
+    rw [forEach, flops, List.map_cons, List.sum_cons]
+    exact Nat.add_le_add (h i s) (ih _)
 
 /-- Induction along a loop: a property of the set of the indices already done and of the state. -/
 lemma forEach_induct {T : ℕ} {p : Fin T → Program A R} (I : Finset (Fin T) → MemState A R → Prop)

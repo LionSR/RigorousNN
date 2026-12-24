@@ -11,18 +11,21 @@ import RigorousNN.NN.ExternalMemory
 Algorithm 1 of Dao et al. as a program for the machine of `RigorousNN.NN.ExternalMemory`, with
 its correctness and its costs.
 
-1. **The program** (`flashProgram`): for every block of keys and values, a pass over all blocks of
-   queries that updates the output and two row statistics in slow memory.
-2. **Correctness** (`flashProgram_computesAttention`).
-3. **Costs** (`flashProgram_accesses`, `flashProgram_flops_le`, `AttentionReg.card`) and the theorem
-   (`flashAttention_io`): with a fast memory of at most `9 M` words, `d ≤ M ≤ N d`, exact attention
-   takes `Θ(N² d² / M)` accesses, `O(N² d)` operations, and `2 N` further words of slow memory.
+1. **The program** (`blockSparseProgram`): for every block of keys and values, a pass over the
+   blocks of queries that see it, which updates the output and two row statistics in slow memory.
+   `flashProgram` is the case in which every block of queries sees every block of keys.
+2. **Correctness** (`blockSparseProgram_run`, `flashProgram_computesAttention`).
+3. **Costs** (`blockSparseProgram_accesses`, `blockSparseProgram_flops_le`, `AttentionReg.card`)
+   and the theorems. With a fast memory of at most `9 M` words, `d ≤ M ≤ N d`, exact attention
+   takes `Θ(N² d² / M)` accesses, `O(N² d)` operations, and `2 N` further words of slow memory
+   (`flashAttention_io`). If the mask keeps the fraction `σ` of the pairs of blocks, then
+   `Θ(N d + σ N² d² / M)` accesses and `O(σ N² d)` operations suffice (`blockSparseAttention_io`).
 
 ## References
 
 * [DFERR22] T. Dao, D. Y. Fu, S. Ermon, A. Rudra, C. Ré, *FlashAttention: Fast and
-  Memory-Efficient Exact Attention with IO-Awareness*, arXiv:2205.14135, Algorithm 1 and
-  Theorems 1 and 2.
+  Memory-Efficient Exact Attention with IO-Awareness*, arXiv:2205.14135, Algorithm 1,
+  Theorems 1 and 2, and Proposition 4.
 -/
 
 open scoped BigOperators
@@ -104,12 +107,18 @@ noncomputable def flashStep (τ : Tiling N Tr B) (κ : Tiling N Tc C) (U : Fin T
     Program (FlashAddr N d) (AttentionReg B C d) :=
   .seq (loadQ τ T) (.seq (flashUpdate κ U) (storeO τ T))
 
+/-- **Block-sparse FlashAttention** ([DFERR22], Section 3.3): Algorithm 1 without the inner steps
+for the pairs of a query block and a key block that the mask excludes. -/
+noncomputable def blockSparseProgram (τ : Tiling N Tr B) (κ : Tiling N Tc C)
+    (mask : Fin Tr → Fin Tc → Bool) : Program (FlashAddr N d) (AttentionReg B C d) :=
+  .seq (forEach (flashInit τ) (List.finRange Tr)) <|
+    forEach (fun U => .seq (loadKV κ U) (forEach (fun T =>
+      if mask T U then flashStep τ κ U T else .skip) (List.finRange Tr))) (List.finRange Tc)
+
 /-- **FlashAttention** (Algorithm 1 of [DFERR22]). -/
 noncomputable def flashProgram (τ : Tiling N Tr B) (κ : Tiling N Tc C) :
     Program (FlashAddr N d) (AttentionReg B C d) :=
-  .seq (forEach (flashInit τ) (List.finRange Tr)) <|
-    forEach (fun U => .seq (loadKV κ U) (forEach (flashStep τ κ U) (List.finRange Tr)))
-      (List.finRange Tc)
+  blockSparseProgram τ κ fun _ _ => true
 
 /-! ## Correctness -/
 
@@ -224,11 +233,14 @@ lemma flashStep_run {m : FlashAddr N d → ℝ} (τ : Tiling N Tr B) (κ : Tilin
       congr 1
       exact Finset.sum_congr rfl fun j hj => by simp only [hscore j hj, hval j hj]
 
-/-- **FlashAttention computes exact attention**, for every division of queries and keys into
-blocks. -/
-theorem flashProgram_computesAttention (τ : Tiling N Tr B) (κ : Tiling N Tc C) :
-    (flashProgram (d := d) τ κ).ComputesAttention := by
-  intro s i c
+/-- **Block-sparse FlashAttention computes attention with the block mask**: the softmax runs over
+the keys whose block is visible to the block of the query. -/
+theorem blockSparseProgram_run (τ : Tiling N Tr B) (κ : Tiling N Tc C)
+    (mask : Fin Tr → Fin Tc → Bool) (s : MemState (FlashAddr N d) (AttentionReg B C d))
+    (i : Fin N) (c : Fin d) :
+    ((blockSparseProgram τ κ mask).run s).slow (.o i c) =
+      softAvg (scoreOf s.slow i) (fun j c => s.slow (.v j c))
+        (Finset.univ.filter fun j => mask (τ.blk i) (κ.blk j)) c := by
   set m := s.slow
   -- After the initialization every row has seen no keys.
   obtain ⟨h1, h2⟩ := forEach_induct (p := flashInit (d := d) (C := C) τ)
@@ -240,47 +252,65 @@ theorem flashProgram_computesAttention (τ : Tiling N Tr B) (κ : Tiling N Tc C)
       · simpa only [RowState, flashInit, storeO, run, ite_eq_right hiT, Option.elim_none] using
           h.2 i ((Finset.mem_insert.mp hi).resolve_left hiT)⟩)
     (s := s) ⟨⟨fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl⟩, by simp⟩
-  -- After the key blocks in `W` every row has seen the keys of these blocks.
+  -- After the key blocks in `W` every row has seen its visible keys in these blocks.
+  let P : Finset (Fin Tc) → Fin N → Finset (Fin N) := fun W i =>
+    Finset.univ.filter fun j => κ.blk j ∈ W ∧ mask (τ.blk i) (κ.blk j)
   have h := forEach_induct
-    (p := fun U => .seq (loadKV κ U) (forEach (flashStep (d := d) τ κ U) (List.finRange Tr)))
-    (I := fun W s => SameInputs m s.slow ∧
-      ∀ i, RowState m (Finset.univ.filter fun j => κ.blk j ∈ W) s.slow i)
+    (p := fun U => .seq (loadKV κ U) (forEach (fun T =>
+      if mask T U then flashStep (d := d) τ κ U T else .skip) (List.finRange Tr)))
+    (I := fun W s => SameInputs m s.slow ∧ ∀ i, RowState m (P W i) s.slow i)
     (fun W U s hU h => ?_) (s := (forEach (flashInit τ) (List.finRange Tr)).run s)
-    ⟨h1, fun i => by simpa using h2 i (Finset.mem_univ _)⟩
-  · simpa [flashProgram, run, attentionOut] using (h.2 i).2 c
-  set P := Finset.univ.filter fun j => κ.blk j ∈ W with hPdef
-  have hset : (Finset.univ.filter fun j => κ.blk j ∈ insert U W) = P ∪ κ.rows U := by
+    ⟨h1, fun i => by simpa [P] using h2 i (Finset.mem_univ _)⟩
+  · simpa [blockSparseProgram, run, P] using (h.2 i).2 c
+  have hset : ∀ i, P (insert U W) i = if mask (τ.blk i) U then P W i ∪ κ.rows U else P W i := by
+    intro i
     ext j
-    simp only [hPdef, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
-      Finset.mem_union, κ.mem_rows]
-    tauto
-  have hdis : Disjoint P (κ.rows U) := Finset.disjoint_left.mpr fun j hj hjU => hU <| by
-    rw [← κ.mem_rows.mp hjU]; exact (Finset.mem_filter.mp hj).2
+    by_cases hj : κ.blk j = U <;> by_cases hm : mask (τ.blk i) U = true <;>
+      simp [P, κ.mem_rows, hj, hm, hU]
+  have hdis : ∀ i, Disjoint (P W i) (κ.rows U) := fun i =>
+    Finset.disjoint_left.mpr fun j hj hjU => hU <| by
+      rw [← κ.mem_rows.mp hjU]; exact (Finset.mem_filter.mp hj).2.1
   have hkv : HoldsKV κ U m ((loadKV (B := B) κ U).run s) := fun j hj c => by
     have := κ.row_off j
     rw [κ.mem_rows.mp hj] at this
     simp only [loadKV, run, this, Option.map_some, Option.elim_some, h.1.2.1, h.1.2.2, and_self]
   -- The pass over the query blocks.
-  have key := forEach_induct (p := flashStep (d := d) τ κ U)
+  have key := forEach_induct
+    (p := fun T => if mask T U then flashStep (d := d) τ κ U T else .skip)
     (I := fun Z s => SameInputs m s.slow ∧ HoldsKV κ U m s ∧
-      ∀ i, RowState m (if τ.blk i ∈ Z then P ∪ κ.rows U else P) s.slow i)
+      ∀ i, RowState m (if τ.blk i ∈ Z then P (insert U W) i else P W i) s.slow i)
     (fun Z T s hT h => by
-      obtain ⟨g1, g2, g3, g4⟩ := flashStep_run τ κ U T h.1 h.2.1
-      refine ⟨g1, g2, fun i => ?_⟩
-      have hi := h.2.2 i
-      by_cases hiT : τ.blk i = T
-      · rw [hiT, ite_eq_right hT] at hi
-        rw [hiT, ite_eq_left (Finset.mem_insert_self T Z)]
-        exact g4 i P hiT hdis hi
-      · simp only [Finset.mem_insert, hiT, false_or]
-        exact g3 i _ hiT hi)
+      by_cases hm : mask T U = true
+      · rw [ite_eq_left hm]
+        obtain ⟨g1, g2, g3, g4⟩ := flashStep_run τ κ U T h.1 h.2.1
+        refine ⟨g1, g2, fun i => ?_⟩
+        have hi := h.2.2 i
+        by_cases hiT : τ.blk i = T
+        · rw [hiT, ite_eq_right hT] at hi
+          rw [hiT, ite_eq_left (Finset.mem_insert_self T Z), hset, hiT, ite_eq_left hm]
+          exact g4 i _ hiT (hdis i) hi
+        · simp only [Finset.mem_insert, hiT, false_or]
+          exact g3 i _ hiT hi
+      · rw [ite_eq_right hm]
+        refine ⟨h.1, h.2.1, fun i => ?_⟩
+        have hi := h.2.2 i
+        by_cases hiT : τ.blk i = T
+        · rw [hiT, ite_eq_right hT] at hi
+          rw [hiT, ite_eq_left (Finset.mem_insert_self T Z), hset, hiT, ite_eq_right hm]
+          exact hi
+        · simp only [Finset.mem_insert, hiT, false_or]
+          exact hi)
     (s := (loadKV κ U).run s) ⟨h.1, hkv, fun i => by
       rw [ite_eq_right (Finset.notMem_empty _)]; exact h.2 i⟩
   refine ⟨key.1, fun i => ?_⟩
   have hi := key.2.2 i
-  rw [ite_eq_left (Finset.mem_univ _)] at hi
-  rw [hset]
-  exact hi
+  rwa [ite_eq_left (Finset.mem_univ _)] at hi
+
+/-- **FlashAttention computes exact attention**, for every division of queries and keys into
+blocks. -/
+theorem flashProgram_computesAttention (τ : Tiling N Tr B) (κ : Tiling N Tc C) :
+    (flashProgram (d := d) τ κ).ComputesAttention := fun s i c => by
+  simpa [attentionOut, flashProgram] using blockSparseProgram_run τ κ (fun _ _ => true) s i c
 
 /-! ## Costs -/
 
@@ -316,38 +346,51 @@ lemma accesses_storeO (τ : Tiling N Tr B) (T : Fin Tr)
   simp
   ring
 
-/-- **The number of accesses of FlashAttention**: the keys and values are loaded once; the
-queries, the output and the row statistics are moved once for every block of keys, and the output
-and the statistics are initialized. -/
-theorem flashProgram_accesses (τ : Tiling N Tr B) (κ : Tiling N Tc C)
-    (s : MemState (FlashAddr N d) (AttentionReg B C d)) :
-    (flashProgram τ κ).accesses s = N * (d + 2) + 2 * (N * d) + Tc * (N * (3 * d + 4)) := by
-  have hτ := τ.sum_card_rows
-  have hκ := κ.sum_card_rows
+/-- **The number of accesses of block-sparse FlashAttention**: the output and the statistics are
+initialized, the keys and values are loaded once, and the queries, the output and the row
+statistics of a block are moved once for every key block visible to it. -/
+theorem blockSparseProgram_accesses (τ : Tiling N Tr B) (κ : Tiling N Tc C)
+    (mask : Fin Tr → Fin Tc → Bool) (s : MemState (FlashAddr N d) (AttentionReg B C d)) :
+    (blockSparseProgram τ κ mask).accesses s = N * (d + 2) + 2 * (N * d) +
+      (∑ U, ∑ T, if mask T U then (τ.rows T).card else 0) * (3 * d + 4) := by
   have h1 : ∀ T (s : MemState (FlashAddr N d) (AttentionReg B C d)),
       (flashInit τ T).accesses s = (τ.rows T).card * (d + 2) := fun T s => by
     simp only [flashInit, accesses, accesses_storeO, zero_add]
   have h2 : ∀ U T (s : MemState (FlashAddr N d) (AttentionReg B C d)),
-      (flashStep τ κ U T).accesses s = (τ.rows T).card * (3 * d + 4) := fun U T s => by
-    simp only [flashStep, flashUpdate, accesses, accesses_loadQ, accesses_storeO]
-    ring
+      (if mask T U then flashStep τ κ U T else .skip).accesses s =
+        (if mask T U then (τ.rows T).card else 0) * (3 * d + 4) := fun U T s => by
+    split_ifs
+    · simp only [flashStep, flashUpdate, accesses, accesses_loadQ, accesses_storeO]
+      ring
+    · simp [accesses]
   have h3 : ∀ U (s : MemState (FlashAddr N d) (AttentionReg B C d)),
-      (Program.seq (loadKV κ U) (forEach (flashStep τ κ U) (List.finRange Tr))).accesses s =
-        2 * ((κ.rows U).card * d) + N * (3 * d + 4) := fun U s => by
+      (Program.seq (loadKV κ U) (forEach (fun T => if mask T U then flashStep τ κ U T else .skip)
+        (List.finRange Tr))).accesses s = 2 * ((κ.rows U).card * d) +
+          (∑ T, if mask T U then (τ.rows T).card else 0) * (3 * d + 4) := fun U s => by
     rw [accesses, accesses_loadKV, accesses_forEach (h2 U), ← Fin.sum_univ_def,
-      ← Finset.sum_mul, hτ]
-  rw [flashProgram, accesses, accesses_forEach h1, accesses_forEach h3, ← Fin.sum_univ_def,
-    ← Fin.sum_univ_def, ← Finset.sum_mul, hτ, Finset.sum_add_distrib, ← Finset.mul_sum,
-    ← Finset.sum_mul, hκ]
-  simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
-  ring
+      ← Finset.sum_mul]
+  rw [blockSparseProgram, accesses, accesses_forEach h1, accesses_forEach h3, ← Fin.sum_univ_def,
+    ← Fin.sum_univ_def, ← Finset.sum_mul, τ.sum_card_rows, Finset.sum_add_distrib,
+    ← Finset.mul_sum, ← Finset.sum_mul, ← Finset.sum_mul, κ.sum_card_rows, ← add_assoc]
 
-/-- **The number of operations of FlashAttention.** -/
-theorem flashProgram_flops_le (τ : Tiling N Tr B) (κ : Tiling N Tc C) (hd : 1 ≤ d) (hC : 1 ≤ C)
+/-- **The number of accesses of FlashAttention**: every query block is moved once for every key
+block. -/
+theorem flashProgram_accesses (τ : Tiling N Tr B) (κ : Tiling N Tc C)
     (s : MemState (FlashAddr N d) (AttentionReg B C d)) :
-    (flashProgram τ κ).flops s ≤ 13 * ((Tr * B) * (Tc * C) * d) := by
+    (flashProgram τ κ).accesses s = N * (d + 2) + 2 * (N * d) + Tc * (N * (3 * d + 4)) := by
+  rw [flashProgram, blockSparseProgram_accesses]
+  simp [τ.sum_card_rows, mul_assoc]
+
+/-- The number of pairs of a query block and a key block that the mask keeps. -/
+def maskCard (mask : Fin Tr → Fin Tc → Bool) : ℕ := ∑ U, ∑ T, if mask T U then 1 else 0
+
+/-- **The number of operations of block-sparse FlashAttention.** -/
+theorem blockSparseProgram_flops_le (τ : Tiling N Tr B) (κ : Tiling N Tc C)
+    (mask : Fin Tr → Fin Tc → Bool) (hd : 1 ≤ d) (hC : 1 ≤ C)
+    (s : MemState (FlashAddr N d) (AttentionReg B C d)) :
+    (blockSparseProgram τ κ mask).flops s ≤ maskCard mask * (13 * (B * C * d)) := by
   have h1 : ∀ T (s : MemState (FlashAddr N d) (AttentionReg B C d)),
-      (flashInit τ T).flops s ≤ 0 := fun T s => by
+      (flashInit τ T).flops s ≤ (fun _ => 0) T := fun T s => by
     simp [flashInit, storeO, flops, AttentionReg.sum_univ, ops]
   have h2 : ∀ U T (s : MemState (FlashAddr N d) (AttentionReg B C d)),
       (flashStep τ κ U T).flops s ≤ 13 * (B * C * d) := fun U T s => by
@@ -376,18 +419,63 @@ theorem flashProgram_flops_le (τ : Tiling N Tr B) (κ : Tiling N Tc C) (hd : 1 
     have hBdl : B * len * d ≤ B * C * d := Nat.mul_le_mul_right _ hBl
     have hBd : B * d ≤ B * C * d := Nat.mul_le_mul_right _ hBC
     nlinarith
+  have h2' : ∀ U T (s : MemState (FlashAddr N d) (AttentionReg B C d)),
+      (if mask T U then flashStep τ κ U T else .skip).flops s ≤
+        (if mask T U then 1 else 0) * (13 * (B * C * d)) := fun U T s => by
+    split_ifs
+    · rw [one_mul]; exact h2 U T s
+    · simp [flops]
   have h3 : ∀ U (s : MemState (FlashAddr N d) (AttentionReg B C d)),
-      (Program.seq (loadKV κ U) (forEach (flashStep τ κ U) (List.finRange Tr))).flops s ≤
-        Tr * (13 * (B * C * d)) := fun U s => by
-    have := flops_forEach_le (h2 U) (List.finRange Tr) ((loadKV κ U).run s)
-    rw [List.length_finRange] at this
+      (Program.seq (loadKV κ U) (forEach (fun T => if mask T U then flashStep τ κ U T else .skip)
+        (List.finRange Tr))).flops s ≤
+          (∑ T, if mask T U then 1 else 0) * (13 * (B * C * d)) := fun U s => by
+    have := flops_forEach_le (h2' U) (List.finRange Tr) ((loadKV κ U).run s)
+    rw [← Fin.sum_univ_def, ← Finset.sum_mul] at this
     simpa only [loadKV, flops, zero_add] using this
   have := Nat.add_le_add (flops_forEach_le h1 (List.finRange Tr) s) (flops_forEach_le h3
     (List.finRange Tc) ((forEach (flashInit τ) (List.finRange Tr)).run s))
-  rw [List.length_finRange, List.length_finRange, mul_zero, zero_add] at this
-  exact this.trans (le_of_eq (by ring))
+  rw [← Fin.sum_univ_def, ← Fin.sum_univ_def, Finset.sum_const_zero, zero_add,
+    ← Finset.sum_mul] at this
+  exact this
+
+/-- **The number of operations of FlashAttention.** -/
+theorem flashProgram_flops_le (τ : Tiling N Tr B) (κ : Tiling N Tc C) (hd : 1 ≤ d) (hC : 1 ≤ C)
+    (s : MemState (FlashAddr N d) (AttentionReg B C d)) :
+    (flashProgram τ κ).flops s ≤ 13 * ((Tr * B) * (Tc * C) * d) := by
+  refine (blockSparseProgram_flops_le τ κ _ hd hC s).trans (le_of_eq ?_)
+  simp [maskCard]
+  ring
 
 end Flash
+
+/-- The block sizes for a fast memory of size `M`: `C = ⌊M / d⌋` rows of keys and `B = min (C, d)`
+rows of queries. The registers for these blocks fit into `9 M` words. -/
+lemma flash_blocks {N d M : ℕ} (hd : 1 ≤ d) (hdM : d ≤ M) (hM : M ≤ N * d) :
+    let C := M / d
+    let B := min C d
+    (1 ≤ C ∧ 1 ≤ B ∧ B ≤ C ∧ C * d ≤ M ∧ M ≤ 2 * (C * d)) ∧
+      (N ≤ (N + B - 1) / B * B ∧ (N + B - 1) / B * B ≤ 2 * N) ∧
+      (N ≤ (N + C - 1) / C * C ∧ (N + C - 1) / C * C ≤ 2 * N) ∧
+      Fintype.card (AttentionReg B C d) ≤ 9 * M := by
+  intro C B
+  have hC1 : 1 ≤ C := (Nat.one_le_div_iff hd).mpr hdM
+  have hB1 : 1 ≤ B := le_min hC1 hd
+  have hCd : C * d ≤ M := Nat.div_mul_le_self M d
+  have hBC : B ≤ C := min_le_left _ _
+  have hBd : B ≤ d := min_le_right _ _
+  have hCN : C ≤ N := Nat.le_of_mul_le_mul_right (hCd.trans hM) hd
+  have hMC : M < C * d + d := Nat.lt_div_mul_add (a := M) (b := d) hd
+  have hdC : d ≤ C * d := Nat.le_mul_of_pos_left _ hC1
+  have hblocks : ∀ b, 1 ≤ b → b ≤ N → N ≤ (N + b - 1) / b * b ∧ (N + b - 1) / b * b ≤ 2 * N :=
+    fun b h1 h2 => by
+      have := Nat.lt_div_mul_add (a := N + b - 1) (b := b) h1
+      exact ⟨by omega, (Nat.div_mul_le_self _ _).trans (by omega)⟩
+  refine ⟨⟨hC1, hB1, hBC, hCd, by omega⟩, hblocks B hB1 (hBC.trans hCN), hblocks C hC1 hCN, ?_⟩
+  rw [AttentionReg.card]
+  have h1 : B * d ≤ C * d := Nat.mul_le_mul_right _ hBC
+  have h2 : B ≤ B * d := Nat.le_mul_of_pos_right _ hd
+  have h3 : B * C ≤ C * d := by rw [mul_comm]; exact Nat.mul_le_mul_left _ hBd
+  omega
 
 /-- **FlashAttention in the external-memory model** ([DFERR22], Theorems 1 and 2). Let
 `1 ≤ d ≤ M ≤ N d`. There is a program with at most `9 M` registers and `2 N` words of additional
@@ -398,38 +486,15 @@ theorem flashAttention_io {N d M : ℕ} (hd : 1 ≤ d) (hdM : d ≤ M) (hM : M �
       Fintype.card R ≤ 9 * M ∧ p.ComputesAttention ∧ ∀ s,
         3 * (N ^ 2 * d ^ 2) ≤ p.accesses s * M ∧
         p.accesses s * M ≤ 33 * (N ^ 2 * d ^ 2) ∧ p.flops s ≤ 52 * (N ^ 2 * d) := by
-  -- `C = ⌊M / d⌋` rows of keys and `B = min (C, d)` rows of queries.
-  set C := M / d with hC
-  set B := min C d with hB
-  have hC1 : 1 ≤ C := (Nat.one_le_div_iff hd).mpr hdM
-  have hB1 : 1 ≤ B := le_min hC1 hd
-  have hCd : C * d ≤ M := Nat.div_mul_le_self M d
-  have hBC : B ≤ C := min_le_left _ _
-  have hBd : B ≤ d := min_le_right _ _
-  have hCN : C ≤ N := Nat.le_of_mul_le_mul_right (hCd.trans hM) hd
-  have hMC : M < (C + 1) * d := by
-    have := Nat.lt_div_mul_add (a := M) (b := d) hd
-    rw [add_mul, one_mul]
-    exact this
-  set Tr := (N + B - 1) / B with hTr
-  set Tc := (N + C - 1) / C with hTc
-  have hup : ∀ b, 1 ≤ b → b ≤ N → (N + b - 1) / b * b ≤ 2 * N := fun b _ h2 =>
-    (Nat.div_mul_le_self _ _).trans (by omega)
-  have hlow : N ≤ Tc * C := by
-    have := Nat.lt_div_mul_add (a := N + C - 1) (b := C) hC1
-    rw [← hTc] at this
-    omega
-  have hTcC := hup C hC1 hCN
-  have hTrB := hup B hB1 (hBC.trans hCN)
+  obtain ⟨⟨hC1, hB1, hBC, hCd, hMC⟩, ⟨-, hTrB⟩, ⟨hlow, hTcC⟩, hreg⟩ := flash_blocks hd hdM hM
+  set C := M / d
+  set B := min C d
+  set Tr := (N + B - 1) / B
+  set Tc := (N + C - 1) / C
   let τ : Tiling N Tr B := .consecutive N B hB1
   let κ : Tiling N Tc C := .consecutive N C hC1
-  refine ⟨AttentionReg B C d, inferInstance, flashProgram τ κ, ?_,
+  refine ⟨AttentionReg B C d, inferInstance, flashProgram τ κ, hreg,
     flashProgram_computesAttention τ κ, fun s => ⟨?_, ?_, ?_⟩⟩
-  · rw [AttentionReg.card]
-    have h1 : B * d ≤ C * d := Nat.mul_le_mul_right _ hBC
-    have h2 : B ≤ B * d := Nat.le_mul_of_pos_right _ hd
-    have h3 : B * C ≤ C * d := by rw [mul_comm]; exact Nat.mul_le_mul_left _ hBd
-    omega
   · rw [flashProgram_accesses]
     have h1 : N * d ≤ Tc * M := by
       calc N * d ≤ Tc * C * d := Nat.mul_le_mul_right _ hlow
@@ -445,7 +510,7 @@ theorem flashAttention_io {N d M : ℕ} (hd : 1 ≤ d) (hdM : d ≤ M) (hM : M �
         omega
   · rw [flashProgram_accesses]
     have h1 : Tc * M ≤ 4 * (N * d) := by
-      calc Tc * M ≤ Tc * (2 * (C * d)) := Nat.mul_le_mul_left _ (by nlinarith)
+      calc Tc * M ≤ Tc * (2 * (C * d)) := Nat.mul_le_mul_left _ hMC
         _ = 2 * (Tc * C) * d := by ring
         _ ≤ 2 * (2 * N) * d := by gcongr
         _ = 4 * (N * d) := by ring
@@ -457,6 +522,133 @@ theorem flashAttention_io {N d M : ℕ} (hd : 1 ≤ d) (hdM : d ≤ M) (hM : M �
       _ = _ := by ring
   · refine (flashProgram_flops_le τ κ hd hC1 s).trans ?_
     calc 13 * (Tr * B * (Tc * C) * d) ≤ 13 * ((2 * N) * (2 * N) * d) := by gcongr
+      _ = _ := by ring
+
+/-- **Block-sparse FlashAttention in the external-memory model** ([DFERR22], Proposition 4). Let
+`1 ≤ d ≤ M ≤ N d`, let the queries and keys be divided into consecutive blocks of `min(⌊M/d⌋, d)`
+and `⌊M/d⌋` rows, and let `σ` be the fraction of the pairs of blocks that the mask keeps. With at
+most `9 M` registers the program computes attention with this mask, with `Θ(N d + σ N² d² / M)`
+accesses and at most `52 σ N² d` operations. -/
+theorem blockSparseAttention_io {N d M : ℕ} (hd : 1 ≤ d) (hdM : d ≤ M) (hM : M ≤ N * d) :
+    let C := M / d
+    let B := min C d
+    ∃ (hB : 0 < B) (hC : 0 < C), Fintype.card (AttentionReg B C d) ≤ 9 * M ∧
+      ∀ mask : Fin ((N + B - 1) / B) → Fin ((N + C - 1) / C) → Bool,
+        let τ := Tiling.consecutive N B hB
+        let κ := Tiling.consecutive N C hC
+        let p := blockSparseProgram (d := d) τ κ mask
+        let σ : ℝ := maskCard mask / (((N + B - 1) / B : ℕ) * ((N + C - 1) / C : ℕ))
+        ∀ s, (∀ i c, (p.run s).slow (.o i c) =
+            softAvg (scoreOf s.slow i) (fun j c => s.slow (.v j c))
+              (Finset.univ.filter fun j => mask (τ.blk i) (κ.blk j)) c) ∧
+          (N * d + σ * (N ^ 2 * d ^ 2 / M) : ℝ) ≤ p.accesses s ∧
+          (p.accesses s : ℝ) ≤ 56 * (N * d + σ * (N ^ 2 * d ^ 2 / M)) ∧
+          (p.flops s : ℝ) ≤ 52 * (σ * (N ^ 2 * d)) := by
+  intro C B
+  obtain ⟨⟨hC1, hB1, hBC, hCd, hMC⟩, ⟨hNr, hTrB⟩, ⟨hNc, hTcC⟩, hreg⟩ := flash_blocks hd hdM hM
+  set Tr := (N + B - 1) / B with hTr
+  set Tc := (N + C - 1) / C with hTc
+  refine ⟨hB1, hC1, hreg, fun mask => ?_⟩
+  intro τ κ p σ s
+  refine ⟨blockSparseProgram_run τ κ mask s, ?_⟩
+  have hacc := blockSparseProgram_accesses τ κ mask s
+  have hfl := blockSparseProgram_flops_le τ κ mask hd hC1 s
+  set n := maskCard mask with hn
+  set r := ∑ U, ∑ T, if mask T U then (τ.rows T).card else 0 with hr
+  have hN : 1 ≤ N := Nat.pos_of_ne_zero fun h => by subst h; omega
+  -- The rows of the blocks: at most `B` in each, and `B` in each but the last.
+  have hrn : r ≤ n * B := by
+    rw [hr, hn, maskCard, Finset.sum_mul]
+    refine Finset.sum_le_sum fun U _ => ?_
+    rw [Finset.sum_mul]
+    refine Finset.sum_le_sum fun T _ => ?_
+    split_ifs
+    · rw [one_mul]; exact τ.card_rows_le T
+    · exact Nat.zero_le _
+  have hnr : n * B ≤ r + Tc * B := by
+    have h1 : ∀ U, (∑ T, if mask T U then 1 else 0) * B ≤
+        (∑ T, if mask T U then (τ.rows T).card else 0) + B := fun U => by
+      have h2 : ∀ T, (if mask T U then 1 else 0) * B ≤
+          (if mask T U then (τ.rows T).card else 0) + (B - (τ.rows T).card) := fun T => by
+        have := τ.card_rows_le T
+        split_ifs <;> omega
+      rw [Finset.sum_mul]
+      refine (Finset.sum_le_sum fun T _ => h2 T).trans ?_
+      rw [Finset.sum_add_distrib]
+      refine Nat.add_le_add_left ?_ _
+      have h3 : ∑ T, (B - (τ.rows T).card) + ∑ T, (τ.rows T).card = Tr * B := by
+        rw [← Finset.sum_add_distrib, Finset.sum_congr rfl fun T _ =>
+          Nat.sub_add_cancel (τ.card_rows_le T), Finset.sum_const, Finset.card_univ,
+          Fintype.card_fin, smul_eq_mul]
+      rw [τ.sum_card_rows] at h3
+      have := Nat.div_mul_le_self (N + B - 1) B
+      rw [← hTr] at this
+      omega
+    calc n * B = ∑ U, (∑ T, if mask T U then 1 else 0) * B := by
+          rw [hn, maskCard, Finset.sum_mul]
+      _ ≤ ∑ U, ((∑ T, if mask T U then (τ.rows T).card else 0) + B) :=
+          Finset.sum_le_sum fun U _ => h1 U
+      _ = r + Tc * B := by rw [Finset.sum_add_distrib]; simp [hr, hTc]
+  -- Real versions of the bounds.
+  have hTr0 : (0 : ℝ) < Tr := by
+    have : 0 < Tr := Nat.pos_of_ne_zero fun h => by rw [h] at hNr; omega
+    exact_mod_cast this
+  have hTc0 : (0 : ℝ) < Tc := by
+    have : 0 < Tc := Nat.pos_of_ne_zero fun h => by rw [h] at hNc; omega
+    exact_mod_cast this
+  have hM0 : (0 : ℝ) < M := by exact_mod_cast (hd.trans hdM : 0 < M)
+  have hσ : σ * (Tr * Tc) = n := by
+    rw [show σ = n / (Tr * Tc) from rfl]
+    exact div_mul_cancel₀ _ (mul_pos hTr0 hTc0).ne'
+  have hσ0 : 0 ≤ σ := by positivity
+  have e1 : (N : ℝ) ≤ Tr * B := by exact_mod_cast hNr
+  have e2 : (Tr * B : ℝ) ≤ 2 * N := by exact_mod_cast hTrB
+  have e3 : (N : ℝ) ≤ Tc * C := by exact_mod_cast hNc
+  have e4 : (Tc * C : ℝ) ≤ 2 * N := by exact_mod_cast hTcC
+  have e5 : (C * d : ℝ) ≤ M := by exact_mod_cast hCd
+  have e6 : (M : ℝ) ≤ 2 * (C * d) := by exact_mod_cast hMC
+  have e7 : (B : ℝ) ≤ C := by exact_mod_cast hBC
+  have e8 : (1 : ℝ) ≤ d := by exact_mod_cast hd
+  have e9 : (r : ℝ) ≤ n * B := by exact_mod_cast hrn
+  have e10 : (n * B : ℝ) ≤ r + Tc * B := by exact_mod_cast hnr
+  have hacc' : (p.accesses s : ℝ) = N * (d + 2) + 2 * (N * d) + r * (3 * d + 4) := by
+    exact_mod_cast hacc
+  have hr0 : (0 : ℝ) ≤ r := Nat.cast_nonneg _
+  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg _
+  refine ⟨?_, ?_, ?_⟩
+  · have h1 : (N ^ 2 * d ^ 2 / M : ℝ) ≤ Tr * Tc * (B * d) := by
+      rw [div_le_iff₀ hM0]
+      calc (N ^ 2 * d ^ 2 : ℝ) = N * d * (N * d) := by ring
+        _ ≤ Tr * B * d * (Tc * C * d) := by gcongr
+        _ = Tr * Tc * (B * d) * (C * d) := by ring
+        _ ≤ _ := by gcongr
+    have h2 : σ * (N ^ 2 * d ^ 2 / M) ≤ n * B * d := by
+      calc _ ≤ σ * (Tr * Tc * (B * d)) := by gcongr
+        _ = _ := by rw [← hσ]; ring
+    have h3 : (n * B * d : ℝ) ≤ r * d + 2 * N * d := by
+      calc (n * B * d : ℝ) ≤ (r + Tc * C) * d := by gcongr; exact e10.trans (by gcongr)
+        _ ≤ (r + 2 * N) * d := by gcongr
+        _ = _ := by ring
+    rw [hacc']
+    nlinarith [mul_nonneg hr0 (zero_le_one.trans e8 : (0 : ℝ) ≤ d)]
+  · have h1 : (Tr * Tc * (B * d) : ℝ) ≤ 8 * (N ^ 2 * d ^ 2 / M) := by
+      rw [← mul_div_assoc, le_div_iff₀ hM0]
+      calc (Tr * Tc * (B * d) * M : ℝ) ≤ Tr * Tc * (B * d) * (2 * (C * d)) := by gcongr
+        _ = 2 * ((Tr * B) * (Tc * C)) * d ^ 2 := by ring
+        _ ≤ 2 * ((2 * N) * (2 * N)) * d ^ 2 := by gcongr
+        _ = _ := by ring
+    have h2 : (r * d : ℝ) ≤ 8 * (σ * (N ^ 2 * d ^ 2 / M)) := by
+      calc (r * d : ℝ) ≤ n * B * d := by gcongr
+        _ = σ * (Tr * Tc * (B * d)) := by rw [← hσ]; ring
+        _ ≤ σ * (8 * (N ^ 2 * d ^ 2 / M)) := by gcongr
+        _ = _ := by ring
+    have h3 : (r : ℝ) ≤ r * d := le_mul_of_one_le_right hr0 e8
+    have h4 : (N : ℝ) ≤ N * d := le_mul_of_one_le_right hN0 e8
+    rw [hacc']
+    nlinarith
+  · calc (p.flops s : ℝ) ≤ n * (13 * (B * C * d)) := by exact_mod_cast hfl
+      _ = 13 * σ * ((Tr * B) * (Tc * C)) * d := by rw [← hσ]; ring
+      _ ≤ 13 * σ * ((2 * N) * (2 * N)) * d := by gcongr
       _ = _ := by ring
 
 end NN
