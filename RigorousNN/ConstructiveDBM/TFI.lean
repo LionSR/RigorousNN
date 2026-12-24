@@ -453,7 +453,8 @@ private lemma foldr_tfiDiag_dbm {n M M' : ℕ} (dbm : SpinDeepBM n M M') (δτ :
       funext hR
     rw [hfun]
 
-private lemma foldr_tfiField_dbm {n M M' : ℕ} (dbm : SpinDeepBM n M M')
+/-- Transverse-field propagators on a list of sites cost one hidden and one deep unit each. -/
+lemma foldr_tfiField_dbm {n M M' : ℕ} (dbm : SpinDeepBM n M M')
     (Γ : Fin n → ℝ) (hΓ : ∀ l, 0 < Γ l) {δτ : ℝ} (hδ : 0 < δτ) :
     ∀ sites : List (Fin n),
       ∃ dbm' : SpinDeepBM n (M + sites.length) (M' + sites.length),

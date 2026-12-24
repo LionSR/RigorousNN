@@ -73,29 +73,16 @@ open RigorousNN.Stabilizer
 
 /-! ### Private Algebraic and Indexing Helpers -/
 
-lemma sum_fin_lt {n : ℕ} {M : Type*} [AddCommMonoid M] (i : Fin n) (f : Fin n → M) :
-    (∑ j : Fin i, f ⟨j.1, lt_trans j.2 i.2⟩) = ∑ j : Fin n with j < i, f j := by
-  refine Finset.sum_bij (fun (j : Fin i) _ => (⟨j.1, lt_trans j.2 i.2⟩ : Fin n)) ?_ ?_ ?_ ?_
-  · intro j _
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, j.2⟩
-  · intro j₁ _ j₂ _ h
-    exact Fin.ext (congrArg (Fin.val : Fin n → ℕ) h)
-  · intro j hj
-    exact ⟨⟨j.1, (Finset.mem_filter.mp hj).2⟩, Finset.mem_univ _, Fin.ext rfl⟩
-  · intro _ _
-    rfl
-
-private lemma prod_fin_lt {n : ℕ} {M : Type*} [CommMonoid M] (i : Fin n) (f : Fin n → M) :
-    (∏ j : Fin i, f ⟨j.1, lt_trans j.2 i.2⟩) = ∏ j : Fin n with j < i, f j := by
-  refine Finset.prod_bij (fun (j : Fin i) _ => (⟨j.1, lt_trans j.2 i.2⟩ : Fin n)) ?_ ?_ ?_ ?_
-  · intro j _
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, j.2⟩
-  · intro j₁ _ j₂ _ h
-    exact Fin.ext (congrArg (Fin.val : Fin n → ℕ) h)
-  · intro j hj
-    exact ⟨⟨j.1, (Finset.mem_filter.mp hj).2⟩, Finset.mem_univ _, Fin.ext rfl⟩
-  · intro _ _
-    rfl
+/-- A product over `Fin i` is the product over the indices of `Fin n` below `i`. -/
+@[to_additive
+/-- A sum over `Fin i` is the sum over the indices of `Fin n` below `i`. -/]
+lemma prod_fin_lt {n : ℕ} {M : Type*} [CommMonoid M] (i : Fin n) (f : Fin n → M) :
+    (∏ j : Fin i, f ⟨j.1, lt_trans j.2 i.2⟩) = ∏ j : Fin n with j < i, f j :=
+  Finset.prod_bij (fun (j : Fin i) _ => (⟨j.1, lt_trans j.2 i.2⟩ : Fin n))
+    (fun j _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, j.2⟩)
+    (fun _ _ _ _ h => Fin.ext (congrArg (Fin.val : Fin n → ℕ) h))
+    (fun j hj => ⟨⟨j.1, (Finset.mem_filter.mp hj).2⟩, Finset.mem_univ _, Fin.ext rfl⟩)
+    (fun _ _ => rfl)
 
 private lemma prod_swap_lt {n : ℕ} {M : Type*} [CommMonoid M] (f : Fin n → Fin n → M) :
     (∏ i : Fin n, ∏ j : Fin n with j < i, f j i) =
@@ -783,6 +770,31 @@ private lemma binaryMatrix_bounds {n : ℕ} (A : Fin n → Fin n → ZMod 2) :
     dsimp [Z]
     linarith
 
+/-- A context vector that counts the active edges to earlier qubits is turned by the phase
+readout into the factors of the quadratic phase that end at `i`. -/
+private lemma phaseReadout_eq_prod {n : ℕ} (Q : Fin n → Fin n → ZMod 2) (v : Fin n → Fin 2)
+    (i : Fin n) {y : ℝ}
+    (hy : y = ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+      (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ)) :
+    Complex.invSqrtTwo *
+        Complex.exp (((((v i : ℕ) : ℝ) * y : ℝ) : ℂ) * (Real.pi * Complex.I)) =
+      Complex.invSqrtTwo *
+        ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) := by
+  rw [hy]
+  have hnat : ((v i : ℕ) : ℝ) *
+      ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+        (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) =
+      (((v i : ℕ) * ∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
+        (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
+    push_cast; rfl
+  rw [hnat, exp_real_nat_mul_pi_I]
+  congr 1
+  rw [Finset.mul_sum, ← Finset.prod_pow_eq_pow_sum]
+  rw [← prod_fin_lt i (fun j => (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)))]
+  refine Finset.prod_congr rfl fun j _ => ?_
+  congr 1
+  ring
+
 /-- Explicit 1-layer, 2-head standard-softmax Causal Transformer realizing any
 normalized quadratic-phase state
 `2^{-n/2} ∏_{i < j} (-1)^{Q(i, j) v_i v_j}`. -/
@@ -825,26 +837,8 @@ theorem quadraticPhaseTransformer_eval {n : ℕ} (Q : Fin n → Fin n → ZMod 2
       (quadraticPhaseTransformer Q).readout i
           ((quadraticPhaseTransformer Q).context v i) (v i) =
         Complex.invSqrtTwo *
-          ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) := by
-    intro i
-    change Complex.invSqrtTwo *
-      Complex.exp (((((v i : ℕ) : ℝ) *
-        (quadraticPhaseTransformer Q).context v i 0 : ℝ) : ℂ) *
-        (Real.pi * Complex.I)) = _
-    rw [hctx i]
-    have hnat : ((v i : ℕ) : ℝ) *
-        ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) =
-        (((v i : ℕ) * ∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      push_cast; rfl
-    rw [hnat, exp_real_nat_mul_pi_I]
-    congr 1
-    rw [Finset.mul_sum, ← Finset.prod_pow_eq_pow_sum]
-    rw [← prod_fin_lt i (fun j => (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)))]
-    refine Finset.prod_congr rfl fun j _ => ?_
-    congr 1
-    ring
+          ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) :=
+    fun i => phaseReadout_eq_prod Q v i (hctx i)
   simp_rw [hterm, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
   rw [prod_swap_lt (fun i j => (-1 : ℂ) ^ ((Q i j).val * (v i : ℕ) * (v j : ℕ)))]
 
@@ -981,26 +975,8 @@ theorem quadraticPhaseLinearTransformer_eval {n : ℕ} (Q : Fin n → Fin n → 
           ((quadraticPhaseLinearTransformer Q).context v i)
           (v i) =
         Complex.invSqrtTwo *
-          ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) := by
-    intro i
-    change Complex.invSqrtTwo *
-      Complex.exp (((((v i : ℕ) : ℝ) *
-        (quadraticPhaseLinearTransformer Q).context v i 0 : ℝ)
-        : ℂ) * (Real.pi * Complex.I)) = _
-    rw [hctx i]
-    have hnat : ((v i : ℕ) : ℝ) *
-        ((∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) =
-        (((v i : ℕ) * ∑ j : Fin i, (Q ⟨j.1, lt_trans j.2 i.2⟩ i).val *
-          (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := by
-      push_cast; rfl
-    rw [hnat, exp_real_nat_mul_pi_I]
-    congr 1
-    rw [Finset.mul_sum, ← Finset.prod_pow_eq_pow_sum]
-    rw [← prod_fin_lt i (fun j => (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)))]
-    refine Finset.prod_congr rfl fun j _ => ?_
-    congr 1
-    ring
+          ∏ j : Fin n with j < i, (-1 : ℂ) ^ ((Q j i).val * (v j : ℕ) * (v i : ℕ)) :=
+    fun i => phaseReadout_eq_prod Q v i (hctx i)
   simp_rw [hterm, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
   rw [prod_swap_lt (fun i j => (-1 : ℂ) ^ ((Q i j).val * (v i : ℕ) * (v j : ℕ)))]
 
@@ -1271,22 +1247,6 @@ theorem causal_rref_zmod2 {n : ℕ} (cs : List (ParityConstraint n))
 
 /-! ### Section 5: Theorem T2 — Exact 3-Head Transformer for Every Pauli Stabilizer State -/
 
-/-- Every `CliffordCircuit` produces a unit-normalized state in `ℓ²`. -/
-lemma cliffordCircuit_norm_sq_eq_one {n : ℕ} (C : CliffordCircuit n) :
-    (∑ v : Fin n → Fin 2, ‖C.eval v‖ ^ 2) = 1 := by
-  induction C with
-  | nil =>
-    simp only [CliffordCircuit.eval, plusState, norm_pow]
-    have hpow : (‖Complex.invSqrtTwo‖ ^ n) ^ 2 = (1 / 2 : ℝ) ^ n := by
-      rw [← pow_mul, mul_comm, pow_mul, norm_invSqrtTwo_sq]
-    simp_rw [hpow]
-    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
-      nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat]
-    rw [← mul_pow]
-    norm_num
-  | cons g rest ih =>
-    rw [CliffordCircuit.eval, g.norm_sq_preserve, ih]
-
 /-- Parity-matching helper for the pivot readout: `s` equals the target bit derived
 from `Int.floor ((k : ℝ) + 1 / 2)` iff `bit2 s = c + (k : ZMod 2)`. -/
 private lemma pivot_target_iff (c : ZMod 2) (k : ℕ) (s : Fin 2) :
@@ -1455,7 +1415,7 @@ theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) 
   have hscale_sq : ((2 : ℝ) ^ F.card) * ‖qnf.scale‖ ^ 2 = 1 := by
     have h1 : (∑ v : Fin n → Fin 2, ‖qnf.eval v‖ ^ 2) = 1 := by
       simp_rw [hqnf]
-      exact cliffordCircuit_norm_sq_eq_one C
+      exact C.norm_sq_eq_one
     simp_rw [hqnf_norm_sq] at h1
     rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const,
       Finset.filter_mem_eq_inter, Finset.univ_inter, nsmul_eq_mul, hsupp_card] at h1

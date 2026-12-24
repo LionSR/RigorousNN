@@ -76,60 +76,6 @@ def prefixVec {n D : ℕ} (rc : RightCanonicalMPS n D) (v : Fin n → Fin 2) :
 def eval {n D : ℕ} (rc : RightCanonicalMPS n D) (v : Fin n → Fin 2) : ℂ :=
   rc.prefixVec v n le_rfl rc.lastIdx
 
-/-- Right-isometry preserves squared Euclidean norm summed over `s : Fin 2`. -/
-lemma sum_vecNormSq_vecMul {d₁ d₂ : ℕ}
-    (W : Fin 2 → Matrix (Fin d₁) (Fin d₂) ℂ)
-    (hiso : ∑ s : Fin 2, W s * (W s)ᴴ = 1) (h : Fin d₁ → ℂ) :
-    (∑ s : Fin 2, vecNormSq (h ᵥ* W s)) = vecNormSq h := by
-  have hofReal : ∀ (d : ℕ) (x : Fin d → ℂ),
-      ((vecNormSq x : ℝ) : ℂ) = ∑ α : Fin d, x α * star (x α) := fun d x => by
-    unfold vecNormSq
-    push_cast
-    refine Finset.sum_congr rfl fun α _ => ?_
-    change ((‖x α‖ : ℂ) ^ 2) = x α * (starRingEnd ℂ) (x α)
-    rw [Complex.mul_conj, Complex.normSq_eq_norm_sq, Complex.ofReal_pow]
-  apply Complex.ofReal_injective
-  push_cast
-  simp_rw [hofReal]
-  have hterm : ∀ s : Fin 2,
-      (∑ β : Fin d₂, (h ᵥ* W s) β * star ((h ᵥ* W s) β)) =
-        ∑ α : Fin d₁, ∑ γ : Fin d₁, h α * star (h γ) * (W s * (W s)ᴴ) α γ := by
-    intro s
-    have hmul : ∀ β : Fin d₂,
-        (h ᵥ* W s) β * star ((h ᵥ* W s) β) =
-          ∑ α : Fin d₁, ∑ γ : Fin d₁,
-            h α * star (h γ) * (W s α β * (W s)ᴴ β γ) := by
-      intro β
-      simp only [Matrix.vecMul, dotProduct, star_sum, star_mul', Matrix.conjTranspose_apply]
-      rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl fun α _ => ?_
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun γ _ => by ring
-    simp_rw [hmul]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun α _ => ?_
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun γ _ => ?_
-    rw [← Finset.mul_sum, Matrix.mul_apply]
-  simp_rw [hterm]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun α _ => ?_
-  rw [Finset.sum_comm]
-  have hinner : ∀ γ : Fin d₁,
-      (∑ s : Fin 2, h α * star (h γ) * (W s * (W s)ᴴ) α γ) =
-        h α * star (h γ) * (if α = γ then 1 else 0) := by
-    intro γ
-    rw [← Finset.mul_sum]
-    have hent : (∑ s : Fin 2, (W s * (W s)ᴴ) α γ) =
-        (1 : Matrix (Fin d₁) (Fin d₁) ℂ) α γ := by
-      rw [← Matrix.sum_apply, hiso]
-    rw [hent, Matrix.one_apply]
-  simp_rw [hinner, mul_ite, mul_one, mul_zero]
-  rw [Finset.sum_eq_single α]
-  · simp
-  · intro γ _ hγ; simp [Ne.symm hγ]
-  · intro hmem; exact absurd (Finset.mem_univ α) hmem
-
 /-- Every entry of a right-isometric transfer matrix has modulus at most `1`. -/
 lemma entry_norm_le_one {n D : ℕ} (rc : RightCanonicalMPS n D)
     (k : Fin n) (s : Fin 2)
@@ -196,11 +142,6 @@ private lemma vecNormSq_eq_zero_iff' {d : ℕ} (x : Fin d → ℂ) : vecNormSq x
   · intro h; funext α; exact norm_eq_zero.mp (sq_eq_zero_iff.mp (h α (Finset.mem_univ α)))
   · rintro rfl α _; simp
 
-private lemma vecNormSq_smul' {d : ℕ} (c : ℂ) (x : Fin d → ℂ) :
-    vecNormSq (c • x) = ‖c‖ ^ 2 * vecNormSq x := by
-  unfold vecNormSq
-  simp_rw [Pi.smul_apply, smul_eq_mul, norm_mul, mul_pow, ← Finset.mul_sum]
-
 lemma hiddenState_norm_sq_zero_or_one {n D : ℕ} (rc : RightCanonicalMPS n D) :
     ∀ (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2),
       vecNormSq (rc.hiddenState k hk pref) = 0 ∨
@@ -216,7 +157,7 @@ lemma hiddenState_norm_sq_zero_or_one {n D : ℕ} (rc : RightCanonicalMPS n D) :
       simp [vecNormSq]
     · right
       simp only [h0, ↓reduceIte]
-      rw [vecNormSq_smul', Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
+      rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
         Real.sq_sqrt (vecNormSq_nonneg' raw)]
       exact inv_mul_cancel₀ h0
 
@@ -362,7 +303,7 @@ theorem toARState_eval {n D : ℕ} (hn : 1 ≤ n) (rc : RightCanonicalMPS n D)
           · simp [hraw0]
           · exfalso
             simp only [hraw0, ↓reduceIte] at hnext0
-            rw [vecNormSq_smul', Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
+            rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
               Real.sq_sqrt (vecNormSq_nonneg' raw),
               inv_mul_cancel₀ hraw0] at hnext0
             norm_num at hnext0

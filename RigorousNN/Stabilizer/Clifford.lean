@@ -134,22 +134,26 @@ lemma CliffordGate.norm_sq_preserve {n : ℕ} (gate : CliffordGate n) (ψ : (Fin
       nlinarith
     rw [hpar]; ring
 
+/-- Every `CliffordCircuit` produces a unit-normalized state in `ℓ²`. -/
+lemma CliffordCircuit.norm_sq_eq_one {n : ℕ} (C : CliffordCircuit n) :
+    (∑ v : Fin n → Fin 2, ‖C.eval v‖ ^ 2) = 1 := by
+  induction C with
+  | nil =>
+    simp only [CliffordCircuit.eval, plusState, norm_pow]
+    have hpow : (‖Complex.invSqrtTwo‖ ^ n) ^ 2 = (1 / 2 : ℝ) ^ n := by
+      rw [← pow_mul, mul_comm, pow_mul, norm_invSqrtTwo_sq]
+    simp_rw [hpow]
+    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
+      nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat]
+    rw [← mul_pow]
+    norm_num
+  | cons g rest ih =>
+    rw [CliffordCircuit.eval, g.norm_sq_preserve, ih]
+
 /-- Every Clifford circuit state has unit `ℓ^2`-norm, hence is nonzero. -/
 lemma CliffordCircuit.exists_nonzero {n : ℕ} (C : CliffordCircuit n) :
     ∃ v₀ : Fin n → Fin 2, C.eval v₀ ≠ 0 := by
-  have hnorm : (∑ v : Fin n → Fin 2, ‖C.eval v‖ ^ 2) = 1 := by
-    induction C with
-    | nil =>
-      simp only [CliffordCircuit.eval, plusState, norm_pow]
-      have hpow : (‖Complex.invSqrtTwo‖ ^ n) ^ 2 = (1 / 2 : ℝ) ^ n := by
-        rw [← pow_mul, mul_comm, pow_mul, norm_invSqrtTwo_sq]
-      simp_rw [hpow]
-      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
-        nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat]
-      rw [← mul_pow]
-      norm_num
-    | cons g rest ih =>
-      rw [CliffordCircuit.eval, g.norm_sq_preserve, ih]
+  have hnorm := C.norm_sq_eq_one
   by_contra hall
   push Not at hall
   simp [hall] at hnorm
