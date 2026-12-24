@@ -258,10 +258,12 @@ lemma gate_error (a φ : ℝ) :
   unfold relu
   rcases le_total 0 a with ha | ha
   · rw [abs_of_nonneg ha]
-    rcases max_cases (a + 2 * φ - 1) 0 with h | h <;> rcases max_cases (2 * φ - 1) 0 with h' | h' <;>
+    rcases max_cases (a + 2 * φ - 1) 0 with h | h <;>
+      rcases max_cases (2 * φ - 1) 0 with h' | h' <;>
       rw [abs_le] <;> constructor <;> linarith
   · rw [abs_of_nonpos ha]
-    rcases max_cases (a + 2 * φ - 1) 0 with h | h <;> rcases max_cases (2 * φ - 1) 0 with h' | h' <;>
+    rcases max_cases (a + 2 * φ - 1) 0 with h | h <;>
+      rcases max_cases (2 * φ - 1) 0 with h' | h' <;>
       rw [abs_le] <;> constructor <;> linarith
 
 lemma gate_open {a : ℝ} (ha : |a| ≤ 1) : relu (a + 2 * 1 - 1) - relu (2 * 1 - 1) = a := by

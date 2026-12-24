@@ -40,7 +40,11 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights. For
      Lipschitz functions on $[0,1]$ an architecture that depends on the function needs four
      hidden layers and $O(1/(\varepsilon\log(1/\varepsilon)))$ weights (`FNN.AdaptiveNetwork`).
-   - Barron rates (`FNN.UATVariants`, `FNN.SharpUAT`, `FNN.FourierBarron`), exact
+   - Barron's theorem for every sigmoidal function, every probability measure on a ball,
+     and every function with a first Fourier moment (`FNN.BarronTheorem`); the rates with
+     half the constant for finite Fourier sums (`FNN.FourierBarron`); density in $C^1$
+     (`FNN.C1Approximation`).
+   - Barron rates for sums of ridge functions (`FNN.UATVariants`, `FNN.SharpUAT`), exact
      minimum width $d + 1$ (`FNN.MinWidthUAT`), and approximation by bit extraction
      (`FNN.SuperConvergence`).
    - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,

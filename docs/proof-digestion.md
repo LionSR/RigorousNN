@@ -39,6 +39,10 @@ The proof separates the activation from the dimension.
   Stone--Weierstrass it is dense (`trigRidge_dense`). Each generator is a continuous function
   of the single variable $\langle w, x\rangle$, which ranges over a compact interval, so
   density in one dimension gives density on every compact $K \subset \mathbb{R}^d$.
+- **Density in $C^1$** (`hsw_c1_uat`). The same reduction with derivatives. A smooth function with
+  compact support is an integral of plane waves, and an integral in a Banach space lies in the
+  closed span of its integrand; use the space of continuous functions $K \to \mathbb{R} \times
+  (\mathbb{R}^d)^*$ and the pairs of a wave and its derivative.
 - **Quantum states.** On the finite set $\{0,1\}^n$ every $\psi$ is the restriction of a
   continuous function; real and imaginary parts are approximated separately.
 
@@ -54,6 +58,15 @@ two facts about the ridge function only: cosines on bounded intervals are combin
 translates and dilates of total weight $2a$, and sampling such a combination has the centered
 rate. It is proved once for a ridge function with these properties and used for the ramp and
 the logistic function.
+
+Barron's theorem itself (`barron_sigmoidal_l2_rate` in `RigorousNN/FNN/BarronTheorem.lean`)
+allows any first Fourier moment, any probability measure on the ball, and any bounded sigmoidal
+function. A wave $e^{iz} - 1$ on $[-A, A]$ is an integral of indicators of half-lines of total
+weight $2A$, so $f - f(0)$ is an integral of indicators of half-spaces of total weight $2rC$. By
+separation it is in their closed convex hull in $L^2(\mu)$. The sampling bound is
+$(B^2 - \|f\|^2)/n$, strictly below $B^2/n$ for $f \ne 0$, and this room pays for the passage to
+the closure and for replacing indicators by $\varphi(s(z - t) + \sqrt s)$. So no extra $\eta$
+appears.
 
 ### 1b. Depth versus width for $\ReLU$ networks (Telgarsky 2016; Yarotsky 2017; Zhang et al. 2017)
 
@@ -259,7 +272,7 @@ bridge layers or wrapper architectures.
     the mollified $f$, bounded by the same constant. Taylor's formula with these uniform
     bounds passes to the limit: a.e. convergence is convergence on a dense set, and the
     coefficients at each point range in a compact set. No Sobolev embedding is needed.
-- **Classical Fourier Barron theorem (Barron 1993 Theorem 1, `RigorousNN/FNN/FourierBarron.lean`)**:
+- **Fourier--Barron rate for finite Fourier sums, with half of Barron's constant (`RigorousNN/FNN/FourierBarron.lean`)**:
   - *Cosine-to-ramp decomposition*: On $[-a, a]$, splitting $z \ge 0$ and $z \le 0$
     and applying MVT on $M$ equal subintervals of width $h = a/M$ represents
     $\cos(z + \theta) - \cos\theta$ within $a^2/M$ by $2M$ ramp terms of total

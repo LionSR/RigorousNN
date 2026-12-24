@@ -27,7 +27,7 @@ Universal Approximation Theorem for feedforward neural networks:
    (`hornik_lp_uat_continuous`, `hornik_lp_uat`).
 3. **Hornik--Stinchcombe--White (1990) `C^1` Derivative UAT**
    (`deriv_not_polynomial_of_not_polynomial`, `hsw_c1_oneDim_uat`,
-   `hsw_c1_ridge_sum_uat`, `hsw_c1_ridge_uat`).
+   `hsw_c1_ridge_sum_uat`); all `C¹` functions are in `C1Approximation`.
 4. **Barron (1993) / Maurey Dimension-Independent Quantitative `O(B / √m)` `L^2` Rate**
    (`maurey_empirical_bound`, `barron_l2_rate`).
 5. **Constructive Quantitative 1D ReLU Modulus-of-Continuity Rate & Deep Multi-Layer
@@ -782,24 +782,6 @@ theorem hsw_c1_ridge_sum_uat {d r : ℕ} {σ : ℝ → ℝ} (hσ : ContDiff ℝ 
             Finset.sum_le_sum fun k _ => le_of_lt (huk_bd k x hx).2
       _ = (r : ℝ) * (ε / ((r : ℝ) + 1)) := by simp
       _ < ε := hsum_bound
-
-/-- **Hornik--Stinchcombe--White (1990) `C^1` Trigonometric Ridge UAT**: simultaneous
-uniform approximation of both values and Fréchet derivatives for any finite
-trigonometric ridge combination `∑ k, (α_k cos⟨w_k, x⟩ + β_k sin⟨w_k, x⟩)` on any
-compact `K ⊂ ℝ^d`. -/
-theorem hsw_c1_ridge_uat {d r : ℕ} {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
-    (hnp : ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, σ t = p.eval t)
-    {K : Set (Fin d → ℝ)} (hK : IsCompact K)
-    (α β : Fin r → ℝ) (w : Fin r → Fin d → ℝ) {ε : ℝ} (hε : 0 < ε) :
-    let f : (Fin d → ℝ) → ℝ := fun x =>
-      ∑ k : Fin r, (α k * Real.cos (∑ i : Fin d, w k i * x i) +
-        β k * Real.sin (∑ i : Fin d, w k i * x i))
-    ∃ u ∈ fnnSpace d σ,
-      ∀ x ∈ K, |f x - u x| < ε ∧ ‖fderiv ℝ f x - fderiv ℝ u x‖ < ε := by
-  let φ : Fin r → ℝ → ℝ := fun k t => α k * Real.cos t + β k * Real.sin t
-  have hφ : ∀ k : Fin r, ContDiff ℝ 1 (φ k) := fun k =>
-    (contDiff_const.mul Real.contDiff_cos).add (contDiff_const.mul Real.contDiff_sin)
-  exact hsw_c1_ridge_sum_uat hσ hnp hK φ hφ w hε
 
 end HornikStinchcombeWhiteC1
 

@@ -162,7 +162,7 @@ For vector-valued outputs, applying Theorem~\ref{thm:llps-uat} coordinatewise an
 
 \begin{theorem}[Hornik--Stinchcombe--White $C^1$ derivative universal approximation]
 \label{thm:hsw-c1-uat}
-\lean{RigorousNN.FNN.deriv_not_polynomial_of_not_polynomial, RigorousNN.FNN.hsw_c1_oneDim_uat, RigorousNN.FNN.hsw_c1_ridge_sum_uat, RigorousNN.FNN.hsw_c1_ridge_uat}
+\lean{RigorousNN.FNN.deriv_not_polynomial_of_not_polynomial, RigorousNN.FNN.hsw_c1_oneDim_uat, RigorousNN.FNN.hsw_c1_ridge_sum_uat, RigorousNN.FNN.hsw_c1_uat}
 \leanok
 \uses{thm:llps-uat}
 Let $\sigma \in C^1(\R, \R)$ be continuously differentiable and not a polynomial~\cite{Hornik1990}.
@@ -174,11 +174,14 @@ Let $\sigma \in C^1(\R, \R)$ be continuously differentiable and not a polynomial
     \sup_{t \in [a,b]} |g'(t) - h'(t)| < \varepsilon.
   \]
   \item For every finite sum of $C^1$ ridge functions $f(x) = \sum_{j=1}^{r} g_j(\langle w_j, x \rangle)$ on a compact set $K \subset \R^d$ and every $\varepsilon > 0$, there exists $u \in \mathcal{N}_d(\sigma)$ simultaneously approximating both $f$ and its Fr\'echet derivative $Df$ within $\varepsilon$ uniformly on $K$.
+  \item The same holds for every $f \in C^1(\R^d, \R)$: on every compact set $K \subset \R^d$ the networks $\mathcal{N}_d(\sigma)$ approximate $f$ and $Df$ simultaneously and uniformly.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
 If $\sigma'$ were a polynomial $p$, integrating termwise via the fundamental theorem of calculus would show that $\sigma$ itself is a polynomial, contradiction. Hence $\sigma'$ is continuous and non-polynomial. Given $g \in C^1(\R, \R)$, Theorem~\ref{thm:llps-uat} yields a network $q(t) = \sum_j c_j \sigma'(w_j t + b_j)$ approximating $g'$ uniformly on $[a, b]$ within $\eta$. Perturbing any zero weight $w_j$ to a tiny nonzero weight (by uniform continuity of $\sigma'$ on compact intervals), the antiderivative $\tilde h(t) = \sum_j (c_j / w_j)\sigma(w_j t + b_j)$ has derivative $\tilde h' = q$. Adding a constant matching $g(a) - \tilde h(a)$ (realized by a single zero-weight neuron $w = 0$ at a point $b_0$ where $\sigma(b_0) \neq 0$) preserves the derivative and controls $|g(t) - h(t)| \le |b - a|\eta$ by the mean value theorem. Composing with each linear functional $\langle w_j, x \rangle$ and applying the chain rule extends the simultaneous $C^1$ bound to finite sums of $C^1$ ridge functions on $K \subset \R^d$.
+
+For a general $f \in C^1(\R^d, \R)$, multiply by a smooth cutoff function that is $1$ near $K$ and convolve with a smooth bump function. The result $g$ is smooth with compact support, and $g$, $Dg$ are uniformly close to $f$, $Df$ on $K$. By Fourier inversion $(g, Dg) = \int (e_\xi, De_\xi)\, d\xi$, where $e_\xi(x) = \hat g(\xi) e^{2\pi i \langle \xi, x \rangle}$. This is an absolutely convergent integral in the Banach space of continuous functions on $K$, so it lies in the closed span of its integrand, and $g$ is close to a finite sum of ridge functions together with its derivative.
 \end{proof}
 
 \begin{theorem}[Barron--Maurey dimension-independent $O(B/\sqrt{m})$ $L^2$ rate]
@@ -226,6 +229,28 @@ both achieving the dimension-independent $L^2(\nu)$ approximation error~\cite[Th
 \begin{proof}
 \leanok
 Write $f(x) - f(0) = \sum_{j=1}^{N} |\hat c_j|(\cos(\langle \omega_j, x\rangle + \theta_j) - \cos\theta_j)$ with $\theta_j = \arg\hat c_j$. Each univariate cosine difference on $[-A, A]$ ($A = r\|\omega_j\|_2$) is approximated uniformly within $\eta$ by a finite Riemann sum of one-dimensional ramps (or rescaled steep logistic sigmoids) whose $\ell^1$ coefficient sum is bounded by $2 A = 2 r\|\omega_j\|_2$. Summing across modes places the approximant in a ramp or sigmoid dictionary of $\ell^1$ norm at most $2 r C_f$. Applying the centered Barron--Maurey bound of Theorem~\ref{thm:sharp-uat}(3) (which halves the prefactor via the $[0, 1]$ range of the ramp and sigmoid) gives $L^2(\nu)$ error at most $r C_f / \sqrt{m}$ from the dictionary approximant, and adding $f(0)$ into the output bias together with the $L^2(\nu)$ triangle inequality yields the stated bound; rewriting each ramp as $\ReLU(t) - \ReLU(t - 1)$ converts the width-$m$ ramp network into a width-$2m$ $\ReLU$ network.
+\end{proof}
+
+\begin{theorem}[Barron's theorem]
+\label{thm:barron-theorem}
+\lean{RigorousNN.FNN.barron_sigmoidal_l2_rate}
+\leanok
+\uses{thm:barron-rate}
+Let $f$ be a real function on the ball $B_r = \{x \in \R^d : \|x\|_2 \le r\}$ with
+\[
+  f(x) - f(0) = \int \bigl(e^{i\langle \omega, x\rangle} - 1\bigr)\, \tilde F(d\omega) \quad (x \in B_r),
+  \qquad \int \|\omega\|_2\, |\tilde F|(d\omega) \le C,
+\]
+for a complex measure $\tilde F$. Let $\varphi$ be a bounded measurable function with limits $0$ at $-\infty$ and $1$ at $\infty$, let $\mu$ be a probability measure on $B_r$, and let $n \ge 1$. There is a network $f_n(x) = f(0) + \sum_{k=1}^{n} c_k \varphi(\langle a_k, x\rangle + b_k)$ with $\sum_k |c_k| \le 2rC$ and~\cite[Theorem~1]{Barron1993}
+\[
+  \int_{B_r} (f - f_n)^2\, d\mu \le \frac{(2rC)^2}{n}.
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+For $|z| \le A$ the number $(e^{iz} - 1)h$ is an integral over $t \in [0, A]$ of the indicators $\mathbf 1[z \ge t]$ and $\mathbf 1[-z \ge t]$ with weights of absolute value $|h|$. With $z = \langle \omega, x\rangle$ and $A = r\|\omega\|_2$ this writes $f - f(0)$ as an integral of indicators of half-spaces with total weight at most $2rC$. If $\ell$ is a continuous linear functional on $L^2(\mu)$ with $|\ell| \le \beta$ on all these indicators, then Fubini's theorem gives $\ell(f - f(0)) \le 2rC\beta$. So $f - f(0)$ lies in the closed convex hull of the functions $c\,\mathbf 1[\langle a, x\rangle \ge t]$ with $|c| \le 2rC$, by the separation theorem.
+
+If $f - f(0) = 0$ in $L^2(\mu)$, take $c_k = 0$. Otherwise the sampling bound of Theorem~\ref{thm:barron-rate}, which is $((2rC)^2 - \|f - f(0)\|^2)/n$ for points of the convex hull, gives $n$ of these functions whose average has squared error strictly below $(2rC)^2/n$. Finally $\varphi(s(z - t) + \sqrt s) \to \mathbf 1[z \ge t]$ for every $z$ as $s \to \infty$, and dominated convergence replaces the indicators by units with activation $\varphi$.
 \end{proof}
 
 \begin{theorem}[Constructive 1D ReLU rate and arbitrary-depth compositional FNN UAT]
