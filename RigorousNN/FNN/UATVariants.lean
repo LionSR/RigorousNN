@@ -995,12 +995,9 @@ theorem maurey_empirical_bound {E : Type*} [NormedAddCommGroup E] [InnerProductS
   refine ⟨idx, hidx, le_trans hidx ?_⟩
   exact div_le_div_of_nonneg_right (by linarith [sq_nonneg ‖f‖]) (le_of_lt hm_pos)
 
-/-- **Barron (1993) Dimension-Independent Quantitative `L^2` Rate**: any finite
-linear combination `f(x) = ∑_{j=1}^N c_j σ(⟨w_j, x⟩ + b_j)` with `|σ| ≤ M` on the
-support points `pts : Fin K → ℝ^d` is approximated in weighted `ℓ^2(pts, μ)` by a
-width-`m` single-hidden-layer network with error at most `(M * ∑_j |c_j|) / √m`,
-independent of both input dimension `d` and dictionary size `N`. -/
-theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
+/-- **Variance-Reduced Barron `L²` Rate**: retains the exact `- ‖f‖²_{L²}` variance reduction
+from `maurey_empirical_bound`. -/
+theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
     (c : Fin N → ℝ) (w : Fin N → Fin d → ℝ) (b : Fin N → ℝ)
     (pts : Fin K → Fin d → ℝ)
     (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) (hμ_sum : ∑ k : Fin K, μ k = 1)
@@ -1009,9 +1006,9 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
     let f : (Fin d → ℝ) → ℝ := fun x =>
       ∑ j : Fin N, c j * σ ((∑ i : Fin d, w j i * x i) + b j)
     ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ),
-      Real.sqrt (∑ k : Fin K, μ k *
-        (f (pts k) - (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) ^ 2) ≤
-      (M * ∑ j : Fin N, |c j|) / Real.sqrt m := by
+      ∑ k : Fin K, μ k *
+        (f (pts k) - (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) ^ 2 ≤
+      ((M * ∑ j : Fin N, |c j|) ^ 2 - ∑ k : Fin K, μ k * (f (pts k)) ^ 2) / (m : ℝ) := by
   intro f
   set C : ℝ := ∑ j : Fin N, |c j|
   have hC_nonneg : 0 ≤ C := Finset.sum_nonneg fun j _ => abs_nonneg (c j)
@@ -1020,8 +1017,7 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
       intro j
       have hle : |c j| ≤ C :=
         Finset.single_le_sum (fun i _ => abs_nonneg (c i)) (Finset.mem_univ j)
-      have habs : |c j| = 0 := le_antisymm (hC0 ▸ hle) (abs_nonneg (c j))
-      exact abs_eq_zero.mp habs
+      exact abs_eq_zero.mp (le_antisymm (hC0 ▸ hle) (abs_nonneg (c j)))
     refine ⟨fun _ _ => 0, fun _ => 0, fun _ => 0, ?_⟩
     have hf0 : ∀ x, f x = 0 := fun x => Finset.sum_eq_zero fun j _ => by simp [hc0 j]
     have hnet0 : ∀ x : Fin d → ℝ,
@@ -1048,7 +1044,8 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
       intro j
       by_cases h : 0 ≤ c j <;> simp [sgn, h]
     let p : Fin N → ℝ := fun j => |c j| / C
-    have hp_nonneg : ∀ j : Fin N, 0 ≤ p j := fun j => div_nonneg (abs_nonneg _) (le_of_lt hC_pos)
+    have hp_nonneg : ∀ j : Fin N, 0 ≤ p j :=
+      fun j => div_nonneg (abs_nonneg _) (le_of_lt hC_pos)
     have hp_sum : ∑ j : Fin N, p j = 1 := by
       dsimp [p]
       rw [← Finset.sum_div, div_self (ne_of_gt hC_pos)]
@@ -1063,12 +1060,12 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
               ≤ ∑ k : Fin K, μ k * (M * C) ^ 2 := by
                 refine Finset.sum_le_sum fun k _ =>
                   mul_le_mul_of_nonneg_left ?_ (hμ_nonneg k)
-                have habs : |(sgn j * C) * σ ((∑ i : Fin d, w j i * pts k i) + b j)| ≤ M * C := by
+                have habs :
+                    |(sgn j * C) * σ ((∑ i : Fin d, w j i * pts k i) + b j)| ≤ M * C := by
                   rw [abs_mul, abs_mul, hsgn_abs j, one_mul, abs_of_pos hC_pos, mul_comm C]
                   exact mul_le_mul_of_nonneg_right (hM j k) (le_of_lt hC_pos)
                 have h1 := sq_le_sq₀ (abs_nonneg _) (mul_nonneg hM_nonneg hC_nonneg) |>.mpr habs
-                rw [sq_abs] at h1
-                exact h1
+                rwa [sq_abs] at h1
           _ = (∑ k : Fin K, μ k) * (M * C) ^ 2 := (Finset.sum_mul _ _ _).symm
           _ = (M * C) ^ 2 := by rw [hμ_sum, one_mul]
       exact (sq_le_sq₀ (norm_nonneg (G j)) (mul_nonneg hM_nonneg hC_nonneg)).mp hsq
@@ -1090,8 +1087,8 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
         _ = Real.sqrt (μ k) * (c j * σ ((∑ i : Fin d, w j i * pts k i) + b j)) := by
               rw [hcoeff]
     rcases maurey_empirical_bound hm G (mul_nonneg hM_nonneg hC_nonneg) hG_bd p hp_nonneg hp_sum
-      with ⟨idx, _, hbound⟩
-    rw [hf_eq] at hbound
+      with ⟨idx, hvar, _⟩
+    rw [hf_eq] at hvar
     let netW : Fin m → Fin d → ℝ := fun r => w (idx r)
     let netB : Fin m → ℝ := fun r => b (idx r)
     let netC : Fin m → ℝ := fun r => (sgn (idx r) * C) / (m : ℝ)
@@ -1099,8 +1096,7 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
         Φ (fun k => (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) := by
       ext k
       simp only [Φ, G, netW, netB, netC, Layer.shallowScalar_eval, WithLp.ofLp_smul,
-        WithLp.ofLp_sum,
-        Pi.smul_apply, Finset.sum_apply, smul_eq_mul]
+        WithLp.ofLp_sum, Pi.smul_apply, Finset.sum_apply, smul_eq_mul]
       rw [Finset.mul_sum, Finset.mul_sum]
       refine Finset.sum_congr rfl fun r _ => by ring
     have hdiff_eq : Φ (fun k => f (pts k)) - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r) =
@@ -1109,15 +1105,36 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
       ext k
       simp only [Φ, WithLp.ofLp_sub, Pi.sub_apply]
       ring
-    rw [hdiff_eq, hΦ_norm_sq] at hbound
-    refine ⟨netW, netB, netC, ?_⟩
-    calc
+    rw [hdiff_eq, hΦ_norm_sq, hΦ_norm_sq] at hvar
+    exact ⟨netW, netB, netC, hvar⟩
+
+/-- **Barron (1993) Dimension-Independent Quantitative `L^2` Rate**: any finite
+linear combination `f(x) = ∑_{j=1}^N c_j σ(⟨w_j, x⟩ + b_j)` with `|σ| ≤ M` on the
+support points `pts : Fin K → ℝ^d` is approximated in weighted `ℓ^2(pts, μ)` by a
+width-`m` single-hidden-layer network with error at most `(M * ∑_j |c_j|) / √m`,
+independent of both input dimension `d` and dictionary size `N`. -/
+theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
+    (c : Fin N → ℝ) (w : Fin N → Fin d → ℝ) (b : Fin N → ℝ)
+    (pts : Fin K → Fin d → ℝ)
+    (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) (hμ_sum : ∑ k : Fin K, μ k = 1)
+    {M : ℝ} (hM_nonneg : 0 ≤ M)
+    (hM : ∀ (j : Fin N) (k : Fin K), |σ ((∑ i : Fin d, w j i * pts k i) + b j)| ≤ M) :
+    let f : (Fin d → ℝ) → ℝ := fun x =>
+      ∑ j : Fin N, c j * σ ((∑ i : Fin d, w j i * x i) + b j)
+    ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ),
       Real.sqrt (∑ k : Fin K, μ k *
-        (f (pts k) - (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) ^ 2)
-          ≤ Real.sqrt ((M * C) ^ 2 / (m : ℝ)) := Real.sqrt_le_sqrt hbound
-      _ = Real.sqrt ((M * C) ^ 2) / Real.sqrt m := Real.sqrt_div (sq_nonneg _) _
-      _ = (M * C) / Real.sqrt m := by
-            rw [Real.sqrt_sq (mul_nonneg hM_nonneg hC_nonneg)]
+        (f (pts k) - (Layer.shallowScalar σ netW netB netC).eval (pts k) 0) ^ 2) ≤
+      (M * ∑ j : Fin N, |c j|) / Real.sqrt m := by
+  intro f
+  obtain ⟨netW, netB, netC, h⟩ :=
+    barron_l2_rate_variance_reduced hm σ c w b pts μ hμ_nonneg hμ_sum hM_nonneg hM
+  have hC : 0 ≤ M * ∑ j : Fin N, |c j| :=
+    mul_nonneg hM_nonneg (Finset.sum_nonneg fun j _ => abs_nonneg (c j))
+  refine ⟨netW, netB, netC, Real.sqrt_le_iff.mpr ⟨by positivity, h.trans ?_⟩⟩
+  rw [div_pow, Real.sq_sqrt (Nat.cast_nonneg m)]
+  exact div_le_div_of_nonneg_right
+    (sub_le_self _ (Finset.sum_nonneg fun k _ => mul_nonneg (hμ_nonneg k) (sq_nonneg _)))
+    (Nat.cast_nonneg m)
 
 end BarronMaurey
 
