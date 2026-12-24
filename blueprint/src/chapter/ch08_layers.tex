@@ -203,7 +203,7 @@ and the output is $a / \ell$. In~\cite{Dao2022} the reference logit is the runni
 \end{proof}
 
 \begin{remark}
-Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, its Theorem~2 and its Proposition~3 are the subject of the next section. The backward pass and floating-point rounding are not formalized.
+Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, its Theorem~2 and its Propositions~3 and~4 are the subject of the next section. The backward pass and floating-point rounding are not formalized.
 \end{remark}
 
 \section{Attention with a small fast memory}
@@ -231,6 +231,22 @@ Let $1 \le d \le M \le Nd$. Algorithm~1 of~\cite{Dao2022} with blocks of $\lfloo
 \begin{proof}
 \leanok
 \emph{Correctness.} After the key blocks $1, \dots, j$, slow memory holds for each row the state of Theorem~\ref{thm:flash-attention-exact} for the keys of these blocks, with the output normalized. An inner step replaces the rows of one query block by their next state and changes no other row. \emph{Accesses.} The keys and values are loaded once, and each of the $T_c = \lceil N / \lfloor M/d \rfloor \rceil$ passes moves $N(3d+4)$ words, so $A = N(d+2) + 2Nd + T_c N(3d+4)$; and $Nd/M \le T_c \le 4 Nd/M$. \emph{Operations.} An inner step costs $O(B_r B_c d)$ operations.
+\end{proof}
+
+\begin{theorem}[Block-sparse FlashAttention]
+\label{thm:block-sparse-io}
+\lean{RigorousNN.NN.blockSparseProgram, RigorousNN.NN.blockSparseProgram_run, RigorousNN.NN.blockSparseProgram_accesses, RigorousNN.NN.maskCard, RigorousNN.NN.blockSparseProgram_flops_le, RigorousNN.NN.blockSparseAttention_io}
+\leanok
+\uses{def:external-memory,thm:flash-attention-exact}
+Let $1 \le d \le M \le Nd$, and divide the keys and the queries into blocks as in Theorem~\ref{thm:flash-io}. Let a mask choose which key blocks each query block sees, and let $\sigma$ be the fraction of the pairs of blocks that it keeps. The algorithm that skips the other pairs computes attention with this mask, with at most $9M$ registers, at most $52\,\sigma N^2 d$ operations, and a number $A$ of accesses with
+\[
+  Nd + \sigma\,\frac{N^2 d^2}{M} \;\le\; A \;\le\; 56\Bigl(Nd + \sigma\,\frac{N^2 d^2}{M}\Bigr).
+\]
+A query that sees no key has the output $0$.
+\end{theorem}
+\begin{proof}
+\leanok
+After the key blocks $1, \dots, j$, slow memory holds for each row the state for its visible keys in these blocks. A kept pair with $b$ rows of queries costs $b(3d+4)$ accesses, so $A = N(d+2) + 2Nd + r(3d+4)$, where $r$ is the sum of $b$ over the $n$ kept pairs. With $T_r$ query blocks of $B$ rows and $T_c$ key blocks, $n = \sigma T_r T_c$ and $r \le nB$. Only the last query block can have fewer than $B$ rows, so $nB \le r + T_c B$, and $T_c B d \le 2Nd$. Finally $T_r T_c B d$ is $N^2d^2/M$ up to a constant factor.
 \end{proof}
 
 \begin{theorem}[No algorithm is better for all $M$]
@@ -264,7 +280,7 @@ Standard attention stores the $N \times N$ matrices of scores and probabilities.
 \end{proof}
 
 \begin{remark}
-Theorems~\ref{thm:flash-io}--\ref{thm:standard-io} are Theorem~2 and Proposition~3 of~\cite{Dao2022} and the counts of its Theorem~1. The source states $\Theta(Nd + N^2)$ for standard attention for all $M \in [d, Nd]$ by letting each step read its inputs and write its output once, which a fast memory with $M \ll d^2$ does not permit. Its comparison is made for $M \gg d^2$, where $N^2d^2/M \ll N^2$.
+Theorems~\ref{thm:flash-io}--\ref{thm:standard-io} are Theorem~2 and Propositions~3 and~4 of~\cite{Dao2022} and the counts of its Theorem~1. The source states $\Theta(Nd + N^2)$ for standard attention for all $M \in [d, Nd]$ by letting each step read its inputs and write its output once, which a fast memory with $M \ll d^2$ does not permit. Its comparison is made for $M \gg d^2$, where $N^2d^2/M \ll N^2$.
 \end{remark}
 
 \section{Communication versus computation in attention}
