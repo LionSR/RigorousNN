@@ -15,115 +15,58 @@ $$
 The set $\mathcal{N}_d(\sigma) \subset C(K, \mathbb{R})$ of all single-hidden-layer
 realizations on a compact set $K \subset \mathbb{R}^d$ is a real linear subspace.
 
-- **Cleanest formal route for Milestone 1 (ReLU and Sigmoidal)**:
-  1. **1D $\ReLU$ piecewise-linear representation**: Every continuous
-     piecewise-linear function on $[a,b]$ is an exact finite linear combination
-     of $1$, $x$, and $\ReLU(x - t_k)$ (and $1 = \ReLU(1)$, $x = \ReLU(x) - \ReLU(-x)$).
-     In particular, on any compact interval $[a,b]$, the continuous function
-     $x \mapsto \cos(\omega x)$ and $x \mapsto \sin(\omega x)$ (or polynomials $x^k$)
-     are uniformly approximable by 1D $\ReLU$ networks.
-  2. **1D sigmoidal $\to$ step/bump/ReLU approximation**: If $\sigma : \mathbb{R} \to \mathbb{R}$
-     is continuous and sigmoidal ($\lim_{t\to-\infty}\sigma(t)=0$,
-     $\lim_{t\to+\infty}\sigma(t)=1$), then for every continuous function
-     $g \in C([a,b], \mathbb{R})$, Riemann-sum / piecewise-constant
-     approximations built from $\sigma(\lambda(t - t_k))$ converge uniformly
-     to $g$ as $\lambda \to \infty$ (avoiding Riesz representation measure
-     overhead!). Wait: verify carefully! For a continuous $g$ on $[a,b]$,
-     partition $[a,b]$ into $N$ subintervals $t_0 < t_1 < \dots < t_N$ where
-     $|g(x) - g(y)| < \varepsilon$ on each $[t_{k-1}, t_k]$. Consider
-     $$
-       S_{N,\lambda}(x) = g(t_0) + \sum_{k=1}^{N} \bigl(g(t_k) - g(t_{k-1})\bigr) \sigma\!\bigl(\lambda(x - t_k)\bigr).
-     $$
-     Actually, if $x \in [t_{j-1}, t_j]$:
-     - for $k < j$, $x - t_k \ge t_{j-1} - t_k > 0$ (except $k = j-1$, where
-       $x - t_{j-1} \in [0, \Delta]$); wait: at $x$ very close to $t_k$,
-       $\sigma(\lambda(x - t_k))$ transitions smoothly from $0$ to $1$!
-     - Because $\sigma$ is bounded (actually even better: if $\sigma$ is
-       monotone or bounded with $|\sigma(t)| \le M$), at $x \in [t_{j-1}, t_j]$
-       ONLY the two boundary terms $k = j-1$ and $k = j$ (or $k = j-1$ if we
-       place transitions at midpoints or endpoints) are in the transition zone,
-       and their coefficients $g(t_k) - g(t_{k-1})$ have magnitude $< \varepsilon$!!
-     - CHECK THAT! Suppose $g \in C([a,b])$ has modulus of continuity
-       $|g(u) - g(v)| \le \varepsilon$ whenever $|u - v| \le \delta$. Choose
-       $t_0 = a < t_1 < \dots < t_N = b$ with mesh $\le \delta$. Look at
-       $$
-         S(x) = g(t_0) + \sum_{k=1}^{N} (g(t_k) - g(t_{k-1}))\,\sigma(\lambda(x - t_{k-1})).
-       $$
-       Pick any $x \in [a,b]$; let $j \in \{1,\dots,N\}$ satisfy
-       $t_{j-1} \le x \le t_j$.
-       - For $k \le j-1$: $x - t_{k-1} \ge t_{j-1} - t_{k-1} \ge \text{step} > 0$,
-         so for large $\lambda$, $|\sigma(\lambda(x - t_{k-1})) - 1| \le \eta$!
-       - For $k \ge j+2$: $x - t_{k-1} \le t_j - t_{k-1} \le -\text{step} < 0$,
-         so for large $\lambda$, $|\sigma(\lambda(x - t_{k-1}))| \le \eta$!
-       - For the AT MOST TWO remaining indices $k \in \{j, j+1\}$:
-         $|\sigma(\lambda(x - t_{k-1}))| \le M$ (since any continuous sigmoidal
-         function is bounded on $\mathbb{R}$!) and $|g(t_k) - g(t_{k-1})| \le \varepsilon$!
-       - Meanwhile, the sum of the first $j-1$ jumps telescopes to
-         $g(t_0) + \sum_{k=1}^{j-1} (g(t_k) - g(t_{k-1})) = g(t_{j-1})$, and
-         $|g(x) - g(t_{j-1})| \le \varepsilon$!
-       - Therefore
-         $$
-           |S(x) - g(x)| \le \varepsilon + 2 M \varepsilon + \eta \sum_{k=1}^N |g(t_k) - g(t_{k-1})|!
-         $$
-       - Choose $\eta$ small enough (by taking $\lambda$ large enough uniformly
-         over the finite mesh), and we get $|S(x) - g(x)| \le (2M + 2)\varepsilon$
-         UNIFORMLY ON $[a,b]$ — WITHOUT EVEN NEEDING MONOTONICITY OF $\sigma$!!
-       - THAT PROOF IS 20 LINES LONG, COMPLETELY ELEMENTARY, AND WORKS FOR EVERY
-         CONTINUOUS SIGMOIDAL FUNCTION (Cybenko 1989)!!
-  3. **Lifting 1D $\to$ $d$-D via Stone--Weierstrass (the Ridge Algebra)**:
-     - Let $\mathcal{R}_d \subset C(K, \mathbb{R})$ be the closure of finite linear
-       combinations of *ridge functions* $x \mapsto f(\langle w, x \rangle)$ with
-       $w \in \mathbb{R}^d$ and $f \in C(\mathbb{R}, \mathbb{R})$.
-     - Wait: $\mathcal{N}_d(\sigma)$ is dense in $\mathcal{R}_d$ whenever 1D
-       networks $\mathcal{N}_1(\sigma)$ are dense in $C([a,b], \mathbb{R})$
-       for every compact interval $[a,b]$! (Because for fixed $w \in \mathbb{R}^d$,
-       $K$ compact implies $\{\langle w, x \rangle : x \in K\} \subseteq [a,b]$.)
-     - And is $\mathcal{R}_d$ dense in $C(K, \mathbb{R})$? YES! Look how short
-       the proof is via **Mathlib's Stone--Weierstrass theorem**
-       (`ContinuousMap.subalgebra_topologicalClosure_eq_top_of_separatesPoints`):
-       Consider the span of ridge cosines and sines
-       $\{ x \mapsto \cos(\langle w, x \rangle), \ x \mapsto \sin(\langle w, x \rangle) : w \in \mathbb{R}^d \}$!
-       By the product-to-sum trigonometric identities:
-       - $\cos(u)\cos(v) = \tfrac{1}{2}(\cos(u+v) + \cos(u-v))$,
-       - $\sin(u)\sin(v) = \tfrac{1}{2}(\cos(u-v) - \cos(u+v))$,
-       - $\sin(u)\cos(v) = \tfrac{1}{2}(\sin(u+v) + \sin(u-v))$,
-       the linear span of $\{ \cos(\langle w, \cdot \rangle), \sin(\langle w, \cdot \rangle) \}$
-       is an **$\mathbb{R}$-subalgebra** of $C(K, \mathbb{R})$ containing $1 = \cos(0)$!
-       And it **separates points** of $K$: if $x \neq y \in \mathbb{R}^d$, pick
-       $w = \frac{\pi}{\|x - y\|^2}(x - y)$ (or simply pick a coordinate $i$ with
-       $x_i \neq y_i$ and $w = \frac{\pi}{x_i - y_i} e_i$), then
-       $\cos(\langle w, x - y \rangle) = -1$, or shift by choosing
-       $w = \frac{1}{\|x-y\|} \dots$ actually even simpler: pick $i$ with
-       $x_i \neq y_i$ and $\alpha > 0$ small enough that $\alpha |x_i - y_i| < \pi$,
-       Wait: if $x_i \neq y_i$, either $\cos(\alpha x_i) \neq \cos(\alpha y_i)$
-       or $\sin(\alpha x_i) \neq \sin(\alpha y_i)$ for $\alpha = \frac{1}{|x_i - y_i|}$
-       (since $e^{i\theta} = e^{i\phi} \iff \theta - \phi \in 2\pi \mathbb{Z}$, and
-       $1 \notin 2\pi \mathbb{Z}$!!)!
-       Therefore by Mathlib's `ContinuousMap.subalgebra_topologicalClosure_eq_top_of_separatesPoints`,
-       trigonometric ridge polynomials are uniformly dense in $C(K, \mathbb{R})$!
-       And since every $\cos(\langle w, x \rangle)$ and $\sin(\langle w, x \rangle)$
-       is a 1D continuous function composed with $\langle w, x \rangle$, ANY
-       activation $\sigma$ with 1D universal approximation on compact intervals
-       IMMEDIATELY has $d$-dimensional universal approximation on EVERY compact
-       set $K \subset \mathbb{R}^d$!!
-     - **STOP AND ADMIRE THIS!**
-       1. One general **1D-to-$d$D Ridge Stone--Weierstrass Theorem**:
-          If $\mathcal{N}_1(\sigma)$ is dense in $C([a,b], \mathbb{R})$ for all
-          $a \le b$, then $\mathcal{N}_d(\sigma)$ is dense in $C(K, \mathbb{R})$
-          for every $d \in \mathbb{N}$ and every compact $K \subset \mathbb{R}^d$!
-       2. Instantiate 1D density for **any continuous sigmoidal $\sigma$**
-          (Cybenko 1989) using our 20-line telescoping jump proof!
-       3. Instantiate 1D density for **$\ReLU$** (by reducing $\ReLU$ to a
-          continuous sigmoidal function! Wait: $\sigma_{\text{ramp}}(t) := \ReLU(t) - \ReLU(t - 1)$
-          IS A CONTINUOUS SIGMOIDAL FUNCTION! $\sigma_{\text{ramp}}(t) = 0$ for
-          $t \le 0$ and $\sigma_{\text{ramp}}(t) = 1$ for $t \ge 1$, and every
-          combination of $\sigma_{\text{ramp}}(w \cdot x + b)$ is a $\ReLU$
-          network of at most $2m$ hidden units!!).
-       4. Instantiate 1D density for **any continuous non-polynomial $\sigma$**
-          (Leshno--Lin--Pinkus--Schocken 1993) later in Milestone 4 via
-          mollification + differentiation to obtain all monomials $t^k$!
-       5. Corollary for complex-valued functions $C(K, \mathbb{C})$ and
-          $n$-qubit quantum states $\psi : \{0,1\}^n \to \mathbb{C}$!
+The proof separates the activation from the dimension.
+
+- **One dimension, continuous sigmoidal $\sigma$ (Cybenko 1989).** Let $g \in C([a,b])$ vary by
+  at most $\varepsilon$ on intervals of length $\delta$, take a mesh
+  $a = t_0 < \dots < t_N = b$ of width at most $\delta$, and put
+  $$
+    S(x) = g(t_0) + \sum_{k=1}^{N} \bigl(g(t_k) - g(t_{k-1})\bigr)\,\sigma\bigl(\lambda(x - t_{k-1})\bigr).
+  $$
+  For $x \in [t_{j-1}, t_j]$ and $\lambda$ large, $\sigma$ is within $\eta$ of its limits in
+  every term except $k \in \{j, j+1\}$, and those two jumps have size at most $\varepsilon$. The
+  other jumps telescope to $g(t_{j-1})$. With $|\sigma| \le M$ this gives
+  $|S - g| \le (2M + 1)\varepsilon + \eta \sum_k |g(t_k) - g(t_{k-1})|$, uniformly on $[a,b]$.
+  Monotonicity of $\sigma$ is not used, and neither is a representation theorem for measures.
+- **One dimension, $\ReLU$.** The ramp $\ReLU(t) - \ReLU(t-1)$ is a continuous sigmoidal
+  function, so the previous step applies with two $\ReLU$ units for each ramp.
+- **One dimension, continuous non-polynomial $\sigma$ (Leshno--Lin--Pinkus--Schocken 1993).**
+  Mollify $\sigma$; derivatives in the weight at $0$ give every monomial $t^k$.
+- **From one dimension to $d$ (`uat_of_oneDim`).** The span of
+  $x \mapsto \cos\langle w, x\rangle$ and $x \mapsto \sin\langle w, x\rangle$ is a subalgebra
+  of $C(K, \mathbb{R})$ by the product-to-sum identities. It separates points: if
+  $x_i \ne y_i$, take $w = e_i / |x_i - y_i|$ and use $1 \notin 2\pi\mathbb{Z}$. By
+  Stone--Weierstrass it is dense (`trigRidge_dense`). Each generator is a continuous function
+  of the single variable $\langle w, x\rangle$, which ranges over a compact interval, so
+  density in one dimension gives density on every compact $K \subset \mathbb{R}^d$.
+- **Density in $C^1$** (`hsw_c1_uat`). The same reduction with derivatives. A smooth function with
+  compact support is an integral of plane waves, and an integral in a Banach space lies in the
+  closed span of its integrand; use the space of continuous functions $K \to \mathbb{R} \times
+  (\mathbb{R}^d)^*$ and the pairs of a wave and its derivative.
+- **Quantum states.** On the finite set $\{0,1\}^n$ every $\psi$ is the restriction of a
+  continuous function; real and imaginary parts are approximated separately.
+
+### 1a. Barron rates by sampling (Barron 1993; Maurey)
+
+One sampling statement carries all the $L^2$ rates. For vectors $G_j$ of norm at most $B$ with
+mean $f$ under a probability vector $p$, the average of $m$ independent samples has expected
+squared error $(\sum_j p_j\|G_j\|^2 - \|f\|^2)/m \le (B^2 - \|f\|^2)/m$
+(`maurey_empirical_bound`). Applied to the signed ridge functions $\pm C\,\sigma(\langle w_j, x\rangle + b_j)$
+with $C = \sum_j |c_j|$ it gives `barron_l2_rate_variance_reduced`; dropping $\|f\|^2$ gives
+`barron_l2_rate`, and centering $\sigma$ halves the constant. The Fourier--Barron theorem needs
+two facts about the ridge function only: cosines on bounded intervals are combinations of its
+translates and dilates of total weight $2a$, and sampling such a combination has the centered
+rate. It is proved once for a ridge function with these properties and used for the ramp and
+the logistic function.
+
+Barron's theorem itself (`barron_sigmoidal_l2_rate` in `RigorousNN/FNN/BarronTheorem.lean`)
+allows any first Fourier moment, any probability measure on the ball, and any bounded sigmoidal
+function. A wave $e^{iz} - 1$ on $[-A, A]$ is an integral of indicators of half-lines of total
+weight $2A$, so $f - f(0)$ is an integral of indicators of half-spaces of total weight $2rC$. By
+separation it is in their closed convex hull in $L^2(\mu)$. The sampling bound is
+$(B^2 - \|f\|^2)/n$, strictly below $B^2/n$ for $f \ne 0$, and this room pays for the passage to
+the closure and for replacing indicators by $\varphi(s(z - t) + \sqrt s)$. So no extra $\eta$
+appears.
 
 ### 1b. Depth versus width for $\ReLU$ networks (Telgarsky 2016; Yarotsky 2017; Zhang et al. 2017)
 
@@ -142,8 +85,10 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   the pattern below/above/below a level on three ordered points (uniform separation), and
   on three *equally spaced* points it has weighted $\ell^1$ distance at least $1$ from the
   pattern $0, 1, 0$ (mean separation). The same gap count gives the lower bound
-  $(n+1)^{-2} \le 8\varepsilon$ for $x^2$ from the second difference
-  $p^2 + q^2 - 2\bigl(\tfrac{p+q}{2}\bigr)^2 = \tfrac12 (q-p)^2$.
+  $\kappa\,(w-u)^2 \le 4\varepsilon (n+1)^2$ for any function on $[u,w]$ whose second differences
+  $F(p) + F(q) - 2F\bigl(\tfrac{p+q}{2}\bigr)$ are at least $\kappa (q-p)^2$; for $x^2$ this
+  holds with equality and $\kappa = \tfrac12$. Every $C^2$ function on the cube that is not
+  affine has such a curved segment (Yarotsky 2017, Theorem 6).
 - **Tent map.** With $T(x) = 2\ReLU(x) - 4\ReLU(x - \tfrac12)$, $T^k(j/2^k) = j \bmod 2$
   for $0 \le j \le 2^k$ (induction on $k$, parity preserved by $j \mapsto 2^{k+1} - j$).
   This single identity yields the sawtooth separation, parity in logarithmic depth, and,
@@ -191,40 +136,28 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   $m \le 2^n$) hidden units whose normalized distribution $q_{\mathrm{RBM}}$
   satisfies $D_{\mathrm{KL}}(p \| q_{\mathrm{RBM}}) < \varepsilon$ and
   $\|p - q_{\mathrm{RBM}}\|_1 < \varepsilon$.
-  *Proof mechanism (clean inductive / direct construction)*:
-  Actually, look how clean the **direct single-configuration spike construction** is!
-  For any target vector $u \in \{0,1\}^n$, define the linear functional
-  $$
-    \ell_u(v) = \sum_{i : u_i = 1} v_i + \sum_{i : u_i = 0} (1 - v_i) - n = -\mathrm{Hamming}(v, u).
-  $$
-  Notice $\ell_u(u) = 0$ and $\ell_u(v) \le -1$ for all $v \neq u$!
-  For any $\alpha > 0$ and weight $\gamma > 0$, a SINGLE hidden unit with
-  effective angle $\theta_u(v) = \log \gamma + \alpha \ell_u(v)$ contributes the factor
-  $$
-    1 + \exp(\theta_u(v)) = \begin{cases} 1 + \gamma & \text{if } v = u, \\ 1 + \gamma e^{-\alpha \cdot \mathrm{Hamming}(v,u)} \to 1 & \text{if } v \neq u! \end{cases}
-  $$
-  WAIT A SECOND!! STOP AND CHECK THAT!!
-  If we place ONE hidden unit for each $u \in \supp(p)$ with
-  $\gamma_u = \frac{p(u)}{\delta} - 1$ (where $0 < \delta < \min_{u \in \supp(p)} p(u)$),
-  then:
-  - At $v = u \in \supp(p)$:
-    $$\Psi(u) = (1 + \gamma_u) \prod_{w \neq u} \bigl(1 + \gamma_w e^{-\alpha d(u, w)}\bigr) = \frac{p(u)}{\delta} \bigl(1 + O(e^{-\alpha})\bigr)!$$
-  - At $v \notin \supp(p)$:
-    $$\Psi(v) = \prod_{w \in \supp(p)} \bigl(1 + \gamma_w e^{-\alpha d(v, w)}\bigr) = 1 + O(e^{-\alpha})!$$
-  - Divide by $Z = \sum_v \Psi(v) = \frac{1}{\delta}(1 + O(\delta) + O(e^{-\alpha}))$:
-    - For $u \in \supp(p)$: $q(u) = \Psi(u)/Z \to p(u)$ as $\delta \to 0$ and $\alpha \to \infty$ (specifically taking $\alpha$ large enough for each small $\delta$)!
-    - For $v \notin \supp(p)$: $q(v) = \Psi(v)/Z = O(\delta) \to 0$!
-  - **WAIT A MINUTE!** That gives:
-    1. **Exact hidden-unit bound $m = |\supp(p)|$** (even tighter than $2^n$ and matches Le Roux--Bengio's support bound directly, with ZERO complicated KL ascent induction needed!)
-    2. **Simultaneous convergence in $L^1$, $L^\infty$, AND $D_{\mathrm{KL}}(p \| q)$**!
-    3. **IMMEDIATE COMPLEX QUANTUM-STATE EXTENSION!**
-       For ANY complex wavefunction $\psi : \{0,1\}^n \to \mathbb{C}$ and $\varepsilon > 0$,
-       pick $\delta > 0$ small and for each $u \in \{0,1\}^n$ with $\psi(u) \neq 0$,
-       set $1 + e^{b_u} = \psi(u)/\delta$ (which has an exact complex solution $b_u = \log(\psi(u)/\delta - 1)$ whenever $\psi(u)/\delta \neq 1$, guaranteed for small $\delta$!) and $W_{u,i} = \alpha (2 u_i - 1)$!
-       Multiply by global prefactor $e^c = \delta$:
-       - At $v = u \in \supp(\psi)$: $\Psi_{\mathrm{RBM}}(u) = \delta \cdot \frac{\psi(u)}{\delta} \cdot (1 + O(e^{-\alpha})) \to \psi(u)$!
-       - At $v \notin \supp(\psi)$: $\Psi_{\mathrm{RBM}}(v) = \delta \cdot (1 + O(e^{-\alpha})) \to 0 = \psi(v)$!
-       Wait: **FOR ZERO AMPLITUDES**, we can even do **EXACT** representation of EVERY $\psi$ with $\psi(v) \neq 0$ (Wait: for $\psi(u) = 0$ at a single point, a single hidden unit with $b_u = i\pi$ and $W_u = \dots$ can vanish at $u$? Even better: $\psi(v)$ arbitrary $\implies$ approximate arbitrarily closely in $\ell^2$ and $\ell^\infty$ with $m \le |\supp(\psi)|$ hidden units, AND if we want exact representation of any state with a Boolean support or any state via polynomial/Walsh-Hadamard factorization, wait: $m = |\supp(\psi)|$ complex RBM UAT ALREADY proves universal approximation of EVERY $n$-qubit quantum state in $\ell^2$ and $\ell^\infty$ norm!!).
+  *Proof mechanism: one hidden unit for each point of the support.* For $u \in \{0,1\}^n$ the
+  affine function
+  $\ell_u(v) = \sum_{u_i = 1} v_i + \sum_{u_i = 0} (1 - v_i) - n$ is minus the Hamming distance
+  $d(u,v)$, so it vanishes at $u$ and is at most $-1$ elsewhere. A hidden unit with angle
+  $\log\gamma_u + \alpha\,\ell_u(v)$ contributes the factor $1 + \gamma_u e^{-\alpha d(u,v)}$,
+  which is $1 + \gamma_u$ at $u$ and tends to $1$ elsewhere as $\alpha \to \infty$. Choose
+  $1 + \gamma_u = p(u)/\delta$ for $0 < \delta < \min_{u \in \supp(p)} p(u)$. As
+  $\alpha \to \infty$ the product times $\delta$ tends to $p(u)$ on the support and to $\delta$
+  off it, so normalizing and letting $\delta \to 0$ gives convergence in $\ell^1$ and in
+  $D_{\mathrm{KL}}(p \| q)$ at once, without the induction of the source.
+- **Complex wavefunctions (`complex_rbm_quantum_uat`)**: the same construction with
+  $1 + e^{b_u} = \psi(u)/\delta$. The equation has a complex solution $b_u$ when
+  $\psi(u) \ne \delta$, which holds for small $\delta$.
+- **Exact representation (`exactNonvanishing_rbm_tight`, `complex_rbm_quantum_exact`)**: for a
+  nowhere zero $\psi$, expand $\log\psi = \sum_S \hat g_S \prod_{i \in S} s_i$ in the
+  Walsh--Hadamard basis. The terms with $|S| \le 1$ are the scale and the visible biases, and
+  each other factor $\exp(\alpha \prod_{i\in S} s_i)$ needs two hidden units: it equals
+  $\cosh\alpha + \sinh\alpha\,\prod_{i \in S} s_i$, the product of spins is
+  $\cos\bigl(\tfrac{\pi}{2}(\sum_{i\in S} s_i - |S|)\bigr)$, and two units with angles
+  $\tfrac12(\log z \pm i\theta)$ multiply to $z + z^{-1} + 2\cos\theta$. A zero of $\psi$ costs
+  one more unit. The tensor-network theorems of Section 4 use the same gadget for each local
+  tensor.
 
 ## 3. Stabilizer and Hypergraph States via RBMs (Lu, Gao & Duan 2019, `arXiv:1810.02352`)
 
@@ -251,18 +184,15 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   3. Each affine parity constraint $\delta(c_r + \sum_j M_{rj} v_j \equiv 0 \pmod 2)$:
      realized by **1 hidden unit** via
      $\frac{1}{2}\bigl(1 + e^{i\pi (c_r + \sum_j M_{rj} v_j)}\bigr)$. Count $R \le n$.
-  - **Total hidden units**: at most $\binom{n}{2} + n = \frac{n(n+1)}{2} = O(n^2)$!
-- **Recorded paper gaps in `arXiv:1810.02352`**:
-  1. Appendix A (`lgd19_hypergraph_lagrange_formula`): Eq. for $f(\sum v_i)$ has
-     product range $i = 0 \dots k$ instead of $0 \dots k-1$ and denominator
-     $t(i) - t(1)$ instead of $t(k) - t(i)$; Eq. (2) omits the scaling $4\pi/3$
-     and shift $-\pi/3$ inside $v$.
-  2. Appendix C (`lgd19_stabilizer_elimination_cases`): Case (2) writes the
-     coefficient-$1$ Gauss sum $(1+i)i^{3(L_i^p)^2}$ and notes "the case for 3
-     is similar" — explicitly, $\sum_h (-1)^{h A} i^{3h} = (1-i) i^{A^2}$;
-     also in Case (1.1), a constant odd constraint $L_i^p \equiv 1 \pmod 2$
-     produces the zero wavefunction (which cannot occur for a nonzero stabilizer
-     state).
+  - **Total hidden units**: at most $\binom{n}{2} + n = \frac{n(n+1)}{2} = O(n^2)$.
+- **Two points in `arXiv:1810.02352`**:
+  1. Appendix A prints two formulas with slips: the Lagrange product for $f(\sum v_i)$ and the
+     rescaling in Eq. (2). The corrected formulas are in the paper-gap note
+     `lgd19_hypergraph_lagrange_formula`.
+  2. Appendix C leaves out one case of the elimination as similar to another; it reads
+     $\sum_h (-1)^{hA} i^{3h} = (1-i)\, i^{A^2}$. A constraint that is constantly odd gives the
+     zero function, which cannot occur for a stabilizer state. Both are part of the formal
+     elimination in `Stabilizer/GaussSum.lean`; nothing in the source needs correction there.
 
 ## 4. Glasser et al. (2018, `arXiv:1710.04045`), Gao & Duan (2017, `arXiv:1701.05039`), and Carleo, Nomura & Imada (2018, `arXiv:1802.09558`)
 
@@ -277,6 +207,13 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   identities on binary spins and map directly onto `QICLean.Circuit.Core.Qudit`
   (`hadamard`, `phaseShift`, `controlled_phaseShift`) and `TNLean.MPS.Defs` /
   `TNLean.PEPS.Defs`.
+- **Factor graphs and matrix products (`factorGraph_to_dbm`, `matrixProductTrace_to_dbm`)**: a
+  contraction of local tensors is a DBM once every tensor is an RBM factor; a tensor with zeros
+  is first written as a sum over one selector bit of a nowhere zero tensor. The trace of an
+  ordered product of matrices is such a contraction over closed paths of bond indices
+  (`Matrix.trace_ofFn_prod_eq_sum_cyclic` in QICLean), each index written in $k$ bits.
+  Translation-invariant MPS and the strings of a string-bond state are instances of this one
+  statement; PEPS use the factor graph directly.
 - **Carleo, Nomura & Imada (2018)**: The two-body Hubbard--Stratonovich
   identity (Methods Eq. 20), four-body gadget (Methods Eq. 21), and $N$-body
   classical Ising identity (Methods Eq. 22) hold identically on $\{-1,+1\}$
@@ -324,11 +261,18 @@ bridge layers or wrapper architectures.
     and neurons $\le 9 r(k+1)$.
   - Combine the tensor-product hat partition of unity $\phi_{\mathbf{m}}(x) = \prod_i \psi(N x_i - m_i)$
     ($3d$ ReLUs per anchor, depth $1$) with local Taylor polynomials of order $< s$
-    (`HasTaylorOrder d s M f`, verified for $L$-Lipschitz functions at $s = 1$
-    and 1D $C^{1,1}$ functions at $s = 2$). Choosing $N = \lceil (2M/\varepsilon)^{1/s}\rceil$
+    (`HasTaylorOrder d s M f`). Choosing $N = \lceil (2M/\varepsilon)^{1/s}\rceil$
     and $k = O_{d,s,M}(\log(1/\varepsilon))$ yields depth $O_{d,s,M}(\log(1/\varepsilon) + 1)$
-    and neuron count $O_{d,s,M}(\varepsilon^{-d/s}(\log(1/\varepsilon) + 1))$.
-- **Classical Fourier Barron theorem (Barron 1993 Theorem 1, `RigorousNN/FNN/FourierBarron.lean`)**:
+    and $O_{d,s,M}(\varepsilon^{-d/s}(\log(1/\varepsilon) + 1))$ neurons and weights. The terms do
+    not depend on $f$: one architecture serves the class, and the Taylor coefficients are the
+    weights of the output unit.
+  - *From weak derivatives to Taylor polynomials* (`RigorousNN/FNN/SobolevTaylor.lean`): at a
+    point at distance more than the bump radius from the boundary, the translated bump is a
+    test function, so mollifying the weak derivatives of $f$ gives the partial derivatives of
+    the mollified $f$, bounded by the same constant. Taylor's formula with these uniform
+    bounds passes to the limit: a.e. convergence is convergence on a dense set, and the
+    coefficients at each point range in a compact set. No Sobolev embedding is needed.
+- **Fourier--Barron rate for finite Fourier sums, with half of Barron's constant (`RigorousNN/FNN/FourierBarron.lean`)**:
   - *Cosine-to-ramp decomposition*: On $[-a, a]$, splitting $z \ge 0$ and $z \le 0$
     and applying MVT on $M$ equal subintervals of width $h = a/M$ represents
     $\cos(z + \theta) - \cos\theta$ within $a^2/M$ by $2M$ ramp terms of total
@@ -344,6 +288,17 @@ bridge layers or wrapper architectures.
     Barron's original $2 r C_f / \sqrt{m}$ — for depth-$1$, width-$m$ `ramp`/`sigmoid`
     networks, depth-$1$, width-$2m$ `IsReLUMLP` networks, and complex Fourier sums
     via polar reduction.
+- **Networks adapted to the function (Yarotsky 2017 Theorem 2, `RigorousNN/FNN/AdaptiveNetwork.lean`)**:
+  This is Shannon's counting argument for circuits. Round a $1$-Lipschitz $f$ on the grid of
+  $Tm$ pieces to multiples of $1/(Tm)$. The increments are $-1$, $0$, or $1$ units, so on each of
+  the $T$ intervals of $m$ pieces the shape is one of $3^m$ patterns. Build each pattern once and
+  let all intervals with the same pattern feed it; which interval feeds which pattern is recorded
+  in the wiring. The size is $O(T + m 3^m)$ for the accuracy $2/(Tm)$, and
+  $m \approx \tfrac12\log_3(1/\varepsilon)$ gives $O(1/(\varepsilon\log(1/\varepsilon)))$. The position
+  in an interval jumps from $1$ to $0$ at the grid points, so it is computed wrongly on a short
+  interval before each of them. The patterns minus their chords vanish at both ends, and a gate
+  $\operatorname{ReLU}(a + 2\varphi - 1) - \operatorname{ReLU}(2\varphi - 1)$ with $|a| \le 1$ replaces the wrong values
+  by $0$ at the cost of a small error.
 - **Deep ReLU super-convergence via bit extraction (Yarotsky 2018, `RigorousNN/FNN/SuperConvergence.lean`)**:
   - Extend $L$-Lipschitz $f$ on $[0, 1]$ by clamping to $\mathbb{R}$, encode values
     on $N$ coarse intervals $\times$ $N$ fine steps ($h = 1/N^2$) by greedy
@@ -436,8 +391,10 @@ natively on `RigorousNN.NN.Layer` (`Layer.IsSoftplus` and `Layer.toSoftplus`).
     `IsSoftplus` log-polar readout and pairs with Claim 1 for fidelity
     $F \ge 1 - \varepsilon^2$.
   - Corollary 2 compiles `OpenMPS N χ` into `ArithCircuit ℂ` both sequentially
-    (depth $O(N)$) and via a balanced binary-tree parallel contraction (depth
-    $O(\log N)$), yielding $\tilde O(\log N + \sqrt{1/\varepsilon})$ depth.
+    (depth $O(N)$) and by a balanced binary tree (depth $O(\log N)$). In the network the tree
+    has depth $O(\log N \log \chi)$; the readout adds $O(\log^2(\log(B/f_{\min})/\varepsilon))$
+    layers and $O(\log(1/\varepsilon)\sqrt{1/\varepsilon})$ neurons, so $\sqrt{1/\varepsilon}$
+    enters the size and not the depth.
   - Corollary 4 realizes volume-law NQS directly as native `Layer.IsSoftplus`
     networks (using `log(1 + exp(θ)) = softplus(θ)` or `toSoftplus` on ReLU
     graph states), separating `IsSoftplus` NQS from MPS.
@@ -482,8 +439,9 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
        and structural induction on `mpsParCircuit` and `mpsSeqCircuit`
        (`mpsParCircuit_splitComplex_le`, `mpsSeqCircuit_splitComplex_le`) bounds
        all split outputs by $B \le (16(D + 1))^{L + 1}$, eliminating all
-       unquantified parameters and yielding explicit polynomial depth
-       $O(L^2 \log^2(L/\varepsilon))$ and neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.
+       unquantified parameters. The bisection readout sees only
+       $\log\log(B/f_{\min})$, so the depth is $O(\log^2(L/\varepsilon))$ in the
+       parallel case, with neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.
 - **Quasi-1D bounded-width strips (`RigorousNN/NTC/StripGroundState.lean`)**:
   - Lifts `TNLean.MPS.AreaLaw.exists_stripMPS_norm_sub_le` on rectangular
     strips $L \times w$ ($L, w \ge 1$) into end-to-end ReLU FNN, exact

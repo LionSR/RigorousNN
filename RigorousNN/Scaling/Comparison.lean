@@ -5,6 +5,7 @@ Authors: RigorousNN contributors
 -/
 import RigorousNN.Benchmarks.FlashAttention
 import RigorousNN.Scaling.Compute
+import RigorousNN.Scaling.ComputeFrontier
 import RigorousNN.Scaling.Data
 
 /-!
@@ -35,7 +36,13 @@ constant is fitted here.
 * `kaplan_exponents_sum`, `kaplanPredictedAlphaCMin`, `kaplan_predicted_alphaCMin`,
   `kaplan_predicted_paramExponent`, `kaplan_dataExponent`, `kaplan_dataLimitedExponent` — the
   empirical exponents of model size, batch size and steps sum to one; the formula for the
-  compute exponent gives `0.0520` with the printed constants, where the paper states `0.054`.
+  compute exponent gives `0.0520` with the printed constants, where the paper states `0.054`
+  in the text and `0.052` in the appendix.
+* `kaplan_alphaC_eq`, `kaplan_alphaCMin_rounding` — that formula is the exponent of the frontier
+  derived in `RigorousNN.Scaling.StepLaw`, and no exponents that round to the printed ones give a
+  value that rounds to `0.054`.
+* `chinchilla_interval_rounding` — exponents that round to the printed `0.34` and `0.28` can give
+  a value in the printed interval of Approach 3.
 
 ## Predictions
 
@@ -182,6 +189,13 @@ theorem chinchilla_approach3_point_outside :
       Chinchilla.approach3.b < Chinchilla.approach3.bLow := by
   norm_num [Chinchilla.approach3]
 
+/-- The printed interval of Approach 3 is compatible with the printed `α = 0.34` and `β = 0.28`
+once their rounding is allowed for: for `α = 0.34`, `β = 0.283` the exponent is in the interval. -/
+theorem chinchilla_interval_rounding : ∃ α β : ℚ, |α - Chinchilla.fitAlpha| < 0.005 ∧
+    |β - Chinchilla.fitBeta| < 0.005 ∧ Chinchilla.approach3.aLow < β / (α + β) ∧
+      β / (α + β) < Chinchilla.approach3.aHigh :=
+  ⟨0.34, 0.283, by norm_num [Chinchilla.fitAlpha, Chinchilla.fitBeta, Chinchilla.approach3]⟩
+
 /-- The refit gives an exponent inside the printed interval of Approach 2. -/
 theorem replication_paramExponent :
     (Chinchilla.approach2.aLow : ℝ) < replicationLaw.paramExponent ∧
@@ -211,13 +225,33 @@ theorem kaplanPredictedAlphaCMin_sum {αS αB αN : ℚ} (hS : 0 < αS) (hB : 0 
   ring
 
 /-- With the printed exponents the formula gives a value between `0.0519` and `0.0520`; the
-paper states `0.054` and measures `0.050`. -/
+paper states `0.054` in the text, `0.052` in the appendix, and measures `0.050`. -/
 theorem kaplan_predicted_alphaCMin :
     0.0519 < kaplanPredictedAlphaCMin Kaplan.alphaS Kaplan.alphaB Kaplan.alphaN ∧
       kaplanPredictedAlphaCMin Kaplan.alphaS Kaplan.alphaB Kaplan.alphaN < 0.0520 ∧
-      Kaplan.statedPredictedAlphaCMin = 0.054 ∧ Kaplan.alphaCMin = 0.050 := by
+      Kaplan.statedPredictedAlphaCMin = 0.054 ∧ Kaplan.appendixPredictedAlphaCMin = 0.052 ∧
+      Kaplan.alphaCMin = 0.050 := by
   norm_num [kaplanPredictedAlphaCMin, Kaplan.alphaS, Kaplan.alphaB, Kaplan.alphaN,
-    Kaplan.statedPredictedAlphaCMin, Kaplan.alphaCMin]
+    Kaplan.statedPredictedAlphaCMin, Kaplan.appendixPredictedAlphaCMin, Kaplan.alphaCMin]
+
+/-- The formula is the exponent of the compute-efficient frontier `StepLaw.powerLaw_le_loss`. -/
+theorem kaplan_alphaC_eq (Nc Sc Bs : ℝ) (αS αB αN : ℚ) :
+    (StepLaw.mk Nc Sc Bs αN αS αB).αC = kaplanPredictedAlphaCMin αS αB αN := by
+  simp [StepLaw.αC, kaplanPredictedAlphaCMin]
+
+/-- **The stated `0.054` is not a rounding effect.** If the exponents round to the printed
+`α_S = 0.76`, `α_B = 0.21` and to `α_N = 0.076` or `0.077`, the two printed values, then the formula
+gives less than `0.0531`, and so does not round to `0.054`. -/
+theorem kaplan_alphaCMin_rounding {αS αB αN : ℚ} (hS : 0 < αS) (hS' : αS ≤ 0.765) (hB : 0 < αB)
+    (hB' : αB ≤ 0.215) (hN : 0 < αN) (hN' : αN ≤ 0.0775) :
+    kaplanPredictedAlphaCMin αS αB αN < 0.0531 := by
+  have h1 : 1 / 0.765 ≤ 1 / αS := one_div_le_one_div_of_le hS hS'
+  have h2 : 1 / 0.215 ≤ 1 / αB := one_div_le_one_div_of_le hB hB'
+  have h3 : 1 / 0.0775 ≤ 1 / αN := one_div_le_one_div_of_le hN hN'
+  unfold kaplanPredictedAlphaCMin
+  rw [div_lt_iff₀ (by positivity)]
+  norm_num at h1 h2 h3 ⊢
+  linarith
 
 /-- The exponent of the optimal model size: the formula with the printed exponents gives a
 value between `0.68` and `0.69`; the stated `0.71` is the stated `0.054` divided by `α_N`,

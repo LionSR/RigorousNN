@@ -5,9 +5,14 @@ import RigorousNN.NN.Recurrent
 import RigorousNN.NN.Attention
 import RigorousNN.NN.FlashAttention
 import RigorousNN.NN.AttentionCost
+import RigorousNN.NN.ExternalMemory
+import RigorousNN.NN.FlashAttentionIO
+import RigorousNN.NN.StandardAttentionIO
+import RigorousNN.NN.MatmulIO
 import RigorousNN.NN.Lipschitz
 import RigorousNN.NN.Loss
 import RigorousNN.NN.Expressivity
+import RigorousNN.NN.EdgeCount
 import RigorousNN.NN.Softplus
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
@@ -16,6 +21,9 @@ import RigorousNN.FNN.UATVariants
 import RigorousNN.FNN.DepthSeparation
 import RigorousNN.FNN.PiecewiseAffine
 import RigorousNN.FNN.DepthSeparationAverage
+import RigorousNN.FNN.PiecewisePolynomial
+import RigorousNN.FNN.SemialgebraicNetwork
+import RigorousNN.FNN.DepthSeparationL1
 import RigorousNN.FNN.DeepSquare
 import RigorousNN.FNN.DeepPower
 import RigorousNN.FNN.DeepProduct
@@ -27,7 +35,12 @@ import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.FNN.Euclidean
 import RigorousNN.FNN.MinWidthUAT
 import RigorousNN.FNN.YarotskySobolev
+import RigorousNN.FNN.SobolevTaylor
+import RigorousNN.FNN.DepthLowerBoundC2
+import RigorousNN.FNN.AdaptiveNetwork
 import RigorousNN.FNN.FourierBarron
+import RigorousNN.FNN.BarronTheorem
+import RigorousNN.FNN.C1Approximation
 import RigorousNN.FNN.SuperConvergence
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
@@ -353,6 +366,7 @@ import RigorousNN.FNN.SplineLoop
 import RigorousNN.Benchmarks.FlashAttention
 import RigorousNN.Benchmarks.AttentionCostComparison
 import RigorousNN.Scaling.Law
+import RigorousNN.Scaling.ComputeFrontier
 import RigorousNN.Scaling.Compute
 import RigorousNN.Scaling.Data
 import RigorousNN.Scaling.Comparison

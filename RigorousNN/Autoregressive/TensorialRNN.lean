@@ -575,7 +575,7 @@ private lemma vecNormSq_eq_zero_iff {D : ℕ} (x : Fin D → ℂ) : vecNormSq x 
   · rintro rfl α _
     simp
 
-private lemma vecNormSq_smul {D : ℕ} (c : ℂ) (x : Fin D → ℂ) :
+lemma vecNormSq_smul {D : ℕ} (c : ℂ) (x : Fin D → ℂ) :
     vecNormSq (c • x) = ‖c‖ ^ 2 * vecNormSq x := by
   unfold vecNormSq
   simp_rw [Pi.smul_apply, smul_eq_mul, norm_mul, mul_pow, ← Finset.mul_sum]
@@ -590,22 +590,21 @@ private lemma ofReal_vecNormSq {D : ℕ} (x : Fin D → ℂ) :
   push_cast
   refine Finset.sum_congr rfl fun α _ => ofReal_norm_sq (x α)
 
-/-- Bulk right-isometry preserves squared norm summed over the physical spin `s : Fin 2`. -/
-private lemma sum_vecNormSq_vecMul_of_right_iso {D : ℕ}
-    (W : Fin 2 → Matrix (Fin D) (Fin D) ℂ)
-    (hiso : ∑ s : Fin 2, W s * (W s)ᴴ = 1) (h : Fin D → ℂ) :
+/-- Right-isometry preserves squared Euclidean norm summed over `s : Fin 2`. -/
+lemma sum_vecNormSq_vecMul {d₁ d₂ : ℕ}
+    (W : Fin 2 → Matrix (Fin d₁) (Fin d₂) ℂ)
+    (hiso : ∑ s : Fin 2, W s * (W s)ᴴ = 1) (h : Fin d₁ → ℂ) :
     (∑ s : Fin 2, vecNormSq (h ᵥ* W s)) = vecNormSq h := by
   apply Complex.ofReal_injective
   push_cast
   simp_rw [ofReal_vecNormSq]
   have hterm : ∀ s : Fin 2,
-      (∑ β : Fin D, (h ᵥ* W s) β * star ((h ᵥ* W s) β)) =
-        ∑ α : Fin D, ∑ γ : Fin D,
-          h α * star (h γ) * (W s * (W s)ᴴ) α γ := by
+      (∑ β : Fin d₂, (h ᵥ* W s) β * star ((h ᵥ* W s) β)) =
+        ∑ α : Fin d₁, ∑ γ : Fin d₁, h α * star (h γ) * (W s * (W s)ᴴ) α γ := by
     intro s
-    have hmul : ∀ β : Fin D,
+    have hmul : ∀ β : Fin d₂,
         (h ᵥ* W s) β * star ((h ᵥ* W s) β) =
-          ∑ α : Fin D, ∑ γ : Fin D,
+          ∑ α : Fin d₁, ∑ γ : Fin d₁,
             h α * star (h γ) * (W s α β * (W s)ᴴ β γ) := by
       intro β
       simp only [Matrix.vecMul, dotProduct, star_sum, star_mul', Matrix.conjTranspose_apply]
@@ -623,12 +622,13 @@ private lemma sum_vecNormSq_vecMul_of_right_iso {D : ℕ}
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun α _ => ?_
   rw [Finset.sum_comm]
-  have hinner : ∀ γ : Fin D,
+  have hinner : ∀ γ : Fin d₁,
       (∑ s : Fin 2, h α * star (h γ) * (W s * (W s)ᴴ) α γ) =
         h α * star (h γ) * (if α = γ then 1 else 0) := by
     intro γ
     rw [← Finset.mul_sum]
-    have hent : (∑ s : Fin 2, (W s * (W s)ᴴ) α γ) = (1 : Matrix (Fin D) (Fin D) ℂ) α γ := by
+    have hent : (∑ s : Fin 2, (W s * (W s)ᴴ) α γ) =
+        (1 : Matrix (Fin d₁) (Fin d₁) ℂ) α γ := by
       rw [← Matrix.sum_apply, hiso]
     rw [hent, Matrix.one_apply]
   simp_rw [hinner, mul_ite, mul_one, mul_zero]
@@ -767,7 +767,7 @@ noncomputable def ARTensorialRNN.toARState {n D : ℕ}
               vecNormSq (h ᵥ* rnn.W k s) := fun s =>
           norm_ofReal_sqrt_sq (vecNormSq_nonneg _)
         simp_rw [hterm]
-        rw [sum_vecNormSq_vecMul_of_right_iso (rnn.W k) (rnn.W_right_iso k hlt) h, hh1]
+        rw [sum_vecNormSq_vecMul (rnn.W k) (rnn.W_right_iso k hlt) h, hh1]
     · simp only [hlt, ↓reduceIte]
       by_cases hh0 : vecNormSq h = 0
       · simp only [hh0, ↓reduceIte]

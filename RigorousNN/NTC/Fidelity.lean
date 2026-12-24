@@ -5,6 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 import Mathlib.Analysis.Calculus.Deriv.MeanValue
+import Mathlib.Analysis.InnerProductSpace.Basic
 import Mathlib.Analysis.SpecialFunctions.Complex.Log
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
@@ -197,6 +198,27 @@ lemma fidelity_scale_right {ψ φ : α → ℂ} {c : ℂ} (hc : c ≠ 0) :
   simpa using fidelity_scale_invariant (ψ := ψ) (φ := φ) one_ne_zero hc
 
 end Fidelity
+
+/-- **Normalized distance controls fidelity.** If the normalization of `ψ` is within `δ` of the
+unit vector `Ω` up to a phase, then `1 - δ ^ 2 ≤ |⟨Ω, ψ⟩|² / ‖ψ‖²`: with `t = |⟨Ω, ψ⟩| / ‖ψ‖` the
+squared distance is at least `2 - 2 t`, and `2 t - 1 ≤ t ^ 2`. -/
+theorem one_sub_sq_le_norm_inner_sq_div {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    {Ω ψ : E} (hΩ : ‖Ω‖ = 1) (hψ : ψ ≠ 0) {θ δ : ℝ}
+    (hdist : ‖((‖ψ‖⁻¹ : ℝ) : ℂ) • ψ - Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ≤ δ) :
+    1 - δ ^ 2 ≤ ‖inner ℂ Ω ψ‖ ^ 2 / ‖ψ‖ ^ 2 := by
+  have hpos : 0 < ‖ψ‖ := norm_pos_iff.mpr hψ
+  have hc : ‖((‖ψ‖⁻¹ : ℝ) : ℂ)‖ = ‖ψ‖⁻¹ := by
+    rw [Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hpos.le)]
+  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := Complex.norm_exp_ofReal_mul_I θ
+  have hre : RCLike.re (inner ℂ (((‖ψ‖⁻¹ : ℝ) : ℂ) • ψ)
+      (Complex.exp ((θ : ℂ) * Complex.I) • Ω)) ≤ ‖inner ℂ Ω ψ‖ / ‖ψ‖ := by
+    refine (RCLike.re_le_norm _).trans_eq ?_
+    rw [inner_smul_left, inner_smul_right, norm_mul, norm_mul, RCLike.norm_conj, hc, hphase,
+      one_mul, norm_inner_symm, inv_mul_eq_div]
+  have hsq := pow_le_pow_left₀ (norm_nonneg _) hdist 2
+  rw [@norm_sub_sq ℂ, norm_smul, norm_smul, hc, hphase, hΩ, inv_mul_cancel₀ hpos.ne'] at hsq
+  rw [← div_pow]
+  nlinarith [sq_nonneg (‖inner ℂ Ω ψ‖ / ‖ψ‖ - 1)]
 
 /-! ## 2. Claim 1: Log-Domain Infinity Norm Implies High Fidelity -/
 

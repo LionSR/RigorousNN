@@ -6,13 +6,13 @@
 
 \input{command}
 
-\title{Uniform-Norm Form of the Depth Separation of Telgarsky (2016)}
+\title{Norm, Constant and Network Model in the Depth Separation of Telgarsky (2016)}
 \author{}
 \date{\today}
 
 \begin{document}
 \maketitle
-\gapnote{scope-restriction}{open}
+\gapnote{scope-restriction}{resolved}
 
 \section{The cited theorem}
 
@@ -25,33 +25,27 @@ where $\mathcal C$ contains the functions computed by networks of $(t, \alpha, \
 
 \section{The formal theorem}
 
-Let $T(x) = 2\max(x, 0) - 4\max(x - \tfrac{1}{2}, 0)$ be the tent map. The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.relu_depth_separation}, \leanid{RigorousNN.FNN.relu_depth_separation_shallow}, \leanid{RigorousNN.NN.Layer.isCPWA_scalar}, and \leanid{RigorousNN.FNN.IsCPWA.sawtooth_error} in \doclink{RigorousNN/FNN/DepthSeparation}.} proves that $T^{k+1}$ is computed by a $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $2$, and that for all $d \ge 1$ and all $k, L, m$ with $(m + 1)^L \le 2^k$ every $\operatorname{ReLU}$ network $g : \R^d \to \R$ with $L$ hidden layers of width at most $m$ satisfies
+The formal theorem\footnote{Formal declaration: \leanid{RigorousNN.FNN.telgarsky_depth_separation} in \doclink{RigorousNN/FNN/DepthSeparationL1}; its two halves are \leanid{RigorousNN.FNN.telgarsky_semialgebraic} and \leanid{RigorousNN.FNN.telgarsky_decision_trees}.} is the cited theorem with a larger constant: for every $k$ and every $d \ge 1$ there is a $\operatorname{ReLU}$ network with $2k^3 + 8$ layers, $3k^3 + 12$ nodes and at most $4 + d$ distinct parameters, computing $f$, such that
 \begin{align}
-  \sup_{x \in [0,1]^d} |T^{k+1}(x_1) - g(x)| \ge \tfrac{1}{2}.
+  \int_{[0,1]^d} |f(x) - g(x)| \, dx \ge \frac{1}{16}
   \tag{\path{formal}}
 \end{align}
-The case $d = 1$ is proved first; the general case follows by restricting $g$ to the line $t \mapsto (t, 0, \dots, 0)$, which absorbs an affine map into the first layer and changes neither depth nor width.\footnote{Formal declaration: \leanid{RigorousNN.FNN.relu_depth_separation_multiDim} in \doclink{RigorousNN/FNN/DeepProduct}.}
-
-A second formal theorem\footnote{Formal declaration: \leanid{RigorousNN.FNN.relu_depth_separation_average} in \doclink{RigorousNN/FNN/DepthSeparationAverage}.} replaces the supremum by an average over the dyadic sample points $x_j = j / 2^{k+1}$: for $d = 1$,
-\begin{align}
-  \sum_{j=0}^{2^{k+1}} |g(x_j) - T^{k+1}(x_j)| \ge 2^{k} + 1 - (m + 1)^L,
-  \tag{\path{formal-mean}}
-\end{align}
-so the mean absolute error on these $2^{k+1} + 1$ points exceeds $\tfrac{1}{4}$ when $2(m + 1)^L \le 2^{k}$.
+for every $g$ in either of the two classes of the source.
 
 \section{Comparison}
 
-The formal theorem uses the same two mechanisms as the source: a network with $L$ layers of width $m$ computes a piecewise-affine function with at most $(m + 1)^L$ pieces, and the iterated tent map oscillates $2^k$ times. The source compares depth $\Theta(k^3)$ with depth $k$ at $2^k$ nodes; the formal theorem compares depth $k + 1$ with any depth $L$ and width $m$ subject to $(m + 1)^L \le 2^k$, so it does not reproduce the cubic depth gap of the source statement but applies to every pair of depths. It differs from the source in three respects.
-\begin{align}
-  \text{norm:}\quad & \|\cdot\|_{L^\infty([0,1]^d)} \text{ instead of } \|\cdot\|_{L^1([0,1]^d)},\\
-  \text{gates:}\quad & \operatorname{ReLU} \text{ only},\\
-  \text{size measure:}\quad & (m + 1)^L \le 2^k \text{ in terms of the width } m \text{ and depth } L.
-\end{align}
-A lower bound in $L^1([0,1]^d)$ implies the same lower bound in the uniform norm, so the source inequality, with its constant $\tfrac{1}{64}$, is stronger in the choice of norm; the formal inequality has the sharp uniform constant $\tfrac{1}{2}$, attained by the constant function $\tfrac{1}{2}$. The formal size condition is a statement about the product structure of depth and width and applies to every depth $L$, including $L = 1$, where it gives the width bound $m \ge 2^k$ for single-hidden-layer networks.
+\begin{itemize}
+  \item \emph{Constant.} The source compares the areas of the teeth of $f$ on which $g$ is on the wrong side of $\tfrac{1}{2}$. The formal proof pairs $x$ with $x + 2^{-K}$, where $K = k^3 + 4$ is the number of folds; there $f(x + 2^{-K}) = 1 - f(x)$, so one of the two errors is at least $|f(x) - \tfrac{1}{2}|$ unless $g$ crosses $\tfrac{1}{2}$ in between. This gives $\tfrac{1}{8} - C / 2^{K+2}$ for a function with fewer than $C$ crossings on each line,\footnote{\leanid{RigorousNN.FNN.sawtooth_cube_error}.} and $\tfrac{1}{16}$ for $C = 4 \cdot 2^{k^3}$.
+  \item \emph{Networks.} A gate of the formal network\footnote{\leanid{RigorousNN.FNN.IsSemialgebraicGate} and \leanid{RigorousNN.FNN.SemialgebraicNetwork} in \doclink{RigorousNN/FNN/SemialgebraicNetwork}.} may read the input and every earlier layer. The source lets only the first layer read the input, so its class is contained in the formal one. The source gives gates explicit parameter arguments; for a fixed network these are constants, and fixing arguments of a gate does not change its type.\footnote{\leanid{RigorousNN.FNN.IsSemialgebraicGate.comp_affine}.}
+  \item \emph{The bound $2^k / (t\alpha\beta)$.} It presupposes $t, \alpha, \beta \ge 1$; the formal theorem has these inequalities as hypotheses, in agreement with the hypothesis $\min\{\alpha_i, \beta_i\} \ge 1$ in the crossing lemma of the source.
+  \item \emph{Crossing count.} The source bounds the crossings by $2(2tm\alpha/l)^l\beta^{l^2}$ with the concavity of the logarithm. The formal proof bounds the number of gates of each layer by the total number of gates and obtains $4 \cdot 2^{k^3}$ directly. Breakpoints are removed from the line instead of being assigned to one of the adjacent intervals, so the lemma of the source on refining partitions with open and closed end points is not needed.
+\end{itemize}
+
+The library also has the uniform-norm lower bound $\tfrac{1}{2}$ for all depths $L$ and widths $m$ with $(m+1)^L \le 2^k$,\footnote{\leanid{RigorousNN.FNN.relu_depth_separation_multiDim} in \doclink{RigorousNN/FNN/DeepProduct}.} and for the same networks the integral bound $\tfrac{1}{8} - (m+1)^L / 2^{k+2}$.\footnote{\leanid{RigorousNN.FNN.relu_depth_separation_L1} in \doclink{RigorousNN/FNN/DepthSeparationL1}.} The companion results of the source on random labels and on the Vapnik--Chervonenkis dimension are not formalized.
 
 \section{Conclusion}
 
-The formal theorem is a scope restriction of the cited theorem to $\operatorname{ReLU}$ gates and the uniform norm. The integral ($L^1$) lower bound is formalized only in the discrete form of an average over the dyadic sample points; semi-algebraic gates and decision trees are not formalized.
+The cited theorem is formalized for both classes of approximants, with $\tfrac{1}{16}$ in place of $\tfrac{1}{64}$. No hypothesis is added.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

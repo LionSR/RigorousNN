@@ -108,6 +108,10 @@ def statedDataExponent : ℚ := 0.74
 *Predictions from `L(N, S_min)`*). -/
 def statedPredictedAlphaCMin : ℚ := 0.054
 
+/-- Stated value of the same formula in the appendix *Empirical Model of Compute-Efficient
+Frontier*. -/
+def appendixPredictedAlphaCMin : ℚ := 0.052
+
 /-- Stated value of the predicted exponent `α_C^min / α_N` of the optimal model size. -/
 def statedPredictedParamExponent : ℚ := 0.71
 
@@ -329,6 +333,9 @@ def archTable : List ArchRow :=
 
 /-- The smallest model of the architecture table. -/
 def archSmall : ArchRow := ⟨"GPT-3 Small", 12, 768, 12, 64, 125⟩
+
+/-- The row of GPT-3 XL. -/
+def archXL : ArchRow := ⟨"GPT-3 XL", 24, 2048, 24, 128, 1320⟩
 
 /-- The 13 billion parameter model of the architecture table, as printed. -/
 def arch13B : ArchRow := ⟨"GPT-3 13B", 40, 5140, 40, 128, 12850⟩

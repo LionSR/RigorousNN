@@ -41,7 +41,7 @@ explicit polynomial resource bounds:
      `m₂ ≤ (L - 1) * Nat.clog 2 D + L`.
    * `gapped_1d_chain_softplus_nqs_parallel` & `gapped_1d_chain_softplus_nqs_sequential`:
      pure softplus NQS (`Layer (4 * (L * 2)) 2`) via Sharir–Shashua–Carleo (2022) with **explicit
-     polynomial** depth `O(L² log²(L / ε))` and neuron count `poly(L, 1 / ε)`.
+     polynomial** depth `O(log²(L / ε))` and neuron count `poly(L, 1 / ε)`.
 -/
 
 open scoped BigOperators Matrix Matrix.Norms.L2Operator
@@ -876,46 +876,12 @@ theorem fidelity_ge_one_sub_sq_of_normalized_dist_le {n : ℕ}
       ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
           Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ≤ δ) :
     1 - δ ^ 2 ≤ fidelity (fun v => Ω v) ψ := by
-  let u : EuclideanSpace ℂ (Fin n → Fin 2) := ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ
-  have hψp : 0 < ‖qubitVec ψ‖ := norm_pos_iff.mpr hψ
-  have hu : ‖u‖ = 1 := by
-    rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hψp.le),
-      inv_mul_cancel₀ hψp.ne']
-  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := by simp [mul_comm]
-  have hfid_eq : fidelity (fun v => Ω v) ψ = ‖@inner ℂ _ _ Ω u‖ ^ 2 := by
-    have hΩvec : qubitVec (fun v => Ω v) = Ω := rfl
-    have hinner : @inner ℂ _ _ Ω u =
-        ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) * innerProd (fun v => Ω v) ψ := by
-      change @inner ℂ _ _ (qubitVec (fun v => Ω v)) u = _
-      dsimp only [u]
-      rw [inner_smul_right, inner_qubitVec]
-    have hΩsq : normSq (fun v => Ω v) = 1 := by
-      rw [← norm_qubitVec_sq, hΩvec, hΩ, one_pow]
-    rw [hinner, norm_mul, mul_pow, Complex.norm_real,
-      Real.norm_of_nonneg (inv_nonneg.mpr hψp.le), inv_pow, norm_qubitVec_sq]
-    unfold fidelity
-    rw [hΩsq, one_mul, div_eq_inv_mul]
-  rw [hfid_eq]
-  by_cases hδ2 : 2 ≤ δ ^ 2
-  · nlinarith [sq_nonneg ‖@inner ℂ _ _ Ω u‖]
-  · push Not at hδ2
-    have hsq : ‖u - Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ^ 2 ≤ δ ^ 2 := by
-      have hδ0 : 0 ≤ δ := (norm_nonneg _).trans hdist
-      exact pow_le_pow_left₀ (norm_nonneg _) hdist 2
-    rw [@norm_sub_sq ℂ _ _ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω),
-      hu, norm_smul, hphase, hΩ, one_mul] at hsq
-    have hre_le :
-        RCLike.re (@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω)) ≤
-          ‖@inner ℂ _ _ Ω u‖ := by
-      calc RCLike.re (@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω))
-          ≤ ‖@inner ℂ _ _ u (Complex.exp ((θ : ℂ) * Complex.I) • Ω)‖ := Complex.re_le_norm _
-        _ = ‖@inner ℂ _ _ (Complex.exp ((θ : ℂ) * Complex.I) • Ω) u‖ := by
-            rw [← inner_conj_symm, RCLike.norm_conj]
-        _ = ‖@inner ℂ _ _ Ω u‖ := by
-            rw [inner_smul_left, norm_mul, RCLike.norm_conj, hphase, one_mul]
-    have h1 : 1 - δ ^ 2 / 2 ≤ ‖@inner ℂ _ _ Ω u‖ := by linarith
-    have hpos : 0 ≤ 1 - δ ^ 2 / 2 := by linarith
-    nlinarith [sq_nonneg (δ ^ 2 / 2)]
+  have h := one_sub_sq_le_norm_inner_sq_div hΩ hψ hdist
+  have hΩsq : normSq (fun v => Ω v) = 1 := by
+    rw [← norm_qubitVec_sq, show qubitVec (fun v => Ω v) = Ω from rfl, hΩ, one_pow]
+  rw [show inner ℂ Ω (qubitVec ψ) = innerProd (fun v => Ω v) ψ from inner_qubitVec _ _,
+    norm_qubitVec_sq] at h
+  rwa [fidelity, hΩsq, one_mul]
 
 /-- Unit-vector `ℓ²` closeness `‖qubitVec ψ - Ω‖ ≤ δ` implies quantum state fidelity
 `1 - δ ^ 2 ≤ fidelity (fun v => Ω v) ψ`. -/
@@ -998,86 +964,63 @@ private lemma normalized_dist_le_of_fidelity {n : ℕ} {ψ φ : (Fin n → Fin 2
     nlinarith
   nlinarith [norm_nonneg (w - Complex.exp ((θ : ℂ) * Complex.I) • u)]
 
-/-- Explicit logarithmic readout scale `K(N, D, δ) = O(N log D + log(1 / δ))` controlling the
-bisection-readout depth and neuron overhead when compiling any unit-normalized `OpenMPS N D` into
-a pure softplus NQS within normalized `ℓ²` error `δ ∈ (0, 1]`. -/
+/-- Explicit readout scale `K(N, D, δ) = O(log(N log D / δ))` controlling the bisection-readout
+depth and neuron overhead when compiling any unit-normalized `OpenMPS N D` into a pure softplus
+NQS within normalized `ℓ²` error `δ ∈ (0, 1]`. The amplitudes and partial contractions range over
+a ratio exponential in `N`, and `K` sees only the logarithm of the logarithm of that ratio. -/
 noncomputable def softplusMPSLogScale (N D : ℕ) (δ : ℝ) : ℝ :=
-  18 + (2 * (N : ℝ) + 1) * (Real.log (16 * ((D + 1 : ℕ) : ℝ)) / Real.log 2) +
-    2 * (Real.log (1 / δ) / Real.log 2)
+  Real.log (1152 / δ *
+    (6 + (2 * (N : ℝ) + 1) * Real.log (16 * ((D + 1 : ℕ) : ℝ)) + Real.log (1 / δ))) /
+      Real.log 2 + 1
 
 private lemma softplusMPSLogScale_bound {N D : ℕ} {δ B : ℝ}
     (hδ : 0 < δ) (hδ1 : δ ≤ 1)
     (hB_ge : δ / (32 * (4 : ℝ) ^ N) ≤ B)
     (hB_le : B ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1)) :
     let fMin := δ / (32 * (4 : ℝ) ^ N)
-    let Q := 24 * (B + 1) / (fMin * (δ / 4))
+    let Q := 24 * (1 + Real.log ((B + 1) / fMin)) / (δ / 4)
     let K := Real.log (12 * Q) / Real.log 2 + 1
     1 ≤ K ∧ K ≤ softplusMPSLogScale N D δ := by
   intro fMin Q K
   have hfMin_pos : 0 < fMin := by positivity
   have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hQ_ge1 : 1 ≤ Q := by
+  set b : ℝ := 16 * ((D + 1 : ℕ) : ℝ)
+  have hb4 : 4 ≤ b := by
+    have hD1 : (1 : ℝ) ≤ ((D + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos D
+    dsimp only [b]
+    linarith
+  have hratio1 : 1 ≤ (B + 1) / fMin := (one_le_div hfMin_pos).mpr (by linarith)
+  have hlog0 : 0 ≤ Real.log ((B + 1) / fMin) := Real.log_nonneg hratio1
+  have h12Q : 12 * Q = 1152 / δ * (1 + Real.log ((B + 1) / fMin)) := by
     dsimp only [Q]
-    rw [one_le_div (mul_pos hfMin_pos (by linarith))]
-    nlinarith
-  have hK_ge1 : 1 ≤ K := by
-    have hlog_nn : 0 ≤ Real.log (12 * Q) := Real.log_nonneg (by linarith)
-    dsimp only [K]
-    linarith [div_nonneg hlog_nn hlog2_pos.le]
-  refine ⟨hK_ge1, ?_⟩
-  have hbase_ge1 : (1 : ℝ) ≤ 16 * ((D + 1 : ℕ) : ℝ) := by
-    have hD1 : (1 : ℝ) ≤ ((D + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos D
-    linarith
-  have hbase_ge4 : (4 : ℝ) ≤ 16 * ((D + 1 : ℕ) : ℝ) := by
-    have hD1 : (1 : ℝ) ≤ ((D + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos D
-    linarith
-  have hpow_ge1 : (1 : ℝ) ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) := one_le_pow₀ hbase_ge1
-  have h4N_le : (4 : ℝ) ^ N ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ N :=
-    pow_le_pow_left₀ (by norm_num) hbase_ge4 N
-  have h12Q_le :
-      12 * Q ≤ (2 : ℝ) ^ 17 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) * (1 / δ) ^ 2 := by
-    have hQ_eq : 12 * Q = 36864 * (B + 1) * (4 : ℝ) ^ N * (1 / δ) ^ 2 := by
-      dsimp only [Q, fMin]
-      field_simp [hδ.ne']
-      ring
-    rw [hQ_eq]
-    have hB1 : B + 1 ≤ 2 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) := by linarith
-    have hprod : (B + 1) * (4 : ℝ) ^ N ≤
-        2 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) := by
-      calc (B + 1) * (4 : ℝ) ^ N
-          ≤ (2 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1)) * (16 * ((D + 1 : ℕ) : ℝ)) ^ N :=
-            mul_le_mul hB1 h4N_le (by positivity) (by positivity)
-        _ = 2 * ((16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) * (16 * ((D + 1 : ℕ) : ℝ)) ^ N) := by ring
-        _ = 2 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) := by
-            rw [← pow_add, show N + 1 + N = 2 * N + 1 by omega]
-    have hcoeff : (36864 : ℝ) * (2 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1)) ≤
-        (2 : ℝ) ^ 17 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) := by
-      have hp0 : 0 ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) := by positivity
-      nlinarith [show (36864 : ℝ) * 2 ≤ (2 : ℝ) ^ 17 by norm_num]
-    calc 36864 * (B + 1) * (4 : ℝ) ^ N * (1 / δ) ^ 2
-        = 36864 * ((B + 1) * (4 : ℝ) ^ N) * (1 / δ) ^ 2 := by ring
-      _ ≤ 36864 * (2 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1)) * (1 / δ) ^ 2 :=
-          mul_le_mul_of_nonneg_right
-            (mul_le_mul_of_nonneg_left hprod (by norm_num)) (by positivity)
-      _ ≤ (2 : ℝ) ^ 17 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) * (1 / δ) ^ 2 :=
-          mul_le_mul_of_nonneg_right hcoeff (by positivity)
-  have hlog_rhs :
-      Real.log ((2 : ℝ) ^ 17 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) * (1 / δ) ^ 2) /
-        Real.log 2 + 1 = softplusMPSLogScale N D δ := by
-    rw [Real.log_mul (by positivity) (by positivity),
-      Real.log_mul (by positivity) (by positivity),
-      Real.log_pow, Real.log_pow, Real.log_pow]
-    dsimp only [softplusMPSLogScale]
-    push_cast
-    field_simp [hlog2_pos.ne']
     ring
-  have hlog_le :
-      Real.log (12 * Q) ≤
-        Real.log ((2 : ℝ) ^ 17 * (16 * ((D + 1 : ℕ) : ℝ)) ^ (2 * N + 1) * (1 / δ) ^ 2) :=
-    Real.log_le_log (by linarith) h12Q_le
-  rw [← hlog_rhs]
-  dsimp only [K]
-  linarith [div_le_div_of_nonneg_right hlog_le hlog2_pos.le]
+  have h1152 : 1 ≤ 1152 / δ := (one_le_div hδ).mpr (by linarith)
+  have h12Q_ge : 1 ≤ 12 * Q := by
+    rw [h12Q]
+    exact one_le_mul_of_one_le_of_one_le h1152 (by linarith)
+  refine ⟨le_add_of_nonneg_left (div_nonneg (Real.log_nonneg h12Q_ge) hlog2_pos.le), ?_⟩
+  -- The ratio of the largest partial contraction to the smallest amplitude is exponential in `N`.
+  have hratio : (B + 1) / fMin ≤ 2 ^ 6 * b ^ (2 * N + 1) * (1 / δ) := by
+    have h4N : (4 : ℝ) ^ N ≤ b ^ N := pow_le_pow_left₀ (by norm_num) hb4 N
+    have hB1 : B + 1 ≤ 2 * b ^ (N + 1) := by
+      linarith [one_le_pow₀ (n := N + 1) (by linarith : 1 ≤ b)]
+    calc (B + 1) / fMin = 32 * ((B + 1) * (4 : ℝ) ^ N) * (1 / δ) := by
+          dsimp only [fMin]
+          field_simp
+      _ ≤ 32 * (2 * b ^ (N + 1) * b ^ N) * (1 / δ) := by gcongr
+      _ = 2 ^ 6 * b ^ (2 * N + 1) * (1 / δ) := by ring
+  have hlog : 1 + Real.log ((B + 1) / fMin) ≤
+      6 + (2 * (N : ℝ) + 1) * Real.log b + Real.log (1 / δ) := by
+    have h := Real.log_le_log (by linarith) hratio
+    rw [Real.log_mul (by positivity) (by positivity), Real.log_mul (by positivity) (by positivity),
+      Real.log_pow, Real.log_pow] at h
+    push_cast at h
+    linarith [Real.log_two_lt_d9]
+  dsimp only [K, softplusMPSLogScale]
+  refine add_le_add_left (div_le_div_of_nonneg_right ?_ hlog2_pos.le) 1
+  refine Real.log_le_log (by linarith) ?_
+  rw [h12Q]
+  exact mul_le_mul_of_nonneg_left hlog (by positivity)
 
 /-- Combine unit-MPS shift error `δ / 4` and softplus fidelity `1 - (δ / 4)^2` into normalized
 `ℓ²` closeness `≤ δ` up to a global phase. -/
@@ -1138,24 +1081,45 @@ private lemma softplus_unit_mps_error_combine {N : ℕ}
   rw [norm_smul, hphase, one_mul] at htri
   linarith
 
-/-- **Universal Unit-Normalized `OpenMPS` $\to$ Explicit-Polynomial Parallel Softplus NQS**:
-every unit-normalized `OpenMPS N D` (`N, D ≥ 1`) is approximated within normalized `ℓ²` error
-`δ ∈ (0, 1]` (up to global phase) by a pure softplus `Layer (4 * (N * 2)) 2` with explicit
-polynomial depth and neuron counts in `(N, D, 1 / δ)`. -/
-theorem unitOpenMPS_softplus_nqs_parallel {N D : ℕ} (hN : 1 ≤ N) (_hD : 1 ≤ D)
-    (mps : OpenMPS N D) (hmps_norm : ‖qubitVec mps.eval‖ = 1)
-    {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) :
+/-- A state `ψ` close to the unit MPS vector `Φ`, which is itself close to `Ω`, is close to `Ω`
+with the same global phase. -/
+theorem normalized_dist_le_add {N : ℕ} {ψ : (Fin N → Fin 2) → ℂ}
+    {Φ Ω : EuclideanSpace ℂ (Fin N → Fin 2)} {θ δ₁ δ₂ : ℝ}
+    (h₁ : ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
+      Complex.exp ((θ : ℂ) * Complex.I) • Φ‖ ≤ δ₁) (h₂ : ‖Φ - Ω‖ ≤ δ₂) :
+    ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
+      Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ≤ δ₁ + δ₂ := by
+  refine (norm_sub_le_norm_sub_add_norm_sub _ (Complex.exp ((θ : ℂ) * Complex.I) • Φ) _).trans
+    (add_le_add h₁ ?_)
+  rwa [← smul_sub, norm_smul, Complex.norm_exp_ofReal_mul_I, one_mul]
+
+/-- Compiling a unit-normalized MPS reduces to compiling MPS with entries at most `1` whose
+amplitudes have real and imaginary parts of modulus at least `δ / (32 * 4 ^ N)`: a right-canonical
+gauge bounds the entries, and a bond-dimension-one shift of norm `δ / 4` moves the amplitudes away
+from the axes. The natural numbers `d` and `n` are the depth and size of the contraction circuit,
+and `B` bounds its partial contractions. -/
+private lemma unitOpenMPS_softplus_nqs_of_compile {N D : ℕ} (mps : OpenMPS N D)
+    (hmps_norm : ‖qubitVec mps.eval‖ = 1) {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) {d n : ℕ}
+    (compile : ∀ mps' : OpenMPS N (D + 1), (∀ i, ‖mps'.leftVec i‖ ≤ 1) →
+      (∀ k s i j, ‖mps'.tensors k s i j‖ ≤ 1) → (∀ j, ‖mps'.rightVec j‖ ≤ 1) →
+      ∀ fMin : ℝ, 0 < fMin → fMin ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) →
+      (∀ v, fMin ≤ |(mps'.eval v).re| ∧ fMin ≤ |(mps'.eval v).im|) →
+      ∃ B : ℝ, fMin ≤ B ∧ B ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) ∧
+        let L := Real.log (12 * (24 * (1 + Real.log ((B + 1) / fMin)) / (δ / 4))) / Real.log 2 + 1
+        ∃ (η : ℝ) (net : Layer (4 * (N * 2)) 2), 0 < η ∧ net.IsSoftplus ∧
+          (net.depth : ℝ) ≤ d + (10 * L ^ 2 + 6 * L + 5) ∧
+          (net.numNeurons : ℝ) ≤ n + (360 * L ^ 2 + 84 * L +
+            2 * (Real.log (96 / (δ / 4)) / Real.sqrt (δ / 4 / 24)) + 24) ∧
+          1 - (δ / 4) ^ 2 ≤ fidelity mps'.eval (fun v =>
+            let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
+            Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ)))) :
     let K := softplusMPSLogScale N D δ
     ∃ (η : ℝ) (net : Layer (4 * (N * 2)) 2),
       0 < η ∧
       net.IsSoftplus ∧
-      (net.depth : ℝ) ≤
-        ((9 * (Nat.clog 2 N + 1) * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-            Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
-          (10 * K ^ 2 + 6 * K + 5) ∧
+      (net.depth : ℝ) ≤ d + (10 * K ^ 2 + 6 * K + 5) ∧
       (net.numNeurons : ℝ) ≤
-        ((852 * N * (D + 1) ^ 3 : ℕ) : ℝ) +
-          (360 * K ^ 2 + 84 * K + 2 * (Real.log (384 / δ) / Real.sqrt (δ / 96)) + 24) ∧
+        n + (360 * K ^ 2 + 84 * K + 2 * (Real.log (384 / δ) / Real.sqrt (δ / 96)) + 24) ∧
       (let ψ : (Fin N → Fin 2) → ℂ := fun v =>
          let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
          Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
@@ -1180,12 +1144,6 @@ theorem unitOpenMPS_softplus_nqs_parallel {N D : ℕ} (hN : 1 ≤ N) (_hD : 1 �
   rw [hfMin_eq] at hgap_mps
   set fMin : ℝ := δ / (32 * (4 : ℝ) ^ N)
   have hfMin_pos : 0 < fMin := by positivity
-  have hχ : 1 ≤ D + 1 := by omega
-  obtain ⟨η, net, hη, hsp, hdepth, hneur, _hlog, hfid⟩ :=
-    mps_parallel_log_depth_softplus_nqs hN hχ mps' hfMin_pos
-      (by linarith : 0 < δ / 4) (by linarith : δ / 4 ≤ 1) hgap_mps
-  set B := splitComplexOutBound (mpsParCircuit hN mps') fMin (Finset.univ.image mpsOneHot)
-  have hB_ge : fMin ≤ B := le_splitComplexOutBound _ _ _
   have hfMin_le_pow : fMin ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) := by
     have hf1 : fMin ≤ 1 := by
       dsimp only [fMin]
@@ -1196,19 +1154,18 @@ theorem unitOpenMPS_softplus_nqs_parallel {N D : ℕ} (hN : 1 ≤ N) (_hD : 1 �
       have hD1 : (1 : ℝ) ≤ ((D + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos D
       linarith
     linarith
-  have hB_le : B ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) :=
-    splitComplexOutBound_mpsParCircuit_le hN hχ mps' hL' hT' hR' hfMin_le_pow
+  obtain ⟨B, hB_ge, hB_le, η, net, hη, hsp, hdepth, hneur, hfid⟩ :=
+    compile mps' hL' hT' hR' fMin hfMin_pos hfMin_le_pow hgap_mps
   obtain ⟨hK1, hKle⟩ := softplusMPSLogScale_bound hδ hδ1 hB_ge hB_le
-  set K_act : ℝ := Real.log (12 * (24 * (B + 1) / (fMin * (δ / 4)))) / Real.log 2 + 1
+  set K_act : ℝ := Real.log (12 * (24 * (1 + Real.log ((B + 1) / fMin)) / (δ / 4))) / Real.log 2 + 1
   set K : ℝ := softplusMPSLogScale N D δ
   have hdepth' : (net.depth : ℝ) ≤
-      ((9 * (Nat.clog 2 N + 1) * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-          Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
+      d +
         (10 * K ^ 2 + 6 * K + 5) := by
     have hpoly : 10 * K_act ^ 2 + 6 * K_act + 5 ≤ 10 * K ^ 2 + 6 * K + 5 := by nlinarith
     linarith
   have hneur' : (net.numNeurons : ℝ) ≤
-      ((852 * N * (D + 1) ^ 3 : ℕ) : ℝ) +
+      n +
         (360 * K ^ 2 + 84 * K + 2 * (Real.log (384 / δ) / Real.sqrt (δ / 96)) + 24) := by
     have hpoly : 360 * K_act ^ 2 + 84 * K_act ≤ 360 * K ^ 2 + 84 * K := by nlinarith
     have h384 : (96 : ℝ) / (δ / 4) = 384 / δ := by ring
@@ -1226,6 +1183,39 @@ theorem unitOpenMPS_softplus_nqs_parallel {N D : ℕ} (hN : 1 ≤ N) (_hD : 1 �
   obtain ⟨θ, hdist⟩ := softplus_unit_mps_error_combine hδ hδ1 hmps_norm hshift hψ_ne hfid
   exact ⟨η, net, hη, hsp, hdepth', hneur', hψ_ne, θ, hdist⟩
 
+/-- **Universal Unit-Normalized `OpenMPS` $\to$ Explicit-Polynomial Parallel Softplus NQS**:
+every unit-normalized `OpenMPS N D` (`N, D ≥ 1`) is approximated within normalized `ℓ²` error
+`δ ∈ (0, 1]` (up to global phase) by a pure softplus `Layer (4 * (N * 2)) 2` with explicit
+polynomial depth and neuron counts in `(N, D, 1 / δ)`. -/
+theorem unitOpenMPS_softplus_nqs_parallel {N D : ℕ} (hN : 1 ≤ N) (_hD : 1 ≤ D)
+    (mps : OpenMPS N D) (hmps_norm : ‖qubitVec mps.eval‖ = 1)
+    {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) :
+    let K := softplusMPSLogScale N D δ
+    ∃ (η : ℝ) (net : Layer (4 * (N * 2)) 2),
+      0 < η ∧
+      net.IsSoftplus ∧
+      (net.depth : ℝ) ≤
+        ((9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
+          (10 * K ^ 2 + 6 * K + 5) ∧
+      (net.numNeurons : ℝ) ≤
+        ((852 * N * (D + 1) ^ 3 : ℕ) : ℝ) +
+          (360 * K ^ 2 + 84 * K + 2 * (Real.log (384 / δ) / Real.sqrt (δ / 96)) + 24) ∧
+      (let ψ : (Fin N → Fin 2) → ℂ := fun v =>
+         let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
+         Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
+       qubitVec ψ ≠ 0 ∧
+       ∃ θ : ℝ,
+         ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
+             Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval‖ ≤ δ) := by
+  classical
+  refine unitOpenMPS_softplus_nqs_of_compile mps hmps_norm hδ hδ1
+    fun mps' hL hT hR fMin hfMin hpow hgap => ?_
+  have hχ : 1 ≤ D + 1 := by omega
+  obtain ⟨η, net, hη, hsp, hdepth, hneur, _, _, hfid⟩ :=
+    mps_parallel_log_depth_softplus_nqs hN hχ mps' hfMin (by linarith : 0 < δ / 4) (by linarith) hgap
+  exact ⟨_, le_splitComplexOutBound _ _ _,
+    splitComplexOutBound_mpsParCircuit_le hN hχ mps' hL hT hR hpow, η, net, hη, hsp, hdepth, hneur, hfid⟩
+
 /-- **Universal Unit-Normalized `OpenMPS` $\to$ Explicit-Polynomial Sequential Softplus NQS**:
 analogous explicit-polynomial compilation using the sequential MPS contraction
 (`O(N * (D + 1)^2)` body neurons). -/
@@ -1237,8 +1227,7 @@ theorem unitOpenMPS_softplus_nqs_sequential {N D : ℕ} (hN : 1 ≤ N) (_hD : 1 
       0 < η ∧
       net.IsSoftplus ∧
       (net.depth : ℝ) ≤
-        ((9 * N * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-            Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
+        ((9 * N * Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
           (10 * K ^ 2 + 6 * K + 5) ∧
       (net.numNeurons : ℝ) ≤
         ((852 * N * (D + 1) ^ 2 : ℕ) : ℝ) +
@@ -1251,67 +1240,13 @@ theorem unitOpenMPS_softplus_nqs_sequential {N D : ℕ} (hN : 1 ≤ N) (_hD : 1 
          ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
              Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval‖ ≤ δ) := by
   classical
-  have hnorm_sum : (∑ v : Fin N → Fin 2, ‖mps.eval v‖ ^ 2) = 1 := by
-    have hsq := norm_qubitVec_sq mps.eval
-    rw [hmps_norm, one_pow] at hsq
-    exact hsq.symm
-  obtain ⟨rc, hrc⟩ := exists_rightCanonical_of_openMPS mps hnorm_sum
-  have hcan_eval : ∀ v : Fin N → Fin 2, rc.toOpenMPS.eval v = mps.eval v := fun v =>
-    (rc.toOpenMPS_eval v).trans (hrc v)
-  have hcan_vec : qubitVec rc.toOpenMPS.eval = qubitVec mps.eval := by ext v; exact hcan_eval v
-  have hent := rc.toOpenMPS_entry_norm_le_one
-  obtain ⟨mps', hL', hT', hR', hshift, hgap_mps⟩ :=
-    openMPS_exists_nonvanishing_shift_unit rc.toOpenMPS hent.1 hent.2.1 hent.2.2
-      (by linarith : 0 < δ / 4) (by linarith : δ / 4 ≤ 1)
-  have hfMin_eq : δ / 4 / (8 * (4 : ℝ) ^ N) = δ / (32 * (4 : ℝ) ^ N) := by ring
-  rw [hfMin_eq] at hgap_mps
-  set fMin : ℝ := δ / (32 * (4 : ℝ) ^ N)
-  have hfMin_pos : 0 < fMin := by positivity
+  refine unitOpenMPS_softplus_nqs_of_compile mps hmps_norm hδ hδ1
+    fun mps' hL hT hR fMin hfMin hpow hgap => ?_
   have hχ : 1 ≤ D + 1 := by omega
-  obtain ⟨η, net, hη, hsp, hdepth, hneur, _hlog, hfid⟩ :=
-    mps_sequential_softplus_nqs hN hχ mps' hfMin_pos
-      (by linarith : 0 < δ / 4) (by linarith : δ / 4 ≤ 1) hgap_mps
-  set B := splitComplexOutBound (mpsSeqCircuit hN mps') fMin (Finset.univ.image mpsOneHot)
-  have hB_ge : fMin ≤ B := le_splitComplexOutBound _ _ _
-  have hfMin_le_pow : fMin ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) := by
-    have hf1 : fMin ≤ 1 := by
-      dsimp only [fMin]
-      have h4N : (1 : ℝ) ≤ (4 : ℝ) ^ N := one_le_pow₀ (by norm_num)
-      rw [div_le_one (by positivity)]; linarith
-    have hpow1 : (1 : ℝ) ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) := by
-      refine one_le_pow₀ ?_
-      have hD1 : (1 : ℝ) ≤ ((D + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos D
-      linarith
-    linarith
-  have hB_le : B ≤ (16 * ((D + 1 : ℕ) : ℝ)) ^ (N + 1) :=
-    splitComplexOutBound_mpsSeqCircuit_le hN hχ mps' hL' hT' hR' hfMin_le_pow
-  obtain ⟨hK1, hKle⟩ := softplusMPSLogScale_bound hδ hδ1 hB_ge hB_le
-  set K_act : ℝ := Real.log (12 * (24 * (B + 1) / (fMin * (δ / 4)))) / Real.log 2 + 1
-  set K : ℝ := softplusMPSLogScale N D δ
-  have hdepth' : (net.depth : ℝ) ≤
-      ((9 * N * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-          Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
-        (10 * K ^ 2 + 6 * K + 5) := by
-    have hpoly : 10 * K_act ^ 2 + 6 * K_act + 5 ≤ 10 * K ^ 2 + 6 * K + 5 := by nlinarith
-    linarith
-  have hneur' : (net.numNeurons : ℝ) ≤
-      ((852 * N * (D + 1) ^ 2 : ℕ) : ℝ) +
-        (360 * K ^ 2 + 84 * K + 2 * (Real.log (384 / δ) / Real.sqrt (δ / 96)) + 24) := by
-    have hpoly : 360 * K_act ^ 2 + 84 * K_act ≤ 360 * K ^ 2 + 84 * K := by nlinarith
-    have h384 : (96 : ℝ) / (δ / 4) = 384 / δ := by ring
-    have h96 : (δ / 4) / 24 = δ / 96 := by ring
-    rw [h384, h96] at hneur
-    linarith
-  let ψ : (Fin N → Fin 2) → ℂ := fun v =>
-    let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-    Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
-  have hψ_ne : qubitVec ψ ≠ 0 := by
-    intro h0
-    have hv0 : ψ (fun _ => 0) = 0 := congrArg (fun f => f (fun _ => 0)) h0
-    exact Complex.exp_ne_zero _ hv0
-  rw [hcan_vec] at hshift
-  obtain ⟨θ, hdist⟩ := softplus_unit_mps_error_combine hδ hδ1 hmps_norm hshift hψ_ne hfid
-  exact ⟨η, net, hη, hsp, hdepth', hneur', hψ_ne, θ, hdist⟩
+  obtain ⟨η, net, hη, hsp, hdepth, hneur, _, _, hfid⟩ :=
+    mps_sequential_softplus_nqs hN hχ mps' hfMin (by linarith : 0 < δ / 4) (by linarith) hgap
+  exact ⟨_, le_splitComplexOutBound _ _ _,
+    splitComplexOutBound_mpsSeqCircuit_le hN hχ mps' hL hT hR hpow, η, net, hη, hsp, hdepth, hneur, hfid⟩
 
 /-! ### Part 4: End-to-End 1D Gapped Local Hamiltonian Ground-State NQS Theorems -/
 
@@ -1514,7 +1449,7 @@ theorem gapped_1d_chain_polynomial_dbm
 (`arXiv:2103.10293`)**: every unique gapped ground state of a finite-range qubit chain Hamiltonian
 (`L ≥ 1`) is approximated within normalized `ℓ²` error `ε ∈ (0, 1]` (up to global phase, hence
 fidelity `≥ 1 - ε²`) by a pure softplus feedforward layer `Layer (4 * (L * 2)) 2` with explicit
-polynomial depth `O(L² log²(L / ε))` and explicit polynomial neuron count `poly(L, 1 / ε)`. -/
+polynomial depth `O(log²(L / ε))` and explicit polynomial neuron count `poly(L, 1 / ε)`. -/
 theorem gapped_1d_chain_softplus_nqs_parallel
     {R : ℕ} {J Δ : ℝ} (hJ : 0 ≤ J) (hΔ : 0 < Δ)
     {L : ℕ} (hL : 1 ≤ L) (h : ChainInteraction L 2 R)
@@ -1529,8 +1464,7 @@ theorem gapped_1d_chain_softplus_nqs_parallel
       net.IsSoftplus ∧
       (let K := softplusMPSLogScale L D (ε / 2)
        (net.depth : ℝ) ≤
-         ((9 * (Nat.clog 2 L + 1) * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-             Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
+         ((9 * (Nat.clog 2 L + 1) * Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
            (10 * K ^ 2 + 6 * K + 5) ∧
        (net.numNeurons : ℝ) ≤
          ((852 * L * (D + 1) ^ 3 : ℕ) : ℝ) +
@@ -1552,26 +1486,7 @@ theorem gapped_1d_chain_softplus_nqs_parallel
   have h768 : (384 : ℝ) / (ε / 2) = 768 / ε := by ring
   have h192 : (ε / 2) / 96 = ε / 192 := by ring
   rw [h768, h192] at hneur
-  let ψ : (Fin L → Fin 2) → ℂ := fun v =>
-    let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-    Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
-  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := by simp [mul_comm]
-  have hdist :
-      ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-          Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ≤ ε := by
-    have hsplit :
-        ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ - Complex.exp ((θ : ℂ) * Complex.I) • Ω =
-          (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval) +
-          Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - Ω) := by
-      simp only [smul_sub]; abel
-    rw [hsplit]
-    have htri := norm_add_le
-      (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-        Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval)
-      (Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - Ω))
-    rw [norm_smul, hphase, one_mul] at htri
-    linarith
+  have hdist := (normalized_dist_le_add hcomp hΦ_err).trans_eq (add_halves ε)
   exact ⟨D, η, net, hD1, hη, hDle, hsp, ⟨hdepth, hneur⟩, hψ_ne, ⟨θ, hdist⟩,
     fidelity_ge_one_sub_sq_of_normalized_dist_le hΩ hψ_ne hdist⟩
 
@@ -1592,8 +1507,7 @@ theorem gapped_1d_chain_softplus_nqs_sequential
       net.IsSoftplus ∧
       (let K := softplusMPSLogScale L D (ε / 2)
        (net.depth : ℝ) ≤
-         ((9 * L * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-             Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
+         ((9 * L * Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
            (10 * K ^ 2 + 6 * K + 5) ∧
        (net.numNeurons : ℝ) ≤
          ((852 * L * (D + 1) ^ 2 : ℕ) : ℝ) +
@@ -1615,26 +1529,7 @@ theorem gapped_1d_chain_softplus_nqs_sequential
   have h768 : (384 : ℝ) / (ε / 2) = 768 / ε := by ring
   have h192 : (ε / 2) / 96 = ε / 192 := by ring
   rw [h768, h192] at hneur
-  let ψ : (Fin L → Fin 2) → ℂ := fun v =>
-    let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-    Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
-  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := by simp [mul_comm]
-  have hdist :
-      ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-          Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ≤ ε := by
-    have hsplit :
-        ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ - Complex.exp ((θ : ℂ) * Complex.I) • Ω =
-          (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval) +
-          Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - Ω) := by
-      simp only [smul_sub]; abel
-    rw [hsplit]
-    have htri := norm_add_le
-      (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-        Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval)
-      (Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - Ω))
-    rw [norm_smul, hphase, one_mul] at htri
-    linarith
+  have hdist := (normalized_dist_le_add hcomp hΦ_err).trans_eq (add_halves ε)
   exact ⟨D, η, net, hD1, hη, hDle, hsp, ⟨hdepth, hneur⟩, hψ_ne, ⟨θ, hdist⟩,
     fidelity_ge_one_sub_sq_of_normalized_dist_le hΩ hψ_ne hdist⟩
 

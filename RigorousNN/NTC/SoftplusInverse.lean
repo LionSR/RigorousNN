@@ -4,13 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Data.Nat.Log
 import RigorousNN.FNN.DeepProduct
 import RigorousNN.NN.Layer
 
 /-!
-# Inverse Softplus Bisection Network (`softplusInvNet`)
+# Inverse Softplus Bisection Network (`softplusInvCoreNet`)
 
 Formalizes Appendix D.3.1 of Sharir, Shashua & Carleo (2022) (`arXiv:2103.10293`) natively over
 `RigorousNN.NN.Layer`, reusing `RigorousNN.FNN.signedProductNet` from `DeepProduct`:
@@ -18,9 +19,10 @@ Formalizes Appendix D.3.1 of Sharir, Shashua & Carleo (2022) (`arXiv:2103.10293`
 * `softplusInv` — exact inverse `x ↦ log (exp x - 1)` of `softplus` on `(0, ∞)`, with high-`x`
   asymptotic `0 ≤ x - softplusInv x ≤ ε` and local Lipschitz constant `1 + 1 / (exp xMin - 1)`.
 * `heavisideApprox`, `heavisideLayer` — depth-`1`, `2`-neuron ReLU ramp step approximation.
-* `softplusInvBisectNet`, `softplusInvCoreNet`, `softplusInvNet` — `T`-step bisection + high-`x`
-  regime switch approximating `softplusInv` on `[xMin, xBound]` within `ε` in `O(log²(...))`
-  depth and neurons.
+* `softplusInvBisectNet`, `softplusInvCoreNet` — `T`-step bisection approximating `softplusInv`
+  within `ε / 2` on `[xMin, log (8 / ε) + 2]`, with `T` and the product depth of each step
+  `O(log(log(1 / xMin) / ε))` (`softplusInvCore_params_le`). Larger arguments are handled by the
+  caller, which clamps them (`logAbsDiffNet`), since there `softplusInv x` is within `ε` of `x`.
 -/
 
 open scoped BigOperators
@@ -481,6 +483,16 @@ lemma softplusInvBisectNet_depth (yMin yMax δ : ℝ) (k T : ℕ) (B : ℝ) :
   rw [bisectIterLayer_depth]
   omega
 
+lemma bisectIterLayer_numParams (δ : ℝ) (k : ℕ) (B : ℝ) (T : ℕ) :
+    (bisectIterLayer δ k B T).numParams = T * (72 * k + 194) := by
+  induction T with
+  | zero => simp [bisectIterLayer, Layer.numParams]
+  | succ t ih =>
+    change (bisectIterLayer δ k B t).numParams + (4 + 0 + 0 + (5 + 7 + 15) + 35 +
+      ((signedProductNet k B).numParams + ((signedProductNet k B).numParams + 0)) + 18) = _
+    rw [ih, signedProductNet_numParams]
+    ring
+
 lemma softplusInvBisectNet_numNeurons (yMin yMax δ : ℝ) (k T : ℕ) (B : ℝ) :
     (softplusInvBisectNet yMin yMax δ k T B).numNeurons = T * (18 * k + 21) := by
   change (0 + (bisectIterLayer δ k B T).numNeurons) + 0 = T * (18 * k + 21)
@@ -765,6 +777,14 @@ lemma softplusInvCoreNet_depth (xMin ε : ℝ) :
       softplusInvBisectSteps xMin ε * (softplusInvProdDepth xMin ε + 3) :=
   softplusInvBisectNet_depth _ _ _ _ _ _
 
+lemma softplusInvCoreNet_numParams (xMin ε : ℝ) :
+    (softplusInvCoreNet xMin ε).numParams =
+      softplusInvBisectSteps xMin ε * (72 * softplusInvProdDepth xMin ε + 194) + 10 := by
+  unfold softplusInvCoreNet softplusInvBisectNet
+  change 6 + (bisectIterLayer _ _ _ _).numParams + 4 = _
+  rw [bisectIterLayer_numParams]
+  ring
+
 lemma softplusInvCoreNet_numNeurons (xMin ε : ℝ) :
     (softplusInvCoreNet xMin ε).numNeurons =
       softplusInvBisectSteps xMin ε * (18 * softplusInvProdDepth xMin ε + 21) :=
@@ -883,206 +903,6 @@ theorem softplusInvCoreNet_mem_Icc {xMin ε : ℝ} (hxMin : 0 < xMin) (hε : 0 <
   unfold softplusInvCoreNet
   exact ⟨by linarith [hm.1, hp.2.2.2.2.2.2.2.2], by linarith [hm.2, hp.2.2.2.2.2.2.2.2]⟩
 
-/-- Product-network depth parameter `kSw` for the high-`x` switch of `softplusInvNet`. -/
-noncomputable def softplusInvSwitchProdDepth (xMin xBound ε : ℝ) : ℕ :=
-  let BSw := max 1 (xBound + |softplusInv xMin| + |softplusInvClamp xMin ε| + 2)
-  Nat.clog 4 ⌈2 * BSw ^ 2 / ε⌉₊
-
-/-- High-`x` switch combining a core bisection network `core` with the identity `x` via
-`m + signedProductNet (heavisideApprox (1 / 2) (x - xSwitch), x - m)`. -/
-noncomputable def softplusInvSwitchLayer (core : Layer 1 1) (xSwitch : ℝ)
-    (kSw : ℕ) (BSw : ℝ) : Layer 1 1 :=
-  Layer.concat core Layer.identity ⨟
-    Layer.concat
-      (Layer.dense (fun (_ : Fin 1) => ![0, 1]) (fun _ => -xSwitch) ⨟ heavisideLayer (1 / 2))
-      Layer.identity ⨟
-    Layer.dense
-      (Fin.append ![![1, 0, 0], ![0, -1, 1]] (fun (_ : Fin 1) => ![0, 1, 0]))
-      0 ⨟
-    Layer.par (signedProductNet kSw BSw) Layer.identity ⨟
-    Layer.dense (fun (_ : Fin 1) => ![1, 1]) 0
-
-/-- Full native `Layer 1 1` approximating `softplusInv x` within `ε` on `[xMin, xBound]` by
-combining `softplusInvCoreNet xMin ε` with the asymptotic `x` for `x ≥ log (8 / ε) + 1`. -/
-noncomputable def softplusInvNet (xMin xBound ε : ℝ) : Layer 1 1 :=
-  let BSw := max 1 (xBound + |softplusInv xMin| + |softplusInvClamp xMin ε| + 2)
-  softplusInvSwitchLayer (softplusInvCoreNet xMin ε) (Real.log (8 / ε) + 1)
-    (softplusInvSwitchProdDepth xMin xBound ε) BSw
-
-lemma softplusInvNet_depth (xMin xBound ε : ℝ) :
-    (softplusInvNet xMin xBound ε).depth =
-      softplusInvBisectSteps xMin ε * (softplusInvProdDepth xMin ε + 3) +
-        softplusInvSwitchProdDepth xMin xBound ε + 2 := by
-  unfold softplusInvNet softplusInvSwitchLayer
-  change max (softplusInvCoreNet xMin ε).depth 0 +
-      max (0 + (heavisideLayer (1 / 2)).depth) 0 + 0 +
-      max (signedProductNet (softplusInvSwitchProdDepth xMin xBound ε) _).depth 0 + 0 = _
-  rw [softplusInvCoreNet_depth, heavisideLayer_depth, signedProductNet_depth]
-  omega
-
-lemma softplusInvNet_numNeurons (xMin xBound ε : ℝ) :
-    (softplusInvNet xMin xBound ε).numNeurons =
-      softplusInvBisectSteps xMin ε * (18 * softplusInvProdDepth xMin ε + 21) +
-        9 * softplusInvSwitchProdDepth xMin xBound ε + 11 := by
-  unfold softplusInvNet softplusInvSwitchLayer
-  change ((softplusInvCoreNet xMin ε).numNeurons + 0) +
-      ((0 + (heavisideLayer (1 / 2)).numNeurons) + 0) + 0 +
-      ((signedProductNet (softplusInvSwitchProdDepth xMin xBound ε) _).numNeurons + 0) + 0 = _
-  rw [softplusInvCoreNet_numNeurons, heavisideLayer_numNeurons, signedProductNet_numNeurons]
-  omega
-
-private lemma softplusInvSwitchLayer_eval (core : Layer 1 1) (xSwitch : ℝ) (kSw : ℕ)
-    (BSw x : ℝ) :
-    let m := core.eval (fun _ => x) 0
-    let h := heavisideApprox (1 / 2) (x - xSwitch)
-    (softplusInvSwitchLayer core xSwitch kSw BSw).eval (fun _ => x) 0 =
-      (signedProductNet kSw BSw).eval ![h, x - m] 0 + m := by
-  intro m h
-  have h1 : (Layer.concat core Layer.identity).eval (fun _ => x) = ![m, x] := by
-    funext i
-    match i with
-    | ⟨0, _⟩ => rfl
-    | ⟨1, _⟩ => rfl
-  have h2 :
-      (Layer.concat
-        (Layer.dense (fun (_ : Fin 1) => ![0, 1]) (fun _ => -xSwitch) ⨟ heavisideLayer (1 / 2))
-        Layer.identity).eval ![m, x] = ![h, m, x] := by
-    have hd : (Layer.dense (fun (_ : Fin 1) => ![0, 1]) (fun _ => -xSwitch)).eval ![m, x] =
-        fun _ => x - xSwitch := by
-      funext i
-      simp only [Layer.eval_dense, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
-      ring
-    funext i
-    match i with
-    | ⟨0, _⟩ =>
-      change (heavisideLayer (1 / 2)).eval
-        ((Layer.dense (fun (_ : Fin 1) => ![0, 1]) (fun _ => -xSwitch)).eval ![m, x]) 0 = h
-      rw [hd, heavisideLayer_eval]
-    | ⟨1, _⟩ => rfl
-    | ⟨2, _⟩ => rfl
-  have h3 :
-      (Layer.dense
-        (Fin.append ![![1, 0, 0], ![0, -1, 1]] (fun (_ : Fin 1) => ![0, 1, 0]))
-        0).eval ![h, m, x] = Fin.append ![h, x - m] (fun _ : Fin 1 => m) := by
-    funext r
-    induction r using Fin.addCases with
-    | left i =>
-      simp only [Layer.eval_dense, Fin.append_left, Fin.sum_univ_three, Pi.zero_apply, add_zero]
-      match i with
-      | ⟨0, _⟩ => change 1 * h + 0 * m + 0 * x = h; ring
-      | ⟨1, _⟩ => change 0 * h + -1 * m + 1 * x = x - m; ring
-    | right i =>
-      simp only [Layer.eval_dense, Fin.append_right, Fin.sum_univ_three, Pi.zero_apply, add_zero]
-      change 0 * h + 1 * m + 0 * x = m
-      ring
-  have h4 :
-      (softplusInvSwitchLayer core xSwitch kSw BSw).eval (fun _ => x) 0 =
-        (Layer.dense (fun (_ : Fin 1) => ![1, 1]) 0).eval
-          (Fin.append ((signedProductNet kSw BSw).eval ![h, x - m]) (fun _ : Fin 1 => m)) 0 := by
-    simp only [softplusInvSwitchLayer, Layer.eval_seq, h1, h2, h3, Layer.eval_par_append,
-      Layer.eval_identity]
-  rw [h4, Layer.eval_dense, Pi.zero_apply, add_zero, Fin.sum_univ_add (a := 1) (b := 1)]
-  simp only [Fin.append_left, Fin.append_right, Fin.sum_univ_one]
-  change 1 * (signedProductNet kSw BSw).eval ![h, x - m] 0 + 1 * m = _
-  ring
-
-/-- **Uniform approximation of `softplusInv` on `[xMin, xBound]`.** For any `0 < xMin ≤ xBound`
-and `0 < ε ≤ 1`, `softplusInvNet xMin xBound ε` approximates `softplusInv x` within `ε`
-for every `x ∈ [xMin, xBound]`. -/
-theorem softplusInvNet_approx {xMin xBound ε : ℝ} (hxMin : 0 < xMin) (hε : 0 < ε) (hε1 : ε ≤ 1)
-    {x : ℝ} (hx_lo : xMin ≤ x) (hx_hi : x ≤ xBound) :
-    |(softplusInvNet xMin xBound ε).eval (fun _ => x) 0 - softplusInv x| ≤ ε := by
-  set xSw : ℝ := Real.log (8 / ε) + 1
-  set BSw : ℝ := max 1 (xBound + |softplusInv xMin| + |softplusInvClamp xMin ε| + 2)
-  set kSw : ℕ := softplusInvSwitchProdDepth xMin xBound ε
-  set m : ℝ := (softplusInvCoreNet xMin ε).eval (fun _ => x) 0
-  set h : ℝ := heavisideApprox (1 / 2) (x - xSw)
-  have heval : (softplusInvNet xMin xBound ε).eval (fun _ => x) 0 =
-      (signedProductNet kSw BSw).eval ![h, x - m] 0 + m :=
-    softplusInvSwitchLayer_eval _ _ _ _ _
-  have hBSw1 : 1 ≤ BSw := le_max_left _ _
-  have hBSw_pos : 0 < BSw := lt_of_lt_of_le zero_lt_one hBSw1
-  have hm_range := softplusInvCoreNet_mem_Icc hxMin hε hε1 x
-  have hm_abs : |m| ≤ |softplusInv xMin| + |softplusInvClamp xMin ε| + 1 := by
-    rw [abs_le]
-    constructor
-    · linarith [neg_abs_le (softplusInv xMin), abs_nonneg (softplusInvClamp xMin ε), hm_range.1]
-    · linarith [le_abs_self (softplusInvClamp xMin ε), abs_nonneg (softplusInv xMin), hm_range.2]
-  have hxm_abs : |x - m| ≤ BSw := by
-    have hx_pos : 0 < x := lt_of_lt_of_le hxMin hx_lo
-    calc |x - m| ≤ |x| + |m| := abs_sub _ _
-      _ = x + |m| := by rw [abs_of_pos hx_pos]
-      _ ≤ xBound + (|softplusInv xMin| + |softplusInvClamp xMin ε| + 1) := by linarith
-      _ ≤ BSw := le_trans (by linarith) (le_max_right _ _)
-  have hh0 : 0 ≤ h := heavisideApprox_nonneg _ _
-  have hh1 : h ≤ 1 := heavisideApprox_le_one _ _
-  have hh_abs : |h| ≤ BSw := by rw [abs_of_nonneg hh0]; linarith
-  have h4k : 2 * BSw ^ 2 / ε ≤ (4 : ℝ) ^ kSw := by
-    have h1 : 2 * BSw ^ 2 / ε ≤ (⌈2 * BSw ^ 2 / ε⌉₊ : ℝ) := Nat.le_ceil _
-    have h2 : (⌈2 * BSw ^ 2 / ε⌉₊ : ℝ) ≤ (4 : ℝ) ^ kSw := by
-      have hnat : ⌈2 * BSw ^ 2 / ε⌉₊ ≤ 4 ^ kSw :=
-        Nat.le_pow_clog (by norm_num : 1 < 4) ⌈2 * BSw ^ 2 / ε⌉₊
-      exact_mod_cast hnat
-    exact h1.trans h2
-  have hprod_err : |(signedProductNet kSw BSw).eval ![h, x - m] 0 - h * (x - m)| ≤ ε / 4 := by
-    have hp := signedProductNet_error kSw hBSw_pos (x := ![h, x - m]) hh_abs hxm_abs
-    simp only [Matrix.cons_val_zero, Matrix.cons_val_one] at hp
-    have hq : (1 / 4 : ℝ) ^ kSw = ((4 : ℝ) ^ kSw)⁻¹ := by rw [one_div, inv_pow]
-    have hmul : 2 * BSw ^ 2 ≤ (4 : ℝ) ^ kSw * ε := (div_le_iff₀ hε).mp h4k
-    have h4k_pos : (0 : ℝ) < (4 : ℝ) ^ kSw := by positivity
-    refine hp.trans ?_
-    rw [hq, show BSw ^ 2 / 2 * ((4 : ℝ) ^ kSw)⁻¹ = BSw ^ 2 / (2 * (4 : ℝ) ^ kSw) by ring,
-      div_le_iff₀ (by positivity)]
-    linarith
-  have hcomb_err : |(1 - h) * m + h * x - softplusInv x| ≤ ε / 2 := by
-    have hasymp : ∀ y : ℝ, Real.log (8 / ε) ≤ y → |y - softplusInv y| ≤ ε / 4 := by
-      intro y hy
-      have hlog_eq : Real.log (2 / (ε / 4)) = Real.log (8 / ε) := by
-        congr 1; ring
-      have ha := abs_sub_softplusInv_le (ε := ε / 4) (by linarith) (by linarith) (hlog_eq ▸ hy)
-      rw [abs_of_nonneg ha.1]
-      exact ha.2
-    by_cases hlow : x ≤ xSw - 1 / 2
-    · have hh_eq : h = 0 := heavisideApprox_eq_zero (by norm_num) (by linarith)
-      have hx_cl : x ≤ softplusInvClamp xMin ε :=
-        le_trans (by linarith [show xSw = Real.log (8 / ε) + 1 from rfl]) (le_max_right _ _)
-      rw [hh_eq]
-      simpa using softplusInvCoreNet_approx hxMin hε hε1 hx_lo hx_cl
-    · by_cases hhigh : xSw + 1 / 2 ≤ x
-      · have hh_eq : h = 1 := heavisideApprox_eq_one (by norm_num) (by linarith)
-        rw [hh_eq]
-        have hx_log : Real.log (8 / ε) ≤ x := by dsimp [xSw] at hhigh; linarith
-        simpa using (hasymp x hx_log).trans (by linarith : ε / 4 ≤ ε / 2)
-      · push Not at hlow hhigh
-        have hx_cl : x ≤ softplusInvClamp xMin ε :=
-          le_trans (by dsimp [xSw] at hhigh; linarith) (le_max_right _ _)
-        have hm_err := softplusInvCoreNet_approx hxMin hε hε1 hx_lo hx_cl
-        have hx_err : |x - softplusInv x| ≤ ε / 2 :=
-          (hasymp x (by dsimp [xSw] at hlow; linarith)).trans (by linarith)
-        have hid : (1 - h) * m + h * x - softplusInv x =
-            (1 - h) * (m - softplusInv x) + h * (x - softplusInv x) := by ring
-        rw [hid]
-        calc |(1 - h) * (m - softplusInv x) + h * (x - softplusInv x)|
-            ≤ |(1 - h) * (m - softplusInv x)| + |h * (x - softplusInv x)| := abs_add_le _ _
-          _ = (1 - h) * |m - softplusInv x| + h * |x - softplusInv x| := by
-                rw [abs_mul, abs_mul, abs_of_nonneg (by linarith), abs_of_nonneg hh0]
-          _ ≤ (1 - h) * (ε / 2) + h * (ε / 2) := by
-                have h1 := mul_le_mul_of_nonneg_left hm_err (by linarith : 0 ≤ 1 - h)
-                have h2 := mul_le_mul_of_nonneg_left hx_err hh0
-                linarith
-          _ = ε / 2 := by ring
-  rw [heval]
-  have hsplit : (signedProductNet kSw BSw).eval ![h, x - m] 0 + m - softplusInv x =
-      ((signedProductNet kSw BSw).eval ![h, x - m] 0 - h * (x - m)) +
-        ((1 - h) * m + h * x - softplusInv x) := by ring
-  rw [hsplit]
-  calc |((signedProductNet kSw BSw).eval ![h, x - m] 0 - h * (x - m)) +
-          ((1 - h) * m + h * x - softplusInv x)|
-      ≤ |(signedProductNet kSw BSw).eval ![h, x - m] 0 - h * (x - m)| +
-          |(1 - h) * m + h * x - softplusInv x| := abs_add_le _ _
-    _ ≤ ε / 4 + ε / 2 := add_le_add hprod_err hcomb_err
-    _ ≤ ε := by linarith
-
 /-- Elementary logarithmic upper bound on `Nat.clog 2 ⌈x⌉₊` for `x ≥ 1`. -/
 lemma clog_two_ceil_le {x : ℝ} (hx : 1 ≤ x) :
     (Nat.clog 2 ⌈x⌉₊ : ℝ) ≤ Real.log (2 * x) / Real.log 2 + 1 := by
@@ -1126,53 +946,31 @@ lemma clog_two_ceil_le {x : ℝ} (hx : 1 ≤ x) :
     have hdiv : (m : ℝ) - 1 < Real.log (2 * x) / Real.log 2 := (lt_div_iff₀ hlog2_pos).mpr hlog_lt
     linarith
 
-private lemma exp_one_le_four : Real.exp 1 ≤ 4 := by
-  have hhalf : (1 / 2 : ℝ) ≤ Real.exp (-(1 / 2)) := by
-    linarith [Real.add_one_le_exp (-(1 / 2 : ℝ))]
-  have hinv : Real.exp (1 / 2) ≤ 2 := by
-    rw [Real.exp_neg] at hhalf
-    have hpos : 0 < Real.exp (1 / 2) := Real.exp_pos _
-    have hmul : (1 / 2 : ℝ) * Real.exp (1 / 2) ≤ 1 := by
-      calc (1 / 2 : ℝ) * Real.exp (1 / 2)
-          ≤ (Real.exp (1 / 2))⁻¹ * Real.exp (1 / 2) :=
-            mul_le_mul_of_nonneg_right hhalf hpos.le
-        _ = 1 := inv_mul_cancel₀ hpos.ne'
-    linarith
-  have hsq : Real.exp 1 = Real.exp (1 / 2) * Real.exp (1 / 2) := by
-    rw [← Real.exp_add]
-    norm_num
-  rw [hsq]
-  have hpos : 0 ≤ Real.exp (1 / 2) := (Real.exp_pos _).le
-  nlinarith
-
 /-- `Nat.clog 4 n ≤ Nat.clog 2 n` for all `n : ℕ`. -/
 lemma clog_four_le_clog_two (n : ℕ) : Nat.clog 4 n ≤ Nat.clog 2 n := by
   refine (Nat.clog_le_iff_le_pow (by norm_num : 1 < 4)).mpr ?_
   have h1 : n ≤ 2 ^ Nat.clog 2 n := Nat.le_pow_clog (by norm_num) n
   exact h1.trans (Nat.pow_le_pow_left (by norm_num) _)
 
-/-- Explicit `O(log(1 / (xMin * ε)))` bounds on `softplusInvBisectSteps` and
-`softplusInvProdDepth` for `0 < xMin ≤ 1`, `0 < ε ≤ 1`. -/
+/-- Explicit `O(log(log(1 / xMin) / ε))` bounds on `softplusInvBisectSteps` and
+`softplusInvProdDepth` for `0 < xMin ≤ 1`, `0 < ε ≤ 1`. The dependence on `xMin` is doubly
+logarithmic: bisection starts from an interval of length about `log (1 / xMin) + log (1 / ε)`,
+and the steepness of the comparison step, which does depend on `1 / xMin`, costs no neurons. -/
 theorem softplusInvCore_params_le {xMin ε : ℝ} (hxMin : 0 < xMin) (hxMin1 : xMin ≤ 1)
     (hε : 0 < ε) (hε1 : ε ≤ 1) :
-    let Q := 1 / (xMin * ε)
+    let Q := (1 + Real.log (1 / xMin)) / ε
     (softplusInvBisectSteps xMin ε : ℝ) ≤ 2 * Real.log (12 * Q) / Real.log 2 + 1 ∧
     (softplusInvProdDepth xMin ε : ℝ) ≤ 5 * Real.log (8 * Q) / Real.log 2 + 1 := by
   intro Q
-  have hQ_ge : 1 ≤ Q := by
-    dsimp [Q]
-    rw [one_le_div (mul_pos hxMin hε)]
-    nlinarith
+  have hl : 0 ≤ Real.log (1 / xMin) := Real.log_nonneg ((one_le_div hxMin).mpr hxMin1)
+  have hinv_ε : 1 / ε ≤ Q := div_le_div_of_nonneg_right (by linarith) hε.le
+  have hQ_ge : 1 ≤ Q := ((one_le_div hε).mpr hε1).trans hinv_ε
   have hQ_pos : 0 < Q := lt_of_lt_of_le zero_lt_one hQ_ge
-  have hinv_ε : 1 / ε ≤ Q := by
-    dsimp [Q]
-    rw [div_le_div_iff₀ hε (mul_pos hxMin hε)]
-    nlinarith
   have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
   have hlog8_gt : 1 < Real.log (8 / ε) := by
     have h8 : Real.exp 1 < 8 / ε := by
       have : (8 : ℝ) ≤ 8 / ε := by rw [le_div_iff₀ hε]; linarith
-      linarith [exp_one_le_four]
+      linarith [Real.exp_one_lt_d9]
     have := Real.log_lt_log (Real.exp_pos 1) h8
     rwa [Real.log_exp] at this
   have hclamp : softplusInvClamp xMin ε = Real.log (8 / ε) + 2 :=
@@ -1181,12 +979,13 @@ theorem softplusInvCore_params_le {xMin ε : ℝ} (hxMin : 0 < xMin) (hxMin1 : x
     unfold softplusInv
     exact Real.log_le_log hxMin (by linarith [Real.add_one_le_exp xMin])
   have hW_le : softplusInvClamp xMin ε - softplusInv xMin ≤ 9 * Q := by
-    have h8Q : Real.log (8 / ε) - Real.log xMin = Real.log (8 * Q) := by
-      rw [← Real.log_div (by positivity) hxMin.ne']
-      congr 1
-      dsimp [Q]
-      field_simp [hxMin.ne', hε.ne']
-    have hlog_le : Real.log (8 * Q) ≤ 8 * Q - 1 := Real.log_le_sub_one_of_pos (by positivity)
+    have hQ_eq : Q = 1 / ε + Real.log (1 / xMin) / ε := add_div _ _ _
+    have hl_le : Real.log (1 / xMin) ≤ Real.log (1 / xMin) / ε := le_div_self hl hε hε1
+    have h8 : Real.log (8 / ε) ≤ 8 * (1 / ε) - 1 := by
+      rw [← mul_one_div (8 : ℝ) ε]
+      exact Real.log_le_sub_one_of_pos (by positivity)
+    have hx : Real.log xMin = -Real.log (1 / xMin) := by rw [one_div, Real.log_inv, neg_neg]
+    have hε' : 1 ≤ 1 / ε := (one_le_div hε).mpr hε1
     rw [hclamp]
     linarith
   have hW_pos : 0 < softplusInvClamp xMin ε - softplusInv xMin :=
@@ -1254,173 +1053,6 @@ theorem softplusInvCore_params_le {xMin ε : ℝ} (hxMin : 0 < xMin) (hxMin1 : x
       div_le_div_of_nonneg_right hlog_le hlog2_pos.le
     linarith
   exact ⟨hT_le, hk_le⟩
-
-/-- Explicit `O(log(max xBound (1 / (xMin * ε))))` bound on `softplusInvSwitchProdDepth`. -/
-theorem softplusInvSwitchProdDepth_le {xMin xBound ε : ℝ} (hxMin : 0 < xMin) (hxMin1 : xMin ≤ 1)
-    (hxB : 1 ≤ xBound) (hε : 0 < ε) (hε1 : ε ≤ 1) :
-    let R := max xBound (1 / (xMin * ε))
-    (softplusInvSwitchProdDepth xMin xBound ε : ℝ) ≤ 3 * Real.log (9 * R) / Real.log 2 + 1 := by
-  intro R
-  set Q : ℝ := 1 / (xMin * ε)
-  have hQ_ge : 1 ≤ Q := by
-    dsimp [Q]; rw [one_le_div (mul_pos hxMin hε)]; nlinarith
-  have hR_ge : 1 ≤ R := le_trans hxB (le_max_left _ _)
-  have hQR : Q ≤ R := le_max_right _ _
-  have hxBR : xBound ≤ R := le_max_left _ _
-  have hinv_ε : 1 / ε ≤ R := by
-    have : 1 / ε ≤ Q := by dsimp [Q]; rw [div_le_div_iff₀ hε (mul_pos hxMin hε)]; nlinarith
-    exact this.trans hQR
-  have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hlog8_gt : 1 < Real.log (8 / ε) := by
-    have h8 : Real.exp 1 < 8 / ε := by
-      have : (8 : ℝ) ≤ 8 / ε := by rw [le_div_iff₀ hε]; linarith
-      linarith [exp_one_le_four]
-    have := Real.log_lt_log (Real.exp_pos 1) h8
-    rwa [Real.log_exp] at this
-  have hclamp : softplusInvClamp xMin ε = Real.log (8 / ε) + 2 :=
-    max_eq_right (by linarith)
-  have hyMin_abs : |softplusInv xMin| ≤ Q := by
-    have hlo : Real.log xMin ≤ softplusInv xMin := by
-      unfold softplusInv
-      exact Real.log_le_log hxMin (by linarith [Real.add_one_le_exp xMin])
-    have hhi : softplusInv xMin < xMin := softplusInv_lt_self hxMin
-    have hneg : -Real.log xMin ≤ Q := by
-      rw [← Real.log_inv]
-      have h1 : Real.log xMin⁻¹ ≤ xMin⁻¹ - 1 := Real.log_le_sub_one_of_pos (inv_pos.mpr hxMin)
-      have h2 : xMin⁻¹ ≤ Q := by
-        dsimp [Q]; rw [inv_eq_one_div, div_le_div_iff₀ hxMin (mul_pos hxMin hε)]; nlinarith
-      linarith
-    rw [abs_le]
-    exact ⟨by linarith, by linarith⟩
-  have hyMax_abs : |softplusInvClamp xMin ε| ≤ 9 * Q := by
-    rw [hclamp, abs_of_pos (by linarith)]
-    have h1 : Real.log (8 / ε) ≤ 8 / ε - 1 := Real.log_le_sub_one_of_pos (by positivity)
-    have h2 : 8 / ε ≤ 8 * Q := by
-      dsimp [Q]; rw [div_le_iff₀ hε]; field_simp [hxMin.ne', hε.ne']; nlinarith
-    linarith
-  have hBSw_le :
-      max 1 (xBound + |softplusInv xMin| + |softplusInvClamp xMin ε| + 2) ≤ 13 * R := by
-    refine max_le (by linarith) ?_
-    linarith
-  set BSw : ℝ := max 1 (xBound + |softplusInv xMin| + |softplusInvClamp xMin ε| + 2)
-  have hBSw_pos : 0 < BSw := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
-  have harg : 2 * BSw ^ 2 / ε ≤ 338 * R ^ 3 := by
-    have hB2 : BSw ^ 2 ≤ (13 * R) ^ 2 := sq_le_sq' (by linarith) hBSw_le
-    calc 2 * BSw ^ 2 / ε = (2 * BSw ^ 2) * (1 / ε) := by ring
-      _ ≤ (2 * (13 * R) ^ 2) * R :=
-            mul_le_mul (by linarith) hinv_ε (by positivity) (by positivity)
-      _ = 338 * R ^ 3 := by ring
-  have h1 : softplusInvSwitchProdDepth xMin xBound ε ≤ Nat.clog 2 ⌈338 * R ^ 3⌉₊ :=
-    (clog_four_le_clog_two _).trans (Nat.clog_mono_right 2 (Nat.ceil_mono harg))
-  have hcast : (softplusInvSwitchProdDepth xMin xBound ε : ℝ) ≤ (Nat.clog 2 ⌈338 * R ^ 3⌉₊ : ℝ) :=
-    Nat.cast_le.mpr h1
-  have hcl := clog_two_ceil_le (x := 338 * R ^ 3) (by
-    have : (1 : ℝ) ≤ R ^ 3 := one_le_pow₀ hR_ge
-    linarith)
-  have hlog_le : Real.log (2 * (338 * R ^ 3)) ≤ 3 * Real.log (9 * R) := by
-    have hpow : 2 * (338 * R ^ 3) ≤ (9 * R) ^ 3 := by
-      have : (0 : ℝ) < R ^ 3 := by positivity
-      rw [mul_pow]
-      linarith
-    calc Real.log (2 * (338 * R ^ 3)) ≤ Real.log ((9 * R) ^ 3) :=
-          Real.log_le_log (by positivity) hpow
-      _ = 3 * Real.log (9 * R) := by rw [Real.log_pow]; norm_num
-  have hdiv_le : Real.log (2 * (338 * R ^ 3)) / Real.log 2 ≤ 3 * Real.log (9 * R) / Real.log 2 :=
-    div_le_div_of_nonneg_right hlog_le hlog2_pos.le
-  linarith
-
-/-- Explicit `O(log²(max xBound (1 / (xMin * ε))))` depth bound for `softplusInvNet`. -/
-theorem softplusInvNet_depth_le {xMin xBound ε : ℝ} (hxMin : 0 < xMin) (hxMin1 : xMin ≤ 1)
-    (hxB : 1 ≤ xBound) (hε : 0 < ε) (hε1 : ε ≤ 1) :
-    let R := max xBound (1 / (xMin * ε))
-    let L := Real.log (12 * R) / Real.log 2 + 1
-    ((softplusInvNet xMin xBound ε).depth : ℝ) ≤ 10 * L ^ 2 + 16 * L + 2 := by
-  intro R L
-  set Q : ℝ := 1 / (xMin * ε)
-  have hQ_ge : 1 ≤ Q := by dsimp [Q]; rw [one_le_div (mul_pos hxMin hε)]; nlinarith
-  have hQR : Q ≤ R := le_max_right _ _
-  have hR_ge : 1 ≤ R := hQ_ge.trans hQR
-  have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hL_ge : 1 ≤ L := by
-    have : 0 ≤ Real.log (12 * R) := Real.log_nonneg (by linarith)
-    dsimp [L]
-    linarith [div_nonneg this hlog2_pos.le]
-  have hcore := softplusInvCore_params_le hxMin hxMin1 hε hε1
-  have hsw := softplusInvSwitchProdDepth_le hxMin hxMin1 hxB hε hε1
-  dsimp only at hcore hsw
-  have hlog12 : Real.log (12 * Q) / Real.log 2 ≤ Real.log (12 * R) / Real.log 2 :=
-    div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hlog8 : Real.log (8 * Q) / Real.log 2 ≤ Real.log (12 * R) / Real.log 2 :=
-    div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hlog9 : Real.log (9 * R) / Real.log 2 ≤ Real.log (12 * R) / Real.log 2 :=
-    div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hT : (softplusInvBisectSteps xMin ε : ℝ) ≤ 2 * L := by
-    have h1 : (softplusInvBisectSteps xMin ε : ℝ) ≤ 2 * Real.log (12 * Q) / Real.log 2 + 1 :=
-      hcore.1
-    have h2 : 2 * Real.log (12 * Q) / Real.log 2 = 2 * (Real.log (12 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [h1, h2, hlog12]
-  have hk : (softplusInvProdDepth xMin ε : ℝ) ≤ 5 * L := by
-    have h1 : (softplusInvProdDepth xMin ε : ℝ) ≤ 5 * Real.log (8 * Q) / Real.log 2 + 1 :=
-      hcore.2
-    have h2 : 5 * Real.log (8 * Q) / Real.log 2 = 5 * (Real.log (8 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [h1, h2, hlog8]
-  have hkSw : (softplusInvSwitchProdDepth xMin xBound ε : ℝ) ≤ 3 * L := by
-    have h1 : (softplusInvSwitchProdDepth xMin xBound ε : ℝ) ≤
-        3 * Real.log (9 * R) / Real.log 2 + 1 := hsw
-    have h2 : 3 * Real.log (9 * R) / Real.log 2 = 3 * (Real.log (9 * R) / Real.log 2) := by ring
-    dsimp [L]; linarith [h1, h2, hlog9]
-  rw [softplusInvNet_depth]
-  push_cast
-  have hT_nn : 0 ≤ (softplusInvBisectSteps xMin ε : ℝ) := Nat.cast_nonneg _
-  have hk_nn : 0 ≤ (softplusInvProdDepth xMin ε : ℝ) := Nat.cast_nonneg _
-  nlinarith only [hT, hk, hkSw, hT_nn, hk_nn, hL_ge]
-
-/-- Explicit `O(log²(max xBound (1 / (xMin * ε))))` neuron-count bound for `softplusInvNet`. -/
-theorem softplusInvNet_numNeurons_le {xMin xBound ε : ℝ} (hxMin : 0 < xMin) (hxMin1 : xMin ≤ 1)
-    (hxB : 1 ≤ xBound) (hε : 0 < ε) (hε1 : ε ≤ 1) :
-    let R := max xBound (1 / (xMin * ε))
-    let L := Real.log (12 * R) / Real.log 2 + 1
-    ((softplusInvNet xMin xBound ε).numNeurons : ℝ) ≤ 180 * L ^ 2 + 69 * L + 11 := by
-  intro R L
-  set Q : ℝ := 1 / (xMin * ε)
-  have hQ_ge : 1 ≤ Q := by dsimp [Q]; rw [one_le_div (mul_pos hxMin hε)]; nlinarith
-  have hQR : Q ≤ R := le_max_right _ _
-  have hR_ge : 1 ≤ R := hQ_ge.trans hQR
-  have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hL_ge : 1 ≤ L := by
-    have : 0 ≤ Real.log (12 * R) := Real.log_nonneg (by linarith)
-    dsimp [L]
-    linarith [div_nonneg this hlog2_pos.le]
-  have hcore := softplusInvCore_params_le hxMin hxMin1 hε hε1
-  have hsw := softplusInvSwitchProdDepth_le hxMin hxMin1 hxB hε hε1
-  dsimp only at hcore hsw
-  have hlog12 : Real.log (12 * Q) / Real.log 2 ≤ Real.log (12 * R) / Real.log 2 :=
-    div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hlog8 : Real.log (8 * Q) / Real.log 2 ≤ Real.log (12 * R) / Real.log 2 :=
-    div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hlog9 : Real.log (9 * R) / Real.log 2 ≤ Real.log (12 * R) / Real.log 2 :=
-    div_le_div_of_nonneg_right (Real.log_le_log (by positivity) (by linarith)) hlog2_pos.le
-  have hT : (softplusInvBisectSteps xMin ε : ℝ) ≤ 2 * L := by
-    have h1 : (softplusInvBisectSteps xMin ε : ℝ) ≤ 2 * Real.log (12 * Q) / Real.log 2 + 1 :=
-      hcore.1
-    have h2 : 2 * Real.log (12 * Q) / Real.log 2 = 2 * (Real.log (12 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [h1, h2, hlog12]
-  have hk : (softplusInvProdDepth xMin ε : ℝ) ≤ 5 * L := by
-    have h1 : (softplusInvProdDepth xMin ε : ℝ) ≤ 5 * Real.log (8 * Q) / Real.log 2 + 1 :=
-      hcore.2
-    have h2 : 5 * Real.log (8 * Q) / Real.log 2 = 5 * (Real.log (8 * Q) / Real.log 2) := by ring
-    dsimp [L]; linarith [h1, h2, hlog8]
-  have hkSw : (softplusInvSwitchProdDepth xMin xBound ε : ℝ) ≤ 3 * L := by
-    have h1 : (softplusInvSwitchProdDepth xMin xBound ε : ℝ) ≤
-        3 * Real.log (9 * R) / Real.log 2 + 1 := hsw
-    have h2 : 3 * Real.log (9 * R) / Real.log 2 = 3 * (Real.log (9 * R) / Real.log 2) := by ring
-    dsimp [L]; linarith [h1, h2, hlog9]
-  rw [softplusInvNet_numNeurons]
-  push_cast
-  have hT_nn : 0 ≤ (softplusInvBisectSteps xMin ε : ℝ) := Nat.cast_nonneg _
-  have hk_nn : 0 ≤ (softplusInvProdDepth xMin ε : ℝ) := Nat.cast_nonneg _
-  nlinarith only [hT, hk, hkSw, hT_nn, hk_nn, hL_ge]
-
 
 end NTC
 end RigorousNN

@@ -101,24 +101,7 @@ lemma tfiFieldLayer_dbm {n M M' : ℕ} (dbm : SpinDeepBM n M M')
     (Γ : Fin n → ℝ) (hΓ : ∀ l, 0 < Γ l) {δτ : ℝ} (hδ : 0 < δτ) :
     ∃ dbm' : SpinDeepBM n (M + n) (M' + n),
       ∀ v, dbm'.eval v = tfiFieldLayer Γ δτ dbm.eval v := by
-  have haux : ∀ (sites : List (Fin n)),
-      ∃ dbm' : SpinDeepBM n (M + sites.length) (M' + sites.length),
-        ∀ v, dbm'.eval v = (sites.foldr (fun l acc => tfiFieldOp l (Γ l) δτ acc) dbm.eval) v := by
-    intro sites
-    induction sites with
-    | nil => exact ⟨dbm, fun _ => rfl⟩
-    | cons l rest ih =>
-      rcases ih with ⟨dbmR, hR⟩
-      rcases tfiFieldPropagator_dbm dbmR l (hΓ l) hδ with ⟨dbm', h'⟩
-      have hm₁ : M + rest.length + 1 = M + (l :: rest).length := by simp; omega
-      have hm₂ : M' + rest.length + 1 = M' + (l :: rest).length := by simp; omega
-      rw [← hm₁, ← hm₂]
-      refine ⟨dbm', fun v => ?_⟩
-      rw [h' v, List.foldr_cons]
-      have hfun : dbmR.eval = rest.foldr (fun l acc => tfiFieldOp l (Γ l) δτ acc) dbm.eval :=
-        funext hR
-      rw [hfun]
-  have h := haux (List.finRange n)
+  have h := foldr_tfiField_dbm dbm Γ hΓ hδ (List.finRange n)
   rwa [List.length_finRange] at h
 
 /-- Merging adjacent diagonal half-steps rewrites `K + 1` second-order Strang

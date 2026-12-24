@@ -22,7 +22,7 @@ deterministic imaginary-time DBM propagators:
   auxiliary Ising spins `s₅, s₆, s₇ ∈ {-1, +1}`.
 * `nBodyIsingSpinRBM` / `nBodyIsingRBM` — exact 2-hidden-unit `SpinRBM`
   realizing `e^{V ∏_{i=1}^N s_i}` via Carleo--Nomura--Imada's `cos²` identity
-  (alongside the general complex-coupling `RigorousNN.DBM.nBodySpinRBM`).
+  (alongside the general complex-coupling `RigorousNN.RBM.spinInteractionRBM`).
 * `iPiOverSixConstraint` — the `iπ/6` single-hidden-unit constraint used in the
   1d-3h Heisenberg bond propagator.
 -/

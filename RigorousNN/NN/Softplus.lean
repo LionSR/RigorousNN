@@ -5,7 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Data.Nat.Log
-import RigorousNN.NN.Layer
+import RigorousNN.NN.EdgeCount
 import RigorousNN.NN.Lipschitz
 
 /-!
@@ -431,20 +431,50 @@ theorem toSoftplus_uniform_approx {a b : ℕ} {l : Layer a b} (h : l.IsReLU)
     ‖(l.toSoftplus δ).eval x - l.eval x‖ ≤ l.toSoftplusErrConst * (Real.log 2 / δ) :=
   toSoftplus_uniform_approx_of_isReLUOrSoftplus h.isReLUOrSoftplus hδ x
 
+/-- A mixed ReLU/softplus network has at most as many edges as parameters and units together. -/
+lemma IsReLUOrSoftplus.numEdges_le {a b : ℕ} {l : Layer a b} (h : l.IsReLUOrSoftplus) :
+    l.numEdges ≤ l.numParams + l.numNeurons := by
+  induction l with
+  | dense W β => exact (numEdges_dense_le W β).trans (Nat.le_add_right _ _)
+  | act σ => exact (Nat.zero_add _).ge
+  | identity => exact Nat.zero_le _
+  | softmax | layerNorm | rmsNorm | glu | maxPool => exact h.elim
+  | seq l₁ l₂ h₁ h₂ | par l₁ l₂ h₁ h₂ | concat l₁ l₂ h₁ h₂ =>
+    exact (Nat.add_le_add (h₁ h.1) (h₂ h.2)).trans_eq (Nat.add_add_add_comm _ _ _ _)
+  | residual l ih => exact ih h
+
+/-- Replacing each ReLU unit by a rescaled softplus unit triples its edge count at most. -/
+lemma toSoftplus_numEdges_le {a b : ℕ} (l : Layer a b) (δ : ℝ) :
+    (l.toSoftplus δ).numEdges ≤ 3 * l.numEdges := by
+  induction l with
+  | dense | softmax | layerNorm | rmsNorm | glu | maxPool | identity =>
+    exact Nat.le_mul_of_pos_left _ (by norm_num)
+  | @act a σ =>
+    unfold toSoftplus
+    split_ifs
+    · exact Nat.le_mul_of_pos_left _ (by norm_num)
+    · have h₁ := numEdges_diag_le (a := a) δ 0
+      have h₂ := numEdges_diag_le (a := a) (1 / δ) 0
+      simp only [Layer.softplus, numEdges_seq, numEdges_act]
+      omega
+  | seq l₁ l₂ h₁ h₂ | par l₁ l₂ h₁ h₂ | concat l₁ l₂ h₁ h₂ =>
+    exact (Nat.add_le_add h₁ h₂).trans_eq (Nat.mul_add 3 _ _).symm
+  | residual l h => exact h
+
 /-- **Global uniform mixed ReLU/softplus → softplus replacement.** Every mixed ReLU/softplus
 `Layer` can be approximated uniformly on all of `ℝ^a` to any precision `ε > 0` by a pure
-softplus `Layer` of the exact same depth and neuron count. -/
+softplus `Layer` of the exact same depth and neuron count, with at most three times the edges. -/
 theorem exists_softplus_approx_of_isReLUOrSoftplus {a b : ℕ} {l : Layer a b}
     (h : l.IsReLUOrSoftplus) {ε : ℝ} (hε : 0 < ε) :
     ∃ l' : Layer a b, l'.IsSoftplus ∧ l'.depth = l.depth ∧
-      l'.numNeurons = l.numNeurons ∧ ∀ x : Fin a → ℝ, ‖l'.eval x - l.eval x‖ ≤ ε := by
+      l'.numNeurons = l.numNeurons ∧ l'.numEdges ≤ 3 * l.numEdges ∧ ∀ x : Fin a → ℝ, ‖l'.eval x - l.eval x‖ ≤ ε := by
   have hC : 0 ≤ l.toSoftplusErrConst := toSoftplusErrConst_nonneg l
   have hC1 : 0 < l.toSoftplusErrConst + 1 := by linarith
   have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
   let δ : ℝ := (l.toSoftplusErrConst + 1) * Real.log 2 / ε
   have hδ : 0 < δ := div_pos (mul_pos hC1 hlog2) hε
   refine ⟨l.toSoftplus δ, toSoftplus_isSoftplus_of_isReLUOrSoftplus h δ, toSoftplus_depth l δ,
-    toSoftplus_numNeurons l δ, fun x => ?_⟩
+    toSoftplus_numNeurons l δ, toSoftplus_numEdges_le l δ, fun x => ?_⟩
   have happrox := toSoftplus_uniform_approx_of_isReLUOrSoftplus h hδ x
   have hle : l.toSoftplusErrConst * (Real.log 2 / δ) ≤ ε := by
     have hsimp : l.toSoftplusErrConst * (Real.log 2 / δ) =
@@ -464,7 +494,7 @@ depth and neuron count. -/
 theorem exists_softplus_approx_of_isReLU {a b : ℕ} {l : Layer a b} (h : l.IsReLU)
     {ε : ℝ} (hε : 0 < ε) :
     ∃ l' : Layer a b, l'.IsSoftplus ∧ l'.depth = l.depth ∧
-      l'.numNeurons = l.numNeurons ∧ ∀ x : Fin a → ℝ, ‖l'.eval x - l.eval x‖ ≤ ε :=
+      l'.numNeurons = l.numNeurons ∧ l'.numEdges ≤ 3 * l.numEdges ∧ ∀ x : Fin a → ℝ, ‖l'.eval x - l.eval x‖ ≤ ε :=
   exists_softplus_approx_of_isReLUOrSoftplus h.isReLUOrSoftplus hε
 
 end Layer
@@ -488,6 +518,13 @@ lemma reindexLayer_isSoftplus {a b : ℕ} (f : Fin b → Fin a) :
     (reindexLayer f).IsSoftplus := trivial
 
 lemma reindexLayer_depth {a b : ℕ} (f : Fin b → Fin a) : (reindexLayer f).depth = 0 := rfl
+
+/-- Reindexing copies coordinates and has no edges. -/
+lemma reindexLayer_numEdges {a b : ℕ} (f : Fin b → Fin a) : (reindexLayer f).numEdges = 0 := by
+  have hw (j : Fin b) : (fun i => if f j = i then (1 : ℝ) else 0) = Pi.single (f j) 1 := by
+    funext i
+    simp [Pi.single_apply, eq_comm]
+  simp [reindexLayer, Layer.numEdges_dense, hw, Layer.rowEdges_single]
 
 lemma reindexLayer_numNeurons {a b : ℕ} (f : Fin b → Fin a) :
     (reindexLayer f).numNeurons = 0 := rfl
@@ -532,6 +569,12 @@ lemma stackOutputs_numNeurons {a : ℕ} :
       (f (Fin.last b)).numNeurons = _
     rw [stackOutputs_numNeurons, Fin.sum_univ_castSucc]
 
+lemma stackOutputs_numEdges {a : ℕ} :
+    {b : ℕ} → (f : Fin b → Layer a 1) → (stackOutputs f).numEdges = ∑ j, (f j).numEdges
+  | 0, _ => rfl
+  | b + 1, f => by
+    rw [stackOutputs, Layer.numEdges_concat, stackOutputs_numEdges, Fin.sum_univ_castSucc]
+
 /-- Exact log-space addition layer (Eq. 1 of Sharir–Shashua–Carleo 2022):
 `(x₀, x₁) ↦ x₀ + softplus (x₁ - x₀) = log (exp x₀ + exp x₁)`. -/
 noncomputable def logAddLayer : Layer 2 1 :=
@@ -546,6 +589,19 @@ lemma logAddLayer_isSoftplus : logAddLayer.IsSoftplus :=
 lemma logAddLayer_depth : logAddLayer.depth = 1 := rfl
 
 lemma logAddLayer_numNeurons : logAddLayer.numNeurons = 1 := rfl
+
+lemma logAddLayer_numEdges_le : logAddLayer.numEdges ≤ 5 := by
+  have h₀ : (Layer.dense (fun (_ : Fin 1) (i : Fin 2) => if i = 0 then (1 : ℝ) else 0) 0).numEdges
+      = 0 := by
+    have hw : (fun i : Fin 2 => if i = 0 then (1 : ℝ) else 0) = Pi.single 0 1 := by
+      funext i
+      simp [Pi.single_apply]
+    simp [Layer.numEdges_dense, hw, Layer.rowEdges_single]
+  have h₁ := Layer.numEdges_dense_le (fun (_ : Fin 1) (i : Fin 2) => if i = 0 then (-1 : ℝ) else 1) 0
+  have h₂ := Layer.numEdges_dense_le (fun (_ : Fin 1) (_ : Fin (1 + 1)) => (1 : ℝ)) 0
+  simp only [logAddLayer, Layer.softplus, Layer.numEdges_seq, Layer.numEdges_concat,
+    Layer.numEdges_act, h₀]
+  omega
 
 /-- Exact evaluation formula for `logAddLayer`. -/
 lemma logAddLayer_eval (x : Fin 2 → ℝ) :
@@ -615,6 +671,30 @@ theorem logSumTree_numNeurons (k : ℕ) : (logSumTree k).numNeurons = k := by
       rw [ih _ (by omega), ih _ (by omega)]
       omega
 
+/-- A balanced sum-tree over `k + 1` inputs has at most `5 k` edges. -/
+theorem logSumTree_numEdges_le (k : ℕ) : (logSumTree k).numEdges ≤ 5 * k := by
+  induction k using Nat.strong_induction_on with
+  | h k ih =>
+    cases k with
+    | zero =>
+      rw [logSumTree]
+      exact Nat.zero_le _
+    | succ m =>
+      rw [logSumTree]
+      simp only [Layer.numEdges_seq, Layer.numEdges_par, reindexLayer_numEdges]
+      have hl := ih ((m + 2) / 2 - 1) (by omega)
+      have hr := ih (m + 2 - (m + 2) / 2 - 1) (by omega)
+      have h := logAddLayer_numEdges_le
+      omega
+
+/-- Halving a list of `m + 2 ≥ 2` items lowers `Nat.clog 2` by one on both sides. -/
+lemma clog_halves_lt (m : ℕ) :
+    Nat.clog 2 ((m + 2) / 2 - 1 + 1) < Nat.clog 2 (m + 2) ∧
+      Nat.clog 2 ((m + 2) - (m + 2) / 2 - 1 + 1) < Nat.clog 2 (m + 2) := by
+  rw [Nat.clog_of_two_le one_lt_two (Nat.le_add_left 2 m)]
+  exact ⟨Nat.lt_succ_of_le (Nat.clog_mono_right 2 (by omega)),
+    Nat.lt_succ_of_le (Nat.clog_mono_right 2 (by omega))⟩
+
 /-- A balanced sum-tree over `k + 1` inputs has logarithmic depth `≤ Nat.clog 2 (k + 1)`. -/
 theorem logSumTree_depth_le (k : ℕ) : (logSumTree k).depth ≤ Nat.clog 2 (k + 1) := by
   induction k using Nat.strong_induction_on with
@@ -628,21 +708,9 @@ theorem logSumTree_depth_le (k : ℕ) : (logSumTree k).depth ≤ Nat.clog 2 (k +
       set l := (m + 2) / 2 - 1
       set r := (m + 2) - (m + 2) / 2 - 1
       set d := Nat.clog 2 (m + 2)
-      have hd_pos : 0 < d := by
-        by_contra h0
-        have hd0 : d = 0 := by omega
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        rw [show Nat.clog 2 (m + 2) = 0 from hd0, pow_zero] at hle
-        omega
-      have hpow : m + 2 ≤ 2 * 2 ^ (d - 1) := by
-        have hle := Nat.le_pow_clog (by norm_num : 1 < 2) (m + 2)
-        have hdeq : d = (d - 1) + 1 := by omega
-        rw [show Nat.clog 2 (m + 2) = d from rfl, hdeq, pow_succ'] at hle
-        exact hle
-      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
-      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr (by omega)
+      have hd : Nat.clog 2 (l + 1) < d ∧ Nat.clog 2 (r + 1) < d := clog_halves_lt m
+      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.1
+      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.2
       have h1 : (logSumTree l).depth ≤ d - 1 := (ih l (by omega)).trans hl_clog
       have h2 : (logSumTree r).depth ≤ d - 1 := (ih r (by omega)).trans hr_clog
       change 0 + max (logSumTree l).depth (logSumTree r).depth + 1 ≤ d
@@ -728,6 +796,28 @@ lemma logWeightedSumRow_numNeurons {a : ℕ} (w : Fin a → ℝ) (hw : ∃ i, 0 
   unfold logWeightedSumRow
   change 0 + (logSumTree ((posSupport w).card - 1)).numNeurons = _
   rw [zero_add, logSumTree_numNeurons]
+
+/-- A log-space weighted sum over `s` active inputs has at most `6 s` edges. -/
+lemma logWeightedSumRow_numEdges_le {a : ℕ} (w : Fin a → ℝ) (hw : ∃ i, 0 < w i) :
+    (logWeightedSumRow w hw).numEdges ≤ 6 * (posSupport w).card := by
+  have hS : 0 < (posSupport w).card := by
+    classical
+    obtain ⟨i, hi⟩ := hw
+    exact Finset.card_pos.mpr ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ i, hi⟩⟩
+  have hrow (f : Fin ((posSupport w).card - 1 + 1) → Fin a) (β) :
+      (Layer.dense (fun p i => if f p = i then (1 : ℝ) else 0) β).numEdges ≤
+        (posSupport w).card - 1 + 1 := by
+    refine (Finset.sum_le_card_nsmul Finset.univ (fun p =>
+      Layer.rowEdges (fun i => if f p = i then (1 : ℝ) else 0) (β p)) 1
+        fun p _ => ?_).trans_eq (by simp)
+    exact Layer.rowEdges_le_card (S := {f p}) _ fun i hi => by
+      by_contra h
+      exact hi (ite_eq_right fun e => h (Finset.mem_singleton.mpr e.symm))
+  have htree := logSumTree_numEdges_le ((posSupport w).card - 1)
+  unfold logWeightedSumRow
+  rw [Layer.numEdges_seq]
+  refine (Nat.add_le_add (hrow _ _) htree).trans ?_
+  omega
 
 /-- Exact exponential evaluation of `logWeightedSumRow` on log-encoded positive inputs `u`. -/
 theorem logWeightedSumRow_eval_exp {a : ℕ} {w : Fin a → ℝ} (hw_nn : ∀ i, 0 ≤ w i)

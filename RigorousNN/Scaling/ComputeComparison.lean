@@ -20,6 +20,8 @@ architectures and throughputs recorded in `RigorousNN.Scaling.Data`. No constant
 * `gpt3_13B_width`, `gpt3_heads_mul_headDim` — the 13 billion row prints the width `5140`;
   heads times head dimension is `5120`, and with `5120` the count agrees within `0.02%`. In
   the XL row heads times head dimension is `3072`, not the printed width `2048`.
+* `gpt3_XL_width`, `gpt3_XL_heads` — the parameter count of GPT-3 XL requires an attention width
+  of `2048`; as `24` heads do not divide it, the printed head dimension `128` gives `16` heads.
 * `llama_params` — for the four LLaMA models, `12 · L · d ^ 2` is between 96% and 100% of the
   listed parameters.
 
@@ -98,6 +100,24 @@ theorem gpt3_13B_width :
         (standardParams GPT3.arch13B.layers GPT3.arch13B.dModel Kaplan.vocab GPT3.ctx : ℚ) -
           GPT3.arch13B.paramsM * 1e6 := by
   norm_num [standardParams, Kaplan.vocab, GPT3.ctx, GPT3.arch13B, abs_le]
+
+/-- **The attention width of GPT-3 XL is `2048`.** With the attention width `24 · 128 = 3072` of the
+printed heads the parameter count exceeds the listed one by more than 14%, whereas with `2048` it
+agrees within `0.4%`. -/
+theorem gpt3_XL_width :
+    GPT3.archXL.paramsM * 1e6 * (14 / 100) <
+        ((gpt3Arch GPT3.archXL).params : ℚ) - GPT3.archXL.paramsM * 1e6 ∧
+      |(standardParams GPT3.archXL.layers GPT3.archXL.dModel Kaplan.vocab GPT3.ctx : ℚ) -
+          GPT3.archXL.paramsM * 1e6| ≤ GPT3.archXL.paramsM * 1e6 * (4 / 1000) := by
+  norm_num [standardParams, gpt3Arch, Arch.params, Arch.bodyParams, Arch.embedParams, Arch.dAttn,
+    Kaplan.vocab, GPT3.ctx, GPT3.archXL, abs_le]
+
+/-- **The misprint of GPT-3 XL is the number of heads.** If heads times head dimension is the width
+and one of the two printed numbers is correct, there are `16` heads of dimension `128`. -/
+theorem gpt3_XL_heads {H Q : ℕ} (hHQ : H * Q = GPT3.archXL.dModel)
+    (h : H = GPT3.archXL.heads ∨ Q = GPT3.archXL.headDim) : H = 16 ∧ Q = 128 := by
+  simp only [GPT3.archXL] at hHQ h
+  rcases h with rfl | rfl <;> omega
 
 /-- **Parameter count of LLaMA.** For each of the four models, `12 · L · d ^ 2` is between
 96% and 100% of the listed parameters. -/

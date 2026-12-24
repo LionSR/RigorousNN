@@ -6,7 +6,8 @@ Authors: RigorousNN contributors
 import Mathlib.Data.Fintype.Fin
 import Mathlib.Data.Fintype.Sigma
 import Mathlib.Data.Nat.Log
-import TNLean.MPS.Tensor.Defs
+import QICLean.Algebra.Matrix.MatrixCyclicPathSum
+import TNLean.MPS.Tensor.Words.CyclicTrace
 import TNLean.PEPS.Tensor.Network.Defs
 import RigorousNN.DBM.Gadgets
 
@@ -18,6 +19,9 @@ file proves a reusable factor-graph-to-DBM theorem (`factorGraph_to_dbm`) using
 the exact Walsh--RBM local-tensor gadgets of `RigorousNN.DBM.Gadgets`, and
 specializes it directly to:
 
+* `matrixProductTrace_to_dbm` — the trace of an ordered product of `L ≥ 1` site-dependent
+  matrices, each reading one qubit. Matrix product states and the strings of a
+  string-bond state are the instances.
 * `mps_to_dbm` — every translation-invariant MPS (`TNLean.MPS.Tensor.Defs`,
   `MPTensor.mpv`) on `n ≥ 1` qubits with bond dimension `D ≤ 2^k` is realized
   identically by a two-hidden-layer DBM with `8 * n * (2^k)^2` hidden units and
@@ -256,50 +260,8 @@ theorem factorGraph_to_dbm {n dLat K : ℕ}
           refine Finset.sum_congr rfl fun p _ => ?_
           simp only [ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
           rfl
-      have hrearr :
-          (∑ u : Fin K, (rbmU u).scale) +
-            ((∑ i : Fin n,
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inl i then (rbmU u).visBias p else 0) * bitVal (v i)) +
-             (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-                (rbmU (eH.symm j).1).hidBias (eH.symm j).2 * bitVal (eHfun h j)) +
-             (∑ r : Fin (dLat + K),
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inr r then (rbmU u).visBias p else 0) *
-                  bitVal (eD (d, s) r)) +
-             (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)), ∑ i : Fin n,
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inl i then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (eHfun h j) * bitVal (v i)) +
-             (∑ r : Fin (dLat + K), ∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inr r then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (eD (d, s) r) * bitVal (eHfun h j))) =
-          (∑ u : Fin K, (rbmU u).scale) +
-            ((∑ i : Fin n,
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inl i then (rbmU u).visBias p else 0) * bitVal (v i)) +
-             (∑ r : Fin (dLat + K),
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inr r then (rbmU u).visBias p else 0) *
-                  bitVal (eD (d, s) r))) +
-            (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-              (rbmU (eH.symm j).1).hidBias (eH.symm j).2 * bitVal (eHfun h j)) +
-            ((∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)), ∑ i : Fin n,
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inl i then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (eHfun h j) * bitVal (v i)) +
-             (∑ r : Fin (dLat + K), ∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inr r then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (eD (d, s) r) * bitVal (eHfun h j))) := by ring
-      rw [hrearr, hvis_deep, hhid, hcoupl]
-      simp_rw [← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun u _ => by ring
+      simp_rw [Finset.sum_add_distrib]
+      linear_combination hvis_deep + hhid + hcoupl
     rw [Finset.mul_sum]
     simp_rw [hexp_factor]
     rw [← Fintype.prod_sum (fun (u : Fin K) (hu : Fin (M u) → Fin 2) =>
@@ -321,139 +283,134 @@ theorem factorGraph_to_dbm {n dLat K : ℕ}
     nonvanishingShift (T u) (Fin.snoc (fun p => Sum.elim v d (port u p)) su))]
   refine Finset.prod_congr rfl fun u _ => nonvanishingShift_sum (T u) _
 
-private lemma evalWord_trace_eq_sum {n D : ℕ} (hn : 1 ≤ n)
-    (A : MPSTensor 2 D) (v : Fin n → Fin 2) :
-    MPTensor.mpv A v =
-      ∑ α : Fin n → Fin D,
-        ∏ i : Fin n, A (v i) (α i) (α ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩) := by
-  -- Express `(Kraus.evalWord A (List.ofFn v)) a b` via intermediate virtual indices.
-  have hword : ∀ (m : ℕ) (w : Fin m → Fin 2) (a b : Fin D),
-      Kraus.evalWord A (List.ofFn w) a b =
-        ∑ β : Fin m → Fin D,
-          (if hm : m = 0 then (if a = b then 1 else 0)
-           else (if β ⟨0, Nat.pos_of_ne_zero hm⟩ = a then 1 else 0) *
-             ∏ i : Fin m,
-               A (w i) (β i)
-                 (if h : i.val + 1 < m then β ⟨i.val + 1, h⟩ else b)) := by
-    intro m
-    induction m with
-    | zero =>
-      intro w a b
-      rw [Fintype.sum_unique]
-      simp [Matrix.one_apply]
-    | succ m ih =>
-      intro w a b
-      rw [List.ofFn_succ, Kraus.evalWord, Matrix.mul_apply]
-      let eCons : Fin D × (Fin m → Fin D) ≃ (Fin (m + 1) → Fin D) :=
-        { toFun := fun p => Fin.cons p.1 p.2
-          invFun := fun β => (β 0, fun i => β i.succ)
-          left_inv := fun ⟨x, β⟩ => Prod.ext (by simp) (funext fun i => by simp)
-          right_inv := fun β => Fin.cons_self_tail β }
-      rw [← Fintype.sum_equiv eCons _ _ (fun _ => rfl), Fintype.sum_prod_type]
-      simp only [Nat.succ_ne_zero, ↓reduceDIte]
-      have hsingle : ∀ f : Fin D → ℂ,
-          (∑ x : Fin D, (if x = a then (1 : ℂ) else 0) * f x) = f a := by
-        intro f
-        rw [Finset.sum_eq_single a]
-        · simp
-        · intro x _ hx; simp [hx]
-        · intro h; exact absurd (Finset.mem_univ a) h
-      have hrew : ∀ x : Fin D,
-          (∑ β : Fin m → Fin D,
-            (if eCons (x, β) ⟨0, Nat.zero_lt_succ m⟩ = a then (1 : ℂ) else 0) *
-              ∏ i : Fin (m + 1),
-                A (w i) (eCons (x, β) i)
-                  (if h : i.val + 1 < m + 1 then eCons (x, β) ⟨i.val + 1, h⟩ else b)) =
-          (if x = a then (1 : ℂ) else 0) *
-            ∑ β : Fin m → Fin D,
-              ∏ i : Fin (m + 1),
-                A (w i) ((Fin.cons x β : Fin (m + 1) → Fin D) i)
-                  (if h : i.val + 1 < m + 1 then
-                    (Fin.cons x β : Fin (m + 1) → Fin D) ⟨i.val + 1, h⟩ else b) := by
-        intro x
-        rw [Finset.mul_sum]
-        refine Finset.sum_congr rfl fun β _ => by
-          change (if (Fin.cons x β : Fin (m + 1) → Fin D) ⟨0, Nat.zero_lt_succ m⟩ = a then
-              (1 : ℂ) else 0) *
-            ∏ i : Fin (m + 1),
-              A (w i) ((Fin.cons x β : Fin (m + 1) → Fin D) i)
-                (if h : i.val + 1 < m + 1 then
-                  (Fin.cons x β : Fin (m + 1) → Fin D) ⟨i.val + 1, h⟩ else b) = _
-          simp only [Fin.mk_zero, Fin.cons_zero]
-      simp_rw [hrew]
-      rw [hsingle]
-      cases m with
-      | zero =>
-        conv_rhs => rw [Fintype.sum_unique]
-        simp only [List.ofFn_zero, Kraus.evalWord, Matrix.one_apply, mul_ite, mul_one, mul_zero,
-          Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-        simp
-      | succ m' =>
-        simp_rw [ih (fun i => w i.succ)]
-        simp only [Nat.succ_ne_zero, ↓reduceDIte, Finset.mul_sum]
-        rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun β _ => ?_
-        have hstep : ∀ c : Fin D,
-            A (w 0) a c * ((if β 0 = c then (1 : ℂ) else 0) *
-              ∏ i : Fin (m' + 1),
-                A (w i.succ) (β i)
-                  (if h : i.val + 1 < m' + 1 then β ⟨i.val + 1, h⟩ else b)) =
-            (if c = β 0 then
-              A (w 0) a (β 0) *
-                ∏ i : Fin (m' + 1),
-                  A (w i.succ) (β i)
-                    (if h : i.val + 1 < m' + 1 then β ⟨i.val + 1, h⟩ else b)
-             else 0) := by
-          intro c
-          by_cases hc : c = β 0
-          · subst hc; simp
-          · simp [hc, Ne.symm hc]
-        have hsum_c :
-            (∑ c : Fin D,
-              A (w 0) a c * ((if β ⟨0, Nat.zero_lt_succ m'⟩ = c then (1 : ℂ) else 0) *
-                ∏ i : Fin (m' + 1),
-                  A (w i.succ) (β i)
-                    (if h : i.val + 1 < m' + 1 then β ⟨i.val + 1, h⟩ else b))) =
-            A (w 0) a (β 0) *
-              ∏ i : Fin (m' + 1),
-                A (w i.succ) (β i)
-                  (if h : i.val + 1 < m' + 1 then β ⟨i.val + 1, h⟩ else b) := by
-          have h0 : (⟨0, Nat.zero_lt_succ m'⟩ : Fin (m' + 1)) = 0 := rfl
-          simp_rw [h0, hstep]
-          simp only [Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-        rw [hsum_c]
-        conv_rhs => rw [Fin.prod_univ_succ]
-        have h0lt : (0 : ℕ) + 1 < m' + 1 + 1 := by omega
-        simp only [Fin.cons_zero, Fin.val_zero, h0lt, ↓reduceDIte]
-        have h0eq : (⟨0 + 1, h0lt⟩ : Fin (m' + 1 + 1)) = (0 : Fin (m' + 1)).succ := by ext; simp
-        rw [h0eq, Fin.cons_succ]
-        congr 1
-        refine Finset.prod_congr rfl fun i _ => ?_
-        by_cases hi : i.val + 1 < m' + 1
-        · simp only [hi, ↓reduceDIte, Fin.val_succ, add_lt_add_iff_right]
-          have hidx : (⟨i.val + 1 + 1, by omega⟩ : Fin (m' + 1 + 1)) =
-              (⟨i.val + 1, hi⟩ : Fin (m' + 1)).succ := by ext; simp
-          rw [hidx, Fin.cons_succ, Fin.cons_succ]
-        · have hi0 : ¬ (i.val < m') := by omega
-          simp [hi, hi0]
-  unfold MPTensor.mpv MPTensor.coeff Matrix.trace Matrix.diag
-  simp_rw [hword n v]
-  have hn0 : n ≠ 0 := by omega
-  simp only [hn0, ↓reduceDIte]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun α _ => ?_
-  rw [Finset.sum_eq_single (α ⟨0, by omega⟩)]
-  · simp only [↓reduceIte, one_mul]
-    refine Finset.prod_congr rfl fun i _ => ?_
-    by_cases hi : i.val + 1 < n
-    · rw [dite_eq_left hi]
-      congr 2; ext; exact (Nat.mod_eq_of_lt hi).symm
-    · rw [dite_eq_right hi]
-      have hlast : i.val + 1 = n := by omega
-      congr 2; ext; simp [hlast]
-  · intro a _ ha
-    simp [Ne.symm ha]
-  · intro h; exact absurd (Finset.mem_univ _) h
+/-- The trace of a nonempty matrix product as a sum over closed paths of bond indices
+(`Matrix.trace_ofFn_prod_eq_sum_cyclic`, with the successor written modulo `L`). -/
+private lemma trace_ofFn_prod_eq_sum {L D : ℕ} (hL : 1 ≤ L)
+    (M : Fin L → Matrix (Fin D) (Fin D) ℂ) :
+    (List.ofFn M).prod.trace =
+      ∑ α : Fin L → Fin D,
+        ∏ i : Fin L, M i (α i) (α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩) := by
+  obtain ⟨L, rfl⟩ := Nat.exists_eq_add_of_le' hL
+  rw [Matrix.trace_ofFn_prod_eq_sum_cyclic]
+  refine Finset.sum_congr rfl fun α _ => Finset.prod_congr rfl fun i _ => ?_
+  congr 2
+  ext
+  simp [finRotate_apply, Fin.val_add]
+
+/-- **Traces of matrix products are DBM amplitudes.** For site-dependent matrices `M i s` of size
+`D ≤ 2 ^ k`, where the `i`-th factor reads the qubit `sites i`, the trace of the ordered product is
+realized by a DBM with `8 * L * (2 ^ k) ^ 2` hidden and `L * (k + 1)` deep units: write every bond
+index in `k` bits and contract the resulting factor graph. -/
+theorem matrixProductTrace_to_dbm {n L D k : ℕ} (hL : 1 ≤ L) (hD : D ≤ 2 ^ k)
+    (sites : Fin L → Fin n) (M : Fin L → Fin 2 → Matrix (Fin D) (Fin D) ℂ) :
+    ∃ dbm : DeepBM n (8 * L * (2 ^ k) ^ 2) (L * (k + 1)),
+      ∀ v : Fin n → Fin 2,
+        dbm.eval v = (List.ofFn fun i => M i (v (sites i))).prod.trace := by
+  let eBits : (Fin k → Fin 2) ≃ Fin (2 ^ k) := finFunctionFinEquiv
+  let eLat : Fin L × Fin k ≃ Fin (L * k) := finProdFinEquiv
+  let c : Fin L → ℕ := fun _ => (k + k) + 1
+  let port : (i : Fin L) → Fin ((k + k) + 1) → Fin n ⊕ Fin (L * k) := fun i =>
+    Fin.cons (Sum.inl (sites i))
+      (Fin.addCases (motive := fun _ => Fin n ⊕ Fin (L * k))
+        (fun r => Sum.inr (eLat (i, r)))
+        (fun r => Sum.inr (eLat (⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩, r))))
+  let T : (i : Fin L) → (Fin ((k + k) + 1) → Fin 2) → ℂ := fun i x =>
+    let s := x 0
+    let a := (eBits (fun r => x (Fin.castAdd k r).succ)).val
+    let b := (eBits (fun r => x (Fin.natAdd k r).succ)).val
+    if ha : a < D then
+      if hb : b < D then M i s ⟨a, ha⟩ ⟨b, hb⟩ else 0
+    else 0
+  rcases factorGraph_to_dbm c port T with ⟨dbm, hdbm⟩
+  have hH : (∑ u : Fin L, 4 * 2 ^ (c u)) = 8 * L * (2 ^ k) ^ 2 := by
+    simp only [c, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+    rw [pow_succ, pow_add]
+    ring
+  have hD_cnt : L * k + L = L * (k + 1) := by ring
+  rw [← hH, ← hD_cnt]
+  refine ⟨dbm, fun v => ?_⟩
+  rw [hdbm v, trace_ofFn_prod_eq_sum hL]
+  let eAll : (Fin L → Fin (2 ^ k)) ≃ (Fin (L * k) → Fin 2) :=
+    (Equiv.piCongrRight fun _ => eBits.symm).trans
+      (((Equiv.curry (Fin L) (Fin k) (Fin 2)).symm).trans
+        (Equiv.arrowCongr eLat (Equiv.refl (Fin 2))))
+  rw [← Fintype.sum_equiv eAll _ _ (fun _ => rfl)]
+  have hprod_eq : ∀ α : Fin L → Fin (2 ^ k),
+      (∏ i : Fin L, T i (fun p => Sum.elim v (eAll α) (port i p))) =
+      if h : ∀ i : Fin L, (α i).val < D then
+        ∏ i : Fin L,
+          M i (v (sites i)) ⟨(α i).val, h i⟩
+            ⟨(α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩).val,
+              h ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩⟩
+      else 0 := by
+    intro α
+    have hterm : ∀ i : Fin L,
+        T i (fun p => Sum.elim v (eAll α) (port i p)) =
+          if ha : (α i).val < D then
+            if hb : (α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩).val < D then
+              M i (v (sites i)) ⟨(α i).val, ha⟩
+                ⟨(α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩).val, hb⟩
+            else 0
+          else 0 := by
+      intro i
+      dsimp only [T]
+      have h0 : Sum.elim v (eAll α) (port i 0) = v (sites i) := by simp [port]
+      have h1 : (fun r : Fin k => Sum.elim v (eAll α) (port i (Fin.castAdd k r).succ)) =
+          eBits.symm (α i) := by
+        funext r; simp [port, eAll]
+      have h2 : (fun r : Fin k => Sum.elim v (eAll α) (port i (Fin.natAdd k r).succ)) =
+          eBits.symm (α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩) := by
+        funext r
+        simp only [port, Fin.cons_succ, Fin.addCases_right, Sum.elim_inr, eAll,
+          Equiv.trans_apply, Equiv.arrowCongr_apply, Function.comp_apply, Equiv.refl_apply,
+          Equiv.symm_apply_apply, Equiv.curry_symm_apply, Function.uncurry_apply_pair,
+          Equiv.piCongrRight_apply, Pi.map_apply]
+      simp only [h0, h1, h2, Equiv.apply_symm_apply]
+    simp_rw [hterm]
+    by_cases hall : ∀ i : Fin L, (α i).val < D
+    · rw [dite_eq_left hall]
+      refine Finset.prod_congr rfl fun i _ => ?_
+      rw [dite_eq_left (hall i), dite_eq_left (hall _)]
+    · rw [dite_eq_right hall]
+      push Not at hall
+      rcases hall with ⟨i, hi⟩
+      refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
+      rw [dite_eq_right (not_lt.mpr hi)]
+  rw [Finset.sum_congr rfl fun α _ => hprod_eq α]
+  let S : Finset (Fin L → Fin (2 ^ k)) :=
+    Finset.univ.filter fun α => ∀ i : Fin L, (α i).val < D
+  have hsum_filt :
+      (∑ α : Fin L → Fin (2 ^ k),
+        if h : ∀ i : Fin L, (α i).val < D then
+          ∏ i : Fin L,
+            M i (v (sites i)) ⟨(α i).val, h i⟩
+              ⟨(α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩).val,
+                h ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩⟩
+        else 0) =
+      ∑ α ∈ S,
+        if h : ∀ i : Fin L, (α i).val < D then
+          ∏ i : Fin L,
+            M i (v (sites i)) ⟨(α i).val, h i⟩
+              ⟨(α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩).val,
+                h ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩⟩
+        else 0 := by
+    symm
+    refine Finset.sum_subset (Finset.subset_univ S) fun α _ hnot => ?_
+    have hnf : ¬ ∀ i : Fin L, (α i).val < D := fun h =>
+      hnot (Finset.mem_filter.mpr ⟨Finset.mem_univ α, h⟩)
+    exact dite_eq_right hnf
+  rw [hsum_filt]
+  refine Finset.sum_bij (fun α hα i => ⟨(α i).val, (Finset.mem_filter.mp hα).2 i⟩) ?_ ?_ ?_ ?_
+  · intro _ _; exact Finset.mem_univ _
+  · intro α₁ _ α₂ _ heq
+    funext i
+    exact Fin.ext (congrArg (fun f : Fin L → Fin D => (f i).val) heq)
+  · intro β _
+    refine ⟨fun i => ⟨(β i).val, lt_of_lt_of_le (β i).isLt hD⟩,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun i => (β i).isLt⟩, ?_⟩
+    funext i; ext; rfl
+  · intro α hα
+    rw [dite_eq_left (Finset.mem_filter.mp hα).2]
 
 /-- **Gao--Duan Matrix Product State Theorem** (Nat. Commun. 2017, Theorem 3,
 MPS case): every translation-invariant MPS (`MPTensor.mpv` in
@@ -464,110 +421,9 @@ theorem mps_to_dbm {n D k : ℕ} (hn : 1 ≤ n) (hD : D ≤ 2 ^ k)
     (A : MPSTensor 2 D) :
     ∃ dbm : DeepBM n (8 * n * (2 ^ k) ^ 2) (n * (k + 1)),
       ∀ v : Fin n → Fin 2, dbm.eval v = MPTensor.mpv A v := by
-  let eBits : (Fin k → Fin 2) ≃ Fin (2 ^ k) := finFunctionFinEquiv
-  let eLat : Fin n × Fin k ≃ Fin (n * k) := finProdFinEquiv
-  let c : Fin n → ℕ := fun _ => (k + k) + 1
-  let port : (i : Fin n) → Fin ((k + k) + 1) → Fin n ⊕ Fin (n * k) := fun i =>
-    Fin.cons (Sum.inl i)
-      (Fin.addCases (motive := fun _ => Fin n ⊕ Fin (n * k))
-        (fun r => Sum.inr (eLat (i, r)))
-        (fun r => Sum.inr (eLat (⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩, r))))
-  let T : (i : Fin n) → (Fin ((k + k) + 1) → Fin 2) → ℂ := fun _ x =>
-    let s := x 0
-    let a := (eBits (fun r => x (Fin.castAdd k r).succ)).val
-    let b := (eBits (fun r => x (Fin.natAdd k r).succ)).val
-    if ha : a < D then if hb : b < D then A s ⟨a, ha⟩ ⟨b, hb⟩ else 0 else 0
-  rcases factorGraph_to_dbm c port T with ⟨dbm, hdbm⟩
-  have hH : (∑ u : Fin n, 4 * 2 ^ (c u)) = 8 * n * (2 ^ k) ^ 2 := by
-    simp only [c, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
-    rw [pow_succ, pow_add]
-    ring
-  have hD_cnt : n * k + n = n * (k + 1) := by ring
-  rw [← hH, ← hD_cnt]
-  refine ⟨dbm, fun v => by
-    rw [hdbm v, evalWord_trace_eq_sum hn A v]
-    let eAll : (Fin n → Fin (2 ^ k)) ≃ (Fin (n * k) → Fin 2) :=
-      (Equiv.piCongrRight fun _ => eBits.symm).trans
-        (((Equiv.curry (Fin n) (Fin k) (Fin 2)).symm).trans
-          (Equiv.arrowCongr eLat (Equiv.refl (Fin 2))))
-    rw [← Fintype.sum_equiv eAll _ _ (fun _ => rfl)]
-    have hprod_eq : ∀ α : Fin n → Fin (2 ^ k),
-        (∏ i : Fin n, T i (fun p => Sum.elim v (eAll α) (port i p))) =
-        if h : ∀ i : Fin n, (α i).val < D then
-          ∏ i : Fin n,
-            A (v i) ⟨(α i).val, h i⟩
-              ⟨(α ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩).val,
-                h ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩⟩
-        else 0 := by
-      intro α
-      have hterm : ∀ i : Fin n,
-          T i (fun p => Sum.elim v (eAll α) (port i p)) =
-            if ha : (α i).val < D then
-              if hb : (α ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩).val < D then
-                A (v i) ⟨(α i).val, ha⟩
-                  ⟨(α ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩).val, hb⟩
-              else 0
-            else 0 := by
-        intro i
-        dsimp only [T]
-        have h0 : Sum.elim v (eAll α) (port i 0) = v i := by simp [port]
-        have h1 : (fun r : Fin k => Sum.elim v (eAll α) (port i (Fin.castAdd k r).succ)) =
-            eBits.symm (α i) := by
-          funext r; simp [port, eAll]
-        have h2 : (fun r : Fin k => Sum.elim v (eAll α) (port i (Fin.natAdd k r).succ)) =
-            eBits.symm (α ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩) := by
-          funext r
-          simp only [port, Fin.cons_succ, Fin.addCases_right, Sum.elim_inr, eAll,
-            Equiv.trans_apply, Equiv.arrowCongr_apply, Function.comp_apply, Equiv.refl_apply,
-            Equiv.symm_apply_apply, Equiv.curry_symm_apply, Function.uncurry_apply_pair,
-            Equiv.piCongrRight_apply, Pi.map_apply]
-        simp only [h0, h1, h2, Equiv.apply_symm_apply]
-      simp_rw [hterm]
-      by_cases hall : ∀ i : Fin n, (α i).val < D
-      · rw [dite_eq_left hall]
-        refine Finset.prod_congr rfl fun i _ => ?_
-        rw [dite_eq_left (hall i), dite_eq_left (hall _)]
-      · rw [dite_eq_right hall]
-        push Not at hall
-        rcases hall with ⟨i, hi⟩
-        refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
-        rw [dite_eq_right (not_lt.mpr hi)]
-    rw [Finset.sum_congr rfl fun α _ => hprod_eq α]
-    -- Restrict sum over `α : Fin n → Fin (2^k)` to `α' : Fin n → Fin D`.
-    let S : Finset (Fin n → Fin (2 ^ k)) :=
-      Finset.univ.filter fun α => ∀ i : Fin n, (α i).val < D
-    have hsum_filt :
-        (∑ α : Fin n → Fin (2 ^ k),
-          if h : ∀ i : Fin n, (α i).val < D then
-            ∏ i : Fin n,
-              A (v i) ⟨(α i).val, h i⟩
-                ⟨(α ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩).val,
-                  h ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩⟩
-          else 0) =
-        ∑ α ∈ S,
-          if h : ∀ i : Fin n, (α i).val < D then
-            ∏ i : Fin n,
-              A (v i) ⟨(α i).val, h i⟩
-                ⟨(α ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩).val,
-                  h ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩⟩
-          else 0 := by
-      symm
-      refine Finset.sum_subset (Finset.subset_univ S) fun α _ hnot => ?_
-      have hnf : ¬ ∀ i : Fin n, (α i).val < D := fun h =>
-        hnot (Finset.mem_filter.mpr ⟨Finset.mem_univ α, h⟩)
-      exact dite_eq_right hnf
-    rw [hsum_filt]
-    refine Finset.sum_bij (fun α hα i => ⟨(α i).val, (Finset.mem_filter.mp hα).2 i⟩) ?_ ?_ ?_ ?_
-    · intro _ _; exact Finset.mem_univ _
-    · intro α₁ h₁ α₂ h₂ heq
-      funext i
-      exact Fin.ext (congrArg (fun f : Fin n → Fin D => (f i).val) heq)
-    · intro β _
-      refine ⟨fun i => ⟨(β i).val, lt_of_lt_of_le (β i).isLt hD⟩,
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun i => (β i).isLt⟩, ?_⟩
-      funext i; ext; rfl
-    · intro α hα
-      rw [dite_eq_left (Finset.mem_filter.mp hα).2]⟩
+  obtain ⟨dbm, hdbm⟩ := matrixProductTrace_to_dbm hn hD id fun _ => A
+  exact ⟨dbm, fun v => by
+    rw [hdbm v, MPTensor.mpv_eq, MPTensor.coeff_eq, MPSTensor.evalWord_ofFn_eq_prod]; rfl⟩
 
 /-- **Gao--Duan PEPS Theorem** (Nat. Commun. 2017, Theorem 3, general graph PEPS):
 every finite-graph PEPS (`TNLean.PEPS.Tensor G 2` and `TNLean.PEPS.stateCoeff` in

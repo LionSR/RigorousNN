@@ -12,7 +12,7 @@
 
 \begin{document}
 \maketitle
-\gapnote{open-gap}{open}
+\gapnote{open-gap}{resolved}
 
 \section{The cited statements}
 
@@ -27,31 +27,42 @@ estimate the compute by $C = 6NBS$, and state that minimizing the loss at fixed 
   \qquad
   N(C_{\min}) \propto C_{\min}^{\alpha_C^{\min} / \alpha_N} \approx C_{\min}^{0.71} .
 \end{align}
-The measured values are $\alpha_C^{\min} = 0.050$ and $N \propto C_{\min}^{0.73}$, $B \propto C_{\min}^{0.24}$, $S \propto C_{\min}^{0.03}$.
+The appendix on the compute-efficient frontier derives the formula from the loss
+\begin{align}
+  L(N, S) = \Bigl(\frac{N_c}{N}\Bigr)^{\alpha_N} + \Bigl(\frac{S_c}{S}\Bigr)^{\alpha_S}
+\end{align}
+and the critical batch size $B(L) = B_\ast L^{-1/\alpha_B}$ by setting a derivative to zero, and evaluates it there as $\alpha_C \approx 0.052$. The measured values are $\alpha_C^{\min} = 0.050$ and $N \propto C_{\min}^{0.73}$, $B \propto C_{\min}^{0.24}$, $S \propto C_{\min}^{0.03}$.
 
 \section{The formal statements}
 
-The derivation of the formula for $\alpha_C^{\min}$ is not formalized. The formal development\footnote{Formal declarations: \leanid{RigorousNN.Scaling.Comparison.kaplan_predicted_alphaCMin}, \leanid{RigorousNN.Scaling.Comparison.kaplan_predicted_paramExponent}, \leanid{RigorousNN.Scaling.Comparison.kaplanPredictedAlphaCMin_sum}, \leanid{RigorousNN.Scaling.Comparison.kaplan_exponents_sum} in \doclink{RigorousNN/Scaling/Comparison}.} evaluates the formula on the printed constants:
+\paragraph{The formula.} The functional forms of $L(N, S)$ and $B(L)$ are assumptions. From them the formal development\footnote{Formal declarations: \leanid{RigorousNN.Scaling.StepLaw.powerLaw_le_loss}, \leanid{RigorousNN.Scaling.StepLaw.loss_opt}, \leanid{RigorousNN.Scaling.StepLaw.compute_opt} in \doclink{RigorousNN/Scaling/ComputeFrontier}, and \leanid{RigorousNN.Scaling.Comparison.kaplan_alphaC_eq}.} proves, for all positive constants, $N$ and $S$, with $C = 6 N B(L) S$ and $r = \alpha_N/\alpha_S$,
+\begin{align}
+  L \;\ge\; \Bigl(\frac{C_c}{C}\Bigr)^{\alpha_C}, \qquad
+  \frac{1}{\alpha_C} = \frac{1}{\alpha_S} + \frac{1}{\alpha_B} + \frac{1}{\alpha_N}, \qquad
+  C_c = 6 N_c B_\ast S_c (1 + r)^{\frac{1}{\alpha_S} + \frac{1}{\alpha_N}} r^{-\frac{1}{\alpha_S}},
+\end{align}
+with equality at the allocation $N(C) \propto C^{\alpha_C/\alpha_N}$, $S(C) \propto C^{\alpha_C/\alpha_S}$ of the source with the constants given there. The exponent, the constant $C_c$ and the allocation agree with the appendix of the source. The proof uses the weighted inequality between the geometric and the arithmetic mean, and so shows that the critical point is the minimum, which the source does not discuss.
+
+\paragraph{The value.} On the printed constants,\footnote{\leanid{RigorousNN.Scaling.Comparison.kaplan_predicted_alphaCMin}, \leanid{RigorousNN.Scaling.Comparison.kaplan_predicted_paramExponent}, \leanid{RigorousNN.Scaling.Comparison.kaplan_alphaCMin_rounding}, \leanid{RigorousNN.Scaling.Comparison.kaplanPredictedAlphaCMin_sum} and \leanid{RigorousNN.Scaling.Comparison.kaplan_exponents_sum} in \doclink{RigorousNN/Scaling/Comparison}.}
 \begin{align}
   \frac{1}{1/0.76 + 1/0.21 + 1/0.076} = 0.05198\ldots \in (0.0519, 0.0520),
   \qquad
   \frac{0.05198\ldots}{0.076} = 0.684\ldots \in (0.68, 0.69).
   \tag{\path{formal}}
 \end{align}
-It also proves that the three exponents $\alpha_C^{\min}/\alpha_N$, $\alpha_C^{\min}/\alpha_B$, $\alpha_C^{\min}/\alpha_S$ given by the formula always sum to $1$, and that the measured exponents $0.73 + 0.24 + 0.03$ do.
+Rounding does not lead to $0.054$: whenever $\alpha_S \le 0.765$, $\alpha_B \le 0.215$ and $\alpha_N \le 0.0775$, the formula gives less than $0.0531$. The bound on $\alpha_N$ covers both printed values, $0.076$ and the $0.077$ of the joint fit of $L(N, S)$. The three exponents $\alpha_C^{\min}/\alpha_N$, $\alpha_C^{\min}/\alpha_B$, $\alpha_C^{\min}/\alpha_S$ always sum to $1$, and so do the measured $0.73 + 0.24 + 0.03$.
 
 \section{Comparison}
 
 \begin{itemize}
-  \item The stated $0.054$ is not the value of the stated formula on the printed constants, which is $0.0520$. With $\alpha_N = 0.077$, the value of the joint fit of $L(N, S)$ in the same paper, the formula gives $0.0524\ldots$, also not $0.054$.
-  \item The stated exponent $0.71$ of the model size is $0.054 / 0.076 = 0.7105\ldots$ rounded; it is derived from the stated $0.054$, not from the formula evaluated on the printed constants, which gives $0.684$.
-  \item The measured $\alpha_C^{\min} = 0.050$ is closer to the recomputed $0.0520$ than to the stated $0.054$. The measured exponent $0.73$ of the model size is closer to the stated $0.71$ than to the recomputed $0.684$.
-  \item Which constants produce $0.054$ is not determined by the paper. Rounding of the printed exponents alone does not account for it: the formula is increasing in each exponent, and at the upper ends $\alpha_S = 0.765$, $\alpha_B = 0.215$, $\alpha_N = 0.0765$ of the rounding intervals it gives $0.0525\ldots$.
+  \item The $0.054$ of the main text is not the value of the formula for any exponents that round to the printed ones. The $0.052$ of the appendix is.
+  \item The stated exponent $0.71$ of the model size is $0.054 / 0.076 = 0.7105\ldots$ rounded. The formula gives $0.684$ on the printed constants.
+  \item The measured $\alpha_C^{\min} = 0.050$ is closer to $0.052$ than to $0.054$. The measured exponent $0.73$ of the model size is closer to the stated $0.71$ than to the recomputed $0.684$.
 \end{itemize}
 
 \section{Conclusion}
 
-The gap is between two numbers of the source and remains open: the formula and the printed constants give $0.0520$, the text states $0.054$. The formal development records the constants as printed, proves the recomputed values, and does not use the stated $0.054$ except to show where the stated $0.71$ comes from. The power-law forms and the formula for $\alpha_C^{\min}$ are not derived formally.
+The formula is correct and is derived formally from the assumed power laws. The two numbers $0.054$ and $0.71$ of the main text are not its values on the printed constants; the correct ones are $0.052$, as in the appendix of the source, and $0.68$. The formal development records all numbers as printed and uses $0.054$ only to show where $0.71$ comes from. How the authors obtained $0.054$ is not a mathematical question and is not pursued.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

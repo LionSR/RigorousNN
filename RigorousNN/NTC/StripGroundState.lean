@@ -254,8 +254,7 @@ theorem gapped_strip_polynomial_softplus_nqs_parallel
       net.IsSoftplus ∧
       (let K := softplusMPSLogScale (L * w) D (1 / (L : ℝ))
        (net.depth : ℝ) ≤
-         ((9 * (Nat.clog 2 (L * w) + 1) * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-             Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
+         ((9 * (Nat.clog 2 (L * w) + 1) * Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
            (10 * K ^ 2 + 6 * K + 5) ∧
        (net.numNeurons : ℝ) ≤
          ((852 * (L * w) * (D + 1) ^ 3 : ℕ) : ℝ) +
@@ -282,31 +281,8 @@ theorem gapped_strip_polynomial_softplus_nqs_parallel
   have h384 : (384 : ℝ) / (1 / (L : ℝ)) = 384 * (L : ℝ) := by field_simp [hLpos.ne']
   have h96 : (1 / (L : ℝ)) / 96 = 1 / (96 * (L : ℝ)) := by field_simp [hLpos.ne']
   rw [h384, h96] at hneur
-  let ψ : (Fin (L * w) → Fin 2) → ℂ := fun v =>
-    let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-    Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
-  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := by simp [mul_comm]
-  have hdist :
-      ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-          Complex.exp ((θ : ℂ) * Complex.I) • stripSnakeState 2 Ω‖ ≤ 2 / (L : ℝ) := by
-    have hsplit :
-        ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • stripSnakeState 2 Ω =
-          (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval) +
-          Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - stripSnakeState 2 Ω) := by
-      simp only [smul_sub]; abel
-    rw [hsplit]
-    have htri := norm_add_le
-      (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-        Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval)
-      (Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - stripSnakeState 2 Ω))
-    rw [norm_smul, hphase, one_mul] at htri
-    have hcomp' :
-        ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval‖ ≤ 1 / (L : ℝ) := hcomp
-    have h11 : 1 / (L : ℝ) + 1 / (L : ℝ) = 2 / (L : ℝ) := by ring
-    linarith
+  have hdist := (normalized_dist_le_add hcomp herr).trans_eq
+    (by ring : 1 / (L : ℝ) + 1 / (L : ℝ) = 2 / (L : ℝ))
   exact ⟨D, η, net, hD1, hη, hDle, hsp, ⟨hdepth, hneur⟩, hψ_ne, ⟨θ, hdist⟩,
     fidelity_ge_one_sub_sq_of_normalized_dist_le hΩs hψ_ne hdist⟩
 
@@ -327,8 +303,7 @@ theorem gapped_strip_polynomial_softplus_nqs_sequential
       net.IsSoftplus ∧
       (let K := softplusMPSLogScale (L * w) D (1 / (L : ℝ))
        (net.depth : ℝ) ≤
-         ((9 * (L * w) * (Nat.clog 2 (max 2 (D + 1)) + 1) *
-             Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
+         ((9 * (L * w) * Nat.clog 2 (4 * max 2 (D + 1)) : ℕ) : ℝ) +
            (10 * K ^ 2 + 6 * K + 5) ∧
        (net.numNeurons : ℝ) ≤
          ((852 * (L * w) * (D + 1) ^ 2 : ℕ) : ℝ) +
@@ -355,31 +330,8 @@ theorem gapped_strip_polynomial_softplus_nqs_sequential
   have h384 : (384 : ℝ) / (1 / (L : ℝ)) = 384 * (L : ℝ) := by field_simp [hLpos.ne']
   have h96 : (1 / (L : ℝ)) / 96 = 1 / (96 * (L : ℝ)) := by field_simp [hLpos.ne']
   rw [h384, h96] at hneur
-  let ψ : (Fin (L * w) → Fin 2) → ℂ := fun v =>
-    let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-    Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
-  have hphase : ‖Complex.exp ((θ : ℂ) * Complex.I)‖ = 1 := by simp [mul_comm]
-  have hdist :
-      ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-          Complex.exp ((θ : ℂ) * Complex.I) • stripSnakeState 2 Ω‖ ≤ 2 / (L : ℝ) := by
-    have hsplit :
-        ((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • stripSnakeState 2 Ω =
-          (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval) +
-          Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - stripSnakeState 2 Ω) := by
-      simp only [smul_sub]; abel
-    rw [hsplit]
-    have htri := norm_add_le
-      (((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-        Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval)
-      (Complex.exp ((θ : ℂ) * Complex.I) • (qubitVec mps.eval - stripSnakeState 2 Ω))
-    rw [norm_smul, hphase, one_mul] at htri
-    have hcomp' :
-        ‖((‖qubitVec ψ‖⁻¹ : ℝ) : ℂ) • qubitVec ψ -
-            Complex.exp ((θ : ℂ) * Complex.I) • qubitVec mps.eval‖ ≤ 1 / (L : ℝ) := hcomp
-    have h11 : 1 / (L : ℝ) + 1 / (L : ℝ) = 2 / (L : ℝ) := by ring
-    linarith
+  have hdist := (normalized_dist_le_add hcomp herr).trans_eq
+    (by ring : 1 / (L : ℝ) + 1 / (L : ℝ) = 2 / (L : ℝ))
   exact ⟨D, η, net, hD1, hη, hDle, hsp, ⟨hdepth, hneur⟩, hψ_ne, ⟨θ, hdist⟩,
     fidelity_ge_one_sub_sq_of_normalized_dist_le hΩs hψ_ne hdist⟩
 
