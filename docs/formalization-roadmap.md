@@ -40,6 +40,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights. For
      Lipschitz functions on $[0,1]$ an architecture that depends on the function needs four
      hidden layers and $O(1/(\varepsilon\log(1/\varepsilon)))$ weights (`FNN.AdaptiveNetwork`).
+   - Hornik's $L^p$ theorem for bounded activations and finite measures on $\mathbb{R}^d$,
+     with the counterexample for almost everywhere constant activations (`FNN.HornikLp`).
    - Barron's theorem for every sigmoidal function, every probability measure on a ball,
      and every function with a first Fourier moment (`FNN.BarronTheorem`); the rates with
      half the constant for finite Fourier sums (`FNN.FourierBarron`); density in $C^1$

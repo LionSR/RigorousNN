@@ -1,0 +1,52 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Nonconstant Activations in the $L^p$ Theorem of Hornik (1991)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{clarification}{resolved}
+
+\section{The cited result}
+
+The abstract of~\cite{Hornik1991} states that networks with one hidden layer and an arbitrary bounded and nonconstant activation function are universal approximators with respect to $L^p(\mu)$ performance criteria, for arbitrary finite input environment measures $\mu$: for $\psi : \mathbb{R} \to \mathbb{R}$ bounded and nonconstant, the set
+\begin{align}
+  \mathcal N_d(\psi) = \Bigl\{ x \mapsto \sum_{j=1}^m c_j\, \psi(\langle w_j, x\rangle + b_j) \Bigr\}
+  \tag{\path{source}}
+\end{align}
+is dense in $L^p(\mu)$ for every finite measure $\mu$ on $\mathbb{R}^d$ and $1 \le p < \infty$. This note was written from the abstract. The text of the theorem in the article was not available, so a convention there on the word nonconstant, or on measurability, is not taken into account.
+
+\section{A counterexample to the literal statement}
+
+Let $\psi$ be the indicator of the point $0$. It is bounded, measurable, and not constant. For $w \ne 0$ the function $x \mapsto \psi(wx + b)$ vanishes except at one point, and for $w = 0$ it is constant. So every element of $\mathcal N_1(\psi)$ is almost everywhere equal to a constant, and $\mathcal N_1(\psi)$ is not dense in $L^p([0,1])$.\footnote{\leanid{RigorousNN.FNN.hornik_lp_counterexample} in \doclink{RigorousNN/FNN/HornikLp}. The same holds for every activation that is almost everywhere constant: \leanid{RigorousNN.FNN.not_dense_of_ae_const}.}
+
+\section{The formal theorem}
+
+The formal theorem\footnote{\leanid{RigorousNN.FNN.hornik_lp_uat_of_bounded} in \doclink{RigorousNN/FNN/HornikLp}.} assumes that $\psi$ is bounded, measurable, and not almost everywhere equal to a constant. Then $\mathcal N_d(\psi)$ is dense in $L^p(\mu)$ for every $d$, every finite Borel measure $\mu$ on $\mathbb{R}^d$, and every $1 \le p < \infty$. By the counterexample the last hypothesis on $\psi$ cannot be weakened to nonconstant. For a continuous $\psi$ the two conditions agree.
+
+Measurability is needed for the elements of $\mathcal N_d(\psi)$ to represent elements of $L^p(\mu)$.
+
+\section{Proof}
+
+Choose a Schwartz function $\theta$ whose Fourier transform has compact support away from $0$ and for which $\int \psi\theta \ne 0$. This is possible because a bounded function that annihilates all such $\theta$ is almost everywhere constant. For a smooth function $g$ with compact support on $\mathbb{R}^d$ let $w$ be the inverse Fourier transform of $(u, \sigma) \mapsto g(u/\sigma)\hat\theta(\sigma)$. Then
+\begin{align}
+  \int_{\mathbb{R}^d \times \mathbb{R}} \psi(\langle a, x\rangle + b)\, w(a, b)\, da\, db = g(x) \int_{\mathbb{R}} \psi\theta .
+  \tag{\path{formal}}
+\end{align}
+The weight $w$ is integrable and $\psi$ is bounded, so $g$ is a limit in $L^p(\mu)$ of elements of $\mathcal N_d(\psi)$.
+
+\section{Conclusion}
+
+The statement holds when nonconstant is read almost everywhere, and it fails for the literal reading.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

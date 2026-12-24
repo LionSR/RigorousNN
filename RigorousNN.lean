@@ -41,6 +41,7 @@ import RigorousNN.FNN.AdaptiveNetwork
 import RigorousNN.FNN.FourierBarron
 import RigorousNN.FNN.BarronTheorem
 import RigorousNN.FNN.C1Approximation
+import RigorousNN.FNN.HornikLp
 import RigorousNN.FNN.SuperConvergence
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT

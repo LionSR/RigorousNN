@@ -43,6 +43,13 @@ The proof separates the activation from the dimension.
   compact support is an integral of plane waves, and an integral in a Banach space lies in the
   closed span of its integrand; use the space of continuous functions $K \to \mathbb{R} \times
   (\mathbb{R}^d)^*$ and the pairs of a wave and its derivative.
+- **Bounded activations on all of $\mathbb{R}^d$** (`hornik_lp_uat_of_bounded`, Hornik 1991).
+  Neither continuity nor compactness is available. Let $\hat\theta$ have compact support away from
+  $0$ and let $w$ be the inverse Fourier transform of $g(u/\sigma)\hat\theta(\sigma)$, which is
+  smooth with compact support. Then $\int\psi(\langle a, x\rangle + b)\,w(a,b) = g(x)\int\psi\theta$,
+  because $\int w(a, s - \langle a, x\rangle)\,da$ has the transform $g(x)\hat\theta(\sigma)$ in $s$.
+  A $\theta$ with $\int\psi\theta \ne 0$ exists unless $\psi$ is almost everywhere constant, and in
+  that case density fails (`hornik_lp_counterexample`).
 - **Quantum states.** On the finite set $\{0,1\}^n$ every $\psi$ is the restriction of a
   continuous function; real and imaginary parts are approximated separately.
 

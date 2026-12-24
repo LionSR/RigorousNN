@@ -29,6 +29,8 @@ DECLARATIONS = [
     "RigorousNN.FNN.complex_llps_uat",
     "RigorousNN.FNN.hornik_lp_uat_continuous",
     "RigorousNN.FNN.hornik_lp_uat",
+    "RigorousNN.FNN.hornik_lp_uat_of_bounded",
+    "RigorousNN.FNN.hornik_lp_counterexample",
     "RigorousNN.FNN.deriv_not_polynomial_of_not_polynomial",
     "RigorousNN.FNN.hsw_c1_oneDim_uat",
     "RigorousNN.FNN.hsw_c1_ridge_sum_uat",

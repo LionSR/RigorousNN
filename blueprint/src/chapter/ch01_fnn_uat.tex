@@ -141,7 +141,7 @@ For $\ReLU$, each single-point indicator $\mathbf{1}_{v = u}$ on $\{0,1\}^n$ is 
 
 \section{Vector outputs, integration, derivatives, and approximation rates}
 
-\begin{theorem}[Vector-valued, complex, and Hornik $L^p$ universal approximation]
+\begin{theorem}[Vector-valued, complex, and $L^p$ universal approximation]
 \label{thm:hornik-lp-uat}
 \lean{RigorousNN.FNN.exists_shallow_of_mem_fnnSpace, RigorousNN.FNN.vector_llps_uat, RigorousNN.FNN.complex_llps_uat, RigorousNN.FNN.hornik_lp_uat_continuous, RigorousNN.FNN.hornik_lp_uat}
 \leanok
@@ -149,7 +149,7 @@ For $\ReLU$, each single-point indicator $\mathbf{1}_{v = u}$ on $\{0,1\}^n$ is 
 Let $\sigma : \R \to \R$ be continuous and not a polynomial.
 \begin{enumerate}
   \item Every continuous map $f : K \to \R^k$ (and every continuous complex function $f : K \to \C$) on a compact subset $K \subset \R^d$ is approximated uniformly to arbitrary precision $\varepsilon > 0$ by a single-hidden-layer vector-valued network with shared hidden layer.
-  \item \textbf{Hornik $L^p$ universal approximation~\cite{Hornik1991}:} For every finite Borel measure $\mu$ on $\R^d$, every compact subset $K \subset \R^d$, every exponent $p \in [1, \infty)$, every $f \in L^p(\mu|_K)$, and every $\varepsilon > 0$, there exists $u \in \mathcal{N}_d(\sigma)$ such that
+  \item \textbf{$L^p$ approximation on compact sets:} For every finite Borel measure $\mu$ on $\R^d$, every compact subset $K \subset \R^d$, every exponent $p \in [1, \infty)$, every $f \in L^p(\mu|_K)$, and every $\varepsilon > 0$, there exists $u \in \mathcal{N}_d(\sigma)$ such that
   \[
     \left(\int_K |f(x) - u(x)|^p \, d\mu(x)\right)^{1/p} < \varepsilon.
   \]
@@ -158,6 +158,27 @@ Let $\sigma : \R \to \R$ be continuous and not a polynomial.
 \begin{proof}
 \leanok
 For vector-valued outputs, applying Theorem~\ref{thm:llps-uat} coordinatewise and concatenating the $k$ hidden layers produces a shared hidden layer with zero-padded output weights. For $L^p(\mu|_K)$, Lusin-regularity and the density of compactly supported continuous functions in $L^p(\mu|_K)$ yield a continuous $g : \R^d \to \R$ within $\varepsilon/2$ of $f$ in $L^p(\mu|_K)$; approximating $g$ uniformly on $K$ within $\varepsilon / (2(\mu(K)^{1/p} + 1))$ via Theorem~\ref{thm:llps-uat} bounds the remaining $L^p$ error by $\varepsilon/2$.
+\end{proof}
+
+\begin{theorem}[Hornik's $L^p$ theorem for bounded activations]
+\label{thm:hornik-bounded}
+\lean{RigorousNN.FNN.hornik_lp_uat_of_bounded, RigorousNN.FNN.not_dense_of_ae_const, RigorousNN.FNN.hornik_lp_counterexample}
+\leanok
+Let $\psi : \R \to \R$ be bounded and measurable, and not almost everywhere equal to a constant. For every finite Borel measure $\mu$ on $\R^d$ and every $p \in [1, \infty)$ the networks $\mathcal{N}_d(\psi)$ are dense in $L^p(\mu)$~\cite{Hornik1991}.
+
+If $\psi$ is almost everywhere constant, then $\mathcal{N}_1(\psi)$ is not dense in $L^p([0,1])$. The indicator of a point is bounded, measurable, and not constant, and it is almost everywhere $0$.
+\end{theorem}
+\begin{proof}
+\leanok
+There is a Schwartz function $\theta$ on $\R$ whose Fourier transform $\hat\theta$ has compact support away from $0$ and for which $\int \psi\theta \ne 0$. Otherwise, let $\eta$ be a Schwartz function whose transform is a smooth bump function that is $1$ near $0$. The averages $P_R(x) = \int \psi(x + Rs)\eta(s)\,ds$ do not depend on $R > 0$, since the transform of the difference of two averaging kernels vanishes near $0$. As $R \to \infty$ they become constant in $x$, and as $R \to 0$ they tend to $\psi$ weakly, so $\psi$ would be almost everywhere constant.
+
+Let $g$ be smooth with compact support on $\R^d$. The function $W(u, \sigma) = g(u/\sigma)\hat\theta(\sigma)$, extended by $0$ to $\sigma = 0$, is smooth with compact support on $\R^d \times \R$. Let $w$ be its inverse Fourier transform. For fixed $x$ the function $s \mapsto \int w(a, s - \langle a, x\rangle)\,da$ has the Fourier transform $W(\sigma x, \sigma) = g(x)\hat\theta(\sigma)$, so it is $g(x)\theta(s)$. Integrating against $\psi$ gives
+\[
+  \int_{\R^d \times \R} \psi(\langle a, x\rangle + b)\, w(a, b)\,da\,db = g(x) \int \psi\theta.
+\]
+So $g$ is an integral of uniformly bounded functions $x \mapsto \psi(\langle a, x\rangle + b)$ against an integrable weight. As in Theorem~\ref{thm:barron-theorem} it lies in the closed convex hull in $L^2(\mu)$ of multiples of these functions with bounded coefficients. The approximants are uniformly bounded, so they also converge in $L^p(\mu)$. Smooth functions with compact support are dense in $L^p(\mu)$.
+
+If $\psi = c$ almost everywhere, then $x \mapsto \psi(wx + b)$ is almost everywhere constant for all $w$ and $b$, and so is every network on $\R$. The indicator of $[0, \tfrac12]$ is not a limit of constants in $L^p([0,1])$.
 \end{proof}
 
 \begin{theorem}[Hornik--Stinchcombe--White $C^1$ derivative universal approximation]
