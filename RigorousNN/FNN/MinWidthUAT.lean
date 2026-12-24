@@ -160,105 +160,69 @@ private lemma sum_mul_sub_add {d : ℕ} (w x a : Fin d → ℝ) (b : ℝ) :
     refine Finset.sum_congr rfl fun i _ => by ring
   linarith
 
-/-- State-carrying invariant for realizing a max-min string in width `d + 1`: the first `d`
-channels carry the nonnegative shifted input `x - a`, while a linear readout of all `d + 1`
-channels equals `s.eval x`. -/
+/-- State-carrying invariant in width `d + 1`: the first `d` channels carry the nonnegative
+shifted input `x - a`, while an affine readout of all `d + 1` channels equals `f x`. -/
+private def HasState {d : ℕ} (a : Fin d → ℝ) (f : (Fin d → ℝ) → ℝ) : Prop :=
+  ∃ (net : Layer d (d + 1)) (wOut : Fin d → ℝ) (bOut sign : ℝ),
+    net.IsReLUMLP ∧ net.width ≤ d + 1 ∧ net.DimLE (d + 1) ∧
+    ∀ x : Fin d → ℝ, (∀ i : Fin d, a i ≤ x i) →
+      (∀ i : Fin d, net.eval x i.castSucc = x i - a i) ∧
+      (∑ i : Fin d, wOut i * net.eval x i.castSucc) + bOut +
+        sign * net.eval x (Fin.last d) = f x
+
+/-- One hidden layer replaces the readout `f` by `ℓ + τ relu (τ (f - ℓ))` for an affine `ℓ`:
+the maximum of `f` and `ℓ` for `τ = 1`, the minimum for `τ = -1`. -/
+private lemma HasState.step {d : ℕ} {a : Fin d → ℝ} {f : (Fin d → ℝ) → ℝ}
+    (hf : HasState a f) (w : Fin d → ℝ) (b τ : ℝ) :
+    HasState a fun x => (∑ i : Fin d, w i * x i) + b +
+      τ * relu (τ * (f x - ((∑ i : Fin d, w i * x i) + b))) := by
+  obtain ⟨net, wOut, bOut, sign, hmlp, hw, hdim, heval⟩ := hf
+  let bL : ℝ := (∑ i : Fin d, w i * a i) + b
+  let v : Fin d → ℝ := fun i => τ * (wOut i - w i)
+  let net' : Layer d (d + 1) := net ⨟ mmStepDense v (τ * sign) (τ * (bOut - bL)) ⨟ Layer.relu
+  refine ⟨net', w, bL, τ, ⟨⟨hmlp, trivial⟩, rfl⟩, ?_, ⟨⟨hdim, ⟨le_rfl, le_rfl⟩⟩, le_rfl⟩,
+    fun x hax => ?_⟩
+  · change max (max net.width 0) (d + 1) ≤ d + 1
+    omega
+  obtain ⟨hcoord, hread⟩ := heval x hax
+  have hcoord' : ∀ i : Fin d, net'.eval x i.castSucc = x i - a i := by
+    intro i
+    simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
+    rw [mmStepDense_eval_coord, hcoord i, relu_of_nonneg (sub_nonneg.mpr (hax i))]
+  have hL : (∑ i : Fin d, w i * (x i - a i)) + bL = (∑ i : Fin d, w i * x i) + b :=
+    sum_mul_sub_add w x a b
+  have hlast' : net'.eval x (Fin.last d) =
+      relu (τ * (f x - ((∑ i : Fin d, w i * x i) + b))) := by
+    simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
+    rw [mmStepDense_eval_last]
+    congr 1
+    have hv : ∑ i : Fin d, v i * net.eval x i.castSucc =
+        τ * ((∑ i : Fin d, wOut i * net.eval x i.castSucc) -
+          ∑ i : Fin d, w i * (x i - a i)) := by
+      simp only [v, hcoord, ← Finset.sum_sub_distrib, Finset.mul_sum]
+      exact Finset.sum_congr rfl fun i _ => by ring
+    rw [hv]
+    linear_combination τ * hread - τ * hL
+  refine ⟨hcoord', ?_⟩
+  simp only [hcoord', hlast', hL]
+
 private lemma maxMinString_state_width_d_add_one {d : ℕ} (s : MaxMinString d) (a : Fin d → ℝ) :
-    ∃ (net : Layer d (d + 1)) (wOut : Fin d → ℝ) (bOut sign : ℝ),
-      net.IsReLUMLP ∧ net.width ≤ d + 1 ∧ net.DimLE (d + 1) ∧
-      ∀ x : Fin d → ℝ, (∀ i : Fin d, a i ≤ x i) →
-        (∀ i : Fin d, net.eval x i.castSucc = x i - a i) ∧
-        (∑ i : Fin d, wOut i * net.eval x i.castSucc) + bOut +
-          sign * net.eval x (Fin.last d) = s.eval x := by
+    HasState a s.eval := by
   induction s with
   | affine w b =>
     refine ⟨mmInitDense a, w, (∑ i : Fin d, w i * a i) + b, 0,
-      trivial, Nat.zero_le _, ⟨Nat.le_succ d, le_rfl⟩, fun x _ => ?_⟩
-    refine ⟨fun i => mmInitDense_eval_coord a x i, ?_⟩
-    have hsum : ∑ i : Fin d, w i * (mmInitDense a).eval x i.castSucc =
-        ∑ i : Fin d, w i * (x i - a i) :=
-      Finset.sum_congr rfl fun i _ => by rw [mmInitDense_eval_coord]
-    rw [hsum, mmInitDense_eval_last, mul_zero, add_zero]
+      trivial, Nat.zero_le _, ⟨Nat.le_succ d, le_rfl⟩, fun x _ =>
+      ⟨mmInitDense_eval_coord a x, ?_⟩⟩
+    simp only [mmInitDense_eval_coord, mmInitDense_eval_last, mul_zero, add_zero]
     exact sum_mul_sub_add w x a b
   | maxStep s w b ih =>
-    obtain ⟨net, wOut, bOut, sign, hmlp, hw, hdim, heval⟩ := ih
-    let bL : ℝ := (∑ i : Fin d, w i * a i) + b
-    let v : Fin d → ℝ := fun i => wOut i - w i
-    let net' : Layer d (d + 1) := net ⨟ mmStepDense v sign (bOut - bL) ⨟ Layer.relu
-    refine ⟨net', w, bL, 1, ⟨⟨hmlp, trivial⟩, rfl⟩, ?_, ⟨⟨hdim, ⟨le_rfl, le_rfl⟩⟩, le_rfl⟩,
-      fun x hax => ?_⟩
-    · change max (max net.width 0) (d + 1) ≤ d + 1
-      omega
-    · obtain ⟨hcoord, hread⟩ := heval x hax
-      have hcoord' : ∀ i : Fin d, net'.eval x i.castSucc = x i - a i := by
-        intro i
-        simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
-        rw [mmStepDense_eval_coord, hcoord i, relu_of_nonneg (sub_nonneg.mpr (hax i))]
-      have hlast' : net'.eval x (Fin.last d) =
-          relu (s.eval x - ((∑ i : Fin d, w i * x i) + b)) := by
-        simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
-        rw [mmStepDense_eval_last]
-        congr 1
-        have hv : ∑ i : Fin d, v i * net.eval x i.castSucc =
-            (∑ i : Fin d, wOut i * net.eval x i.castSucc) -
-            ∑ i : Fin d, w i * (x i - a i) := by
-          rw [← Finset.sum_sub_distrib]
-          refine Finset.sum_congr rfl fun i _ => ?_
-          dsimp [v]
-          rw [hcoord i]
-          ring
-        have hL := sum_mul_sub_add w x a b
-        linarith
-      refine ⟨hcoord', ?_⟩
-      have hsum : ∑ i : Fin d, w i * net'.eval x i.castSucc =
-          ∑ i : Fin d, w i * (x i - a i) :=
-        Finset.sum_congr rfl fun i _ => by rw [hcoord' i]
-      rw [hsum, hlast', one_mul]
-      have hL : (∑ i : Fin d, w i * (x i - a i)) + bL = (∑ i : Fin d, w i * x i) + b :=
-        sum_mul_sub_add w x a b
-      rw [hL]
-      exact add_relu_sub_eq_max (s.eval x) ((∑ i : Fin d, w i * x i) + b)
+    convert ih.step w b 1 using 2 with x
+    rw [one_mul, one_mul, add_relu_sub_eq_max]
+    rfl
   | minStep s w b ih =>
-    obtain ⟨net, wOut, bOut, sign, hmlp, hw, hdim, heval⟩ := ih
-    let bL : ℝ := (∑ i : Fin d, w i * a i) + b
-    let v : Fin d → ℝ := fun i => w i - wOut i
-    let net' : Layer d (d + 1) := net ⨟ mmStepDense v (-sign) (bL - bOut) ⨟ Layer.relu
-    refine ⟨net', w, bL, -1, ⟨⟨hmlp, trivial⟩, rfl⟩, ?_, ⟨⟨hdim, ⟨le_rfl, le_rfl⟩⟩, le_rfl⟩,
-      fun x hax => ?_⟩
-    · change max (max net.width 0) (d + 1) ≤ d + 1
-      omega
-    · obtain ⟨hcoord, hread⟩ := heval x hax
-      have hcoord' : ∀ i : Fin d, net'.eval x i.castSucc = x i - a i := by
-        intro i
-        simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
-        rw [mmStepDense_eval_coord, hcoord i, relu_of_nonneg (sub_nonneg.mpr (hax i))]
-      have hlast' : net'.eval x (Fin.last d) =
-          relu (((∑ i : Fin d, w i * x i) + b) - s.eval x) := by
-        simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
-        rw [mmStepDense_eval_last]
-        congr 1
-        have hv : ∑ i : Fin d, v i * net.eval x i.castSucc =
-            (∑ i : Fin d, w i * (x i - a i)) -
-            ∑ i : Fin d, wOut i * net.eval x i.castSucc := by
-          rw [← Finset.sum_sub_distrib]
-          refine Finset.sum_congr rfl fun i _ => ?_
-          dsimp [v]
-          rw [hcoord i]
-          ring
-        have hL := sum_mul_sub_add w x a b
-        linarith
-      refine ⟨hcoord', ?_⟩
-      have hsum : ∑ i : Fin d, w i * net'.eval x i.castSucc =
-          ∑ i : Fin d, w i * (x i - a i) :=
-        Finset.sum_congr rfl fun i _ => by rw [hcoord' i]
-      rw [hsum, hlast']
-      have hL : (∑ i : Fin d, w i * (x i - a i)) + bL = (∑ i : Fin d, w i * x i) + b :=
-        sum_mul_sub_add w x a b
-      rw [hL, show ((∑ i : Fin d, w i * x i) + b) +
-          -1 * relu (((∑ i : Fin d, w i * x i) + b) - s.eval x) =
-          ((∑ i : Fin d, w i * x i) + b) -
-          relu (((∑ i : Fin d, w i * x i) + b) - s.eval x) by ring]
-      exact sub_relu_sub_eq_min (s.eval x) ((∑ i : Fin d, w i * x i) + b)
+    convert ih.step w b (-1) using 2 with x
+    rw [neg_one_mul, neg_one_mul, neg_sub, ← sub_eq_add_neg, sub_relu_sub_eq_min]
+    rfl
 
 /-- **Exact width-`(d + 1)` realization of max-min strings.** Every max-min string on `ℝ^d`
 is realized identically on the orthant `{x | ∀ i, a i ≤ x i}` by a native ReLU MLP `Layer d 1`
