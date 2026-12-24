@@ -163,6 +163,9 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      Chapter 1.
    - `Scaling.Law`: efficient frontier of `E + A/N^α + B/D^β` under a budget
      `N·D = K`, with the minimizer in closed form and its uniqueness.
+   - `Scaling.ComputeFrontier`: the frontier `(C_c / C)^α_C` of Kaplan et al. at
+     the critical batch size, `1/α_C = 1/α_S + 1/α_B + 1/α_N`, derived from the
+     assumed power laws, with the optimal model size and number of steps.
    - `Scaling.Compute`: a cluster as devices × peak rate × utilization; the
      best loss reachable in a given time; overhead changes constants and not
      exponents.
@@ -174,8 +177,7 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      `Scaling.DeepSeekComparison`:
      published constants, tables, architectures and cluster reports as data,
      and theorems comparing them with the models.
-   - Not yet covered: a derivation of the formula of Kaplan et al. for the
-     compute exponent, the term-by-term operation list of Hoffmann et al.,
+   - Not yet covered: the term-by-term operation list of Hoffmann et al.,
      embedding and normalization operations, measured losses of individual
      runs, and any model that predicts the utilization of a cluster
      (communication between devices, input pipelines, parallelization).

@@ -12,7 +12,7 @@
 
 \begin{document}
 \maketitle
-\gapnote{local-correction}{open}
+\gapnote{local-correction}{resolved}
 
 \section{The cited table}
 
@@ -42,13 +42,13 @@ where $V$ is the vocabulary size and $T$ the context length. The formal developm
     12 \cdot 40 \cdot 5120^2 + 52305 \cdot 5120 = 12\,850\,713\,600,
   \end{align}
   which differs from the listed $12850$ million by less than $0.02\%$. With the printed $5140$ the count is $12\,950\,255\,700$, off by $0.78\%$. The parameter count therefore supports $d_{\mathrm{model}} = 5120 = HQ$, and the printed $5140$ is a misprint.
-  \item \emph{GPT-3 XL.} With the printed $d_{\mathrm{model}} = 2048$ the count is $1\,315\,080\,192$, within $0.4\%$ of the listed $1320$ million. The width is therefore consistent with the parameter count, and the inconsistency lies in the printed number of heads or head dimension; the parameter count does not depend on how the attention width is divided into heads, so it does not determine which of the two is misprinted.
+  \item \emph{GPT-3 XL.} With attention width $A$ and feed-forward width $4 d_{\mathrm{model}}$ the parameter count is $4 L\, d_{\mathrm{model}} (A + 2 d_{\mathrm{model}}) + (V + T)\, d_{\mathrm{model}}$. For $d_{\mathrm{model}} = 2048$ and $A = HQ = 3072$ it exceeds the listed $1320$ million by more than $14\%$; for $A = 2048$ it is $1\,315\,080\,192$, within $0.4\%$. Hence $HQ = 2048$, as in the other rows. Since $24$ does not divide $2048$, the printed number of heads is wrong, and if the printed head dimension $128$ is right then $H = 16$.\footnote{\leanid{RigorousNN.Scaling.Comparison.gpt3_XL_width} and \leanid{RigorousNN.Scaling.Comparison.gpt3_XL_heads} in \doclink{RigorousNN/Scaling/ComputeComparison}.}
   \item The vocabulary size is taken from~\cite{Kaplan2020}; \cite{Brown2020} does not state it. The agreement within $1\%$ for all eight models is consistent with this choice but the embeddings contribute less than $0.4\%$ for the largest model, so the test is informative only for the smaller ones.
 \end{itemize}
 
 \section{Conclusion}
 
-The formal development records the table as printed. The statements that use the architecture are stated for the printed values, and the two inconsistent rows are identified by theorems. Where the attention term $12 L H Q T$ of the training cost is evaluated, GPT-3 XL is excluded from the monotonicity statement, because its printed $H Q$ exceeds its width.
+The formal development records the table as printed. The statements that use the architecture are stated for the printed values, and the two inconsistent rows are identified by theorems. The corrections are $d_{\mathrm{model}} = 5120$ for GPT-3 13B and $H = 16$ for GPT-3 XL. Where the attention term $12 L H Q T$ of the training cost is evaluated, GPT-3 XL is excluded from the monotonicity statement, because its printed $H Q$ exceeds its width.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}
