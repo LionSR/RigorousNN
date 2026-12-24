@@ -5,6 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 import RigorousNN.DBM.Defs
+import RigorousNN.RBM.Entanglement
 
 /-!
 # DBM Gadgets, Fusion Rules I & II, and Exact Arbitrary-Function Representations
@@ -13,9 +14,8 @@ This file formalizes:
 
 1. Gao & Duan's (2017) phase gadget `phaseWeight` (`phaseGadget_eval`) and
    Fusion Rules I and II (`fusionRuleI`, `fusionRuleII`) directly on `DeepBM`.
-2. Exact 2-hidden-unit spin RBM realization of any complex `k`-body Ising
-   interaction `exp (α * ∏ i ∈ S, s_i)` (`nBodySpinRBM`, reused in Chapter 6).
-3. Exact Walsh--Hadamard inversion (`walsh_inversion`), yielding:
+2. From the Walsh--Hadamard expansion and the `k`-body interaction gadget of
+   `RigorousNN.RBM.Entanglement`:
    * `exactNonvanishing_rbm` — any everywhere-nonzero function on `{0, 1}^c` is
      realized identically by a `BinaryRBM c (2 * 2^c)`.
    * `exactFunction_to_dbm` — any arbitrary complex function on `{0, 1}^c`
@@ -326,213 +326,7 @@ theorem fusionRuleII_eval {n₁ n₂ m₁ m₂ d₁ d₂ : ℕ}
     simp_rw [hvh]
     simp
 
-/-! ### Exact `k`-Body Spin Interaction RBM and Walsh--Hadamard Inversion -/
-
-/-- Exact cosine identity for the spin product `∏_{i ∈ S} s_i`:
-`cos((π/2) * (∑_{i ∈ S} s_i - |S|)) = ∏_{i ∈ S} s_i` for Ising spins `s_i ∈ {-1, +1}`. -/
-lemma cos_spinSum_eq_prod {c : ℕ} (S : Finset (Fin c)) (v : Fin c → Fin 2) :
-    Complex.cos ((Real.pi / 2 : ℂ) * ((∑ i ∈ S, spinVal (v i)) - (S.card : ℂ))) =
-      ∏ i ∈ S, spinVal (v i) := by
-  classical
-  induction S using Finset.induction_on with
-  | empty => simp
-  | @insert a S ha ih =>
-    rw [Finset.sum_insert ha, Finset.card_insert_of_notMem ha, Finset.prod_insert ha,
-      Nat.cast_add, Nat.cast_one]
-    generalize hva : v a = va
-    fin_cases va
-    · simp only [Fin.mk_zero, spinVal_zero, neg_one_mul]
-      have harg : (Real.pi / 2 : ℂ) * (-1 + ∑ i ∈ S, spinVal (v i) - ((S.card : ℂ) + 1)) =
-          (Real.pi / 2 : ℂ) * ((∑ i ∈ S, spinVal (v i)) - (S.card : ℂ)) - Real.pi := by ring
-      rw [harg, Complex.cos_sub_pi, ih]
-    · simp only [Fin.mk_one, spinVal_one, one_mul]
-      have harg : (Real.pi / 2 : ℂ) * (1 + ∑ i ∈ S, spinVal (v i) - ((S.card : ℂ) + 1)) =
-          (Real.pi / 2 : ℂ) * ((∑ i ∈ S, spinVal (v i)) - (S.card : ℂ)) := by ring
-      rw [harg, ih]
-
-/-- Auxiliary two-hidden-unit spin cosine RBM realizing
-`A * (z + z⁻¹ + 2 * cos (θ₀ + ∑ i, β i * s_i))` for `A ≠ 0`, `z ≠ 0`. -/
-noncomputable def twoUnitCosSpinRBM {c : ℕ} (A z θ₀ : ℂ) (β : Fin c → ℂ) : SpinRBM c 2 where
-  scale := Complex.log A
-  visBias := 0
-  hidBias := ![(Complex.log z + Complex.I * θ₀) / 2, (Complex.log z - Complex.I * θ₀) / 2]
-  weights := ![fun i => Complex.I * β i / 2, fun i => -(Complex.I * β i / 2)]
-
-lemma twoUnitCosSpinRBM_eval {c : ℕ} {A z : ℂ} (hA : A ≠ 0) (hz : z ≠ 0)
-    (θ₀ : ℂ) (β : Fin c → ℂ) (v : Fin c → Fin 2) :
-    (twoUnitCosSpinRBM A z θ₀ β).eval v =
-      A * (z + z⁻¹ + 2 * Complex.cos (θ₀ + ∑ i : Fin c, β i * spinVal (v i))) := by
-  set θ : ℂ := θ₀ + ∑ i : Fin c, β i * spinVal (v i)
-  have h0 : (twoUnitCosSpinRBM A z θ₀ β).theta v 0 = (Complex.log z + Complex.I * θ) / 2 := by
-    simp only [SpinRBM.theta, twoUnitCosSpinRBM, Matrix.cons_val_zero, θ]
-    have hsum : (∑ i : Fin c, Complex.I * β i / 2 * spinVal (v i)) =
-        Complex.I * (∑ i : Fin c, β i * spinVal (v i)) / 2 := by
-      rw [Finset.mul_sum, Finset.sum_div]
-      refine Finset.sum_congr rfl fun i _ => by ring
-    rw [hsum]; ring
-  have h1 : (twoUnitCosSpinRBM A z θ₀ β).theta v 1 = (Complex.log z - Complex.I * θ) / 2 := by
-    simp only [SpinRBM.theta, twoUnitCosSpinRBM, Matrix.cons_val_one, Matrix.cons_val_zero, θ]
-    have hsum : (∑ i : Fin c, -(Complex.I * β i / 2) * spinVal (v i)) =
-        -(Complex.I * (∑ i : Fin c, β i * spinVal (v i)) / 2) := by
-      rw [Finset.mul_sum, Finset.sum_div, ← Finset.sum_neg_distrib]
-      refine Finset.sum_congr rfl fun i _ => by ring
-    rw [hsum]; ring
-  rw [SpinRBM.eval_eq_prod, Fin.prod_univ_two, h0, h1]
-  simp only [twoUnitCosSpinRBM, Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero,
-    Complex.exp_log hA]
-  congr 1
-  rw [Complex.cosh, Complex.cosh, Complex.cos]
-  have he1 : Complex.exp ((Complex.log z + Complex.I * θ) / 2) *
-      Complex.exp ((Complex.log z - Complex.I * θ) / 2) = z := by
-    rw [← Complex.exp_add]
-    have : (Complex.log z + Complex.I * θ) / 2 + (Complex.log z - Complex.I * θ) / 2 =
-        Complex.log z := by ring
-    rw [this, Complex.exp_log hz]
-  have he2 : Complex.exp (-((Complex.log z + Complex.I * θ) / 2)) *
-      Complex.exp (-((Complex.log z - Complex.I * θ) / 2)) = z⁻¹ := by
-    rw [← Complex.exp_add]
-    have : -((Complex.log z + Complex.I * θ) / 2) + -((Complex.log z - Complex.I * θ) / 2) =
-        -Complex.log z := by ring
-    rw [this, Complex.exp_neg, Complex.exp_log hz]
-  have he3 : Complex.exp ((Complex.log z + Complex.I * θ) / 2) *
-      Complex.exp (-((Complex.log z - Complex.I * θ) / 2)) = Complex.exp (θ * Complex.I) := by
-    rw [← Complex.exp_add]; congr 1; ring
-  have he4 : Complex.exp (-((Complex.log z + Complex.I * θ) / 2)) *
-      Complex.exp ((Complex.log z - Complex.I * θ) / 2) = Complex.exp (-θ * Complex.I) := by
-    rw [← Complex.exp_add]; congr 1; ring
-  have hexpand :
-      (2 * ((Complex.exp ((Complex.log z + Complex.I * θ) / 2) +
-          Complex.exp (-((Complex.log z + Complex.I * θ) / 2))) / 2)) *
-      (2 * ((Complex.exp ((Complex.log z - Complex.I * θ) / 2) +
-          Complex.exp (-((Complex.log z - Complex.I * θ) / 2))) / 2)) =
-      Complex.exp ((Complex.log z + Complex.I * θ) / 2) *
-        Complex.exp ((Complex.log z - Complex.I * θ) / 2) +
-      Complex.exp (-((Complex.log z + Complex.I * θ) / 2)) *
-        Complex.exp (-((Complex.log z - Complex.I * θ) / 2)) +
-      (Complex.exp ((Complex.log z + Complex.I * θ) / 2) *
-        Complex.exp (-((Complex.log z - Complex.I * θ) / 2)) +
-       Complex.exp (-((Complex.log z + Complex.I * θ) / 2)) *
-        Complex.exp ((Complex.log z - Complex.I * θ) / 2)) := by ring
-  rw [hexpand, he1, he2, he3, he4]
-  ring
-
-/-- **Exact `k`-body Ising interaction RBM** (valid for arbitrary complex `α : ℂ`
-and arbitrary subset `S ⊆ Fin c`): `exp (α * ∏_{i ∈ S} s_i)` is realized
-identically by a `SpinRBM c 2` (`2` hidden units). -/
-theorem nBodySpinRBM {c : ℕ} (S : Finset (Fin c)) (α : ℂ) :
-    ∃ rbm : SpinRBM c 2,
-      ∀ v : Fin c → Fin 2, rbm.eval v = Complex.exp (α * ∏ i ∈ S, spinVal (v i)) := by
-  have hexp_split : ∀ v : Fin c → Fin 2,
-      Complex.exp (α * ∏ i ∈ S, spinVal (v i)) =
-        Complex.cosh α + Complex.sinh α * ∏ i ∈ S, spinVal (v i) := by
-    intro v
-    have hpm : (∏ i ∈ S, spinVal (v i)) = 1 ∨ (∏ i ∈ S, spinVal (v i)) = -1 := by
-      classical
-      induction S using Finset.induction_on with
-      | empty => exact Or.inl (by simp)
-      | @insert a S ha ih =>
-        rw [Finset.prod_insert ha]
-        have hva : spinVal (v a) = -1 ∨ spinVal (v a) = 1 := by
-          generalize h : v a = x; fin_cases x <;> simp
-        rcases hva with ha' | ha' <;> rcases ih with hs | hs <;> simp [ha', hs]
-    rcases hpm with h1 | h1 <;> rw [h1]
-    · rw [mul_one, mul_one, Complex.cosh, Complex.sinh]; ring
-    · rw [mul_neg_one, mul_neg_one, Complex.cosh, Complex.sinh]; ring
-  by_cases hsh : Complex.sinh α = 0
-  · have hch_ne : Complex.cosh α ≠ 0 := by
-      intro h0
-      have hid := Complex.cosh_sq_sub_sinh_sq α
-      rw [h0, hsh] at hid
-      norm_num at hid
-    let rbm : SpinRBM c 2 :=
-      { scale := Complex.log (Complex.cosh α / 4)
-        visBias := 0
-        hidBias := 0
-        weights := 0 }
-    refine ⟨rbm, fun v => ?_⟩
-    rw [hexp_split v, hsh, zero_mul, add_zero, SpinRBM.eval_eq_prod]
-    simp only [rbm, Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero,
-      Complex.exp_log (div_ne_zero hch_ne (by norm_num : (4 : ℂ) ≠ 0)),
-      SpinRBM.theta, Complex.cosh_zero, mul_one, Fin.prod_univ_two]
-    ring
-  · let A : ℂ := Complex.sinh α / 2
-    have hA : A ≠ 0 := div_ne_zero hsh (by norm_num)
-    rcases exists_add_inv_eq (Complex.cosh α / A) with ⟨z, hz, hz_sum⟩
-    let β : Fin c → ℂ := fun i => if i ∈ S then Real.pi / 2 else 0
-    refine ⟨twoUnitCosSpinRBM A z (-(Real.pi / 2 : ℂ) * (S.card : ℂ)) β, fun v => ?_⟩
-    rw [twoUnitCosSpinRBM_eval hA hz, hz_sum, hexp_split v, ← cos_spinSum_eq_prod S v]
-    have hsumβ : -(Real.pi / 2 : ℂ) * (S.card : ℂ) + ∑ i : Fin c, β i * spinVal (v i) =
-        (Real.pi / 2 : ℂ) * ((∑ i ∈ S, spinVal (v i)) - (S.card : ℂ)) := by
-      have h1 : (∑ i : Fin c, β i * spinVal (v i)) =
-          ∑ i ∈ S, (Real.pi / 2 : ℂ) * spinVal (v i) := by
-        simp only [β, ite_mul, zero_mul, Finset.sum_ite_mem, Finset.univ_inter]
-      rw [h1, ← Finset.mul_sum]; ring
-    rw [hsumβ, mul_add, mul_div_cancel₀ _ hA]
-    dsimp [A]; ring
-
-/-- Walsh--Hadamard coefficient of `g : (Fin c → Fin 2) → ℂ` on subset `S`. -/
-noncomputable def walshCoeff {c : ℕ} (g : (Fin c → Fin 2) → ℂ) (S : Finset (Fin c)) : ℂ :=
-  (1 / ((2 : ℂ) ^ c)) * ∑ u : Fin c → Fin 2, g u * ∏ i ∈ S, spinVal (u i)
-
-/-- Exact Walsh--Hadamard inversion on `{0, 1}^c`. -/
-theorem walsh_inversion {c : ℕ} (g : (Fin c → Fin 2) → ℂ) (v : Fin c → Fin 2) :
-    (∑ S : Finset (Fin c), walshCoeff g S * ∏ i ∈ S, spinVal (v i)) = g v := by
-  unfold walshCoeff
-  simp_rw [mul_assoc, ← Finset.mul_sum, Finset.sum_mul]
-  rw [Finset.sum_comm]
-  have hinner : ∀ u : Fin c → Fin 2,
-      (∑ S : Finset (Fin c), g u * (∏ i ∈ S, spinVal (u i)) * (∏ i ∈ S, spinVal (v i))) =
-        g u * if u = v then (2 : ℂ) ^ c else 0 := by
-    intro u
-    simp_rw [mul_assoc]
-    rw [← Finset.mul_sum]
-    congr 1
-    have hprod_mul : ∀ S : Finset (Fin c),
-        (∏ i ∈ S, spinVal (u i)) * (∏ i ∈ S, spinVal (v i)) =
-          ∏ i ∈ S, (spinVal (u i) * spinVal (v i)) := fun S => (Finset.prod_mul_distrib).symm
-    simp_rw [hprod_mul]
-    have hpow : (∑ S : Finset (Fin c), ∏ i ∈ S, (spinVal (u i) * spinVal (v i))) =
-        ∏ i : Fin c, (1 + spinVal (u i) * spinVal (v i)) := by
-      rw [Finset.prod_one_add]
-      refine Finset.sum_congr ?_ fun _ _ => rfl
-      ext S; simp
-    rw [hpow]
-    by_cases huv : u = v
-    · subst huv
-      rw [ite_eq_left rfl]
-      have h2 : ∀ i : Fin c, (1 : ℂ) + spinVal (u i) * spinVal (u i) = 2 := by
-        intro i; generalize h : u i = x; fin_cases x <;> norm_num
-      simp_rw [h2]
-      simp
-    · rw [ite_eq_right huv]
-      have hex : ∃ i : Fin c, u i ≠ v i := by
-        by_contra h; push Not at h; exact huv (funext h)
-      rcases hex with ⟨i, hi⟩
-      refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
-      generalize hu : u i = ui; generalize hv : v i = vi
-      rw [hu, hv] at hi
-      fin_cases ui <;> fin_cases vi <;> simp_all
-  simp_rw [hinner]
-  rw [Finset.sum_eq_single v]
-  · simp only [↓reduceIte]
-    have h2 : (2 : ℂ) ^ c ≠ 0 := pow_ne_zero c (by norm_num)
-    field_simp [h2]
-  · intro u _ hne; simp [hne]
-  · intro h; exact absurd (Finset.mem_univ v) h
-
-private lemma finset_list_nBody_rbm {c : ℕ} (α : Finset (Fin c) → ℂ) :
-    ∀ l : List (Finset (Fin c)),
-      ∃ rbm : SpinRBM c (2 * l.length),
-        ∀ v : Fin c → Fin 2,
-          rbm.eval v = (l.map fun S => Complex.exp (α S * ∏ i ∈ S, spinVal (v i))).prod
-  | [] => ⟨SpinRBM.one c, fun v => by simp⟩
-  | S :: rest => by
-    rcases finset_list_nBody_rbm α rest with ⟨rbmRest, hRest⟩
-    rcases nBodySpinRBM S (α S) with ⟨rbmS, hS⟩
-    have hm : 2 * rest.length + 2 = 2 * (S :: rest).length := by simp; omega
-    rw [← hm]
-    refine ⟨rbmRest.mul rbmS, fun v => ?_⟩
-    rw [SpinRBM.eval_mul, hRest v, hS v, List.map_cons, List.prod_cons, mul_comm]
+/-! ### Exact Representations of Arbitrary Functions -/
 
 /-- Every everywhere-nonzero function `F : (Fin c → Fin 2) → ℂ` is realized
 identically by a complex binary RBM with `2 * 2^c` hidden units. -/
@@ -543,16 +337,16 @@ theorem exactNonvanishing_rbm {c : ℕ} (F : (Fin c → Fin 2) → ℂ)
   let l : List (Finset (Fin c)) := (Finset.univ : Finset (Finset (Fin c))).toList
   have hlen : 2 * l.length = 2 * 2 ^ c := by
     simp [l, Fintype.card_finset]
-  rcases finset_list_nBody_rbm (walshCoeff g) l with ⟨srbm, hsrbm⟩
+  rcases spinInteraction_list_rbm (spinWalshCoeff g) l with ⟨srbm, hsrbm⟩
   rw [← hlen]
   refine ⟨spinToBinary srbm, fun v => ?_⟩
   rw [spinToBinary_eval, hsrbm v]
   have hprod :
-      (l.map fun S => Complex.exp (walshCoeff g S * ∏ i ∈ S, spinVal (v i))).prod =
-      ∏ S : Finset (Fin c), Complex.exp (walshCoeff g S * ∏ i ∈ S, spinVal (v i)) := by
+      (l.map fun S => Complex.exp (spinWalshCoeff g S * ∏ i ∈ S, spinVal (v i))).prod =
+      ∏ S : Finset (Fin c), Complex.exp (spinWalshCoeff g S * ∏ i ∈ S, spinVal (v i)) := by
     rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList Finset.univ, Multiset.map_coe,
       Multiset.prod_coe]
-  rw [hprod, ← Complex.exp_sum, walsh_inversion g v, Complex.exp_log (hF v)]
+  rw [hprod, ← Complex.exp_sum, spinWalsh_inversion g v, Complex.exp_log (hF v)]
 
 /-- Nonvanishing lift of an arbitrary function `T : (Fin c → Fin 2) → ℂ` onto
 `Fin (c + 1) → Fin 2` by adding a strictly positive shift `R = 1 + ∑ x, ‖T x‖`

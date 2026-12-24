@@ -102,7 +102,7 @@ theorem spinWalsh_inversion {n : ℕ} (g : (Fin n → Fin 2) → ℂ) (v : Fin n
 
 /-- Cosine identity for a spin character:
 `cos ((π / 2) * (∑_{i ∈ S} s_i - |S|)) = ∏_{i ∈ S} s_i`. -/
-private lemma cos_spinSum_eq_prod' {n : ℕ} (S : Finset (Fin n)) (v : Fin n → Fin 2) :
+private lemma cos_spinSum_eq_prod {n : ℕ} (S : Finset (Fin n)) (v : Fin n → Fin 2) :
     Complex.cos ((Real.pi / 2 : ℂ) * ((∑ i ∈ S, spinVal (v i)) - (S.card : ℂ))) =
       ∏ i ∈ S, spinVal (v i) := by
   classical
@@ -125,34 +125,34 @@ private lemma cos_spinSum_eq_prod' {n : ℕ} (S : Finset (Fin n)) (v : Fin n →
 
 /-- Auxiliary two-hidden-unit spin cosine RBM realizing
 `A * (z + z⁻¹ + 2 * cos (θ₀ + ∑ i, β i * s_i))` for `A ≠ 0`, `z ≠ 0`. -/
-private noncomputable def twoUnitCosSpinRBM' {n : ℕ} (A z θ₀ : ℂ) (β : Fin n → ℂ) :
+private noncomputable def twoUnitCosSpinRBM {n : ℕ} (A z θ₀ : ℂ) (β : Fin n → ℂ) :
     SpinRBM n 2 where
   scale := Complex.log A
   visBias := 0
   hidBias := ![(Complex.log z + Complex.I * θ₀) / 2, (Complex.log z - Complex.I * θ₀) / 2]
   weights := ![fun i => Complex.I * β i / 2, fun i => -(Complex.I * β i / 2)]
 
-private lemma twoUnitCosSpinRBM'_eval {n : ℕ} {A z : ℂ} (hA : A ≠ 0) (hz : z ≠ 0)
+private lemma twoUnitCosSpinRBM_eval {n : ℕ} {A z : ℂ} (hA : A ≠ 0) (hz : z ≠ 0)
     (θ₀ : ℂ) (β : Fin n → ℂ) (v : Fin n → Fin 2) :
-    (twoUnitCosSpinRBM' A z θ₀ β).eval v =
+    (twoUnitCosSpinRBM A z θ₀ β).eval v =
       A * (z + z⁻¹ + 2 * Complex.cos (θ₀ + ∑ i : Fin n, β i * spinVal (v i))) := by
   set θ : ℂ := θ₀ + ∑ i : Fin n, β i * spinVal (v i)
-  have h0 : (twoUnitCosSpinRBM' A z θ₀ β).theta v 0 = (Complex.log z + Complex.I * θ) / 2 := by
-    simp only [SpinRBM.theta, twoUnitCosSpinRBM', Matrix.cons_val_zero, θ]
+  have h0 : (twoUnitCosSpinRBM A z θ₀ β).theta v 0 = (Complex.log z + Complex.I * θ) / 2 := by
+    simp only [SpinRBM.theta, twoUnitCosSpinRBM, Matrix.cons_val_zero, θ]
     have hsum : (∑ i : Fin n, Complex.I * β i / 2 * spinVal (v i)) =
         Complex.I * (∑ i : Fin n, β i * spinVal (v i)) / 2 := by
       rw [Finset.mul_sum, Finset.sum_div]
       refine Finset.sum_congr rfl fun i _ => by ring
     rw [hsum]; ring
-  have h1 : (twoUnitCosSpinRBM' A z θ₀ β).theta v 1 = (Complex.log z - Complex.I * θ) / 2 := by
-    simp only [SpinRBM.theta, twoUnitCosSpinRBM', Matrix.cons_val_one, Matrix.cons_val_zero, θ]
+  have h1 : (twoUnitCosSpinRBM A z θ₀ β).theta v 1 = (Complex.log z - Complex.I * θ) / 2 := by
+    simp only [SpinRBM.theta, twoUnitCosSpinRBM, Matrix.cons_val_one, Matrix.cons_val_zero, θ]
     have hsum : (∑ i : Fin n, -(Complex.I * β i / 2) * spinVal (v i)) =
         -(Complex.I * (∑ i : Fin n, β i * spinVal (v i)) / 2) := by
       rw [Finset.mul_sum, Finset.sum_div, ← Finset.sum_neg_distrib]
       refine Finset.sum_congr rfl fun i _ => by ring
     rw [hsum]; ring
   rw [SpinRBM.eval_eq_prod, Fin.prod_univ_two, h0, h1]
-  simp only [twoUnitCosSpinRBM', Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero,
+  simp only [twoUnitCosSpinRBM, Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero,
     Complex.exp_log hA]
   congr 1
   rw [Complex.cosh, Complex.cosh, Complex.cos]
@@ -191,7 +191,8 @@ private lemma twoUnitCosSpinRBM'_eval {n : ℕ} {A z : ℂ} (hA : A ≠ 0) (hz :
   ring
 
 /-- Every complex `k`-body Ising interaction `exp (α * ∏_{i ∈ S} s_i)` is realized
-identically by a `SpinRBM n 2`. -/
+identically by a `SpinRBM n 2`: expand the exponential into `cosh α + sinh α * ∏_{i ∈ S} s_i`
+and write the product as a cosine. -/
 theorem spinInteractionRBM {n : ℕ} (S : Finset (Fin n)) (α : ℂ) :
     ∃ rbm : SpinRBM n 2,
       ∀ v : Fin n → Fin 2, rbm.eval v = Complex.exp (α * ∏ i ∈ S, spinVal (v i)) := by
@@ -232,8 +233,8 @@ theorem spinInteractionRBM {n : ℕ} (S : Finset (Fin n)) (α : ℂ) :
     have hA : A ≠ 0 := div_ne_zero hsh (by norm_num)
     rcases exists_add_inv_eq (Complex.cosh α / A) with ⟨z, hz, hz_sum⟩
     let β : Fin n → ℂ := fun i => if i ∈ S then Real.pi / 2 else 0
-    refine ⟨twoUnitCosSpinRBM' A z (-(Real.pi / 2 : ℂ) * (S.card : ℂ)) β, fun v => ?_⟩
-    rw [twoUnitCosSpinRBM'_eval hA hz, hz_sum, hexp_split v, ← cos_spinSum_eq_prod' S v]
+    refine ⟨twoUnitCosSpinRBM A z (-(Real.pi / 2 : ℂ) * (S.card : ℂ)) β, fun v => ?_⟩
+    rw [twoUnitCosSpinRBM_eval hA hz, hz_sum, hexp_split v, ← cos_spinSum_eq_prod S v]
     have hsumβ : -(Real.pi / 2 : ℂ) * (S.card : ℂ) + ∑ i : Fin n, β i * spinVal (v i) =
         (Real.pi / 2 : ℂ) * ((∑ i ∈ S, spinVal (v i)) - (S.card : ℂ)) := by
       have h1 : (∑ i : Fin n, β i * spinVal (v i)) =
@@ -243,7 +244,8 @@ theorem spinInteractionRBM {n : ℕ} (S : Finset (Fin n)) (α : ℂ) :
     rw [hsumβ, mul_add, mul_div_cancel₀ _ hA]
     dsimp [A]; ring
 
-private lemma spinInteraction_list_rbm {n : ℕ} (α : Finset (Fin n) → ℂ) :
+/-- Products of interactions over a list of subsets, with two hidden units for each. -/
+lemma spinInteraction_list_rbm {n : ℕ} (α : Finset (Fin n) → ℂ) :
     ∀ l : List (Finset (Fin n)),
       ∃ rbm : SpinRBM n (2 * l.length),
         ∀ v : Fin n → Fin 2,

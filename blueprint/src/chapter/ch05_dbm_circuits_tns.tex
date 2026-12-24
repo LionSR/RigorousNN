@@ -60,7 +60,7 @@ Initialize the uniform state $|+\rangle^{\otimes n}$ as a general Boltzmann mach
 
 \begin{theorem}[Gao--Duan tensor network theorem]
 \label{thm:gd-tns-dbm}
-\lean{RigorousNN.DBM.nBodySpinRBM, RigorousNN.DBM.walsh_inversion, RigorousNN.DBM.exactNonvanishing_rbm, RigorousNN.DBM.exactFunction_to_dbm, RigorousNN.DBM.factorGraph_to_dbm, RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm}
+\lean{RigorousNN.RBM.spinInteractionRBM, RigorousNN.RBM.spinWalsh_inversion, RigorousNN.DBM.exactNonvanishing_rbm, RigorousNN.DBM.exactFunction_to_dbm, RigorousNN.DBM.factorGraph_to_dbm, RigorousNN.DBM.mps_to_dbm, RigorousNN.DBM.peps_to_dbm}
 \leanok
 \uses{thm:gd-circuit-dbm,lem:dbm-fusion}
 Every translation-invariant periodic Matrix Product State on $n \ge 1$ qubits with bond dimension $D \le 2^k$ is realized identically by a two-hidden-layer DBM with $8 n (2^k)^2$ hidden units and $n(k+1)$ deep units. More generally, every finite-graph Projected Entangled Pair State (PEPS) on $n$ vertices with $|E|$ edges, bond dimensions $D_e \le 2^k$, and maximum vertex degree at most $d$ is realized identically by a two-hidden-layer DBM with at most $8 n (2^k)^d$ hidden units and $|E| k + n$ deep units~\cite{Gao2017}.
