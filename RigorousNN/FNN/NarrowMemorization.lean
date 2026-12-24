@@ -28,32 +28,6 @@ namespace FNN
 open RigorousNN.NN
 open scoped RigorousNN.NN.Layer
 
-/-- Finitely many distinct points of `ℝ^d` have pairwise distinct images under some linear
-functional. -/
-theorem exists_injective_projection {d n : ℕ} (x : Fin n → Fin d → ℝ)
-    (hx : Function.Injective x) :
-    ∃ a : Fin d → ℝ, Function.Injective fun i : Fin n => ∑ k : Fin d, a k * x i k := by
-  classical
-  obtain ⟨a, ha⟩ := exists_separating_direction
-    ((Finset.univ.filter fun p : Fin n × Fin n => p.1 ≠ p.2).image fun p => x p.1 - x p.2)
-    (by
-      intro v hv
-      obtain ⟨p, hp, hpv⟩ := Finset.mem_image.mp hv
-      have hne : p.1 ≠ p.2 := (Finset.mem_filter.mp hp).2
-      rw [← hpv]
-      exact sub_ne_zero.mpr (fun h => hne (hx h)))
-  refine ⟨a, ?_⟩
-  intro i j hij
-  have hij' : ∑ k : Fin d, a k * x i k = ∑ k : Fin d, a k * x j k := hij
-  by_contra hne
-  have hnz := ha (x i - x j) (Finset.mem_image.mpr
-    ⟨(i, j), Finset.mem_filter.mpr ⟨Finset.mem_univ _, hne⟩, rfl⟩)
-  apply hnz
-  have hsplit : ∑ k : Fin d, a k * (x i - x j) k =
-      (∑ k : Fin d, a k * x i k) - ∑ k : Fin d, a k * x j k := by
-    simp only [Pi.sub_apply, mul_sub, Finset.sum_sub_distrib]
-  rw [hsplit, hij', sub_self]
-
 /-- **Memorization with constant width.** Any `n` distinct points of `ℝ^d` with arbitrary
 real labels are fitted exactly by a ReLU multilayer perceptron with `n + 1` hidden layers
 of width at most `4`. -/

@@ -569,6 +569,17 @@ private lemma exp_neg_le_of_inv_le {u ε : ℝ} (hε : 0 < ε) (hu : 1 / ε ≤ 
     _ ≤ (1 / ε)⁻¹ := inv_anti₀ (div_pos one_pos hε) hu
     _ = ε := by simp
 
+/-- On finitely many nonzero points a steep enough sigmoid is uniformly close to the step. -/
+private lemma exists_sigmoid_scale {T : Finset ℝ} (hT : ∀ t ∈ T, t ≠ 0) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ β : ℝ, ∀ t ∈ T, |Real.sigmoid (β * t) - step t| ≤ δ := by
+  refine ⟨∑ t ∈ T, 1 / (δ * |t|), fun t ht => (abs_sigmoid_sub_step_le _ (hT t ht)).trans
+    (exp_neg_le_of_inv_le hδ ?_)⟩
+  have h0 : 0 < |t| := abs_pos.mpr (hT t ht)
+  calc 1 / δ = 1 / (δ * |t|) * |t| := by field_simp
+    _ ≤ (∑ t ∈ T, 1 / (δ * |t|)) * |t| :=
+        mul_le_mul_of_nonneg_right
+          (Finset.single_le_sum (f := fun t => 1 / (δ * |t|)) (fun _ _ => by positivity) ht) h0.le
+
 /-- **Finite-point cosine-to-sigmoid dictionary lemma**: for any `a > 0`, `θ : ℝ`, finite
 points `zs : Fin K → ℝ` with `|zs k| ≤ a`, and `η > 0`, there is a finite linear combination
 of affine `Real.sigmoid` units with total `ℓ₁` weight at most `2 a` approximating
@@ -614,65 +625,21 @@ theorem cos_approx_by_sigmoid {a : ℝ} (ha : 0 < a) (θ : ℝ) {K : ℕ} (zs : 
     simp [hs_eq]
   set δ : ℝ := η / (4 * a)
   have hδ_pos : 0 < δ := div_pos hη (by positivity)
-  let β : ℝ := 1 + ∑ k : Fin K, ∑ j : Fin M,
-    (1 / (δ * |zs k - ((j : ℝ) * h + s)|) + 1 / (δ * |-zs k - ((j : ℝ) * h + s)|))
+  obtain ⟨β, hβ⟩ := exists_sigmoid_scale
+    (T := Finset.univ.image (fun p : Fin K × Fin M => zs p.1 - ((p.2 : ℝ) * h + s)) ∪
+      Finset.univ.image fun p : Fin K × Fin M => -zs p.1 - ((p.2 : ℝ) * h + s))
+    (by
+      intro t ht
+      rcases Finset.mem_union.mp ht with ht | ht <;>
+        obtain ⟨p, _, rfl⟩ := Finset.mem_image.mp ht
+      exacts [hs_ne_pos p.1 p.2, hs_ne_neg p.1 p.2]) hδ_pos
   have hsig_pos_err : ∀ (k : Fin K) (j : Fin M),
-      |Real.sigmoid (β * (zs k - ((j : ℝ) * h + s))) - step (zs k - ((j : ℝ) * h + s))| ≤ δ := by
-    intro k j
-    have hne := hs_ne_pos k j
-    have habs_pos : 0 < |zs k - ((j : ℝ) * h + s)| := abs_pos.mpr hne
-    have hge : 1 / (δ * |zs k - ((j : ℝ) * h + s)|) ≤ β := by
-      have h1 : 1 / (δ * |zs k - ((j : ℝ) * h + s)|) ≤
-          1 / (δ * |zs k - ((j : ℝ) * h + s)|) + 1 / (δ * |-zs k - ((j : ℝ) * h + s)|) :=
-        le_add_of_nonneg_right (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _)))
-      have h2 := Finset.single_le_sum (f := fun j' : Fin M =>
-          1 / (δ * |zs k - ((j' : ℝ) * h + s)|) + 1 / (δ * |-zs k - ((j' : ℝ) * h + s)|))
-        (fun j' _ => add_nonneg (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _)))
-          (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _))))
-        (Finset.mem_univ j)
-      have h3 := Finset.single_le_sum (f := fun k' : Fin K => ∑ j' : Fin M,
-          (1 / (δ * |zs k' - ((j' : ℝ) * h + s)|) + 1 / (δ * |-zs k' - ((j' : ℝ) * h + s)|)))
-        (fun k' _ => Finset.sum_nonneg fun j' _ =>
-          add_nonneg (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _)))
-            (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _))))
-        (Finset.mem_univ k)
-      linarith
-    have hmul : 1 / δ ≤ β * |zs k - ((j : ℝ) * h + s)| := by
-      have hmul' := mul_le_mul_of_nonneg_right hge habs_pos.le
-      have hcancel : 1 / (δ * |zs k - ((j : ℝ) * h + s)|) * |zs k - ((j : ℝ) * h + s)| =
-          1 / δ := by
-        field_simp [hδ_pos.ne', habs_pos.ne']
-      linarith
-    exact le_trans (abs_sigmoid_sub_step_le β hne) (exp_neg_le_of_inv_le hδ_pos hmul)
+      |Real.sigmoid (β * (zs k - ((j : ℝ) * h + s))) - step (zs k - ((j : ℝ) * h + s))| ≤ δ :=
+    fun k j => hβ _ (Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_univ (k, j))))
   have hsig_neg_err : ∀ (k : Fin K) (j : Fin M),
       |Real.sigmoid (β * (-zs k - ((j : ℝ) * h + s))) -
-        step (-zs k - ((j : ℝ) * h + s))| ≤ δ := by
-    intro k j
-    have hne := hs_ne_neg k j
-    have habs_pos : 0 < |-zs k - ((j : ℝ) * h + s)| := abs_pos.mpr hne
-    have hge : 1 / (δ * |-zs k - ((j : ℝ) * h + s)|) ≤ β := by
-      have h1 : 1 / (δ * |-zs k - ((j : ℝ) * h + s)|) ≤
-          1 / (δ * |zs k - ((j : ℝ) * h + s)|) + 1 / (δ * |-zs k - ((j : ℝ) * h + s)|) :=
-        le_add_of_nonneg_left (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _)))
-      have h2 := Finset.single_le_sum (f := fun j' : Fin M =>
-          1 / (δ * |zs k - ((j' : ℝ) * h + s)|) + 1 / (δ * |-zs k - ((j' : ℝ) * h + s)|))
-        (fun j' _ => add_nonneg (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _)))
-          (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _))))
-        (Finset.mem_univ j)
-      have h3 := Finset.single_le_sum (f := fun k' : Fin K => ∑ j' : Fin M,
-          (1 / (δ * |zs k' - ((j' : ℝ) * h + s)|) + 1 / (δ * |-zs k' - ((j' : ℝ) * h + s)|)))
-        (fun k' _ => Finset.sum_nonneg fun j' _ =>
-          add_nonneg (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _)))
-            (div_nonneg zero_le_one (mul_nonneg hδ_pos.le (abs_nonneg _))))
-        (Finset.mem_univ k)
-      linarith
-    have hmul : 1 / δ ≤ β * |-zs k - ((j : ℝ) * h + s)| := by
-      have hmul' := mul_le_mul_of_nonneg_right hge habs_pos.le
-      have hcancel : 1 / (δ * |-zs k - ((j : ℝ) * h + s)|) * |-zs k - ((j : ℝ) * h + s)| =
-          1 / δ := by
-        field_simp [hδ_pos.ne', habs_pos.ne']
-      linarith
-    exact le_trans (abs_sigmoid_sub_step_le β hne) (exp_neg_le_of_inv_le hδ_pos hmul)
+        step (-zs k - ((j : ℝ) * h + s))| ≤ δ :=
+    fun k j => hβ _ (Finset.mem_union_right _ (Finset.mem_image_of_mem _ (Finset.mem_univ (k, j))))
   let cPos : Fin M → ℝ := fun j => -h * Real.sin ((j : ℝ) * h + θ)
   let cNeg : Fin M → ℝ := fun j => -h * Real.sin ((j : ℝ) * h + (-θ))
   let uPos : Fin M → ℝ := fun _ => β
