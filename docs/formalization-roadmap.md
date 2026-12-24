@@ -11,16 +11,14 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    (`RigorousNN/FNN/`)
    - Single-hidden-layer FNNs (`FNN.Defs`): width, weights, biases, realization
      on $\mathbb{R}^d$, closure under scalar multiplication and addition.
-   - Constructive universal approximation for $\ReLU$ networks on compact boxes
-     and compact sets $K \subset \mathbb{R}^d$ via continuous piecewise-linear
-     hat / lattice-algebra Stone--Weierstrass approximation.
-   - Classical Cybenko (1989) universal approximation for continuous sigmoidal
-     activations (via step-function / bump approximation and Stone--Weierstrass
-     / Hahn--Banach).
+   - Cybenko's (1989) universal approximation for continuous sigmoidal activations
+     on compact sets $K \subset \mathbb{R}^d$ (`FNN.UAT`): step functions in one
+     dimension, then Stone--Weierstrass for ridge functions. The $\ReLU$ case
+     follows, since $\ReLU(t) - \ReLU(t-1)$ is sigmoidal.
    - Sharp Leshno--Lin--Pinkus--Schocken (1993) / Pinkus (1999) characterization:
      a continuous activation $\sigma : \mathbb{R} \to \mathbb{R}$ is universal
      on every compact $K \subset \mathbb{R}^d$ if and only if $\sigma$ is not a
-     polynomial (progressive upgrade).
+     polynomial (`FNN.LLPS`).
    - Application to finite-dimensional quantum states: exact and approximate
      representation of arbitrary $n$-qubit wavefunctions
      $\psi : \{0,1\}^n \to \mathbb{C}$ by real/complex FNNs.
@@ -40,6 +38,9 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Yarotsky's approximation theorem for the unit ball of $W^{n,\infty}([0,1]^d)$
      (`FNN.YarotskySobolev`, `FNN.SobolevTaylor`): one architecture of depth
      $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights.
+   - Barron rates (`FNN.UATVariants`, `FNN.SharpUAT`, `FNN.FourierBarron`), exact
+     minimum width $d + 1$ (`FNN.MinWidthUAT`), and approximation by bit extraction
+     (`FNN.SuperConvergence`).
    - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
      `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every
      open-boundary MPS amplitude, is computed exactly on basis states by a deep
@@ -53,12 +54,14 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      pointwise products of wavefunctions (hidden-layer concatenation).
    - Classical RBM universal approximation (Le Roux & Bengio 2008; Montúfar &
      Ay 2011): every probability distribution $p$ on $\{0,1\}^n$ can be
-     approximated arbitrarily closely in total variation and KL divergence by a
-     real RBM with at most $|\supp(p)| + 1$ (in particular $\le 2^n$) hidden
-     units.
-   - Complex RBM universal approximation and exact representation of arbitrary
-     $n$-qubit quantum states $\psi : \{0,1\}^n \to \mathbb{C}$ (and explicit
-     single-configuration bump / polynomial-factor constructions).
+     approximated arbitrarily closely in $\ell^1$ and in KL divergence by a
+     real RBM with at most $2^n$ hidden units, one for each point of the support.
+   - Complex RBM universal approximation with at most $2^n$ hidden units, and exact
+     representation of every $\psi : \{0,1\}^n \to \mathbb{C}$ (`RBM.Entanglement`):
+     $2(2^n - n - 1)$ hidden units when $\psi$ has no zeros, by Walsh--Hadamard
+     inversion of $\log\psi$, and one more for each zero.
+   - Schmidt rank of an RBM across a cut, and the separation of volume-law RBMs from
+     periodic MPS.
 
 3. **Chapter 3 — Stabilizer, Hypergraph, and Topologically Ordered RBM States**
    (`RigorousNN/Stabilizer/`, following Lu, Gao & Duan 2019, `arXiv:1810.02352`)
@@ -90,8 +93,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      with $M$ strings of bond dimension $D = 2$ (using diagonal $2 \times 2$
      matrices).
    - Jastrow wavefunctions $\to$ exact RBM with $\binom{N}{2}$ hidden units
-     (for nonvanishing two-spin factors, plus arbitrary-precision approximation
-     when zeros occur), applied to the Majumdar--Ghosh dimer state and lattice
+     when no two-spin factor vanishes, and with two units for each pair in general,
+     applied to the Majumdar--Ghosh dimer state and the lattice
      Laughlin wavefunction.
 
 5. **Chapter 5 — Deep Boltzmann Machines for Quantum Circuits and Tensor Networks**
@@ -106,7 +109,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      neurons.
    - **Theorem 3 (Gao--Duan)**: Any MPS (`TNLean.MPS.Tensor.Defs`) and any graph PEPS
      (`TNLean.PEPS.Tensor.Network.Defs`) of bond dimension $D$ and max coordination $d$ is
-     represented exactly by a DBM with $O(n D^{2d})$ neurons.
+     represented exactly by a DBM. With $D \le 2^k$ the count is $8 n (2^k)^d$ hidden
+     units, hence $O(n (2D)^d)$ (`matrixProductTrace_to_dbm`, `peps_to_dbm`).
 
 6. **Chapter 6 — Constructive Exact DBM Imaginary-Time Evolution**
    (`RigorousNN/ConstructiveDBM/`, following Carleo, Nomura & Imada 2018,
@@ -123,6 +127,10 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Tensor trains, shared recurrent transitions and graph-state attention.
      The constructive comparisons record bond dimensions, parameter sharing,
      readout assumptions and error measured on the whole quantum state.
+   - Neural tensor contractions (`RigorousNN/NTC/`, following Sharir, Shashua &
+     Carleo 2022, `arXiv:2103.10293`): complex arithmetic circuits and MPS as
+     softplus networks that return the logarithm of the amplitude, with depth,
+     neuron and edge counts, and the ground states of gapped chains and strips.
 
 8. **Chapter 8 — A library of composable layers** (`RigorousNN/NN/`)
    - Feedforward networks execute as `NN.Layer` terms. Depth-indexed
@@ -146,8 +154,12 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      memory, and standard attention takes `Θ(N d + N²)` accesses for `d² ≤ M`
      (`FlashAttentionIO`, `ExternalMemory`, `StandardAttentionIO`, `MatmulIO`).
      The backward pass and block sparsity are not formalized.
-   - Not yet covered: convolution and pooling layers, batch normalization,
-     encoder–decoder cross-attention, gradients and training dynamics.
+   - Convolution (`causalConv1D`, `circularConv1D`), max and average pooling, batch
+     normalization, recurrent cells, `ℓ∞` Lipschitz constants, and the gradients of the
+     cross-entropy and squared losses. `Layer.numEdges` counts the connections of a
+     network as Sharir, Shashua & Carleo do.
+   - Not yet covered: encoder–decoder cross-attention, back-propagation through a
+     network, and training dynamics beyond one gradient step on the squared loss.
 
 9. **Chapter 9 — Attention as a computational model**
    - Looped softmax simulates a tape machine or computes all finite-automaton
@@ -182,13 +194,14 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      runs, and any model that predicts the utilization of a cluster
      (communication between devices, input pipelines, parallelization).
 
-## Milestones
+## Open
 
-- **Milestone 1 (Vertical Slice — Chapters 1, 2, 3)**:
-  1. Complete `RigorousNN` scaffolding + `QICLean`/`TNLean` integration + green CI/blueprint.
-  2. Chapter 1: FNN definitions + constructive ReLU UAT + Cybenko sigmoidal UAT + discrete quantum-state universality.
-  3. Chapter 2: RBM definitions (`{0,1}` and `{-1,+1}` equivalence) + Le Roux--Bengio classical RBM UAT + complex quantum-state RBM UAT.
-  4. Chapter 3: Graph states, hypergraph 3-edge gadget, Pauli/Clifford stabilizer normal form (Lu--Gao--Duan Appendix C elimination), and exact $O(n^2)$ RBM representation of every stabilizer state.
-- **Milestone 2 (Chapter 4 — Glasser et al.)**: EPS/SBS bridge with `TNLean.MPS.Tensor.Defs`, RBM $\subseteq$ EPS, RBM $\subseteq$ SBS ($D=2$), Jastrow $\to$ RBM, Majumdar--Ghosh.
-- **Milestone 3 (Chapter 5 — Gao--Duan)**: DBM definitions, Fusion Rules I & II, Quantum Circuit $\to$ DBM ($O(nT)$), MPS/PEPS (`TNLean.PEPS.Tensor.Network.Defs`) $\to$ DBM.
-- **Milestone 4 (Chapter 6 + Chapter 1 Upgrade — complete)**: Carleo--Nomura--Imada exact TFI and Heisenberg DBM propagators, plus full Leshno--Lin--Pinkus--Schocken non-polynomial $\iff$ universal FNN theorem (`RigorousNN.FNN.llps_uat`).
+The six chapters on universal approximation and Boltzmann machines and the bridges to `TNLean`
+are complete as described above. The parts of the cited papers that are not formalized are
+recorded in the [paper-gap notes](paper-gaps/); the main ones are
+
+- Yarotsky 2017 (`arXiv:1610.01145`), Theorems 2–5: adaptive architectures of depth six, the
+  lower bound by continuous nonlinear widths, and the two lower bounds that rest on the VC dimension;
+- Dao et al. 2022 (`arXiv:2205.14135`): block-sparse attention and the backward pass;
+- the operation list of Hoffmann et al. 2022 (`arXiv:2203.15556`), and any model that predicts
+  the utilization of a cluster.
