@@ -16,6 +16,9 @@ import RigorousNN.FNN.UATVariants
 import RigorousNN.FNN.DepthSeparation
 import RigorousNN.FNN.PiecewiseAffine
 import RigorousNN.FNN.DepthSeparationAverage
+import RigorousNN.FNN.PiecewisePolynomial
+import RigorousNN.FNN.SemialgebraicNetwork
+import RigorousNN.FNN.DepthSeparationL1
 import RigorousNN.FNN.DeepSquare
 import RigorousNN.FNN.DeepPower
 import RigorousNN.FNN.DeepProduct

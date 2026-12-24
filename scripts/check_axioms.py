@@ -73,6 +73,8 @@ DECLARATIONS = [
     "RigorousNN.FNN.relu_depth_separation_neurons",
     "RigorousNN.FNN.IsCPWA.alternating_sum_ge",
     "RigorousNN.FNN.relu_depth_separation_average",
+    "RigorousNN.FNN.telgarsky_depth_separation",
+    "RigorousNN.FNN.relu_depth_separation_L1",
     "RigorousNN.FNN.relu_depth_separation_mean",
     "RigorousNN.FNN.narrowNet_eval",
     "RigorousNN.FNN.relu_deep_narrow_of_shallow",

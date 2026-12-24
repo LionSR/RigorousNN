@@ -342,6 +342,63 @@ In particular, if $2(m + 1)^L \le 2^{k}$, the sum is at least $2^{k-1} + 1$, so 
 If an affine function $\ell$ is evaluated at three equally spaced points $p < q < r$, then $\ell(q) = \tfrac{1}{2}(\ell(p) + \ell(r))$ and hence $\tfrac{1}{2}|\ell(p)| + |\ell(q) - 1| + \tfrac{1}{2}|\ell(r)| \ge 1$. The $2^k$ triples $(x_{2i}, x_{2i+1}, x_{2i+2})$ carry the labels $0, 1, 0$, their open intervals $(x_{2i}, x_{2i+2})$ are pairwise disjoint, and by Theorem~\ref{thm:linear-regions} at most $(m + 1)^L - 1$ of them contain a breakpoint of $g$. Each remaining triple contributes at least $1$ to $\sum_i \bigl(\tfrac{1}{2}e_{2i} + e_{2i+1} + \tfrac{1}{2}e_{2i+2}\bigr) \le \sum_j e_j$, where $e_j = |g(x_j) - T^{k+1}(x_j)|$.
 \end{proof}
 
+\begin{definition}[Networks of semi-algebraic gates and decision trees]
+\label{def:semialgebraic-network}
+\lean{RigorousNN.FNN.IsSemialgebraicGate, RigorousNN.FNN.isSemialgebraicGate_relu, RigorousNN.FNN.IsSemialgebraicGate.comp_affine, RigorousNN.FNN.SemialgebraicNetwork, RigorousNN.FNN.SemialgebraicNetwork.value, RigorousNN.FNN.SemialgebraicNetwork.value_eq, RigorousNN.FNN.SemialgebraicNetwork.HasType, RigorousNN.FNN.DecisionTree, RigorousNN.FNN.DecisionTree.size, RigorousNN.FNN.DecisionTree.eval}
+\leanok
+A function $f : \R^n \to \R$ is \emph{$(t, \alpha, \beta)$-semi-algebraic}~\cite{Telgarsky2016} if there are polynomials $q_1, \dots, q_t$ of degree at most $\alpha$ and finitely many triples $(L_j, U_j, p_j)$ with $L_j, U_j \subseteq \{1, \dots, t\}$ and $p_j$ a polynomial of degree at most $\beta$ such that
+\[
+  f(v) = \sum_j p_j(v) \prod_{i \in L_j} \mathbf 1[q_i(v) < 0] \prod_{i \in U_j} \mathbf 1[q_i(v) \ge 0].
+\]
+The gate $v \mapsto \ReLU(\langle a, v\rangle + b)$ is $(1, 1, 1)$-semi-algebraic, and a semi-algebraic gate applied to affine functions keeps its type. A \emph{network of semi-algebraic gates} is a directed acyclic graph of such gates, each assigned to a layer that increases along the edges; a gate may read the input and every earlier layer. A \emph{decision tree} is a binary tree with tests $\langle a, x\rangle - b \ge 0$ at the inner nodes and constants at the leaves; its size counts all nodes.
+\end{definition}
+
+\begin{lemma}[Counting level crossings of piecewise polynomials]
+\label{lem:crossing-count}
+\lean{RigorousNN.FNN.IsPiecewisePoly, RigorousNN.FNN.IsPiecewisePoly.mvPolynomial_comp, RigorousNN.FNN.IsCPWA.isPiecewisePoly, RigorousNN.FNN.ConstantSide, RigorousNN.FNN.exists_constant_sign, RigorousNN.FNN.IsPiecewisePoly.exists_constantSide}
+\leanok
+Let $r_1, \dots, r_n : \R \to \R$ agree with polynomials of degree at most $\gamma$ on every interval that avoids a finite set $S$. There is a finite set $T \supseteq S$ with $|T| + 1 \le (|S| + 1)(1 + n\gamma)$ such that every $r_i$ has constant sign on every interval that avoids $T$.
+\end{lemma}
+\begin{proof}
+\leanok
+The set $S$ cuts $\R \setminus S$ into $|S| + 1$ intervals, on each of which $r_i$ is a polynomial. Add to $S$ the at most $\gamma$ zeros of each of these $n(|S| + 1)$ polynomials that is not identically zero, and use the intermediate value theorem.
+\end{proof}
+
+\begin{theorem}[Few layers, few oscillations]
+\label{thm:semialgebraic-crossings}
+\lean{RigorousNN.FNN.SemialgebraicNetwork.HasType.isPiecewisePoly, RigorousNN.FNN.SemialgebraicNetwork.HasType.exists_constantSide, RigorousNN.FNN.DecisionTree.exists_constant, RigorousNN.FNN.exists_constantSide_sum_trees}
+\leanok
+\uses{def:semialgebraic-network, lem:crossing-count}
+Let $t, \alpha, \beta \ge 1$ and let $g : \R^d \to \R$ be computed by a network of at most $2^k / (t\alpha\beta)$ gates of type $(t, \alpha, \beta)$ in at most $k$ layers. For every affine line $h : \R \to \R^d$ and every level $c$ there is a set $T \subset \R$ with fewer than $4 \cdot 2^{k^3}$ points such that $g \circ h$ stays on one side of $c$ on every interval that avoids $T$. For a linear combination of decision trees with at most $s$ nodes in total, $s$ points suffice.
+\end{theorem}
+\begin{proof}
+\leanok
+Let the network have $N$ gates. By induction on $l$, the gates of the first $l$ layers are, along the line, polynomials of degree at most $\beta^l$ between the points of one common set $S_l$ with $|S_l| + 1 \le \prod_{i < l}(1 + N t \alpha \beta^i)$: a predicate polynomial of a gate in the next layer has degree at most $\alpha\beta^l$ on each piece, so Lemma~\ref{lem:crossing-count} applies to the at most $Nt$ predicates, and between the new points every indicator of the gate is constant. A last application of the lemma to $g \circ h - c$ gives the factor $1 + \beta^k$. With $A = N t \alpha$ and $A\beta \le 2^k$, hence $\beta \le 2^k$, the product is at most $2^{k+1}(A\beta)^k\beta^{k(k-1)/2} \le 2^{k + 1 + k^2 + k^2(k-1)/2} \le 2^{k^3 + 2}$. A tree changes its value along a line only at the zeros of its tests, one for each inner node.
+\end{proof}
+
+\begin{theorem}[Benefits of depth in $L^1$]
+\label{thm:telgarsky-l1}
+\lean{RigorousNN.FNN.tent_iterate_add, RigorousNN.FNN.integral_abs_tent_iterate_sub_half, RigorousNN.FNN.sawtooth_integral_error, RigorousNN.FNN.sawtooth_cube_error, RigorousNN.FNN.foldNet, RigorousNN.NN.Layer.paramValues, RigorousNN.FNN.foldNet_paramValues, RigorousNN.FNN.telgarsky_semialgebraic, RigorousNN.FNN.telgarsky_decision_trees, RigorousNN.FNN.telgarsky_depth_separation, RigorousNN.FNN.relu_depth_separation_L1}
+\leanok
+\uses{thm:semialgebraic-crossings, thm:linear-regions, thm:depth-separation}
+For every $k$ and every $d \ge 1$ there is a $\ReLU$ network with $2k^3 + 8$ layers, $3k^3 + 12$ nodes and at most $4 + d$ distinct parameters, computing a function $f$, such that
+\[
+  \int_{[0,1]^d} |f(x) - g(x)|\, dx \ge \frac{1}{16}
+\]
+for every $g$ computed by at most $2^k / (t\alpha\beta)$ gates of type $(t, \alpha, \beta)$, $t, \alpha, \beta \ge 1$, in at most $k$ layers, and for every linear combination $g$ of at most $t$ decision trees with at most $2^{k^3} / t$ nodes each. This is~\cite[Theorem~1.1]{Telgarsky2016}, which has the constant $\tfrac{1}{64}$. For $\ReLU$ layers $g : \R^d \to \R$ of any depth at most $L$ and width at most $m$,
+\[
+  \int_{[0,1]^d} |T^{k+1}(x_1) - g(x)|\, dx \ge \frac{1}{8} - \frac{(m+1)^L}{2^{k+2}} .
+\]
+\end{theorem}
+\begin{proof}
+\leanok
+Let $F = T^K$ and $h = 2^{-K}$. On $[0, 1 - h]$ one has $F(x + h) = 1 - F(x)$. Suppose first $d = 1$ and let $g$ stay on one side of $\tfrac{1}{2}$ between the points of a set $S$. If $[x, x + h]$ avoids $S$, then $g(x)$ and $g(x+h)$ lie on the same side of $\tfrac{1}{2}$ and $F(x)$, $F(x + h)$ on opposite sides at equal distance, so $|F - g|(x) + |F - g|(x + h) \ge |F(x) - \tfrac{1}{2}|$. Integrate over $x \in [0, 1 - h]$. The exceptional $x$ form at most $|S|$ intervals of length $h$, on which $|F - \tfrac{1}{2}| \le \tfrac{1}{2}$, and $\int_0^1 |F - \tfrac{1}{2}| = \tfrac{1}{4}$ because $T$ preserves the integral over $[0, 1]$. Hence
+\[
+  \int_0^1 |F - g| \ge \frac{1}{8} - \frac{|S| + 1}{2^{K + 2}} .
+\]
+For $d > 1$ integrate this over the lines parallel to the first axis. Take $K = k^3 + 4$: by Theorem~\ref{thm:semialgebraic-crossings}, $|S| + 1 \le 2^{K - 2}$. The function $F(x_1)$ is computed on the cube by $K$ copies of $z \mapsto \ReLU(2\ReLU(z) - 4\ReLU(z - \tfrac{1}{2}))$, with two layers, three nodes and the five parameter values $0, 1, -\tfrac{1}{2}, 2, -4$. For $\ReLU$ layers, Theorem~\ref{thm:linear-regions} and Lemma~\ref{lem:crossing-count} with $\gamma = 1$ give $|S| + 1 \le 2(m+1)^L$; take $K = k + 1$.
+\end{proof}
+
 \begin{theorem}[Width one is never universal]
 \label{thm:width-one}
 \lean{RigorousNN.FNN.relu_monotone, RigorousNN.NN.Layer.DimLE, RigorousNN.NN.Layer.monotone_or_antitone_of_dimLE_one, RigorousNN.FNN.relu_width_one_not_universal}
