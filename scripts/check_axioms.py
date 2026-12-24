@@ -115,6 +115,7 @@ DECLARATIONS = [
     "RigorousNN.FNN.sobolevBall_hasTaylorOrder",
     "RigorousNN.FNN.yarotsky_sobolevBall_approx",
     "RigorousNN.FNN.c2_depth_lower_bound",
+    "RigorousNN.FNN.adaptive_lipschitz_approx",
     "RigorousNN.FNN.cos_approx_by_ramp",
     "RigorousNN.FNN.cos_approx_by_sigmoid",
     "RigorousNN.FNN.fourier_barron_l2_rate_ramp",

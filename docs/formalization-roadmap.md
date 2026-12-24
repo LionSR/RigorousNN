@@ -37,7 +37,9 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      or by width four in $n + 1$ layers.
    - Yarotsky's approximation theorem for the unit ball of $W^{n,\infty}([0,1]^d)$
      (`FNN.YarotskySobolev`, `FNN.SobolevTaylor`): one architecture of depth
-     $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights.
+     $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights. For
+     Lipschitz functions on $[0,1]$ an architecture that depends on the function needs four
+     hidden layers and $O(1/(\varepsilon\log(1/\varepsilon)))$ weights (`FNN.AdaptiveNetwork`).
    - Barron rates (`FNN.UATVariants`, `FNN.SharpUAT`, `FNN.FourierBarron`), exact
      minimum width $d + 1$ (`FNN.MinWidthUAT`), and approximation by bit extraction
      (`FNN.SuperConvergence`).
@@ -200,7 +202,7 @@ The six chapters on universal approximation and Boltzmann machines and the bridg
 are complete as described above. The parts of the cited papers that are not formalized are
 recorded in the [paper-gap notes](paper-gaps/); the main ones are
 
-- Yarotsky 2017 (`arXiv:1610.01145`), Theorems 2–5: adaptive architectures of depth six, the
+- Yarotsky 2017 (`arXiv:1610.01145`), Theorems 3–5: the
   lower bound by continuous nonlinear widths, and the two lower bounds that rest on the VC dimension;
 - Dao et al. 2022 (`arXiv:2205.14135`): block-sparse attention and the backward pass;
 - the operation list of Hoffmann et al. 2022 (`arXiv:2203.15556`), and any model that predicts

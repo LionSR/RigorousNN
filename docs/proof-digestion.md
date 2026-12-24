@@ -275,6 +275,17 @@ bridge layers or wrapper architectures.
     Barron's original $2 r C_f / \sqrt{m}$ — for depth-$1$, width-$m$ `ramp`/`sigmoid`
     networks, depth-$1$, width-$2m$ `IsReLUMLP` networks, and complex Fourier sums
     via polar reduction.
+- **Networks adapted to the function (Yarotsky 2017 Theorem 2, `RigorousNN/FNN/AdaptiveNetwork.lean`)**:
+  This is Shannon's counting argument for circuits. Round a $1$-Lipschitz $f$ on the grid of
+  $Tm$ pieces to multiples of $1/(Tm)$. The increments are $-1$, $0$, or $1$ units, so on each of
+  the $T$ intervals of $m$ pieces the shape is one of $3^m$ patterns. Build each pattern once and
+  let all intervals with the same pattern feed it; which interval feeds which pattern is recorded
+  in the wiring. The size is $O(T + m 3^m)$ for the accuracy $2/(Tm)$, and
+  $m \approx \tfrac12\log_3(1/\varepsilon)$ gives $O(1/(\varepsilon\log(1/\varepsilon)))$. The position
+  in an interval jumps from $1$ to $0$ at the grid points, so it is computed wrongly on a short
+  interval before each of them. The patterns minus their chords vanish at both ends, and a gate
+  $\operatorname{ReLU}(a + 2\varphi - 1) - \operatorname{ReLU}(2\varphi - 1)$ with $|a| \le 1$ replaces the wrong values
+  by $0$ at the cost of a small error.
 - **Deep ReLU super-convergence via bit extraction (Yarotsky 2018, `RigorousNN/FNN/SuperConvergence.lean`)**:
   - Extend $L$-Lipschitz $f$ on $[0, 1]$ by clamping to $\mathbb{R}$, encode values
     on $N$ coarse intervals $\times$ $N$ fine steps ($h = 1/N^2$) by greedy

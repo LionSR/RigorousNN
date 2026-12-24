@@ -14,32 +14,6 @@ occupied edges. Two translated hinges per edge interpolate the alternating sign
 of this integer. All maps are affine layers or ordinary ReLUs.
 -/
 
-namespace RigorousNN.FNN
-
-/-- Count the nonzero weights and biases of an affine layer in sparse storage. -/
-noncomputable def AffineParams.nonzeroParameters {a b : ℕ} (L : AffineParams a b) : ℕ := by
-  classical
-  exact (∑ j, (Finset.univ.filter fun i => L.weights j i ≠ 0).card) +
-    (Finset.univ.filter fun j => L.biases j ≠ 0).card
-
-/-- Total number of nonzero trainable coefficients, including all affine biases. -/
-noncomputable def IndexedMLP.nonzeroParameters {a b h : ℕ} : IndexedMLP a b h → ℕ
-  | .affine L => L.nonzeroParameters
-  | .cons L rest => L.nonzeroParameters + rest.nonzeroParameters
-
-theorem AffineParams.nonzeroParameters_le {a b : ℕ} (L : AffineParams a b) :
-    L.nonzeroParameters ≤ b * a + b := by
-  classical
-  unfold AffineParams.nonzeroParameters
-  apply Nat.add_le_add
-  · calc
-      _ ≤ ∑ _j : Fin b, a := Finset.sum_le_sum fun _ _ =>
-        (Finset.card_filter_le _ _).trans_eq (by simp)
-      _ = _ := by simp
-  · exact (Finset.card_filter_le _ _).trans_eq (by simp)
-
-end RigorousNN.FNN
-
 namespace RigorousNN.Autoregressive
 
 open FNN

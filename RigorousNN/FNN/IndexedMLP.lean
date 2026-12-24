@@ -102,6 +102,28 @@ def IndexedMLP.hiddenUnits {a b L : ℕ} : IndexedMLP a b L → ℕ
   | .affine _ => 0
   | .cons (dMid := m) _ rest => m + rest.hiddenUnits
 
+/-- Count the nonzero weights and biases of an affine layer in sparse storage. -/
+def AffineParams.nonzeroParameters {a b : ℕ} (L : AffineParams a b) : ℕ := by
+  classical
+  exact (∑ j, (Finset.univ.filter fun i => L.weights j i ≠ 0).card) +
+    (Finset.univ.filter fun j => L.biases j ≠ 0).card
+
+/-- Total number of nonzero trainable coefficients, including all affine biases. -/
+def IndexedMLP.nonzeroParameters {a b h : ℕ} : IndexedMLP a b h → ℕ
+  | .affine L => L.nonzeroParameters
+  | .cons L rest => L.nonzeroParameters + rest.nonzeroParameters
+
+theorem AffineParams.nonzeroParameters_le {a b : ℕ} (L : AffineParams a b) :
+    L.nonzeroParameters ≤ b * a + b := by
+  classical
+  unfold AffineParams.nonzeroParameters
+  apply Nat.add_le_add
+  · calc
+      _ ≤ ∑ _j : Fin b, a := Finset.sum_le_sum fun _ _ =>
+        (Finset.card_filter_le _ _).trans_eq (by simp)
+      _ = _ := by simp
+  · exact (Finset.card_filter_le _ _).trans_eq (by simp)
+
 theorem IndexedMLP.toLayer_depth {a b L : ℕ} (σ : ℝ → ℝ) (p : IndexedMLP a b L) :
     (p.toLayer σ).depth = L := by
   induction p with

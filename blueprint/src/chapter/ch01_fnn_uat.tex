@@ -550,6 +550,21 @@ For all $d, n \ge 1$ there is a constant $C > 0$ such that for every $\varepsilo
 Apply Theorem~\ref{thm:yarotsky-sobolev} to the continuous functions of Theorem~\ref{thm:sobolev-taylor}.
 \end{proof}
 
+\begin{theorem}[Networks adapted to a Lipschitz function]
+\label{thm:yarotsky-two}
+\lean{RigorousNN.FNN.CacheData.net, RigorousNN.FNN.CacheData.net_hiddenUnits, RigorousNN.FNN.CacheData.net_nonzeroParameters, RigorousNN.FNN.cacheData_net_error, RigorousNN.FNN.adaptive_lipschitz_approx}
+\leanok
+There is a constant $C > 0$ such that for every $\varepsilon \in (0, 1/2)$ and every function $f$ on $[0, 1]$ that is bounded by $1$ and Lipschitz with constant $1$ there is a $\ReLU$ network with four hidden layers, at most $C / (\varepsilon \log(1/\varepsilon))$ hidden units, and at most $C / (\varepsilon \log(1/\varepsilon))$ nonzero weights and biases, within $\varepsilon$ of $f$ on $[0, 1]$~\cite{Yarotsky2017}. The positions of the nonzero weights depend on $f$.
+\end{theorem}
+\begin{proof}
+\leanok
+Divide $[0, 1]$ into $T$ intervals of $m$ pieces each, and round the values of $f$ at the grid points down to multiples of $1/(Tm)$. Their linear interpolation is within $3/(2Tm)$ of $f$, and on each piece it changes by $-1$, $0$, or $1$ units. So its shape on an interval, minus the chord, is one of $3^m$ functions, each of which vanishes at both ends of the interval.
+
+The first two hidden layers compute, for each of these functions, the position of $x$ in its interval if the interval has this shape, and $0$ otherwise. The third layer has $m + 1$ units for each shape and evaluates it. The position is not a continuous function of $x$, and the value is wrong on a short interval to the left of each grid point. If $a$ is the value, $|a| \le 1$, and $\varphi$ is a function that vanishes there and is $1$ away from the grid points, then the fourth layer forms $\ReLU(a + 2\varphi - 1) - \ReLU(2\varphi - 1)$, which is $a$ where $\varphi = 1$, is $0$ where $\varphi = 0$, and lies between $0$ and $a$ elsewhere. Adding the interpolation of the chords, which passes through all layers in one unit, gives an error of at most $2/(Tm)$.
+
+The network has $O(T + m 3^m)$ weights. Take $m = \lceil \tfrac12 \log_3(1/\varepsilon) \rceil$ and $T = \lceil 2/(m\varepsilon) \rceil$.
+\end{proof}
+
 \begin{theorem}[Fixed depth approximates curved functions slowly]
 \label{thm:c2-lower-bound}
 \lean{RigorousNN.FNN.ReLUNetwork, RigorousNN.FNN.ReLUNetwork.numUnits_le_numWeights, RigorousNN.FNN.ReLUNetwork.isPiecewisePoly, RigorousNN.FNN.exists_curved_line, RigorousNN.FNN.c2_depth_lower_bound}

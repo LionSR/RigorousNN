@@ -25,6 +25,8 @@ where $T$ is the tent map. Proposition~3 derives, for every $M > 0$ and $\vareps
 
 Let $F_{n,d}$ be the unit ball of the Sobolev space $W^{n,\infty}([0,1]^d)$, the functions whose weak derivatives up to order $n$ are bounded by $1$ almost everywhere. Theorem~1 states that for all $d$, $n$ and $\varepsilon \in (0,1)$ there is a $\operatorname{ReLU}$ network architecture that expresses every function of $F_{n,d}$ with error $\varepsilon$ after a choice of its weights, has depth at most $c(\ln(1/\varepsilon) + 1)$, and has at most $c\,\varepsilon^{-d/n}(\ln(1/\varepsilon) + 1)$ weights and computation units, with $c = c(d, n)$.
 
+Theorem~2 states that for $f \in F_{1,1}$, a function on $[0,1]$ that is bounded by $1$ and Lipschitz with constant $1$, and for $\varepsilon \in (0, \tfrac12)$, there is a $\operatorname{ReLU}$ network of depth $6$, with architecture depending on $f$, that approximates $f$ with error $\varepsilon$ and has at most $c/(\varepsilon \ln(1/\varepsilon))$ weights, connections, and computation units, with an absolute constant $c$.
+
 Theorem~6 states that for $f \in C^2([0,1]^d)$ not affine on the cube and for fixed $L$, a depth-$L$ $\operatorname{ReLU}$ network approximating $f$ with error $\varepsilon \in (0,1)$ has at least $c\,\varepsilon^{-1/(2(L-2))}$ weights and computation units, with $c = c(f, L) > 0$. The source counts the input and the output as layers, so $L - 2$ is the number of hidden layers.
 
 \section{The formal results}
@@ -39,11 +41,15 @@ From it, a $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $3$
 
 \paragraph{Theorem~1.} The theorem\footnote{\leanid{RigorousNN.FNN.yarotsky_sobolevBall_approx} in \doclink{RigorousNN/FNN/SobolevTaylor}, from \leanid{RigorousNN.FNN.sobolevBall_hasTaylorOrder} there and \leanid{RigorousNN.FNN.yarotsky_sobolev_approx} in \doclink{RigorousNN/FNN/YarotskySobolev}. The class $F_{n,d}$ is \leanid{RigorousNN.FNN.sobolevBall}.} is proved for all $d, n \ge 1$ with the hypotheses of the source. Weak derivatives are derivatives of the distribution that $f$ defines on the open cube. For each $\varepsilon$ one layer of hidden units, with fixed weights, serves the whole class, and only the weights of the output unit depend on $f$; the bounds hold for the depth, the number of hidden units, and the number of weights. The error is bounded almost everywhere, that is, in the norm of $L^\infty$, and at every point of the cube when $f$ is continuous there.
 
+\paragraph{Theorem~2.} The theorem\footnote{\leanid{RigorousNN.FNN.adaptive_lipschitz_approx} in \doclink{RigorousNN/FNN/AdaptiveNetwork}, from \leanid{RigorousNN.FNN.cacheData_net_error}, \leanid{RigorousNN.FNN.CacheData.net_hiddenUnits}, and \leanid{RigorousNN.FNN.CacheData.net_nonzeroParameters} there.} is proved for every function on $[0,1]$ that is bounded by $1$ and Lipschitz with constant $1$, which is how the source describes $F_{1,1}$, with $c = 1000$. The network has four hidden layers, that is, depth $6$ in the count of the source, and only consecutive layers are connected. The bound holds for the number of hidden units and for the number of nonzero weights and biases.
+
 \paragraph{Theorem~6.} The lower bound\footnote{\leanid{RigorousNN.FNN.c2_depth_lower_bound} in \doclink{RigorousNN/FNN/DepthLowerBoundC2}; the network model is \leanid{RigorousNN.FNN.ReLUNetwork}.} is proved for every $C^2$ function on the cube that is not affine there, and for the networks of the source: hidden units in layers, connections from any layer to any later one, and an affine output unit. With $H \ge 1$ hidden layers there are at least $c\,\varepsilon^{-1/(2H)}$ computation units, and at least as many weights, counted as in the source by one weight for each connection and one for each unit.
 
 \section{Comparison}
 
 The source quotes the description of $W^{n,\infty}([0,1]^d)$ as the $C^{n-1}$ functions with Lipschitz derivatives of order $n - 1$ and applies Taylor's formula to them. The formal proof obtains the Taylor polynomials directly from the weak derivatives. Near a point of the open cube the convolutions of the weak derivatives with a bump function are the derivatives of the convolution of $f$, with the same bound. Their Taylor polynomials have bounded coefficients and uniformly bounded remainders, and both pass to the limit.
+
+For Theorem~2 the source interpolates $f$ on $T$ intervals, approximates the remainder on each interval by one of at most $3^m$ piecewise linear functions, and uses the Lipschitz constants of both parts. The formal proof rounds the values of $f$ at the $Tm + 1$ grid points down to multiples of $1/(Tm)$. The increments are then $-1$, $0$, or $1$ units, the pattern of increments on an interval determines the function there up to its first value, and subtracting the chord gives a function that vanishes at both ends. The gate that suppresses the errors near the grid points is that of the source, with $\delta = 1/(8m)$. The error is at most $2/(Tm)$.
 
 For Theorem~6 the source bounds the number of affine pieces by $(2U)^{L-2}$, where $U$ is the number of units; the formal bound is $U^{L-2}$. The rest of the argument is the same: on a segment where $f$ or $-f$ is uniformly convex, one long affine piece already forces the error.
 
@@ -51,7 +57,6 @@ For Theorem~6 the source bounds the number of affine pieces by $(2U)^{L-2}$, whe
 
 The following results of~\cite{Yarotsky2017} are not formalized, and no formal statement refers to them.
 \begin{itemize}
-  \item Theorem~2: networks of depth $6$ with architecture depending on $f$ approximate the functions of $F_{1,1}$ with $O\bigl(1/(\varepsilon \ln(1/\varepsilon))\bigr)$ weights.
   \item Theorem~3, quoted there from DeVore, Howard, and Micchelli: a lower bound of order $\varepsilon^{-d/n}$ for the number of weights when these depend continuously on $f$. Its proof uses the Borsuk--Ulam theorem.
   \item Theorem~4: lower bounds for one architecture serving $F_{n,d}$, from upper bounds on the Vapnik--Chervonenkis dimension of $\operatorname{ReLU}$ networks. These rest on Warren's bound for the number of sign patterns of a family of polynomials.
   \item Theorem~5: a lower bound for a single function with architecture depending on $\varepsilon$. Its proof uses Theorem~4.
@@ -59,7 +64,7 @@ The following results of~\cite{Yarotsky2017} are not formalized, and no formal s
 
 \section{Conclusion}
 
-Propositions~2 and~3 and Theorems~1 and~6 of~\cite{Yarotsky2017} are proved with the hypotheses of the source.
+Propositions~2 and~3 and Theorems~1, 2, and~6 of~\cite{Yarotsky2017} are proved with the hypotheses of the source.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}
