@@ -800,36 +800,14 @@ private lemma fourier_trig_approx_by_ridge {d N K : ℕ} (σ : ℝ → ℝ)
               ≤ |a j| * (η / ((N : ℝ) * |a j|)) := mul_le_mul_of_nonneg_left (happ k) ha_pos.le
           _ = η / (N : ℝ) := by field_simp [hN_pos.ne', ha_pos.ne']
   choose L c w b hl1 happ using hterm
-  let ι := Σ j : Fin N, Fin (L j)
-  let N' : ℕ := Fintype.card ι
-  let e : ι ≃ Fin N' := Fintype.equivFin ι
-  let C' : Fin N' → ℝ := fun q => c (e.symm q).1 (e.symm q).2
-  let W' : Fin N' → Fin d → ℝ := fun q => w (e.symm q).1 (e.symm q).2
-  let B' : Fin N' → ℝ := fun q => b (e.symm q).1 (e.symm q).2
-  refine ⟨N', C', W', B', ?_, ?_⟩
-  · have hsum_l1 : ∑ q : Fin N', |C' q| = ∑ j : Fin N, ∑ r : Fin (L j), |c j r| := by
-      rw [← e.sum_comp]
-      have hpoint : ∀ p : ι, |C' (e p)| = |c p.1 p.2| := fun p => by
-        dsimp only [C']
-        rw [e.symm_apply_apply]
-      simp_rw [hpoint]
-      exact Fintype.sum_sigma _
-    rw [hsum_l1, fourierBarronNorm, Finset.mul_sum]
+  let e : (Σ j : Fin N, Fin (L j)) ≃ Fin (Fintype.card (Σ j : Fin N, Fin (L j))) :=
+    Fintype.equivFin _
+  refine ⟨_, fun q => c (e.symm q).1 (e.symm q).2, fun q => w (e.symm q).1 (e.symm q).2,
+    fun q => b (e.symm q).1 (e.symm q).2, ?_, fun k => ?_⟩
+  · rw [e.symm.sum_comp fun p => |c p.1 p.2|, Fintype.sum_sigma, fourierBarronNorm, Finset.mul_sum]
     exact Finset.sum_le_sum fun j _ => hl1 j
-  · intro k
-    have hsum_val :
-        ∑ q : Fin N', C' q * σ ((∑ i : Fin d, W' q i * pts k i) + B' q) =
-          ∑ j : Fin N, ∑ r : Fin (L j),
-            c j r * σ ((∑ i : Fin d, w j r i * pts k i) + b j r) := by
-      rw [← e.sum_comp]
-      have hpoint : ∀ p : ι,
-          C' (e p) * σ ((∑ i : Fin d, W' (e p) i * pts k i) + B' (e p)) =
-            c p.1 p.2 * σ ((∑ i : Fin d, w p.1 p.2 i * pts k i) + b p.1 p.2) := fun p => by
-        dsimp only [C', W', B']
-        rw [e.symm_apply_apply]
-      simp_rw [hpoint]
-      exact Fintype.sum_sigma _
-    rw [hsum_val, ← Finset.sum_sub_distrib]
+  · rw [e.symm.sum_comp fun p => c p.1 p.2 * σ ((∑ i : Fin d, w p.1 p.2 i * pts k i) + b p.1 p.2),
+      Fintype.sum_sigma, ← Finset.sum_sub_distrib]
     calc
       |∑ j : Fin N, (a j * (Real.cos ((∑ i : Fin d, ω j i * pts k i) + θ j) - Real.cos (θ j)) -
           ∑ r : Fin (L j), c j r * σ ((∑ i : Fin d, w j r i * pts k i) + b j r))|

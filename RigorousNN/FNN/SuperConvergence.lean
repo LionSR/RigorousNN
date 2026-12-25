@@ -823,53 +823,34 @@ theorem shiftedBitExtractNet_error {g : ℝ → ℝ} {L : ℝ} (hL : 0 ≤ L)
     push_cast
     field_simp [hN_ne]
     ring
-  have hlip1 : |g x - g xk| ≤ L * (lam / (N : ℝ) ^ 2) := by
-    have h1 := hg x xk
-    rw [hxk_eq, abs_of_nonneg (div_nonneg hlam0 (sq_nonneg _))] at h1
-    exact h1
-  have hlip2 : |g x - g xk1| ≤ L * ((1 - lam) / (N : ℝ) ^ 2) := by
-    have h1 := hg x xk1
-    rw [abs_sub_comm x xk1, hxk1_eq, abs_of_nonneg (div_nonneg h1m0 (sq_nonneg _))] at h1
-    exact h1
-  have herr1 : |g xk - yk| ≤ L / (N : ℝ) ^ 2 := by
-    rw [abs_sub_comm]
-    exact greedyVal_error hL hg N t₀ k
-  have herr2 : |g xk1 - yk1| ≤ L / (N : ℝ) ^ 2 := by
-    rw [abs_sub_comm]
-    exact greedyVal_error hL hg N t₀ (k + 1)
-  have hsplit : g x - ((1 - lam) * yk + lam * yk1) =
-      ((1 - lam) * (g x - g xk) + lam * (g x - g xk1)) +
-        ((1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)) := by ring
-  have hquad : lam * (1 - lam) ≤ 1 / 4 := by nlinarith [sq_nonneg (lam - 1 / 2)]
-  have hstep_nn : 0 ≤ L / (N : ℝ) ^ 2 := div_nonneg hL (sq_nonneg _)
-  have hpart1 : |(1 - lam) * (g x - g xk) + lam * (g x - g xk1)| ≤
-      L / (2 * (N : ℝ) ^ 2) := by
-    calc |(1 - lam) * (g x - g xk) + lam * (g x - g xk1)|
-        ≤ |(1 - lam) * (g x - g xk)| + |lam * (g x - g xk1)| := abs_add_le _ _
-      _ = (1 - lam) * |g x - g xk| + lam * |g x - g xk1| := by
-          rw [abs_mul, abs_mul, abs_of_nonneg h1m0, abs_of_nonneg hlam0]
-      _ ≤ (1 - lam) * (L * (lam / (N : ℝ) ^ 2)) + lam * (L * ((1 - lam) / (N : ℝ) ^ 2)) :=
-          add_le_add (mul_le_mul_of_nonneg_left hlip1 h1m0)
-            (mul_le_mul_of_nonneg_left hlip2 hlam0)
-      _ = 2 * (lam * (1 - lam)) * (L / (N : ℝ) ^ 2) := by ring
-      _ ≤ 2 * (1 / 4) * (L / (N : ℝ) ^ 2) := by nlinarith
-      _ = L / (2 * (N : ℝ) ^ 2) := by ring
-  have hpart2 : |(1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)| ≤
-      L / (N : ℝ) ^ 2 := by
-    calc |(1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)|
-        ≤ |(1 - lam) * (g xk - yk)| + |lam * (g xk1 - yk1)| := abs_add_le _ _
-      _ = (1 - lam) * |g xk - yk| + lam * |g xk1 - yk1| := by
-          rw [abs_mul, abs_mul, abs_of_nonneg h1m0, abs_of_nonneg hlam0]
-      _ ≤ (1 - lam) * (L / (N : ℝ) ^ 2) + lam * (L / (N : ℝ) ^ 2) :=
-          add_le_add (mul_le_mul_of_nonneg_left herr1 h1m0)
-            (mul_le_mul_of_nonneg_left herr2 hlam0)
-      _ = L / (N : ℝ) ^ 2 := by ring
-  rw [hsplit]
-  calc |((1 - lam) * (g x - g xk) + lam * (g x - g xk1)) +
-        ((1 - lam) * (g xk - yk) + lam * (g xk1 - yk1))|
-      ≤ |(1 - lam) * (g x - g xk) + lam * (g x - g xk1)| +
-          |(1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)| := abs_add_le _ _
-    _ ≤ L / (2 * (N : ℝ) ^ 2) + L / (N : ℝ) ^ 2 := add_le_add hpart1 hpart2
+  have h1 : |g x - yk| ≤ (L * lam + L) / (N : ℝ) ^ 2 := by
+    have h := abs_add_le (g x - g xk) (g xk - yk)
+    have h' := hg x xk
+    have h'' := greedyVal_error hL hg N t₀ k
+    rw [abs_sub_comm] at h''
+    rw [hxk_eq, abs_of_nonneg (div_nonneg hlam0 (sq_nonneg _))] at h'
+    rw [sub_add_sub_cancel] at h
+    exact h.trans ((add_le_add h' h'').trans_eq (by ring))
+  have h2 : |g x - yk1| ≤ (L * (1 - lam) + L) / (N : ℝ) ^ 2 := by
+    have h := abs_add_le (g x - g xk1) (g xk1 - yk1)
+    have h' := hg x xk1
+    have h'' := greedyVal_error hL hg N t₀ (k + 1)
+    rw [abs_sub_comm] at h''
+    rw [abs_sub_comm x xk1, hxk1_eq, abs_of_nonneg (div_nonneg h1m0 (sq_nonneg _))] at h'
+    rw [sub_add_sub_cancel] at h
+    exact h.trans ((add_le_add h' h'').trans_eq (by ring))
+  calc |g x - ((1 - lam) * yk + lam * yk1)|
+      = |(1 - lam) * (g x - yk) + lam * (g x - yk1)| := by congr 1; ring
+    _ ≤ (1 - lam) * |g x - yk| + lam * |g x - yk1| := by
+        refine (abs_add_le _ _).trans_eq ?_
+        rw [abs_mul, abs_mul, abs_of_nonneg h1m0, abs_of_nonneg hlam0]
+    _ ≤ (1 - lam) * ((L * lam + L) / (N : ℝ) ^ 2) +
+          lam * ((L * (1 - lam) + L) / (N : ℝ) ^ 2) :=
+        add_le_add (mul_le_mul_of_nonneg_left h1 h1m0) (mul_le_mul_of_nonneg_left h2 hlam0)
+    _ = (1 + 2 * (lam * (1 - lam))) * (L / (N : ℝ) ^ 2) := by ring
+    _ ≤ 3 / 2 * (L / (N : ℝ) ^ 2) := by
+        gcongr
+        nlinarith [sq_nonneg (lam - 1 / 2)]
     _ = 3 * L / (2 * (N : ℝ) ^ 2) := by ring
 
 end ShiftedBitExtract
