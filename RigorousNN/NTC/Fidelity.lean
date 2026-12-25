@@ -10,6 +10,7 @@ import Mathlib.Analysis.SpecialFunctions.Complex.Log
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
+import QICLean.Analysis.Real.LogClipping
 
 /-!
 # Quantum State Fidelity and Log-Space vs. Linear-Space Infinity Norm
@@ -187,16 +188,6 @@ theorem fidelity_scale_invariant {ψ φ : α → ℂ} {c₁ c₂ : ℂ} (hc₁ :
       (pow_ne_zero 2 (norm_ne_zero_iff.mpr hc₂))
   rw [hnum, hden, mul_div_mul_left _ _ hc]
 
-/-- Fidelity is invariant under scaling the left wavefunction by a nonzero complex constant. -/
-lemma fidelity_scale_left {ψ φ : α → ℂ} {c : ℂ} (hc : c ≠ 0) :
-    fidelity (fun s => c * ψ s) φ = fidelity ψ φ := by
-  simpa using fidelity_scale_invariant (ψ := ψ) (φ := φ) hc one_ne_zero
-
-/-- Fidelity is invariant under scaling the right wavefunction by a nonzero complex constant. -/
-lemma fidelity_scale_right {ψ φ : α → ℂ} {c : ℂ} (hc : c ≠ 0) :
-    fidelity ψ (fun s => c * φ s) = fidelity ψ φ := by
-  simpa using fidelity_scale_invariant (ψ := ψ) (φ := φ) one_ne_zero hc
-
 end Fidelity
 
 /-- **Normalized distance controls fidelity.** If the normalization of `ψ` is within `δ` of the
@@ -223,27 +214,6 @@ theorem one_sub_sq_le_norm_inner_sq_div {E : Type*} [NormedAddCommGroup E] [Inne
 /-! ## 2. Claim 1: Log-Domain Infinity Norm Implies High Fidelity -/
 
 section ClaimOne
-
-private lemma sinh_le_mul_cosh {u : ℝ} (hu : 0 ≤ u) :
-    Real.sinh u ≤ u * Real.cosh u := by
-  let f : ℝ → ℝ := fun t => t * Real.cosh t - Real.sinh t
-  have hderiv : ∀ t, HasDerivAt f (t * Real.sinh t) t := fun t => by
-    have h1 : HasDerivAt (fun x => x * Real.cosh x) (1 * Real.cosh t + t * Real.sinh t) t :=
-      (hasDerivAt_id t).mul (Real.hasDerivAt_cosh t)
-    have h2 : HasDerivAt Real.sinh (Real.cosh t) t := Real.hasDerivAt_sinh t
-    convert h1.sub h2 using 1
-    ring
-  have hmono : MonotoneOn f (Set.Ici 0) := by
-    refine monotoneOn_of_deriv_nonneg (convex_Ici 0) ?_ ?_ ?_
-    · exact (continuous_iff_continuousAt.mpr fun t => (hderiv t).continuousAt).continuousOn
-    · exact fun t _ => (hderiv t).differentiableAt.differentiableWithinAt
-    · intro t ht
-      rw [interior_Ici] at ht
-      rw [(hderiv t).deriv]
-      exact mul_nonneg ht.le (Real.sinh_nonneg_iff.mpr ht.le)
-  have h0 : f 0 ≤ f u := hmono (Set.mem_Ici.mpr le_rfl) hu hu
-  simp only [f, zero_mul, Real.sinh_zero, sub_self, sub_nonneg] at h0
-  exact h0
 
 private lemma mul_cos_le_sin {v : ℝ} (hv0 : 0 ≤ v) (hv : v ≤ Real.pi / 2) :
     v * Real.cos v ≤ Real.sin v := by
@@ -299,7 +269,7 @@ private lemma cosh_mul_cos_le_cos_arc {ε θ : ℝ} (hε0 : 0 ≤ ε) (hε : ε 
       have hv : ε * Real.sin t ≤ Real.pi / 2 :=
         (mul_le_of_le_one_right hε0 (Real.sin_le_one t)).trans hε
       have h1 : Real.sinh (ε * Real.cos t) ≤ ε * Real.cos t * Real.cosh (ε * Real.cos t) :=
-        sinh_le_mul_cosh hu
+        Entropy.sinh_le_mul_cosh hu
       have h2 : ε * Real.sin t * Real.cos (ε * Real.sin t) ≤ Real.sin (ε * Real.sin t) :=
         mul_cos_le_sin hv0 hv
       have hprod :

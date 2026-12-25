@@ -41,16 +41,6 @@ namespace FNN
 open RigorousNN.NN
 open scoped RigorousNN.NN.Layer
 
-/-! ## ReLU sign lemmas -/
-
-/-- `relu t = t` for `t ≥ 0`. -/
-lemma relu_of_nonneg {t : ℝ} (ht : 0 ≤ t) : relu t = t :=
-  max_eq_left ht
-
-/-- `relu t = 0` for `t ≤ 0`. -/
-lemma relu_of_nonpos {t : ℝ} (ht : t ≤ 0) : relu t = 0 :=
-  max_eq_right ht
-
 /-! ## Continuous piecewise-affine functions -/
 
 /-- `f : ℝ → ℝ` is *continuous piecewise affine with breakpoints in `S`*: on every closed

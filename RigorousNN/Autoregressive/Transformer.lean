@@ -90,12 +90,6 @@ private lemma prod_swap_lt {n : ℕ} {M : Type*} [CommMonoid M] (f : Fin n → F
   simp_rw [Finset.prod_filter]
   rw [Finset.prod_comm]
 
-private lemma norm_invSqrtTwo_sq : ‖Complex.invSqrtTwo‖ ^ 2 = (1 / 2 : ℝ) := by
-  simpa [Complex.invSqrtTwo] using Complex.norm_invSqrt_sq (by norm_num : (0 : ℝ) ≤ 2)
-
-private lemma invSqrtTwo_ne_zero : Complex.invSqrtTwo ≠ 0 :=
-  Complex.invSqrt_ne_zero (by norm_num : (0 : ℝ) < 2)
-
 private lemma norm_exp_real_mul_pi_I (r : ℝ) :
     ‖Complex.exp ((r : ℂ) * (Real.pi * Complex.I))‖ = 1 := by
   rw [Complex.norm_exp]
@@ -807,7 +801,7 @@ noncomputable def quadraticPhaseTransformer {n : ℕ} (Q : Fin n → Fin n → Z
     Complex.invSqrtTwo * Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
   readout_norm_sq _ y := by
     rw [Fin.sum_univ_two]
-    simp only [norm_mul, norm_exp_real_mul_pi_I, mul_one, norm_invSqrtTwo_sq]
+    simp only [norm_mul, norm_exp_real_mul_pi_I, mul_one, Complex.norm_invSqrtTwo_sq]
     norm_num
 
 /-- Exact closed-form evaluation of `quadraticPhaseTransformer Q`. -/
@@ -947,7 +941,7 @@ noncomputable def quadraticPhaseLinearTransformer {n : ℕ} (Q : Fin n → Fin n
     Complex.invSqrtTwo * Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
   readout_norm_sq _ y := by
     rw [Fin.sum_univ_two]
-    simp only [norm_mul, norm_exp_real_mul_pi_I, mul_one, norm_invSqrtTwo_sq]
+    simp only [norm_mul, norm_exp_real_mul_pi_I, mul_one, Complex.norm_invSqrtTwo_sq]
     norm_num
 
 /-- Exact evaluation of `quadraticPhaseLinearTransformer Q`. -/
@@ -1200,7 +1194,7 @@ lemma parityPhaseReadout_norm_sq {n : ℕ} (isPivot : Fin n → Bool)
     generalize (if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0
       then (0 : Fin 2) else 1) = t
     fin_cases t <;> norm_num
-  · rw [ite_eq_right hp, ite_eq_right hp, norm_invSqrtTwo_sq]
+  · rw [ite_eq_right hp, ite_eq_right hp, Complex.norm_invSqrtTwo_sq]
     norm_num
 
 /-- The parity-and-phase readout depends on `y₀` only modulo `2` and on `y₁` only through
@@ -1290,15 +1284,15 @@ theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) 
       Finset.filter_mem_eq_inter, Finset.univ_inter, nsmul_eq_mul, hsupp_card] at h1
     simpa [F] using h1
   let invPow : ℂ := Complex.invSqrtTwo ^ F.card
-  have hinvPow_ne : invPow ≠ 0 := pow_ne_zero F.card invSqrtTwo_ne_zero
+  have hinvPow_ne : invPow ≠ 0 := pow_ne_zero F.card Complex.invSqrtTwo_ne_zero
   let phase₀ : ℂ := qnf.scale / invPow
   have hphase₀_norm : ‖phase₀‖ = 1 := by
     have hsq : ‖phase₀‖ ^ 2 = 1 := by
       dsimp [phase₀, invPow]
       rw [norm_div, div_pow, norm_pow, ← pow_mul, mul_comm F.card 2, pow_mul,
-        norm_invSqrtTwo_sq]
+        Complex.norm_invSqrtTwo_sq]
       have h2ne : ((2 : ℝ) ^ F.card) ≠ 0 := pow_ne_zero F.card (by norm_num)
-      rw [one_div, inv_pow, div_inv_eq_mul, mul_comm]
+      rw [inv_pow, div_inv_eq_mul, mul_comm]
       exact hscale_sq
     have hnn : 0 ≤ ‖phase₀‖ := norm_nonneg _
     nlinarith
@@ -1598,7 +1592,7 @@ theorem transformer_volumeLaw_schmidtRank (L : ℕ) :
       (Complex.invSqrtTwo ^ (2 * L)) • bipartitionMatrix (leftHalf L) (volumeLawRBM L).eval := by
     ext vA vB
     simp [bipartitionMatrix, volumeLawTransformer_eval]
-  have hne : Complex.invSqrtTwo ^ (2 * L) ≠ 0 := pow_ne_zero (2 * L) invSqrtTwo_ne_zero
+  have hne : Complex.invSqrtTwo ^ (2 * L) ≠ 0 := pow_ne_zero (2 * L) Complex.invSqrtTwo_ne_zero
   rw [hmat, Matrix.rank_smul_of_mem_nonZeroDivisors _ (mem_nonZeroDivisors_of_ne_zero hne),
     rbm_volumeLaw_schmidtRank L]
 
@@ -1612,7 +1606,7 @@ theorem transformer_volumeLaw_exceeds_mps {L D : ℕ} (hDL : D ^ 2 < 2 ^ L) :
       ∀ (T : MPSTensor 2 D) (c : ℂ),
         ∃ v : Fin (2 * L) → Fin 2, tr.eval v ≠ c * T.mpv v := by
   refine ⟨volumeLawTransformer L, fun T c => ?_⟩
-  have hne : Complex.invSqrtTwo ^ (2 * L) ≠ 0 := pow_ne_zero (2 * L) invSqrtTwo_ne_zero
+  have hne : Complex.invSqrtTwo ^ (2 * L) ≠ 0 := pow_ne_zero (2 * L) Complex.invSqrtTwo_ne_zero
   rcases volumeLawRBM_not_mps hDL T (c / Complex.invSqrtTwo ^ (2 * L)) with ⟨v, hv⟩
   refine ⟨v, fun heq => hv ?_⟩
   rw [volumeLawTransformer_eval] at heq
@@ -1639,7 +1633,7 @@ theorem transformer_volumeLaw_exceeds_linearRNN {L D : ℕ} (hDL : D < 2 ^ L) :
       ∀ (rnn : LinearTensorialRNN (2 * L) D) (c : ℂ),
         ∃ v : Fin (2 * L) → Fin 2, tr.eval v ≠ c * rnn.eval v := by
   refine ⟨volumeLawTransformer L, fun rnn c => ?_⟩
-  have hne : Complex.invSqrtTwo ^ (2 * L) ≠ 0 := pow_ne_zero (2 * L) invSqrtTwo_ne_zero
+  have hne : Complex.invSqrtTwo ^ (2 * L) ≠ 0 := pow_ne_zero (2 * L) Complex.invSqrtTwo_ne_zero
   rcases rbm_volumeLaw_exceeds_linearRNN hDL rnn (c / Complex.invSqrtTwo ^ (2 * L)) with ⟨v, hv⟩
   refine ⟨v, fun heq => hv ?_⟩
   rw [volumeLawTransformer_eval] at heq

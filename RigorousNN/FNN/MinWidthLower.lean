@@ -62,14 +62,14 @@ private lemma HitsFrontier.comp_relu {n : ℕ} {g : (Fin n → ℝ) → ℝ} (hg
     refine ⟨_, h, funext fun i => ?_⟩
     by_cases hi : i = j
     · subst hi
-      rw [relu_of_nonpos hj, relu_of_nonpos (by simp; linarith)]
+      rw [NN.relu_of_nonpos hj, NN.relu_of_nonpos (by simp; linarith)]
     · simp [hi]
   by_cases hpos : ∀ j, 0 < z j
   · have hVo : IsOpen (U ∩ {x | ∀ j, 0 < x j}) := hUo.inter (by
       simp only [ofPred_forall]
       exact isOpen_iInter_of_finite fun j => isOpen_lt continuous_const (continuous_apply j))
     have hrelu : ∀ x : Fin n → ℝ, (∀ j, 0 ≤ x j) → (fun j => relu (x j)) = x := fun x hx =>
-      funext fun j => relu_of_nonneg (hx j)
+      funext fun j => NN.relu_of_nonneg (hx j)
     obtain ⟨y, hy, hyz⟩ := hg _ (hU.subset inter_subset_left) hVo z ⟨hz, hpos⟩
     have hy0 : ∀ j, 0 ≤ y j := by
       have h : U ∩ {x | ∀ j, 0 < x j} ⊆ Ici 0 := fun x hx j => (hx.2 j).le

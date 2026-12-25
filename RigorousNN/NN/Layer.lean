@@ -448,7 +448,8 @@ def IsContinuous : {a b : ℕ} → Layer a b → Prop
   | _, _, .concat l₁ l₂ => l₁.IsContinuous ∧ l₂.IsContinuous
   | _, _, .residual l => l.IsContinuous
 
-private lemma continuous_append {X : Type*} [TopologicalSpace X] {b c : ℕ}
+/-- Concatenation of continuous vector-valued functions is continuous. -/
+lemma continuous_append {X : Type*} [TopologicalSpace X] {b c : ℕ}
     {f : X → Fin b → ℝ} {g : X → Fin c → ℝ} (hf : Continuous f) (hg : Continuous g) :
     Continuous fun x => Fin.append (f x) (g x) := by
   refine continuous_pi fun j => ?_

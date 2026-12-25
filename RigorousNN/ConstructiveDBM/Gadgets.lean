@@ -46,9 +46,6 @@ def flipBit (x : Fin 2) : Fin 2 :=
 @[simp] lemma flipBit_flipBit (x : Fin 2) : flipBit (flipBit x) = x := by
   fin_cases x <;> rfl
 
-lemma flipBit_ne (x : Fin 2) : flipBit x ≠ x := by
-  fin_cases x <;> decide
-
 @[simp] lemma spinVal_flipBit (x : Fin 2) : spinVal (flipBit x) = -spinVal x := by
   fin_cases x <;> simp
 

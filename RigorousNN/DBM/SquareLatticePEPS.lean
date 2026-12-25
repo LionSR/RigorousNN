@@ -65,34 +65,6 @@ lattice and `Fin (L * L)`. -/
 def squareVertexEquiv (L : ℕ) : SquareLatticeVertex L L ≃ Fin (L * L) :=
   finProdFinEquiv
 
-/-- `squareVertexEquiv` strictly preserves the lexicographic order on
-`SquareLatticeVertex L L`. -/
-theorem squareVertexEquiv_lt_iff (L : ℕ) (v w : SquareLatticeVertex L L) :
-    toLex v < toLex w ↔ squareVertexEquiv L v < squareVertexEquiv L w := by
-  rcases v with ⟨x₁, y₁⟩
-  rcases w with ⟨x₂, y₂⟩
-  change toLex (x₁, y₁) < toLex (x₂, y₂) ↔ y₁.val + L * x₁.val < y₂.val + L * x₂.val
-  rw [Prod.Lex.toLex_lt_toLex]
-  simp only [Fin.lt_def, Fin.ext_iff]
-  constructor
-  · rintro (hx | ⟨hx, hy⟩)
-    · have hmul : L * (x₁.val + 1) ≤ L * x₂.val := Nat.mul_le_mul_left L hx
-      have hy₁ : y₁.val < L := y₁.isLt
-      have hmul' : L * x₁.val + L ≤ L * x₂.val := by
-        simpa [Nat.mul_add] using hmul
-      omega
-    · rw [hx]
-      omega
-  · intro hlt
-    rcases lt_trichotomy x₁.val x₂.val with hx | hx | hx
-    · exact Or.inl hx
-    · exact Or.inr ⟨hx, by rw [hx] at hlt; omega⟩
-    · have hmul : L * (x₂.val + 1) ≤ L * x₁.val := Nat.mul_le_mul_left L hx
-      have hy₂ : y₂.val < L := y₂.isLt
-      have hmul' : L * x₂.val + L ≤ L * x₁.val := by
-        simpa [Nat.mul_add] using hmul
-      omega
-
 /-- The open `L × L` square-lattice graph transported to `Fin (L * L)` along
 `squareVertexEquiv L`. -/
 def squareFinGraph (L : ℕ) : SimpleGraph (Fin (L * L)) where
@@ -246,20 +218,6 @@ theorem squareFinGraph_card_edges_le (L : ℕ) :
   exact squareLatticeGraph_card_edges_le L
 
 /-! ### Part 2: Exact Square-Lattice PEPS to Two-Hidden-Layer DBM -/
-
-private lemma pow_clog_two_le_two_mul {D : ℕ} (hD : 1 ≤ D) :
-    2 ^ Nat.clog 2 D ≤ 2 * D := by
-  rcases h : Nat.clog 2 D with _ | k
-  · simp
-    omega
-  · have hlt : 2 ^ k < D := by
-      by_contra hge
-      push Not at hge
-      have hle : Nat.clog 2 D ≤ k :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr hge
-      omega
-    rw [pow_succ]
-    omega
 
 /-- Exact two-hidden-layer DBM realization of any native qubit PEPS on the
 `L × L` open square lattice with bond dimensions bounded by `D ≥ 1`. -/

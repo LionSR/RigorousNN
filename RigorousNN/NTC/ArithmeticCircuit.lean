@@ -340,16 +340,6 @@ def HasNonemptySumInputs {K : Type} : {a b : ℕ} → ArithCircuit K a b → Pro
   | _, _, .par c₁ c₂ => c₁.HasNonemptySumInputs ∧ c₂.HasNonemptySumInputs
   | _, _, .concat c₁ c₂ => c₁.HasNonemptySumInputs ∧ c₂.HasNonemptySumInputs
 
-lemma IsPositive.isNonneg {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsPositive) :
-    c.IsNonneg := by
-  induction c with
-  | identity => trivial
-  | wsum _ => exact hc.1
-  | prod => trivial
-  | seq _ _ ih₁ ih₂ => exact ⟨ih₁ hc.1, ih₂ hc.2⟩
-  | par _ _ ih₁ ih₂ => exact ⟨ih₁ hc.1, ih₂ hc.2⟩
-  | concat _ _ ih₁ ih₂ => exact ⟨ih₁ hc.1, ih₂ hc.2⟩
-
 /-- A nonnegative circuit maps nonnegative inputs to nonnegative outputs. -/
 lemma eval_nonneg_of_isNonneg {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsNonneg)
     {x : Fin a → ℝ} (hx : ∀ i, 0 ≤ x i) (j : Fin b) : 0 ≤ c.eval x j := by

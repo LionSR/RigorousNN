@@ -157,9 +157,6 @@ lemma lift4_sq (a : ZMod 2) : lift4 a * lift4 a = lift4 a := by
 lemma bit4_sq (b : Fin 2) : bit4 b * bit4 b = bit4 b := by
   revert b; decide
 
-lemma bit2_sq (b : Fin 2) : bit2 b * bit2 b = bit2 b := by
-  revert b; decide
-
 /-- Core modular identity of Lu--Gao--Duan Appendix C: for every `z : ZMod 4`,
 `(z mod 2)` lifted to `ZMod 4` equals `z ^ 2` in `ZMod 4`. -/
 lemma lift4_mod2_eq_sq (z : ZMod 4) : lift4 (mod2 z) = z * z := by

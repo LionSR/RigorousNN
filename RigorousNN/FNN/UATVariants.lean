@@ -689,18 +689,6 @@ end BarronMaurey
 
 section ReLUQuantitativeAndDeep
 
-private lemma relu_eq_self_of_nonneg {t : ℝ} (ht : 0 ≤ t) : relu t = t :=
-  max_eq_left ht
-
-private lemma relu_eq_zero_of_nonpos {t : ℝ} (ht : t ≤ 0) : relu t = 0 :=
-  max_eq_right ht
-
-private lemma relu_sub_relu_neg (t : ℝ) : relu t - relu (-t) = t := by
-  rcases le_total 0 t with ht | ht
-  · rw [relu_eq_self_of_nonneg ht, relu_eq_zero_of_nonpos (by linarith), sub_zero]
-  · rw [relu_eq_zero_of_nonpos ht, relu_eq_self_of_nonneg (by linarith)]
-    ring
-
 /-- **Constructive Quantitative 1D ReLU Rate**: piecewise-linear interpolation on `N + 1`
 uniform knots yields an explicit width-`(N + 2)` single-hidden-layer ReLU network on
 `[a, b]` whose uniform error is bounded by the modulus of continuity `ω` at mesh size
@@ -755,13 +743,13 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
       rw [Fin.sum_univ_eq_sum_range fun k => c k * relu (x - knot k),
         ← Finset.sum_subset (Finset.range_subset_range.2 (by omega : j + 1 ≤ N + 1))]
       · refine Finset.sum_congr rfl fun k hk => ?_
-        rw [relu_eq_self_of_nonneg (sub_nonneg.2
+        rw [relu_of_nonneg (sub_nonneg.2
           ((hmono (Nat.lt_succ_iff.1 (Finset.mem_range.1 hk))).trans hjx))]
       · intro k _ hk
-        rw [relu_eq_zero_of_nonpos (sub_nonpos.2
+        rw [relu_of_nonpos (sub_nonpos.2
           (hxj.trans (hmono (by simpa using hk)))), mul_zero]
     rw [Layer.shallowScalar_eval, Fin.sum_univ_succ, ← htele j x, ← hsum]
-    simp [W, B, C, relu_eq_self_of_nonneg zero_le_one, sub_eq_add_neg]
+    simp [W, B, C, relu_of_nonneg zero_le_one, sub_eq_add_neg]
   rw [heval]
   -- On the interval between two knots the network is a convex combination of the two values.
   have h1 := abs_le.1 (hmod x hx _ (hknot j hj.le)

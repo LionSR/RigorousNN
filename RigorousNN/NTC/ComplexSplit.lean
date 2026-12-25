@@ -1010,16 +1010,6 @@ lemma perturbPos_zero_eval {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsNonn
   | concat _ _ ih₁ ih₂ =>
     simp only [perturbPos, eval_concat, ih₁ hc.1, ih₂ hc.2]
 
-private lemma continuous_append_circuit {X : Type*} [TopologicalSpace X] {b c : ℕ}
-    {f : X → Fin b → ℝ} {g : X → Fin c → ℝ} (hf : Continuous f) (hg : Continuous g) :
-    Continuous fun t => Fin.append (f t) (g t) := by
-  refine continuous_pi fun j => ?_
-  refine Fin.addCases (fun i => ?_) (fun i => ?_) j
-  · simp only [Fin.append_left]
-    exact (continuous_apply i).comp hf
-  · simp only [Fin.append_right]
-    exact (continuous_apply i).comp hg
-
 /-- Evaluating `c.perturbPos (η t)` at `g t` varies continuously with `t` whenever `η` and `g`
 are continuous. -/
 theorem continuous_eval_perturbPos {X : Type*} [TopologicalSpace X] {a b : ℕ}
@@ -1050,11 +1040,11 @@ theorem continuous_eval_perturbPos {X : Type*} [TopologicalSpace X] {a b : ℕ}
   | seq _ _ ih₁ ih₂ =>
     exact ih₂ (ih₁ hg)
   | par _ _ ih₁ ih₂ =>
-    exact continuous_append_circuit
+    exact NN.Layer.continuous_append
       (ih₁ (continuous_pi fun i => (continuous_apply _).comp hg))
       (ih₂ (continuous_pi fun i => (continuous_apply _).comp hg))
   | concat _ _ ih₁ ih₂ =>
-    exact continuous_append_circuit (ih₁ hg) (ih₂ hg)
+    exact NN.Layer.continuous_append (ih₁ hg) (ih₂ hg)
 
 /-- As `η → 0⁺`, `(c.perturbPos η).eval (fun i => x i + η)` converges to `c.eval x`. -/
 theorem eval_perturbPos_tendsto {a b : ℕ} {c : ArithCircuit ℝ a b} (hc : c.IsNonneg)

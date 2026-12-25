@@ -21,8 +21,6 @@ open Finset
 /-- The stars-and-bars weight at position `i` with concentration parameter `M`. -/
 def binomialKey (M i : ℕ) : ℝ := (i + M).choose M
 
-@[simp] theorem binomialKey_zero (M : ℕ) : binomialKey M 0 = 1 := by simp [binomialKey]
-
 theorem binomialKey_pos (M i : ℕ) : 0 < binomialKey M i := by
   unfold binomialKey
   exact_mod_cast Nat.choose_pos (Nat.le_add_left M i)

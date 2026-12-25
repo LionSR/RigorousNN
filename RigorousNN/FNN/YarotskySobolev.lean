@@ -342,11 +342,6 @@ lemma partUnity_nonneg (d N : ℕ) (m : Fin d → Fin (N + 1)) (x : Fin d → �
     0 ≤ partUnity d N m x :=
   Finset.prod_nonneg fun _ _ => hat1D_nonneg _
 
-/-- Every partition-of-unity function is at most `1`. -/
-lemma partUnity_le_one (d N : ℕ) (m : Fin d → Fin (N + 1)) (x : Fin d → ℝ) :
-    partUnity d N m x ≤ 1 :=
-  Finset.prod_le_one₀ (fun _ _ => hat1D_nonneg _) (fun _ _ => hat1D_le_one _)
-
 /-- The tensor-product hat functions sum identically to `1` on `[0, 1]^d`. -/
 theorem partUnity_sum_eq_one (d N : ℕ) (hN : 1 ≤ N) {x : Fin d → ℝ}
     (hx : ∀ i, 0 ≤ x i ∧ x i ≤ 1) :

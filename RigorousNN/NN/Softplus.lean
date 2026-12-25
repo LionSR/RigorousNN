@@ -517,17 +517,12 @@ def reindexLayer {a b : ℕ} (f : Fin b → Fin a) : Layer a b :=
 lemma reindexLayer_isSoftplus {a b : ℕ} (f : Fin b → Fin a) :
     (reindexLayer f).IsSoftplus := trivial
 
-lemma reindexLayer_depth {a b : ℕ} (f : Fin b → Fin a) : (reindexLayer f).depth = 0 := rfl
-
 /-- Reindexing copies coordinates and has no edges. -/
 lemma reindexLayer_numEdges {a b : ℕ} (f : Fin b → Fin a) : (reindexLayer f).numEdges = 0 := by
   have hw (j : Fin b) : (fun i => if f j = i then (1 : ℝ) else 0) = Pi.single (f j) 1 := by
     funext i
     simp [Pi.single_apply, eq_comm]
   simp [reindexLayer, Layer.numEdges_dense, hw, Layer.rowEdges_single]
-
-lemma reindexLayer_numNeurons {a b : ℕ} (f : Fin b → Fin a) :
-    (reindexLayer f).numNeurons = 0 := rfl
 
 /-- Stack `b` scalar-output layers `Fin b → Layer a 1` into a single `Layer a b` via
 `Layer.concat`. -/
@@ -585,10 +580,6 @@ noncomputable def logAddLayer : Layer 2 1 :=
 
 lemma logAddLayer_isSoftplus : logAddLayer.IsSoftplus :=
   ⟨⟨trivial, ⟨trivial, rfl⟩⟩, trivial⟩
-
-lemma logAddLayer_depth : logAddLayer.depth = 1 := rfl
-
-lemma logAddLayer_numNeurons : logAddLayer.numNeurons = 1 := rfl
 
 lemma logAddLayer_numEdges_le : logAddLayer.numEdges ≤ 5 := by
   have h₀ : (Layer.dense (fun (_ : Fin 1) (i : Fin 2) => if i = 0 then (1 : ℝ) else 0) 0).numEdges
@@ -785,11 +776,6 @@ lemma logWeightedSumRow_depth_le_card {a : ℕ} (w : Fin a → ℝ) (hw : ∃ i,
   change 0 + (logSumTree ((posSupport w).card - 1)).depth ≤ Nat.clog 2 (posSupport w).card
   rw [zero_add]
   simpa only [Nat.sub_add_cancel hS] using logSumTree_depth_le ((posSupport w).card - 1)
-
-lemma logWeightedSumRow_depth_le {a : ℕ} (w : Fin a → ℝ) (hw : ∃ i, 0 < w i) :
-    (logWeightedSumRow w hw).depth ≤ Nat.clog 2 a := by
-  refine (logWeightedSumRow_depth_le_card w hw).trans (Nat.clog_mono_right 2 ?_)
-  simpa only [Fintype.card_fin] using Finset.card_le_univ (posSupport w)
 
 lemma logWeightedSumRow_numNeurons {a : ℕ} (w : Fin a → ℝ) (hw : ∃ i, 0 < w i) :
     (logWeightedSumRow w hw).numNeurons = (posSupport w).card - 1 := by

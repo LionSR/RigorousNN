@@ -98,10 +98,6 @@ lemma bitMulNet_isReLUMLP (M : ℝ) : (bitMulNet M).IsReLUMLP :=
 lemma bitMulNet_isReLU (M : ℝ) : (bitMulNet M).IsReLU :=
   (bitMulNet_isReLUMLP M).isReLU
 
-lemma bitMulNet_depth (M : ℝ) : (bitMulNet M).depth = 1 := rfl
-
-lemma bitMulNet_numNeurons (M : ℝ) : (bitMulNet M).numNeurons = 2 := rfl
-
 lemma bitMulNet_eval (M b y : ℝ) :
     (bitMulNet M).eval ![b, y] 0 = relu (M * b + y - M) - relu (M * b - y - M) := by
   simp only [bitMulNet, Layer.relu, Layer.eval_seq, Layer.eval_dense, Layer.eval_act,
@@ -321,11 +317,6 @@ noncomputable def clampNegLayer (a : ℝ) : Layer 1 1 :=
 lemma clampNegLayer_isReLUMLP (a : ℝ) : (clampNegLayer a).IsReLUMLP :=
   ⟨⟨trivial, rfl⟩, trivial⟩
 
-lemma clampNegLayer_isReLU (a : ℝ) : (clampNegLayer a).IsReLU :=
-  (clampNegLayer_isReLUMLP a).isReLU
-
-lemma clampNegLayer_depth (a : ℝ) : (clampNegLayer a).depth = 1 := rfl
-
 lemma clampNegLayer_numNeurons (a : ℝ) : (clampNegLayer a).numNeurons = 2 := rfl
 
 lemma clampNegLayer_eval {a : ℝ} (ha : 0 ≤ a) (u : ℝ) :
@@ -356,11 +347,6 @@ noncomputable def atanExpHalfNet (a : ℝ) (N : ℕ) : Layer 1 1 :=
 
 lemma atanExpHalfNet_isReLUMLP (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).IsReLUMLP :=
   (clampNegLayer_isReLUMLP a).seq (pwLinearNet_isReLUMLP (-a) 0 atanExp N)
-
-lemma atanExpHalfNet_isReLU (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).IsReLU :=
-  (atanExpHalfNet_isReLUMLP a N).isReLU
-
-lemma atanExpHalfNet_depth (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).depth = 2 := rfl
 
 lemma atanExpHalfNet_numNeurons (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).numNeurons = N + 2 := by
   change (clampNegLayer a).numNeurons + (pwLinearNet (-a) 0 atanExp N).numNeurons = N + 2

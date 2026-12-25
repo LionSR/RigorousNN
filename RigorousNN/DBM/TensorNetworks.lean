@@ -39,6 +39,13 @@ namespace DBM
 
 open RigorousNN.RBM
 
+/-- The power of `2` next above `D` is at most `2 * D`. -/
+lemma pow_clog_two_le_two_mul {D : ℕ} (hD : 1 ≤ D) : 2 ^ Nat.clog 2 D ≤ 2 * D := by
+  rcases hD.eq_or_lt with rfl | h
+  · simp
+  · rw [← Nat.succ_pred_eq_of_pos (Nat.clog_pos one_lt_two h), pow_succ, mul_comm]
+    exact Nat.mul_le_mul_left 2 (Nat.pow_pred_clog_lt_self one_lt_two h).le
+
 /-- General exact factor-graph-to-DBM contraction: given `n` visible qubits,
 `dLat` shared deep bits, and `K` local tensors `T u : (Fin (c u) → Fin 2) → ℂ`
 wired to ports `port u : Fin (c u) → Fin n ⊕ Fin dLat`, the contracted amplitude

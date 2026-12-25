@@ -756,8 +756,6 @@ private lemma routeCircuit_row_card {a b : ℕ} (f : Fin b → Fin a) (j : Fin b
     simp [eq_comm]
   rw [hset, Finset.card_singleton]
 
-private lemma routeCircuit_depth {a b : ℕ} (f : Fin b → Fin a) : (routeCircuit f).depth = 1 := rfl
-
 private lemma routeCircuit_numEdges {a b : ℕ} (f : Fin b → Fin a) :
     (routeCircuit f).numEdges = b := by
   classical
@@ -775,12 +773,6 @@ private lemma routeCircuit_maxFanIn {a b : ℕ} (f : Fin b → Fin a) :
       (Finset.univ.filter fun i : Fin a => (if f j = i then (1 : ℂ) else 0) ≠ 0).card) ≤ 1 :=
     Finset.sup_le fun j _ => by rw [routeCircuit_row_card]
   exact max_eq_left hle
-
-private lemma routeCircuit_numSumRows {a b : ℕ} (f : Fin b → Fin a) :
-    (routeCircuit f).numSumRows = b := rfl
-
-private lemma routeCircuit_numGates {a b : ℕ} (f : Fin b → Fin a) :
-    (routeCircuit f).numGates = 1 := rfl
 
 private lemma routeCircuit_hasNonemptySumInputs {a b : ℕ} (f : Fin b → Fin a) :
     (routeCircuit f).HasNonemptySumInputs := by

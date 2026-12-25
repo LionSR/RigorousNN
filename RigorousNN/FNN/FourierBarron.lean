@@ -5,7 +5,7 @@ Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.SpecialFunctions.Complex.Arg
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import RigorousNN.FNN.Euclidean
 import RigorousNN.FNN.SharpUAT
 
@@ -120,10 +120,6 @@ noncomputable def cosPosRamp (a θ : ℝ) (M : ℕ) (z : ℝ) : ℝ :=
 noncomputable def cosRamp (a θ : ℝ) (M : ℕ) (z : ℝ) : ℝ :=
   cosPosRamp a θ M z + cosPosRamp a (-θ) M (-z)
 
-private lemma ramp_eq_self_of_mem_Icc {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t ≤ 1) : ramp t = t := by
-  unfold ramp
-  rw [relu_of_nonneg ht0, relu_of_nonpos (sub_nonpos.mpr ht1), sub_zero]
-
 private lemma fin_sum_sub (M : ℕ) (g : ℕ → ℝ) :
     ∑ j : Fin M, (g (j.val + 1) - g j.val) = g M - g 0 := by
   induction M with
@@ -133,14 +129,6 @@ private lemma fin_sum_sub (M : ℕ) (g : ℕ → ℝ) :
     simp only [Fin.val_castSucc, Fin.val_last]
     rw [ih]
     ring
-
-private lemma abs_sin_sub_sin_le (x y : ℝ) : |Real.sin x - Real.sin y| ≤ |x - y| := by
-  have h := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
-    (f := Real.sin) (f' := Real.cos) (s := Set.univ) (C := 1)
-    (fun t _ => (Real.hasDerivAt_sin t).hasDerivWithinAt)
-    (fun t _ => by rw [Real.norm_eq_abs]; exact Real.abs_cos_le_one t)
-    convex_univ (Set.mem_univ y) (Set.mem_univ x)
-  simpa [Real.norm_eq_abs] using h
 
 private lemma abs_cos_sub_linear_le {θ u v h : ℝ} (huv : u ≤ v) (hvh : v - u ≤ h) :
     |(Real.cos (v + θ) - Real.cos (u + θ)) - (-Real.sin (u + θ)) * (v - u)| ≤ h * (v - u) := by
@@ -162,7 +150,7 @@ private lemma abs_cos_sub_linear_le {θ u v h : ℝ} (huv : u ≤ v) (hvh : v - 
     rw [hsub]
     calc
       |Real.sin (u + θ) - Real.sin (t + θ)|
-          ≤ |(u + θ) - (t + θ)| := abs_sin_sub_sin_le _ _
+          ≤ |(u + θ) - (t + θ)| := Real.abs_sin_sub_sin_le _ _
       _ = |u - t| := by ring_nf
       _ = t - u := by
             rw [abs_of_nonpos (sub_nonpos.mpr ht.1)]
@@ -211,7 +199,7 @@ theorem cosPosRamp_approx {a : ℝ} (ha : 0 < a) (θ : ℝ) {M : ℕ} (hM : 1 �
           rw [div_le_one hh_pos]
           push_cast at hj2
           linarith
-        rw [ramp_eq_self_of_mem_Icc harg0 harg1, mul_div_cancel₀ _ hh_pos.ne']
+        rw [ramp_of_mem_Icc harg0 harg1, mul_div_cancel₀ _ hh_pos.ne']
         simp only [c, min_eq_right hj1, min_eq_left hj2]
       · have harg1 : 1 ≤ (z - (j : ℝ) * h) / h := by
           rw [one_le_div hh_pos]

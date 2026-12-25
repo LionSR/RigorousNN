@@ -147,11 +147,6 @@ private lemma flag_sum (d : Fin 7) :
   simp only [Fin.sum_univ_succ]
   fin_cases d <;> norm_num
 
-private lemma signed_relu (x : ℝ) : relu x - relu (-x) = x := by
-  rcases le_total 0 x with h | h
-  · simp [relu, max_eq_left h, max_eq_right (neg_nonpos.mpr h)]
-  · simp [relu, max_eq_right h, max_eq_left (neg_nonneg.mpr h)]
-
 private lemma relu_vec6 (a b c d e f : ℝ) :
     (fun j => relu (![a,b,c,d,e,f] j)) = ![relu a,relu b,relu c,relu d,relu e,relu f] := by
   ext j
@@ -174,7 +169,7 @@ theorem splineCell_extract (d : Fin 7) (r u h A : ℝ) (hr : r ∈ Set.Icc 0 (1 
     · have hu' : relu u ≤ 1 := max_le hu zero_le_one
       simp [hj, show relu (relu u - 1) = 0 from max_eq_right (by linarith)]
   simp only [splineCell, IndexedMLP.eval_affine, IndexedMLP.eval_cons, extract_eval, hhead,
-    OuterProduct.map_halves, relu_vec6,
+    map_append, relu_vec6,
     hrelu_head, show relu h = h from max_eq_left hh, gate_eval, threshold_value d _ hr,
     flag_sum, collect_eval]
   ext i
@@ -182,13 +177,13 @@ theorem splineCell_extract (d : Fin 7) (r u h A : ℝ) (hr : r ∈ Set.Icc 0 (1 
   · change relu (d.val + r - d.val) = r
     rw [add_sub_cancel_left, hrelu_tail]
   · change relu (relu u - relu (-u) - h) - relu (-(relu u - relu (-u) - h)) = u - h
-    rw [signed_relu, signed_relu]
+    rw [NN.relu_sub_relu_neg, NN.relu_sub_relu_neg]
   · exact max_eq_left hh
   · change relu (relu A - relu (-A) - 3 * relu u) -
         relu (-(relu A - relu (-A) - 3 * relu u)) +
         ∑ j : Fin 6, relu (relu u + (if j.val < d.val then (1:ℝ) else 0) - 1) =
         A + (d.val - 3) * relu u
-    simp only [signed_relu, hmul, ← Finset.sum_mul, flag_sum]
+    simp only [NN.relu_sub_relu_neg, hmul, ← Finset.sum_mul, flag_sum]
     ring
 
 

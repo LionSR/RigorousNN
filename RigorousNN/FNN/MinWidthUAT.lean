@@ -120,12 +120,6 @@ private lemma mmOutParams_eval {d : ℕ} (wOut : Fin d → ℝ) (bOut sign : ℝ
   simp only [Fin.val_castSucc, Fin.val_last, Fin.is_lt, ↓reduceDIte, Fin.eta, lt_self_iff_false]
   ring
 
-private lemma add_relu_sub_eq_max (g L : ℝ) : L + relu (g - L) = max g L := by
-  rcases le_total g L with h | h
-  · rw [relu_of_nonpos (sub_nonpos.mpr h), max_eq_right h, add_zero]
-  · rw [relu_of_nonneg (sub_nonneg.mpr h), max_eq_left h]
-    ring
-
 private lemma sub_relu_sub_eq_min (g L : ℝ) : L - relu (L - g) = min g L := by
   rcases le_total g L with h | h
   · rw [relu_of_nonneg (sub_nonneg.mpr h), min_eq_left h]

@@ -67,19 +67,13 @@ lemma ramp_eq_min_max (t : ℝ) : ramp t = min 1 (max 0 t) := by
         min_eq_left h1]
       ring
 
-private lemma abs_min_sub_min_le (c a b : ℝ) : |min c a - min c b| ≤ |a - b| := by
-  have h1 : a - b ≤ |a - b| := le_abs_self _
-  have h2 : b - a ≤ |a - b| := by rw [abs_sub_comm]; exact le_abs_self _
-  rw [abs_sub_le_iff]
-  rcases le_total c a with hca | hca <;> rcases le_total c b with hcb | hcb <;>
-    simp only [min_eq_left, min_eq_right, hca, hcb] <;> constructor <;> linarith
-
 /-- The sigmoidal ramp activation is `1`-Lipschitz. -/
 theorem lipschitzWith_ramp : LipschitzWith 1 ramp := by
   refine LipschitzWith.of_dist_le_mul fun x y => ?_
   simp only [Real.dist_eq, NNReal.coe_one, one_mul, ramp_eq_min_max]
   calc |min 1 (max 0 x) - min 1 (max 0 y)|
-      ≤ |max 0 x - max 0 y| := abs_min_sub_min_le 1 (max 0 x) (max 0 y)
+      ≤ |max 0 x - max 0 y| := by
+        simpa using abs_min_sub_min_le_max 1 (max 0 x) 1 (max 0 y)
     _ ≤ |x - y| := by
         rw [max_comm 0 x, max_comm 0 y]
         exact abs_max_sub_max_le_abs x y 0
@@ -154,7 +148,8 @@ theorem lipschitzWith_hardSigmoid : LipschitzWith (1 / 6 : NNReal) hardSigmoid :
         rw [max_comm 0, max_comm 0]
         exact abs_max_sub_max_le_abs _ _ 0
     _ ≤ |(x / 6 + 1 / 2) - (y / 6 + 1 / 2)| :=
-        abs_min_sub_min_le 1 (x / 6 + 1 / 2) (y / 6 + 1 / 2)
+        by
+        simpa using abs_min_sub_min_le_max 1 (x / 6 + 1 / 2) 1 (y / 6 + 1 / 2)
     _ = 1 / 6 * |x - y| := by
         rw [show (x / 6 + 1 / 2) - (y / 6 + 1 / 2) = (1 / 6) * (x - y) by ring, abs_mul,
           abs_of_pos (by norm_num : (0 : ℝ) < 1 / 6)]
