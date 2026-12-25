@@ -249,6 +249,7 @@ import RigorousNN.Autoregressive.NewtonAttention
 import RigorousNN.Autoregressive.NormalizedReciprocal
 import RigorousNN.Autoregressive.OneHeadGraphState
 import RigorousNN.Autoregressive.OrderRobustCompression
+import RigorousNN.Autoregressive.PEPSReLU
 import RigorousNN.Autoregressive.PackedLinearAttention
 import RigorousNN.Autoregressive.PartialRecursiveAttention
 import RigorousNN.Autoregressive.PointerJump

@@ -61,7 +61,9 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
      `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every
      open-boundary MPS amplitude, is computed exactly on basis states by a deep
-     $\ReLU$ network with one hidden layer per site.
+     $\ReLU$ network with one hidden layer per site. For PEPS on
+     an $\ell \times W$ strip the width is at most $\ell W + 4 D^{W+1}$
+     (`Autoregressive.PEPSReLU`).
 
 2. **Chapter 2 — Restricted Boltzmann Machines and Universal Approximation**
    (`RigorousNN/RBM/`)

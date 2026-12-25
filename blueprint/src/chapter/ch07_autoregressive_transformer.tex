@@ -380,9 +380,21 @@ Let $\psi(v) = \ell\, A_0^{v_0} A_1^{v_1} \cdots A_{n-1}^{v_{n-1}}\, r$ be an op
 Store a complex row vector $c \in \C^D$ as $(\operatorname{Re} c, \operatorname{Im} c) \in \R^{2D}$; right multiplication by a complex matrix becomes a real $2D \times 2D$ matrix. The prefix vectors $\ell A_0^{v_0} \cdots A_{k-1}^{v_{k-1}}$ then satisfy the bit-controlled real recurrence of Theorem~\ref{thm:mps-relu} with $W_k = A_k^{0}$ and $\Delta_k = A_k^{1} - A_k^{0}$, and $\operatorname{Re}\psi$, $\operatorname{Im}\psi$ are two real linear readouts of the final prefix vector.
 \end{proof}
 
-\begin{remark}[Higher-dimensional tensor networks]
-The recurrence of Theorem~\ref{thm:mps-relu} is not specific to one dimension. Contracting a projected entangled-pair state on an $\ell \times W$ strip site by site keeps a boundary tensor with at most $W + 1$ open virtual legs, that is, a vector in a space of dimension at most $D^{W+1}$, and each site applies a linear map selected by the bit of that site. Theorem~\ref{thm:mps-relu} then yields exact $\ReLU$ networks with $n$ hidden layers of width at most $n + 4 D^{W+1}$: polynomial in $D$ for fixed strip width $W$, and exponential in $W$, as expected from the hardness of contracting two-dimensional networks. This instance is not formalized here.
-\end{remark}
+\begin{theorem}[PEPS amplitudes are deep $\ReLU$ networks]
+\label{thm:peps-exact-relu}
+\lean{RigorousNN.Autoregressive.peps_schmidtRank_le, RigorousNN.Autoregressive.peps_exact_relu, RigorousNN.Autoregressive.strip_peps_exact_relu}
+\leanok
+\uses{thm:mps-exact-relu, thm:minimum-recurrent-width}
+\begin{enumerate}
+  \item Consider a projected entangled-pair state (PEPS) on a graph whose vertices are $n \ge 1$ qubits in a fixed order. For every $k$ let the product of the bond dimensions of the edges between the first $k$ qubits and the others be at most $\chi$. Then there are two $\ReLU$ networks with $n$ hidden layers of width at most $n + 4\chi$ that are equal to the real and the imaginary part of the amplitudes on every computational basis state.
+  \item For a PEPS of bond dimension $D \ge 1$ on the $\ell \times W$ square lattice this holds with $n = \ell W$ and $\chi = D^{W+1}$.
+\end{enumerate}
+The width is polynomial in $D$ for fixed $W$ and exponential in $W$, as expected from the hardness of contracting two-dimensional networks.
+\end{theorem}
+\begin{proof}
+\leanok
+The Schmidt rank across a cut is at most the product of the dimensions of the bonds that cross it. By Theorem~\ref{thm:minimum-recurrent-width} the state is an open-boundary MPS of bond dimension $\chi$ in the given order, and Theorem~\ref{thm:mps-exact-relu} applies. In (2) number the sites along the side of length $W$. A set of the first $k$ sites is crossed by at most one edge in each of the $W$ rows along the side of length $\ell$, and by at most one edge along the side of length $W$.
+\end{proof}
 
 \section{Neural tensor contractions and log-space softplus networks}
 
