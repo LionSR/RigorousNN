@@ -165,13 +165,14 @@ theorem card_le_of_oneRow {m k M : ℕ} (hk : k < m) (net : TensorRNN (m + 1) ι
   simpa using this
 
 /-- The same bound for a 2D MPS-RNN with rows of length `L`, with `L χ + 1` pairs. -/
-theorem card_le_of_twoDim [DecidableEq ι] {m k M : ℕ} (hk : k < m) (hL : 0 < L)
+theorem card_le_of_twoDim {m k M : ℕ} (hk : k < m) (hL : 0 < L)
     (net : TensorRNN L ι) (hT : net.T = 0) (hη : ∀ t s, 0 ≤ net.η t s)
     (x : Fin M → Fin M → ℕ → Fin 2)
     (hpre : ∀ i j j', ∀ t ≤ k, x i j t = x i j' t) (hsuf : ∀ i i' j t, k < t → x i j t = x i' j t)
     (h0 : ∀ i j, net.amplitude noScale (m + 1) (Function.update (x i j) m 0) ≠ 0)
     (h1 : ∀ i j, net.amplitude noScale (m + 1) (Function.update (x i j) m 1) = 0 ↔ i ≠ j) :
     M ≤ L * Fintype.card ι + 1 := by
+  classical
   have := card_le_of_oneRow hk (net.toOneRow (m + 1)) (fun t s => by
       rw [toOneRow_η]; split_ifs; exacts [hη _ _, le_rfl]) x hpre hsuf
     (fun i j => by rw [toOneRow_amplitude net hT hL]; exact h0 i j)
@@ -212,8 +213,8 @@ lemma scalarNet_amplitude_eq_zero_iff (i₀ : ι) (T Mx My β : ℕ → Fin 2 �
   exact ⟨fun h => h i₀, fun h s => by rw [scalarNet_raw] at h ⊢; exact h⟩
 
 /-- A network on two rows of length `L`. The memory is `1 + v` in the first row. In the second row
-it starts from `y₀` and is updated by `T p u + M p + U u + b`, with `p` the previous memory and `u` the
-one above. At the last site the update for the spin `1` is `p - 1`. -/
+it starts from `y₀` and is updated by `T p u + M p + U u + b`, with `p` the previous memory and `u`
+the one above. At the last site the update for the spin `1` is `p - 1`. -/
 noncomputable def rowNet (L : ℕ) (i₀ : ι) (y₀ : ℂ) (T M U b : Fin 2 → ℂ) : TensorRNN L ι :=
   scalarNet L i₀
     (fun t σ => if t ≤ L ∨ t + 1 = 2 * L then 0 else T σ)
