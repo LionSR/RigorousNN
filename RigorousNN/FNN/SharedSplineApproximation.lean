@@ -63,7 +63,7 @@ private def targetCode {n : ℕ} {f : ℝ → ℝ} (hf : SmoothOnUnit 1 f)
       simpa [q] using (sampleLevel_bounds hm hi hv).2))⟩
   let digits (i : Fin n) : Fin 7 := by
     let Δ := q (i.val+2) - 2*q (i.val+1) + q i.val
-    have h := sampleLevel_curvature hm (show i.val+2 ≤ m by dsimp [m]; omega) hf
+    have h := sampleLevel_curvature (show i.val+2 ≤ m by dsimp [m]; omega) hf
     exact ⟨(Δ+3).toNat, by dsimp [Δ, q]; omega⟩
   exact (anchor 0 (by omega), anchor 1 hm, digits)
 
@@ -82,7 +82,7 @@ private lemma code_digits {n : ℕ} {f : ℝ → ℝ} (hf : SmoothOnUnit 1 f)
     (((targetCode hf hv).2.2 i).val : ℝ) - 3 =
       sampleLevel (n+1) f (i.val+2) - 2 * (sampleLevel (n+1) f (i.val+1) : ℝ) +
         sampleLevel (n+1) f i.val := by
-  have h := sampleLevel_curvature (show 0 < n+1 by omega) (show i.val+2 ≤ n+1 by omega) hf
+  have h := sampleLevel_curvature (show i.val+2 ≤ n+1 by omega) hf
   let Δ := sampleLevel (n+1) f (i.val+2) - 2*sampleLevel (n+1) f (i.val+1) +
     sampleLevel (n+1) f i.val
   have hz : ((Δ+3).toNat : ℤ) - 3 = Δ := by

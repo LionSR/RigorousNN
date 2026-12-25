@@ -54,10 +54,11 @@ theorem taylorLoss_dyadic (R : ℝ) (m : ℕ)
 
 /-- At dyadic kernel precision θ≤1/2 the square-root relative interval bound
 is at most 2θ. This also applies when the two one-sided perturbations differ. -/
-theorem featureOutputError_dyadic (R : ℝ) (r F M : ℕ) (η : ℝ) (hη : 0 ≤ η)
+theorem featureOutputError_dyadic (R : ℝ) (r F M : ℕ) (η : ℝ)
     (hη' : η < 1) (hl : 0 ≤ taylorLoss R r) (hl' : taylorLoss R r ≤ η)
     (hg : 0 ≤ taylorGain R F) (hg' : taylorGain R F ≤ η) :
     featureOutputError R r F M ≤ 1 / (2 * (M : ℝ)) + 2 * η := by
+  have hη : 0 ≤ η := hl.trans hl'
   let L := Real.sqrt (1 - taylorLoss R r)
   let H := Real.sqrt (1 + taylorGain R F)
   have hL : 0 < L := Real.sqrt_pos.2 (by linarith)
@@ -102,7 +103,7 @@ theorem dyadic_feature_error (R : ℝ) (hR : 0 ≤ R) (m : ℕ) (hm : 0 < m)
   have hlt : 1 / (2 : ℝ) ^ m < 1 :=
     (div_lt_one (by positivity)).2 (one_lt_pow₀ (by norm_num) hm.ne')
   have he := featureOutputError_dyadic R (2 * m) (featureScale R m) (2 ^ m) (1 / (2 : ℝ) ^ m)
-    (by positivity) hlt (by unfold taylorLoss; positivity) (taylorLoss_dyadic R m hscale)
+    hlt (by unfold taylorLoss; positivity) (taylorLoss_dyadic R m hscale)
     (by unfold taylorGain; positivity) (featureScale_gain R m)
   push_cast at he
   apply he.trans_eq

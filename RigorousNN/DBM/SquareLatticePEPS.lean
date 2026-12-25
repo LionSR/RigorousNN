@@ -382,7 +382,7 @@ def HasDBMApproximation (C c : ℝ) (L : ℕ)
 /-- Every native square-lattice qubit PEPS approximation yields a
 two-hidden-layer DBM approximation with identical normalized state vector and
 polynomial neuron counts. -/
-theorem hasDBMApproximation_of_hasPEPSApproximation {C c : ℝ} (hC : 0 < C) (_hc : 0 < c)
+theorem hasDBMApproximation_of_hasPEPSApproximation {C c : ℝ} (hC : 0 < C)
     {L : ℕ} (hL : 2 ≤ L)
     {Ω : EuclideanSpace ℂ (Config (Qudits (SquareLatticeVertex L L) 2))}
     (hPEPS : HasPEPSApproximation C c L 2 Ω) :
@@ -451,7 +451,7 @@ theorem polynomialDBMApproximation_of_polynomialPEPSApproximation
   intro J Δ hJ hΔ
   obtain ⟨C, c, hC, hc, hbound⟩ := hPEPS 2 (le_refl 2) J Δ hJ hΔ
   exact ⟨C, c, hC, hc, fun L hL h hHerm hterm E₀ Ω hΩ hgap hgs =>
-    hasDBMApproximation_of_hasPEPSApproximation hC hc hL
+    hasDBMApproximation_of_hasPEPSApproximation hC hL
       (hbound L hL h hHerm hterm E₀ Ω hΩ hgap hgs)⟩
 
 /-- Corollary phrased directly via `IsSquareGroundState`: under

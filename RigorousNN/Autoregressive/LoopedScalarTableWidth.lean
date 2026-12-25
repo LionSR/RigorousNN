@@ -41,7 +41,7 @@ private noncomputable def layout {A : Type*} {m : ℕ} (e : A ≃ Fin m) (hm : 2
     omega⟩
   apply Equiv.ofBijective f
   apply (Fintype.bijective_iff_injective_and_card f).mpr
-  refine ⟨fun s t he => packed_injective e.toEmbedding (by omega) (congrArg Fin.val he), ?_⟩
+  refine ⟨fun s t he => packed_injective e.toEmbedding (congrArg Fin.val he), ?_⟩
   have hcard : Fintype.card A = m := by simpa using Fintype.card_congr e
   rw [Fintype.card_fin, hsize]
   simp [hcard, pow_succ, Nat.mul_assoc]

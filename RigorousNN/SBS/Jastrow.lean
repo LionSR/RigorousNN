@@ -117,8 +117,8 @@ theorem twoSpin_nonvanishing_rbm (F : Fin 2 → Fin 2 → ℂ)
     have hmulW : W₁⁻¹ * W₂⁻¹ = X⁻¹ := by rw [← mul_inv, hW_mul]
     rw [hA_mul, hW_mul, hmulW, hXsum, mul_div_cancel₀ _ hA]
 
-/-- Two-site nonvanishing Jastrow factor on distinct qubits `a ≠ b`, realized by `1` hidden unit. -/
-theorem twoSpinSite_nonvanishing_rbm {n : ℕ} (a b : Fin n) (_hab : a ≠ b)
+/-- Two-site nonvanishing Jastrow factor on qubits `a` and `b`, realized by `1` hidden unit. -/
+theorem twoSpinSite_nonvanishing_rbm {n : ℕ} (a b : Fin n)
     (F : Fin 2 → Fin 2 → ℂ) (hF : ∀ x y : Fin 2, F x y ≠ 0) :
     ∃ rbm : SpinRBM n 1, ∀ v : Fin n → Fin 2, rbm.eval v = F (v a) (v b) := by
   rcases twoSpin_nonvanishing_rbm F hF with ⟨rbm2, hrbm2⟩
@@ -140,7 +140,7 @@ theorem jastrow_nonvanishing_rbm {n : ℕ} (F : Fin n → Fin n → Fin 2 → Fi
     ((Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2)
     (fun p v => F p.1 p.2 (v p.1) (v p.2)) fun p hp =>
       have hlt := (Finset.mem_filter.mp hp).2
-      twoSpinSite_nonvanishing_rbm p.1 p.2 hlt.ne _ (hF p.1 p.2 hlt)
+      twoSpinSite_nonvanishing_rbm p.1 p.2 _ (hF p.1 p.2 hlt)
   rw [← orderedPairs_card, ← one_mul (Finset.card _)]
   exact ⟨r, fun v => (hr v).trans (prod_orderedPairs fun i j => F i j (v i) (v j))⟩
 

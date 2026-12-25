@@ -155,9 +155,9 @@ variable {A : Type*} {m : ℕ}
 /-- Every digit lies in a distinct place when the radix equals the alphabet size. -/
 def packed (e : A ↪ Fin m) (t : A × A × A) := code m (e t.1).val (e t.2.1).val (e t.2.2).val
 
-theorem packed_injective (e : A ↪ Fin m) (hm : 0 < m) : Function.Injective (packed e) := by
+theorem packed_injective (e : A ↪ Fin m) : Function.Injective (packed e) := by
   rintro ⟨l,c,r⟩ ⟨l',c',r'⟩ h
-  obtain ⟨hl,hc,hr⟩ := code_injective hm (e l).isLt (e l').isLt (e r).isLt (e r').isLt h
+  obtain ⟨hl,hc,hr⟩ := code_injective (e l).isLt (e l').isLt (e r).isLt (e r').isLt h
   obtain rfl := e.injective (Fin.ext hl)
   obtain rfl := e.injective (Fin.ext hc)
   obtain rfl := e.injective (Fin.ext hr)
@@ -217,7 +217,7 @@ theorem stencil_all_rules (e : A ↪ Fin m) (hm : 2 ≤ m) {δ : ℝ}
     rw [← he, ← mul_sub, abs_mul, abs_of_pos hp, mul_comm δ]
     exact mul_le_mul_of_nonneg_left hu hp.le
   have hlog : stencilLogit e rule δ u = if rule t then (1:ℝ) else 0 :=
-    sum_pulses_exact (packed e) (packed_injective e (by omega)) _ _ _
+    sum_pulses_exact (packed e) (packed_injective e) _ _ _
       (fun _ => tuned_one hs) (fun _ => tuned_zero hs) t _ hb
   change decide ((1 / 2:ℝ) < stencilLogit e rule δ u) = rule t
   rw [hlog]

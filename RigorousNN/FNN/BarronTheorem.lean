@@ -171,7 +171,7 @@ section Hilbert
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
 
 /-- Maurey's sampling argument for a nonzero point of the closed convex hull. -/
-private lemma maurey_closure {G : Set H} {M : ℝ} (hM : 0 ≤ M) (hG : ∀ y ∈ G, ‖y‖ ≤ M) {y : H}
+private lemma maurey_closure {G : Set H} {M : ℝ} (hG : ∀ y ∈ G, ‖y‖ ≤ M) {y : H}
     (hy : y ∈ closure (convexHull ℝ G)) (hy0 : y ≠ 0) {n : ℕ} (hn : 1 ≤ n) :
     ∃ e : Fin n → H, (∀ i, e i ∈ G) ∧ ‖y - (1 / (n : ℝ)) • ∑ i, e i‖ < M / √n := by
   have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
@@ -199,7 +199,7 @@ private lemma maurey_closure {G : Set H} {M : ℝ} (hM : 0 ≤ M) (hG : ∀ y �
   rw [dist_eq_norm] at hd
   obtain ⟨ι, _, w, z, hw0, hw1, hz, rfl⟩ := mem_convexHull_iff_exists_fintype.1 hy'
   let q := (Fintype.equivFin ι).symm
-  obtain ⟨idx, hidx, -⟩ := maurey_empirical_bound hn (fun j => z (q j)) hM
+  obtain ⟨idx, hidx, -⟩ := maurey_empirical_bound hn (fun j => z (q j))
     (fun j => hG _ (hz _)) (fun j => w (q j)) (fun j => hw0 _)
     ((Equiv.sum_comp q w).trans hw1)
   rw [Equiv.sum_comp q fun i => w i • z i] at hidx
@@ -434,7 +434,7 @@ theorem barron_sigmoidal_l2_rate {d n : ℕ} (hn : 1 ≤ n) {φ : ℝ → ℝ} (
     dsimp only
     rw [hnet (fun _ => 0) (fun _ => 0) (fun _ => 0) (fun _ => 0) x]
     simp
-  obtain ⟨e, heG, he⟩ := maurey_closure hM hG hhull hf0 hn
+  obtain ⟨e, heG, he⟩ := maurey_closure hG hhull hf0 hn
   choose c a t hc hea using heG
   obtain ⟨δ, hδ, hδ'⟩ : ∃ δ > 0, ‖hfL.toLp _ - (1 / (n : ℝ)) • ∑ i, e i‖ + M * δ ≤ M / √n := by
     refine ⟨(M / √n - ‖hfL.toLp _ - (1 / (n : ℝ)) • ∑ i, e i‖) / (M + 1),

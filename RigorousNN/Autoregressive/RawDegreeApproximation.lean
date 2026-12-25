@@ -67,8 +67,9 @@ theorem separated_nodes {ι : Type*} (s : Finset ι) (x : ι → ℝ)
       _ = _ := by simp [hs, mul_div_assoc]
   exact (by simpa using (le_div_iff₀ hδm).mp hle)
 
-private theorem grid_gap {N : ℕ} (hN : 0 < N) {i j : Fin (N + 1)} (h : i ≠ j) :
+private theorem grid_gap {N : ℕ} {i j : Fin (N + 1)} (h : i ≠ j) :
     1 / (N : ℝ) ≤ |(i.val : ℝ)/N - (j.val : ℝ)/N| := by
+  have hN : 0 < N := by omega
   have hpos : (0 : ℝ) < N := by exact_mod_cast hN
   rw [← sub_div, abs_div, abs_of_pos hpos]
   apply (div_le_div_iff_of_pos_right hpos).mpr
@@ -107,7 +108,7 @@ theorem uniform_piece_lower (p : ℝ[X]) (m : ℕ) (hm : 0 < m) (hp : IsMonicOfD
       by rw [coeff_sub,hptop,coeff_eq_zero_of_natDegree_lt (hdeg _ hq₀),sub_zero]⟩
   apply separated_nodes U x (p-q₀) m hmon hUs _ ε (one_div_pos.mpr hr) hε
   · intro i _ j _ hij
-    exact grid_gap hN hij
+    exact grid_gap hij
   · intro i hi
     have he := (mem_filter.mp (hU hi)).2
     simpa only [eval_sub, ← he] using herr i

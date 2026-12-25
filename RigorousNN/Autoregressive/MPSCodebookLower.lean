@@ -100,7 +100,7 @@ private theorem local_nonneg (s : ℝ) (hs : 0 ≤ s) (x : Fin d → Fin (m + 1)
   · simp [localVector, Real.sqrt_nonneg]
   · simpa [localVector] using mul_nonneg (Nat.cast_nonneg (α := ℝ) (x k).val) hs
 
-private def waveVec {ι : Type*} [Fintype ι] (f : ι → ℂ) : EuclideanSpace ℂ ι :=
+private def waveVec {ι : Type*} (f : ι → ℂ) : EuclideanSpace ℂ ι :=
   WithLp.toLp 2 f
 
 private theorem waveVec_dist_sq {ι : Type*} [Fintype ι] (f g : ι → ℂ) :

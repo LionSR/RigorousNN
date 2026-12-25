@@ -38,21 +38,22 @@ theorem pulse_zero {u : ℝ} (h : u ≤ -3 / 4 ∨ 3 / 4 ≤ u) : pulse u = 0 :=
   · rw [pulse, bitRamp_of_three_quarters_le (by linarith),
       bitRamp_of_three_quarters_le hr, sub_self]
 
-private theorem join_injective {B a b x y : ℕ} (hB : 0 < B) (hx : x < B) (hy : y < B)
+private theorem join_injective {B a b x y : ℕ} (hx : x < B) (hy : y < B)
     (h : B * a + x = B * b + y) : x = y ∧ a = b := by
+  have hB : 0 < B := by omega
   have h₁ := congrArg (· % B) h
   have h₂ := congrArg (· / B) h
   simp only [Nat.mul_add_mod, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at h₁
   simp only [Nat.mul_add_div hB, Nat.div_eq_of_lt hx, Nat.div_eq_of_lt hy, add_zero] at h₂
   exact ⟨h₁,h₂⟩
 
-theorem code_injective {B l c r l' c' r' : ℕ} (hB : 0 < B)
+theorem code_injective {B l c r l' c' r' : ℕ}
     (hl : l < B) (hl' : l' < B) (hr : r < B) (hr' : r' < B)
     (h : code B l c r = code B l' c' r') : l = l' ∧ c = c' ∧ r = r' := by
   have hh (a b d : ℕ) : code B a b d = B*(B*b+d)+a := by unfold code; ring
   rw [hh,hh] at h
-  obtain ⟨l_eq,cr⟩ := join_injective hB hl hl' h
-  obtain ⟨r_eq,c_eq⟩ := join_injective hB hr hr' cr
+  obtain ⟨l_eq,cr⟩ := join_injective hl hl' h
+  obtain ⟨r_eq,c_eq⟩ := join_injective hr hr' cr
   exact ⟨l_eq,c_eq,r_eq⟩
 
 variable {A : Type*} {m w : ℕ}
@@ -66,8 +67,7 @@ def tripleCode (e : A ↪ Fin m) (t : A × A × A) : ℕ :=
 private theorem tripleCode_injective (e : A ↪ Fin m) : Function.Injective (tripleCode e) := by
   rintro ⟨l,c,r⟩ ⟨l',c',r'⟩ he
   have hlt (a : A) : (e a).val < radix m := by have := (e a).isLt; unfold radix; omega
-  have hrad : 0 < radix m := by unfold radix; omega
-  obtain ⟨hh,hc,hr⟩ := code_injective hrad (hlt l) (hlt l') (hlt r) (hlt r') he
+  obtain ⟨hh,hc,hr⟩ := code_injective (hlt l) (hlt l') (hlt r) (hlt r') he
   obtain rfl := e.injective (Fin.ext hh)
   obtain rfl := e.injective (Fin.ext hc)
   obtain rfl := e.injective (Fin.ext hr)

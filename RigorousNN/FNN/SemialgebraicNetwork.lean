@@ -113,7 +113,7 @@ lemma IsSemialgebraicGate.measurable {t α β : ℕ} {ι : Type*} [Fintype ι] {
       Measurable.ite (measurableSet_le measurable_const (hc _)) measurable_const measurable_const
 
 /-- Semi-algebraic gates are bounded on bounded sets. -/
-lemma IsSemialgebraicGate.exists_bound {t α β : ℕ} {ι : Type*} [Fintype ι] {f : (ι → ℝ) → ℝ}
+lemma IsSemialgebraicGate.exists_bound {t α β : ℕ} {ι : Type*} {f : (ι → ℝ) → ℝ}
     (hf : IsSemialgebraicGate t α β f) (R : ℝ) :
     ∃ B : ℝ, ∀ v : ι → ℝ, (∀ i, |v i| ≤ R) → |f v| ≤ B := by
   obtain ⟨q, n, L, U, p, -, -, h⟩ := hf

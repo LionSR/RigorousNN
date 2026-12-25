@@ -644,8 +644,7 @@ finite dictionary `G : Fin N → E` bounded by `‖G j‖ ≤ B`, convex combina
 `f = ∑ j, p j • G j`, and `m ≥ 1`, there exists an `m`-term empirical average
 achieving squared error `≤ (B ^ 2 - ‖f‖ ^ 2) / m ≤ B ^ 2 / m`. -/
 theorem maurey_empirical_bound {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    {N m : ℕ} (hm : 1 ≤ m) (G : Fin N → E) {B : ℝ} (_hB_nonneg : 0 ≤ B)
-    (hG : ∀ j : Fin N, ‖G j‖ ≤ B)
+    {N m : ℕ} (hm : 1 ≤ m) (G : Fin N → E) {B : ℝ} (hG : ∀ j : Fin N, ‖G j‖ ≤ B)
     (p : Fin N → ℝ) (hp_nonneg : ∀ j : Fin N, 0 ≤ p j) (hp_sum : ∑ j : Fin N, p j = 1) :
     let f : E := ∑ j : Fin N, p j • G j
     ∃ idx : Fin m → Fin N,
@@ -771,7 +770,7 @@ theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ
                 σ ((∑ i : Fin d, w j i * pts k i) + b j)) := by ring
         _ = Real.sqrt (μ k) * (c j * σ ((∑ i : Fin d, w j i * pts k i) + b j)) := by
               rw [hcoeff]
-    rcases maurey_empirical_bound hm G (mul_nonneg hM_nonneg hC_nonneg) hG_bd p hp_nonneg hp_sum
+    rcases maurey_empirical_bound hm G hG_bd p hp_nonneg hp_sum
       with ⟨idx, hvar, _⟩
     rw [hf_eq] at hvar
     let netW : Fin m → Fin d → ℝ := fun r => w (idx r)

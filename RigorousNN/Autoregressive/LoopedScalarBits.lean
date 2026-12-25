@@ -88,7 +88,7 @@ theorem quantized_code_injective_iff {A : Type*} {m : ℕ} (e : A ≃ Fin m) (hm
     intro t u he
     by_contra hn
     have hne : packed e.toEmbedding t ≠ packed e.toEmbedding u :=
-      fun h => hn (packed_injective _ (by omega) h)
+      fun h => hn (packed_injective _ h)
     change level s (F t) = level s (F u) at he
     rcases Nat.lt_or_gt_of_ne hne with h | h
     · exact (strictly t u h).ne he

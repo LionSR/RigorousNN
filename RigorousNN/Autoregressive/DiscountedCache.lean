@@ -287,9 +287,10 @@ private theorem aggregate_error {B : ℕ} (p q : ℕ) (hq : 0 < q) (w : Fin B �
     Finset.sum_le_sum (fun b _ =>
       mul_le_mul_of_nonneg_left (accumulated_error p q hq (f b) rs).2 (hw b))⟩
 
-private theorem ratio_loss {N D n d e : ℝ} (hD : 0 < D) (hd : 0 < d)
+private theorem ratio_loss {N D n d e : ℝ} (hd : 0 < d)
     (hn : 0 ≤ n) (hnd : n ≤ d) (hN : 0 ≤ N - n ∧ N - n ≤ e)
     (hden : 0 ≤ D - d ∧ D - d ≤ e) : |n / d - N / D| ≤ e / D := by
+  have hD : 0 < D := by linarith
   have hread : 0 ≤ n / d ∧ n / d ≤ 1 := ⟨div_nonneg hn hd.le, (div_le_one hd).2 hnd⟩
   have hid : (n / d - N / D) * D = (n / d) * (D - d) - (N - n) := by
     field_simp
@@ -354,7 +355,7 @@ theorem decayCache_error {B V : ℕ} (p q L : ℕ) (hq : 0 < q) (hL : 0 < L)
   have hfin : W * G / D ≤ W / (m * L) := by
     apply (div_le_div_iff₀ hD (mul_pos hm hL')).2
     nlinarith [mul_le_mul_of_nonneg_left hDlow hW]
-  have h := (ratio_loss hD hd hn hnd hnum hden).trans hfin
+  have h := (ratio_loss hd hn hnd hnum hden).trans hfin
   simpa [DecayCache.read, D, N, d, n, Z, W, β] using h
 
 /-- An integer query-table read is a softmax head with an additive linear age

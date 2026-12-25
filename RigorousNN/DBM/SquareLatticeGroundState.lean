@@ -50,7 +50,7 @@ theorem gapped_2d_squareGroundState_polynomial_dbm_explicit {J Δ : ℝ} (hJ : 0
     HasDBMApproximation (pepsBondPrefactor 2 J Δ) (pepsBondExponent 2 J Δ) L Ω := by
   obtain ⟨h, hHerm, hterm, E₀, hnorm, hgap, hgs⟩ := hΩ
   exact hasDBMApproximation_of_hasPEPSApproximation
-    (pepsBondPrefactor_pos 2 J Δ) (pepsBondExponent_pos 2 J Δ) hL
+    (pepsBondPrefactor_pos 2 J Δ) hL
     (polynomialPEPSApproximation_explicit (le_refl 2) hJ hΔ L hL h hHerm hterm E₀ Ω
       hnorm hgap hgs)
 
@@ -105,7 +105,7 @@ theorem gapped_2d_rangeSquareGroundState_polynomial_dbm_explicit {R : ℕ} (hR :
     (hΩ : IsRangeSquareGroundState 2 R J Δ L Ω) :
     HasDBMApproximation (rangePEPSBondPrefactor 2 R J Δ) (rangePEPSBondExponent 2 R J Δ) L Ω :=
   hasDBMApproximation_of_hasPEPSApproximation
-    (rangePEPSBondPrefactor_pos 2 R J Δ) (rangePEPSBondExponent_pos 2 R J Δ) hL
+    (rangePEPSBondPrefactor_pos 2 R J Δ) hL
     (rangePolynomialPEPSApproximation_explicit (le_refl 2) hR hJ hΔ L hL Ω hΩ)
 
 /-- **End-to-End 2D Arbitrary Finite-Range (`R ≥ 1`) Gapped Ground State $\to$ Polynomial DBM**:

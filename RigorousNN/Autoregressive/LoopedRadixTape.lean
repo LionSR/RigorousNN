@@ -96,7 +96,7 @@ theorem radixBlock_encode [Fintype A] (e : A ↪ Fin m) (hm : 2 ≤ m) (rule : A
       rw [mul_add, hread, add_sub_cancel_left, abs_mul, abs_of_pos hp, mul_comm δ]
       exact mul_le_mul_of_nonneg_left (hn i) hp.le
     simp only [radixBlock, radixGuard, ite_eq_right hg, Nat.cast_zero, add_zero]
-    rw [sum_pulses_exact (packed e) (packed_injective e (by omega)) _ _ _
+    rw [sum_pulses_exact (packed e) (packed_injective e) _ _ _
       (fun _ => tuned_one hs) (fun _ => tuned_zero hs) t _ hpert]
     simp [digitAt, paddedCode, hcx, localStep, t]
 

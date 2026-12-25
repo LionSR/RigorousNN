@@ -1935,7 +1935,7 @@ private lemma splitComplex_castCircuit_eval {a a' b b' : ℕ}
 
 private lemma splitComplex_wsum_eval_le {a b : ℕ} (W : Fin b → Fin a → ℂ)
     {x : Fin (4 * a) → ℝ} {M R : ℝ}
-    (_hx0 : ∀ p, 0 ≤ x p) (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M)
+    (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M)
     (hR : ∀ j : Fin b, (∑ i : Fin a, ‖W j i‖) ≤ R) (p : Fin (4 * b)) :
     (ArithCircuit.wsum W).splitComplex.eval x p ≤ 2 * R * M := by
   set j := ((quadEquiv b).symm p).1
@@ -2180,7 +2180,7 @@ private lemma splitComplex_matMatMulCircuit_eval_le {χ : ℕ}
 private lemma splitComplex_siteMatCircuit_eval_le {χ d : ℕ}
     (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ)
     (hA : ∀ s i j, ‖A s i j‖ ≤ 1)
-    {x : Fin (4 * d) → ℝ} (hx0 : ∀ p, 0 ≤ x p) (hx1 : ∀ p, x p ≤ 1)
+    {x : Fin (4 * d) → ℝ} (hx1 : ∀ p, x p ≤ 1)
     (p : Fin (4 * (χ * χ))) :
     (siteMatCircuit A).splitComplex.eval x p ≤ 2 * (d : ℝ) := by
   have hR : ∀ idx : Fin (χ * χ),
@@ -2191,7 +2191,7 @@ private lemma splitComplex_siteMatCircuit_eval_le {χ d : ℕ}
         _ = (d : ℝ) := by simp
   have h := splitComplex_wsum_eval_le
     (fun idx s => A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2)
-    hx0 hx1 zero_le_one hR p
+    hx1 zero_le_one hR p
   exact h.trans_eq (mul_one _)
 
 private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ d : ℕ} (hχ : 1 ≤ χ) (hd : 1 ≤ d)
@@ -2221,7 +2221,7 @@ private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ d : ℕ} (hχ : 1 ≤
           _ = (d : ℝ) * (χ : ℝ) := by simp
       have h := splitComplex_wsum_eval_le
         (fun j q => (leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j)
-        hx0 hx1 zero_le_one hR p
+        hx1 zero_le_one hR p
       have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
       rw [pow_one]
       exact h.trans (by nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) d) hχ0])
@@ -2263,7 +2263,7 @@ private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ d : ℕ} (hχ : 1 ≤
         rw [hidx, Fin.append_right]
         exact splitComplex_siteMatCircuit_eval_le (A (Fin.last (k + 1)))
           (fun s' i' j' => hA (Fin.last (k + 1)) s' i' j')
-          (fun _ => hx0 _) (fun _ => hx1 _) _
+          (fun _ => hx1 _) _
       have hres := splitComplex_vecMatMulCircuit_eval_le hy0 (by positivity) (by positivity)
         hyL hyR (Fin.cast (congrArg (4 * ·) (rfl : χ = χ)).symm p)
       calc (vecMatMulCircuit χ).splitComplex.eval y
@@ -2287,7 +2287,7 @@ private lemma splitComplex_matChainParCircuit_eval_le {χ d : ℕ} (hχ : 1 ≤ 
       intro A hA x hx0 hx1 p
       rw [matChainParCircuit, splitComplex_castCircuit_eval, pow_zero, mul_one]
       exact splitComplex_siteMatCircuit_eval_le (A 0) (fun s i j => hA 0 s i j)
-        (fun _ => hx0 _) (fun _ => hx1 _) _
+        (fun _ => hx1 _) _
     | succ m =>
       intro A hA x hx0 hx1 p
       rw [matChainParCircuit, splitComplex_castCircuit_eval]
@@ -2347,7 +2347,7 @@ private lemma splitComplex_matChainParCircuit_eval_le {χ d : ℕ} (hχ : 1 ≤ 
 private lemma splitComplex_leftContractCircuit_eval_le {χ : ℕ}
     (leftVec : Fin χ → ℂ) (hL : ∀ i, ‖leftVec i‖ ≤ 1)
     {x : Fin (4 * (χ * χ)) → ℝ} {M : ℝ}
-    (hx0 : ∀ p, 0 ≤ x p) (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M) (p : Fin (4 * χ)) :
+    (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M) (p : Fin (4 * χ)) :
     (leftContractCircuit leftVec).splitComplex.eval x p ≤ 2 * (χ : ℝ) * M := by
   have hR : ∀ j : Fin χ,
       (∑ q : Fin (χ * χ),
@@ -2365,17 +2365,17 @@ private lemma splitComplex_leftContractCircuit_eval_le {χ : ℕ}
           · intro hm; exact absurd (Finset.mem_univ j) hm
       _ ≤ ∑ _i : Fin χ, (1 : ℝ) := Finset.sum_le_sum fun i _ => hL i
       _ = (χ : ℝ) := by simp
-  exact splitComplex_wsum_eval_le _ hx0 hxM hM hR p
+  exact splitComplex_wsum_eval_le _ hxM hM hR p
 
 private lemma splitComplex_rightContractCircuit_eval_le {χ : ℕ}
     (rightVec : Fin χ → ℂ) (hR : ∀ j, ‖rightVec j‖ ≤ 1)
     {x : Fin (4 * χ) → ℝ} {M : ℝ}
-    (hx0 : ∀ p, 0 ≤ x p) (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M) (p : Fin (4 * 1)) :
+    (hxM : ∀ p, x p ≤ M) (hM : 0 ≤ M) (p : Fin (4 * 1)) :
     (rightContractCircuit rightVec).splitComplex.eval x p ≤ 2 * (χ : ℝ) * M := by
   have hrow : ∀ _ : Fin 1, (∑ j : Fin χ, ‖rightVec j‖) ≤ (χ : ℝ) := fun _ => by
     calc ∑ j : Fin χ, ‖rightVec j‖ ≤ ∑ _j : Fin χ, (1 : ℝ) := Finset.sum_le_sum fun j _ => hR j
       _ = (χ : ℝ) := by simp
-  exact splitComplex_wsum_eval_le _ hx0 hxM hM hrow p
+  exact splitComplex_wsum_eval_le _ hxM hM hrow p
 
 private lemma encodeComplex_mpsOneHot_le_one {N d : ℕ} (v : Fin N → Fin d) (p : Fin (4 * (N * d))) :
     encodeComplex (mpsOneHot v) p ≤ 1 := by
@@ -2410,7 +2410,7 @@ theorem mpsSeqCircuit_splitComplex_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤
       (fun _ => encodeComplex_nonneg _ _)
       (fun _ => encodeComplex_mpsOneHot_le_one v _) _).trans_eq ?_
     rw [Nat.sub_add_cancel hN]
-  have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hmid0 hmid_le
+  have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hmid_le
     (by positivity) (quadIdx 0 r)
   have hd1 : (1 : ℝ) ≤ (d : ℝ) := by exact_mod_cast hd
   have hpow0 : (0 : ℝ) ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ N := by positivity
@@ -2447,7 +2447,7 @@ theorem mpsParCircuit_splitComplex_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤
   have hvec0 : ∀ p, 0 ≤ vec p :=
     ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _) hmat0
   have hvec_le : ∀ p, vec p ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ N := fun p => by
-    have h1 := splitComplex_leftContractCircuit_eval_le mps.leftVec hL hmat0 hmat_le
+    have h1 := splitComplex_leftContractCircuit_eval_le mps.leftVec hL hmat_le
       (by positivity) p
     calc vec p ≤ 2 * (χ : ℝ) * (2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1)) := h1
       _ ≤ 8 * (d : ℝ) * (χ : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1) := by
@@ -2455,7 +2455,7 @@ theorem mpsParCircuit_splitComplex_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤
           linarith
       _ = (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1 + 1) := by rw [pow_succ']
       _ = (8 * (d : ℝ) * (χ : ℝ)) ^ N := by rw [Nat.sub_add_cancel hN]
-  have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hvec0 hvec_le
+  have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hvec_le
     (by positivity) (quadIdx 0 r)
   have hd1 : (1 : ℝ) ≤ (d : ℝ) := by exact_mod_cast hd
   have hpow0 : (0 : ℝ) ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ N := by positivity
