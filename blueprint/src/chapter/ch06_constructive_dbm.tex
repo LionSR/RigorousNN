@@ -42,7 +42,7 @@ Summing over $s_5, s_6 \in \{-1, +1\}$ yields $\cos^2(\frac{\pi}{4}(s_1 + s_2 + 
 
 \begin{theorem}[Exact DBM propagators for the transverse-field Ising model]
 \label{thm:cni-tfi}
-\lean{RigorousNN.ConstructiveDBM.tfiFieldMatrix_eq, RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm, RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm, RigorousNN.ConstructiveDBM.tfiTrotterKSteps_dbm}
+\lean{RigorousNN.ConstructiveDBM.tfiFieldMatrix_eq, RigorousNN.ConstructiveDBM.exists_newDeepUnit, RigorousNN.ConstructiveDBM.tfiDiagPropagator_dbm, RigorousNN.ConstructiveDBM.tfiFieldPropagator_dbm, RigorousNN.ConstructiveDBM.tfiTrotterKSteps_dbm}
 \leanok
 \uses{def:dbm,lem:cni-two-body}
 Let $\Psi_{\mathcal{W}}$ be any spin DBM on $n$ qubits with $M$ hidden and $M'$ deep units (with arbitrary visible, hidden, and deep biases), and let $\delta_\tau > 0$~\cite{Carleo2018}.
@@ -54,11 +54,12 @@ Consequently, $K$ first-order Trotter steps of imaginary-time evolution on any f
 \end{theorem}
 \begin{proof}
 \leanok
-Part (1) adds one hidden unit decoupling $-\delta_\tau V_{lm} \sigma_l^z \sigma_m^z$ via Lemma~\ref{lem:cni-two-body} and absorbs $\log C$ into the logarithmic scale. Part (2) transfers both visible couplings and the visible bias $a_l$ onto one new deep unit $d_{[l]}$ ($b'_{[l]} = -a_l$, $W'_{j[l]} = -W_{lj}$, $\bar a_l = 0$, $\bar W_{lj} = 0$), decouples $W''_{l[l]} = \frac{1}{2}\log\tanh(\Gamma_l \delta_\tau)$ via one new hidden unit using Lemma~\ref{lem:cni-two-body}, and absorbs the resulting normalization factor
-\[
-  \log\!\Bigl(\sqrt{\cosh(\Gamma_l\delta_\tau)\sinh(\Gamma_l\delta_\tau)}\, C(W''_{l[l]})\Bigr)
-\]
-into the scale. Iterating over $|E|$ bonds and $n$ sites $K$ times gives exact linear scaling in $K(|E| + n)$.
+Part (1) multiplies the state by a spin RBM with one hidden unit, by Lemma~\ref{lem:cni-two-body}. For part (2) let $\Psi(x)$ be the amplitude at arbitrary values $x \in \C^n$ of the visible spins, and write $\sigma$ for the vector of the $\sigma_i^z$. For a fixed vector $u$ the function
+\begin{equation}
+  \sum_{d = \pm 1} \Psi\bigl(\sigma + (d - \sigma_l) u\bigr) \prod_r 2 \cosh(w_r \cdot \sigma + w'_r d)
+  \label{eq:new-deep-unit}
+\end{equation}
+is a spin DBM with one new deep unit $d$ and one new hidden unit for each $r$. Indeed the exponent of $\Psi$ is linear in $x$, so the shift moves the couplings $\sum_i W_{ij} u_i$ and the bias $\sum_i a_i u_i$ from the site $l$ to $d$. Take $u = e_l$, so that $d$ replaces $\sigma_l$. The propagator is the sum over $d$ with the weight $\cosh(\Gamma_l \delta_\tau)$ for $d = \sigma_l$ and $\sinh(\Gamma_l \delta_\tau)$ for $d = -\sigma_l$. This is $c\, e^{W'' \sigma_l d}$ with $W'' = -\frac12 \log\tanh(\Gamma_l \delta_\tau)$ and $c^2 = \cosh(\Gamma_l\delta_\tau) \sinh(\Gamma_l\delta_\tau)$, which Lemma~\ref{lem:cni-two-body} decouples with one hidden unit. Iterating over $|E|$ bonds and $n$ sites $K$ times gives exact linear scaling in $K(|E| + n)$.
 \end{proof}
 
 \begin{theorem}[Second-order merged Strang DBM and constructive TFI ground-state convergence]
@@ -85,7 +86,7 @@ For (1), because consecutive diagonal half-steps satisfy $e^{-\frac{\delta_\tau}
 \label{thm:cni-heisenberg}
 \lean{RigorousNN.ConstructiveDBM.bipartiteGauge_conjugation, RigorousNN.ConstructiveDBM.heisenbergBondMatrix_apply, RigorousNN.ConstructiveDBM.heisenbergBond1d3h_dbm, RigorousNN.ConstructiveDBM.heisenbergTrotterStep, RigorousNN.ConstructiveDBM.heisenbergTrotterKSteps_dbm}
 \leanok
-\uses{def:dbm,lem:cni-two-body,lem:cni-multi-body}
+\uses{def:dbm,lem:cni-two-body,lem:cni-multi-body,thm:cni-tfi}
 For every distinct pair of sites $l \neq m$, exchange couplings $J^{xy} > 0$, $J^z \in \R$, and step size $\delta_\tau > 0$, the bipartite-gauge antiferromagnetic Heisenberg bond propagator
 \[
   \exp\!\Bigl(\delta_\tau \bigl(J^{xy}(\sigma_l^x\sigma_m^x + \sigma_l^y\sigma_m^y) - J^z \sigma_l^z \sigma_m^z\bigr)\Bigr)
@@ -94,5 +95,10 @@ acting on any spin DBM with $M$ hidden and $M'$ deep units is realized identical
 \end{theorem}
 \begin{proof}
 \leanok
-Introduce one deep unit $d_{[lm]}$ constrained to satisfy $d_{[lm]} = \sigma_l^z$ whenever $\sigma_l^z = \sigma_m^z$ via the $i\pi/6$ hidden unit of Lemma~\ref{lem:cni-multi-body}, transfer both visible couplings and visible biases via $W'_{j[lm]} = W_{lj} - W_{mj}$, $\bar W_{lj} = W_{mj}$, $b'_{[lm]} = a_l - a_m$, and $\bar a_l = a_m$, decouple the remaining $(\sigma_l^z, d_{[lm]})$ weight $W'' = -\frac{1}{2}\log\tanh(2 J^{xy}\delta_\tau)$ and $(\sigma_l^z, \sigma_m^z)$ weight $V = -J^z\delta_\tau - \frac{1}{2}\log\cosh(2 J^{xy}\delta_\tau)$ via two hidden units using Lemma~\ref{lem:cni-two-body}, and absorb $\log(\sqrt{\sinh(2 J^{xy}\delta_\tau)/3}\,C(W'')C(V))$ into the scale. Folding over the $|E|$ edges of $G$ for $K$ Trotter steps adds $3K|E|$ hidden and $K|E|$ deep units.
+Use~\eqref{eq:new-deep-unit} with $u = e_l - e_m$, so that $d$ replaces $\sigma_l$ and $\sigma_l + \sigma_m - d$ replaces $\sigma_m$. The $i\pi/6$ hidden unit of Lemma~\ref{lem:cni-multi-body} removes the case $\sigma_l = \sigma_m \ne d$. In the remaining cases the new configuration is $\sigma$ for $d = \sigma_l$, and $\sigma$ with $\sigma_l$ and $\sigma_m$ exchanged for $d = \sigma_m \neq \sigma_l$. With a second hidden unit for $W'' \sigma_l d$, $W'' = -\frac12 \log\tanh(2 J^{xy} \delta_\tau)$, and a constant factor, this step gives
+\[
+  \cosh(2 J^{xy}\delta_\tau)\, \Psi(\sigma) \quad (\sigma_l = \sigma_m), \qquad
+  \cosh(2 J^{xy}\delta_\tau)\, \Psi(\sigma) + \sinh(2 J^{xy}\delta_\tau)\, \Psi(\sigma^{l \leftrightarrow m}) \quad (\sigma_l \ne \sigma_m) .
+\]
+The propagator is this times $e^{-J^z \delta_\tau} / \cosh(2 J^{xy} \delta_\tau)$ for $\sigma_l = \sigma_m$ and times $e^{J^z \delta_\tau}$ for $\sigma_l \ne \sigma_m$. That factor is $c'\, e^{V \sigma_l \sigma_m}$ with $V = -J^z\delta_\tau - \frac12 \log\cosh(2 J^{xy}\delta_\tau)$, and takes the third hidden unit. Folding over the $|E|$ edges of $G$ for $K$ Trotter steps adds $3K|E|$ hidden and $K|E|$ deep units.
 \end{proof}

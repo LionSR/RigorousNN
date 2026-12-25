@@ -230,8 +230,12 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
 - **Carleo, Nomura & Imada (2018)**: The two-body Hubbard--Stratonovich
   identity (Methods Eq. 20), four-body gadget (Methods Eq. 21), and $N$-body
   classical Ising identity (Methods Eq. 22) hold identically on $\{-1,+1\}$
-  spins; we track exact sign/domain conditions ($\Gamma_l \delta_\tau > 0$,
-  $\delta_\tau$ small enough for real $\operatorname{arcosh}$ arguments).
+  spins. The field and exchange couplings must be positive; $\delta_\tau > 0$ is arbitrary,
+  since $\operatorname{arcosh}(e^{2|V|})$ is always real.
+  The off-diagonal propagators share one step (`exists_newDeepUnit`). The exponent of a DBM is
+  linear in the visible spins $s$, so $\sum_d \Psi(s + (d - s_l) u)$ is again a DBM, with one new
+  deep unit $d$. The vector $u = e_l$ replaces $s_l$ by $d$ and gives the transverse field;
+  $u = e_l - e_m$ also replaces $s_m$ by $s_l + s_m - d$ and gives the exchange term.
 
 ## 5. Frontier Quantitative Universal Approximation (Hanin--Sellke 2017; Yarotsky 2017; Barron 1993; Yarotsky 2018)
 
