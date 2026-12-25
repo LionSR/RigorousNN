@@ -373,13 +373,13 @@ theorem periodicMPS_to_linearTensorialRNN (L D : ℕ) (T : MPSTensor 2 D) :
 noncomputable def vecNormSq {D : ℕ} (x : Fin D → ℂ) : ℝ :=
   ∑ α : Fin D, ‖x α‖ ^ 2
 
-private lemma vecNormSq_nonneg {D : ℕ} (x : Fin D → ℂ) : 0 ≤ vecNormSq x :=
+lemma vecNormSq_nonneg {D : ℕ} (x : Fin D → ℂ) : 0 ≤ vecNormSq x :=
   Finset.sum_nonneg fun _ _ => sq_nonneg _
 
-private lemma vecNormSq_zero {D : ℕ} : vecNormSq (0 : Fin D → ℂ) = 0 := by
+lemma vecNormSq_zero {D : ℕ} : vecNormSq (0 : Fin D → ℂ) = 0 := by
   simp [vecNormSq]
 
-private lemma vecNormSq_eq_zero_iff {D : ℕ} (x : Fin D → ℂ) : vecNormSq x = 0 ↔ x = 0 := by
+lemma vecNormSq_eq_zero_iff {D : ℕ} (x : Fin D → ℂ) : vecNormSq x = 0 ↔ x = 0 := by
   unfold vecNormSq
   rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)]
   constructor
@@ -534,24 +534,49 @@ noncomputable def ARTensorialRNN.hiddenState {n D : ℕ} (rnn : ARTensorialRNN n
       let nsq := vecNormSq raw
       if nsq = 0 then 0 else (((Real.sqrt nsq)⁻¹ : ℝ) : ℂ) • raw
 
+/-- A normalized vector is zero or has norm one. -/
+lemma vecNormSq_normalize {D : ℕ} (x : Fin D → ℂ) :
+    vecNormSq (if vecNormSq x = 0 then 0 else (((Real.sqrt (vecNormSq x))⁻¹ : ℝ) : ℂ) • x) = 0 ∨
+      vecNormSq (if vecNormSq x = 0 then 0
+        else (((Real.sqrt (vecNormSq x))⁻¹ : ℝ) : ℂ) • x) = 1 := by
+  by_cases h : vecNormSq x = 0
+  · simp [h, vecNormSq_zero]
+  · right
+    rw [ite_eq_right h, vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
+      Real.sq_sqrt (vecNormSq_nonneg x), inv_mul_cancel₀ h]
+
+/-- One step of the normalized recursion: if `P • h = p`, then the product of `P` and the norm of
+`h ᵥ* A`, times the normalization of `h ᵥ* A`, is `p ᵥ* A`. The value `e` at `h = 0` does not
+matter, because `P = 0` there. -/
+lemma smul_normalize_vecMul {a b : ℕ} {P : ℂ} {h p : Fin a → ℂ} (hP : P • h = p)
+    (h0 : vecNormSq h = 0 → P = 0) (A : Matrix (Fin a) (Fin b) ℂ) (e : ℂ) :
+    (P * if vecNormSq h = 0 then e else ((Real.sqrt (vecNormSq (h ᵥ* A)) : ℝ) : ℂ)) •
+        (if vecNormSq (h ᵥ* A) = 0 then 0
+          else (((Real.sqrt (vecNormSq (h ᵥ* A)))⁻¹ : ℝ) : ℂ) • (h ᵥ* A)) = p ᵥ* A ∧
+      (vecNormSq (if vecNormSq (h ᵥ* A) = 0 then 0
+          else (((Real.sqrt (vecNormSq (h ᵥ* A)))⁻¹ : ℝ) : ℂ) • (h ᵥ* A)) = 0 →
+        (P * if vecNormSq h = 0 then e else ((Real.sqrt (vecNormSq (h ᵥ* A)) : ℝ) : ℂ)) = 0) := by
+  subst hP
+  by_cases hh : vecNormSq h = 0
+  · simp [h0 hh]
+  by_cases hr : vecNormSq (h ᵥ* A) = 0
+  · simp [hh, Matrix.smul_vecMul, (vecNormSq_eq_zero_iff _).1 hr, vecNormSq_zero]
+  · have hs : ((Real.sqrt (vecNormSq (h ᵥ* A)) : ℝ) : ℂ) ≠ 0 := by
+      simpa [Real.sqrt_eq_zero (vecNormSq_nonneg _)] using hr
+    have hne : h ᵥ* A ≠ 0 := fun h => hr ((vecNormSq_eq_zero_iff _).2 h)
+    refine ⟨?_, fun h => absurd h ?_⟩
+    · rw [ite_eq_right hh, ite_eq_right hr, smul_smul, mul_assoc, Complex.ofReal_inv,
+        mul_inv_cancel₀ hs, mul_one, Matrix.smul_vecMul]
+    · rw [ite_eq_right hr, vecNormSq_eq_zero_iff, Complex.ofReal_inv]
+      exact smul_ne_zero (inv_ne_zero hs) hne
+
 lemma ARTensorialRNN.hiddenState_norm_sq_zero_or_one {n D : ℕ}
     (rnn : ARTensorialRNN n D) :
     ∀ (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2),
       vecNormSq (rnn.hiddenState k hk pref) = 0 ∨
         vecNormSq (rnn.hiddenState k hk pref) = 1
   | 0, _, _ => Or.inr rnn.h0_norm_sq
-  | k + 1, hk, pref => by
-    dsimp only [ARTensorialRNN.hiddenState]
-    set raw := rnn.hiddenState k (Nat.le_of_succ_le hk) (Fin.init pref) ᵥ*
-      rnn.W ⟨k, hk⟩ (pref (Fin.last k))
-    by_cases h0 : vecNormSq raw = 0
-    · left
-      simp [h0, vecNormSq_zero]
-    · right
-      simp only [h0, ↓reduceIte]
-      rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-        Real.sq_sqrt (vecNormSq_nonneg raw)]
-      exact inv_mul_cancel₀ h0
+  | _ + 1, _, _ => vecNormSq_normalize _
 
 /-- The exact autoregressive quantum state `ARState n` induced by an
 `ARTensorialRNN n D`. -/
@@ -646,56 +671,12 @@ theorem canonicalMPS_to_arTensorialRNN {n D : ℕ} (hn : 0 < n) (mps : OpenMPS n
       intro hm
       have hm_lt : m < n := Nat.lt_of_succ_lt hm
       rcases ih hm_lt with ⟨ih_vec, ih_zero⟩
-      set h_m := rnn.hiddenState m (Nat.le_of_lt hm_lt) (prefOf m (Nat.le_of_lt hm_lt))
-      set raw := h_m ᵥ* mps.tensors ⟨m, hm_lt⟩ (v ⟨m, hm_lt⟩)
-      have hinit : Fin.init (prefOf (m + 1) (Nat.le_of_lt hm)) =
-          prefOf m (Nat.le_of_lt hm_lt) := rfl
-      have hlast : prefOf (m + 1) (Nat.le_of_lt hm) (Fin.last m) = v ⟨m, hm_lt⟩ := rfl
-      have hstate_step :
-          rnn.hiddenState (m + 1) (Nat.le_of_lt hm) (prefOf (m + 1) (Nat.le_of_lt hm)) =
-            if vecNormSq raw = 0 then 0 else (((Real.sqrt (vecNormSq raw))⁻¹ : ℝ) : ℂ) • raw := by
-        dsimp only [ARTensorialRNN.hiddenState]
-        rw [hinit, hlast]
-      have hprod_step :
-          prefProd (m + 1) (Nat.le_of_lt hm) =
-            prefProd m (Nat.le_of_lt hm_lt) *
-              (if vecNormSq h_m = 0 then (if v ⟨m, hm_lt⟩ = 0 then 1 else 0)
-               else ((Real.sqrt (vecNormSq raw) : ℝ) : ℂ)) := by
-        dsimp only [prefProd]
-        rw [Fin.prod_univ_castSucc]
-        congr 1
-        simp only [ARTensorialRNN.toARState, Fin.val_last, hm, ↓reduceIte]
-        rfl
-      rw [hstate_step, hprod_step]
-      by_cases hh0 : vecNormSq h_m = 0
-      · have hhm : h_m = 0 := (vecNormSq_eq_zero_iff h_m).mp hh0
-        have hraw0 : raw = 0 := by simp [raw, hhm]
-        have hnsq0 : vecNormSq raw = 0 := by rw [hraw0, vecNormSq_zero]
-        have hp0 : prefProd m (Nat.le_of_lt hm_lt) = 0 := ih_zero hh0
-        have hpm0 : mps.prefixVec v m (Nat.le_of_lt hm_lt) = 0 := by
-          rw [← ih_vec, hp0, zero_smul]
-        refine ⟨?_, fun _ => by simp [hp0]⟩
-        simp [OpenMPS.prefixVec, hnsq0, hpm0]
-      · simp only [hh0, ↓reduceIte]
-        by_cases hraw0 : vecNormSq raw = 0
-        · have hraw_eq : raw = 0 := (vecNormSq_eq_zero_iff raw).mp hraw0
-          refine ⟨?_, fun _ => by simp [hraw0]⟩
-          simp only [hraw0, ↓reduceIte, smul_zero, OpenMPS.prefixVec]
-          rw [← ih_vec, Matrix.smul_vecMul]
-          change 0 = prefProd m (Nat.le_of_lt hm_lt) • raw
-          rw [hraw_eq, smul_zero]
-        · simp only [hraw0, ↓reduceIte]
-          have hpos : 0 < vecNormSq raw :=
-            lt_of_le_of_ne (vecNormSq_nonneg raw) (Ne.symm hraw0)
-          have hsqrt_ne : Real.sqrt (vecNormSq raw) ≠ 0 :=
-            ne_of_gt (Real.sqrt_pos.mpr hpos)
-          refine ⟨?_, fun hnorm0 => ?_⟩
-          · rw [smul_smul, mul_assoc, ← Complex.ofReal_mul, mul_inv_cancel₀ hsqrt_ne,
-              Complex.ofReal_one, mul_one, OpenMPS.prefixVec, ← ih_vec, Matrix.smul_vecMul]
-          · exfalso
-            rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-              Real.sq_sqrt (vecNormSq_nonneg raw), inv_mul_cancel₀ hraw0] at hnorm0
-            exact one_ne_zero hnorm0
+      have hprod_step : prefProd (m + 1) (Nat.le_of_lt hm) = prefProd m (Nat.le_of_lt hm_lt) *
+          rnn.toARState.cond ⟨m, hm_lt⟩ (ARState.prefixOf v ⟨m, hm_lt⟩) (v ⟨m, hm_lt⟩) :=
+        Fin.prod_univ_castSucc _
+      rw [hprod_step]
+      simp only [ARTensorialRNN.toARState, hm, ↓reduceIte]
+      exact smul_normalize_vecMul ih_vec ih_zero _ _
   have hsplit : rnn.eval v =
       prefProd (n - 1) (Nat.sub_le n 1) *
       rnn.toARState.cond ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
@@ -962,9 +943,9 @@ def bipartitionMatrix2D {Lx Ly : ℕ} (cx : ℕ) (ψ : (Fin Lx × Fin Ly → Fin
     Matrix (↥(verticalCut2D Lx Ly cx) → Fin 2) (↥(verticalCut2D Lx Ly cx)ᶜ → Fin 2) ℂ :=
   fun vA vB => ψ (joinConfig2D (verticalCut2D Lx Ly cx) vA vB)
 
-/-- A sum over configurations `e` of `f e * g e` factorizes on each fibre of a map `b` to the cut, if
-the part of `e` seen by `f` can be combined with the part of `e'` seen by `g`. Here `mix e e'` is
-the combined configuration. -/
+/-- A sum over configurations `e` of `f e * g e` factorizes on each fibre of a map `b` to the cut,
+if the part of `e` seen by `f` can be combined with the part of `e'` seen by `g`. Here `mix e e'`
+is the combined configuration. -/
 private lemma sum_mul_eq_sum_cut {E K : Type*} [Fintype E] [Fintype K] [DecidableEq K]
     (b : E → K) (mix : E → E → E) {f g : E → ℂ}
     (hb : ∀ e e', b e = b e' → b (mix e e') = b e)

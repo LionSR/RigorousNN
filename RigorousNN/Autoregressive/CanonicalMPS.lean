@@ -132,34 +132,12 @@ noncomputable def hiddenState {n D : ℕ} (rc : RightCanonicalMPS n D) :
       let nsq := vecNormSq raw
       if nsq = 0 then 0 else (((Real.sqrt nsq)⁻¹ : ℝ) : ℂ) • raw
 
-private lemma vecNormSq_nonneg' {d : ℕ} (x : Fin d → ℂ) : 0 ≤ vecNormSq x :=
-  Finset.sum_nonneg fun _ _ => sq_nonneg _
-
-private lemma vecNormSq_eq_zero_iff' {d : ℕ} (x : Fin d → ℂ) : vecNormSq x = 0 ↔ x = 0 := by
-  unfold vecNormSq
-  rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)]
-  constructor
-  · intro h; funext α; exact norm_eq_zero.mp (sq_eq_zero_iff.mp (h α (Finset.mem_univ α)))
-  · rintro rfl α _; simp
-
 lemma hiddenState_norm_sq_zero_or_one {n D : ℕ} (rc : RightCanonicalMPS n D) :
     ∀ (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2),
       vecNormSq (rc.hiddenState k hk pref) = 0 ∨
         vecNormSq (rc.hiddenState k hk pref) = 1
   | 0, _, _ => Or.inr rc.leftVec_norm_sq
-  | k + 1, hk, pref => by
-    dsimp only [hiddenState]
-    set raw := rc.hiddenState k (Nat.le_of_succ_le hk) (Fin.init pref) ᵥ*
-      rc.tensors ⟨k, hk⟩ (pref (Fin.last k))
-    by_cases h0 : vecNormSq raw = 0
-    · left
-      simp only [h0, ↓reduceIte]
-      simp [vecNormSq]
-    · right
-      simp only [h0, ↓reduceIte]
-      rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-        Real.sq_sqrt (vecNormSq_nonneg' raw)]
-      exact inv_mul_cancel₀ h0
+  | _ + 1, _, _ => vecNormSq_normalize _
 
 /-- Exact autoregressive quantum state (`ARState n`) realized by a `RightCanonicalMPS n D`
 with hidden state dimension `≤ D` at every step. -/
@@ -190,7 +168,7 @@ noncomputable def toARState {n D : ℕ} (rc : RightCanonicalMPS n D) : ARState n
             ‖((Real.sqrt (vecNormSq (h ᵥ* rc.tensors k s)) : ℝ) : ℂ)‖ ^ 2 =
               vecNormSq (h ᵥ* rc.tensors k s) := fun s => by
           rw [Complex.norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _),
-            Real.sq_sqrt (vecNormSq_nonneg' _)]
+            Real.sq_sqrt (vecNormSq_nonneg _)]
         simp_rw [hterm]
         rw [sum_vecNormSq_vecMul (rc.tensors k) (rc.right_iso k) h, hh1]
     · simp only [hk, ↓reduceDIte]
@@ -243,70 +221,18 @@ theorem toARState_eval {n D : ℕ} (hn : 1 ≤ n) (rc : RightCanonicalMPS n D)
       have hkn : k + 1 < m + 1 := by omega
       have hkle : k ≤ m := by omega
       obtain ⟨ih_smul, ih_zero⟩ := ihk hkle
-      set P : ℂ := ∏ j : Fin k,
-        rc.toARState.cond ⟨j.1, by omega⟩
-          (fun r : Fin j.1 => v ⟨r.1, by omega⟩) (v ⟨j.1, by omega⟩)
-      set h := rc.hiddenState k (by omega) (fun r : Fin k => v ⟨r.1, by omega⟩)
-      set raw := h ᵥ* rc.tensors ⟨k, by omega⟩ (v ⟨k, by omega⟩)
-      have hpref_init :
-          Fin.init (fun r : Fin (k + 1) => v ⟨r.1, by omega⟩) =
-            (fun r : Fin k => v ⟨r.1, by omega⟩) := by funext r; rfl
-      have hnext :
-          rc.hiddenState (k + 1) (by omega) (fun r : Fin (k + 1) => v ⟨r.1, by omega⟩) =
-            if vecNormSq raw = 0 then 0
-            else (((Real.sqrt (vecNormSq raw))⁻¹ : ℝ) : ℂ) • raw := by
-        dsimp only [hiddenState]; rw [hpref_init]; rfl
-      have hcond :
-          rc.toARState.cond ⟨k, by omega⟩ (fun r : Fin k => v ⟨r.1, by omega⟩)
-              (v ⟨k, by omega⟩) =
-            if vecNormSq h = 0 then (if v ⟨k, by omega⟩ = 0 then 1 else 0)
-            else ((Real.sqrt (vecNormSq raw) : ℝ) : ℂ) := by
-        simp only [toARState, hkn, ↓reduceDIte]; rfl
-      have hpre_eq : rc.prefixVec v (k + 1) (by omega) = P • raw := by
-        change rc.prefixVec v k (by omega) ᵥ* rc.tensors ⟨k, by omega⟩ (v ⟨k, by omega⟩) =
-          P • raw
-        rw [← ih_smul, Matrix.smul_vecMul]
-      have hP_succ :
-          (∏ j : Fin (k + 1),
-            rc.toARState.cond ⟨j.1, by omega⟩
-              (fun r : Fin j.1 => v ⟨r.1, by omega⟩) (v ⟨j.1, by omega⟩)) =
-            P * rc.toARState.cond ⟨k, by omega⟩
-              (fun r : Fin k => v ⟨r.1, by omega⟩) (v ⟨k, by omega⟩) :=
-        Fin.prod_univ_castSucc _
       dsimp only
-      rw [hP_succ, hnext, hcond]
-      constructor
-      · rw [hpre_eq]
-        by_cases hh0 : vecNormSq h = 0
-        · have hzero : h = 0 := (vecNormSq_eq_zero_iff' h).mp hh0
-          have hraw0 : raw = 0 := by simp [raw, hzero]
-          simp [hraw0, vecNormSq]
-        · simp only [hh0, ↓reduceIte]
-          by_cases hraw0 : vecNormSq raw = 0
-          · have hr0 : raw = 0 := (vecNormSq_eq_zero_iff' raw).mp hraw0
-            simp [hr0]
-          · simp only [hraw0, ↓reduceIte]
-            rw [smul_smul, mul_assoc]
-            have hsqrt : Real.sqrt (vecNormSq raw) ≠ 0 := by
-              intro hs
-              exact hraw0 ((Real.sqrt_eq_zero (vecNormSq_nonneg' raw)).mp hs)
-            have hcancel :
-                ((Real.sqrt (vecNormSq raw) : ℝ) : ℂ) *
-                  (((Real.sqrt (vecNormSq raw))⁻¹ : ℝ) : ℂ) = 1 := by
-              rw [← Complex.ofReal_mul, mul_inv_cancel₀ hsqrt, Complex.ofReal_one]
-            rw [hcancel, mul_one]
-      · intro hnext0
-        by_cases hh0 : vecNormSq h = 0
-        · rw [ih_zero hh0, zero_mul]
-        · simp only [hh0, ↓reduceIte]
-          by_cases hraw0 : vecNormSq raw = 0
-          · simp [hraw0]
-          · exfalso
-            simp only [hraw0, ↓reduceIte] at hnext0
-            rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-              Real.sq_sqrt (vecNormSq_nonneg' raw),
-              inv_mul_cancel₀ hraw0] at hnext0
-            norm_num at hnext0
+      rw [Fin.prod_univ_castSucc]
+      have hcond : ∀ s, rc.toARState.cond ⟨k, by omega⟩ (fun r : Fin k => v ⟨r.1, by omega⟩) s =
+          if vecNormSq (rc.hiddenState k (by omega) fun r : Fin k => v ⟨r.1, by omega⟩) = 0
+          then (if s = 0 then 1 else 0)
+          else ((Real.sqrt (vecNormSq (rc.hiddenState k (by omega)
+            (fun r : Fin k => v ⟨r.1, by omega⟩) ᵥ* rc.tensors ⟨k, by omega⟩ s)) : ℝ) : ℂ) :=
+        fun s => by simp only [toARState, hkn, ↓reduceDIte]
+      have := smul_normalize_vecMul ih_smul ih_zero (rc.tensors ⟨k, by omega⟩ (v ⟨k, by omega⟩))
+        (if v ⟨k, by omega⟩ = 0 then 1 else 0)
+      rw [← hcond] at this
+      exact this
   obtain ⟨ih, hP_zero⟩ := haux m le_rfl
   unfold ARState.eval eval
   rw [Fin.prod_univ_castSucc]
