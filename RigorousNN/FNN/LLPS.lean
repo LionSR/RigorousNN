@@ -7,7 +7,8 @@ import Mathlib.Analysis.Calculus.BumpFunction.Convolution
 import Mathlib.Analysis.Calculus.ContDiff.Convolution
 import Mathlib.Analysis.Calculus.Deriv.Pow
 import Mathlib.Analysis.Calculus.IteratedDeriv.Lemmas
-import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.Calculus.Deriv.MeanValue
+import Mathlib.Analysis.Convex.Integral
 import Mathlib.Analysis.Normed.Module.FiniteDimension
 import Mathlib.LinearAlgebra.Lagrange
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
@@ -33,10 +34,10 @@ Lin, Pinkus, and Schocken (1993) and Pinkus (1999):
   `t ↦ t ^ (k + 1)`.
 * **(⇐)** Assume `σ` is continuous and non-polynomial.
   1. Smooth compactly supported mollifications `g_φ = φ.normed ⋆ σ` are `C^∞`
-     and lie in the uniform closure of `fnnSpace 1 σ` on every compact interval
-     via Riemann sums.
+     and lie in the uniform closure of `fnnSpace 1 σ` on every compact interval,
+     being integrals of the functions `x ↦ φ y * σ (x - y)` in that closed subspace.
   2. Differentiating `x ↦ g_φ (w * x + b)` with respect to the weight `w`
-     (inductively via the mean value inequality) shows that
+     (inductively via the mean value theorem) shows that
      `x ↦ x ^ k * iteratedDeriv k g_φ b` lies in the closure of `fnnSpace 1 σ`.
   3. For every `k : ℕ`, some mollification `g_φ` has a nonvanishing `k`-th
      derivative; otherwise every `g_φ` would be a polynomial of degree `< k`,
@@ -100,97 +101,32 @@ theorem not_universal_of_polynomial {σ : ℝ → ℝ} (p : ℝ[X]) (hσp : ∀ 
       ∀ (f : (Fin d → ℝ) → ℝ), ContinuousOn f K → ∀ {ε : ℝ}, 0 < ε →
         ∃ u ∈ fnnSpace d σ, ∀ x ∈ K, |f x - u x| < ε) := by
   intro huniv
+  -- The polynomials of degree at most `k` form a closed subspace of `C([0, 1], ℝ)`.
   set k : ℕ := p.natDegree
-  let I : Set ℝ := Set.Icc (0 : ℝ) 1
-  let monom : Fin (k + 1) → C(I, ℝ) := fun j =>
-    ⟨fun x => x.1 ^ j.val, continuous_subtype_val.pow j.val⟩
-  let V : Submodule ℝ C(I, ℝ) := Submodule.span ℝ (Set.range monom)
-  have hfinV : FiniteDimensional ℝ V :=
-    FiniteDimensional.span_of_finite ℝ (Set.finite_range monom)
-  have hclosedV : IsClosed (V : Set C(I, ℝ)) := V.closed_of_finiteDimensional
-  let target : C(I, ℝ) := ⟨fun x => x.1 ^ (k + 1), continuous_subtype_val.pow (k + 1)⟩
-  let K : Set (Fin 1 → ℝ) := (fun t : ℝ => fun _ : Fin 1 => t) '' I
-  have hK : IsCompact K := isCompact_Icc.image (continuous_pi fun _ => continuous_id)
-  have htarget_mem_closure : target ∈ closure (V : Set C(I, ℝ)) := by
-    rw [Metric.mem_closure_iff]
-    intro ε hε
-    have hf_cont : ContinuousOn (fun x : Fin 1 → ℝ => (x 0) ^ (k + 1)) K :=
-      ((continuous_apply (0 : Fin 1)).pow (k + 1)).continuousOn
-    rcases huniv 1 le_rfl K hK (fun x => (x 0) ^ (k + 1)) hf_cont (half_pos hε) with
-      ⟨u, hu, hubd⟩
-    rcases exists_poly_of_mem_fnnSpace_poly hσp hu with ⟨q, hqdeg, hqeval⟩
-    let qC : C(I, ℝ) := ⟨fun x => q.eval x.1, q.continuous.comp continuous_subtype_val⟩
-    have hqC_mem : qC ∈ V := by
-      have hq_eq : qC = ∑ j : Fin (k + 1), q.coeff j.val • monom j := by
-        ext x
-        simp only [qC, monom, ContinuousMap.coe_mk, ContinuousMap.coe_sum, Finset.sum_apply,
-          ContinuousMap.smul_apply, smul_eq_mul]
-        rw [Polynomial.eval_eq_sum_range' (Nat.lt_succ_of_le hqdeg)]
-        exact (Fin.sum_univ_eq_sum_range (fun i => q.coeff i * x.1 ^ i) (k + 1)).symm
-      rw [hq_eq]
-      exact Submodule.sum_mem V fun j _ =>
-        Submodule.smul_mem V _ (Submodule.subset_span ⟨j, rfl⟩)
-    refine ⟨qC, hqC_mem, ?_⟩
-    have hdist_lt : dist target qC < ε := by
-      rw [ContinuousMap.dist_lt_iff hε]
-      intro x
-      have hxK : (fun _ : Fin 1 => x.1) ∈ K := ⟨x.1, x.2, rfl⟩
-      have hbd := hubd (fun _ : Fin 1 => x.1) hxK
-      rw [hqeval x.1] at hbd
-      rw [Real.dist_eq]
-      exact lt_trans hbd (half_lt_self hε)
-    exact hdist_lt
-  have htarget_mem : target ∈ V := hclosedV.closure_subset htarget_mem_closure
-  rw [Submodule.mem_span_range_iff_exists_fun] at htarget_mem
-  rcases htarget_mem with ⟨c, hc⟩
-  let q : ℝ[X] := ∑ j : Fin (k + 1), Polynomial.C (c j) * Polynomial.X ^ j.val
-  have hq_deg : q.natDegree ≤ k := by
-    refine Polynomial.natDegree_sum_le_of_forall_le Finset.univ _ fun j _ => ?_
-    calc
-      (Polynomial.C (c j) * Polynomial.X ^ j.val).natDegree
-          ≤ (Polynomial.X ^ j.val : ℝ[X]).natDegree :=
-            Polynomial.natDegree_C_mul_le (c j) (Polynomial.X ^ j.val)
-      _ = j.val := Polynomial.natDegree_X_pow j.val
-      _ ≤ k := Nat.le_of_lt_succ j.2
-  have hq_eq : ∀ t ∈ I, q.eval t = t ^ (k + 1) := by
-    intro t ht
-    have hval := congrArg (fun f : C(I, ℝ) => f ⟨t, ht⟩) hc
-    simp only [target, monom, ContinuousMap.coe_mk, ContinuousMap.coe_sum, Finset.sum_apply,
-      ContinuousMap.smul_apply, smul_eq_mul] at hval
-    rw [← hval]
-    simp [q, Polynomial.eval_finsetSum]
-  let r : ℝ[X] := Polynomial.X ^ (k + 1) - q
-  have hr_ne : r ≠ 0 := by
-    intro hr0
-    have hcoeff := congrArg (fun s : ℝ[X] => s.coeff (k + 1)) hr0
-    have hq0 : q.coeff (k + 1) = 0 :=
-      Polynomial.coeff_eq_zero_of_natDegree_lt (Nat.lt_succ_of_le hq_deg)
-    simp [r, hq0] at hcoeff
-  have hr_deg_lt : r.degree < ((Finset.univ : Finset (Fin (k + 2))).card : WithBot ℕ) := by
-    have hle : r.degree ≤ ((k + 1 : ℕ) : WithBot ℕ) := by
-      refine le_trans (Polynomial.degree_sub_le _ _) (max_le ?_ ?_)
-      · simp
-      · exact le_trans Polynomial.degree_le_natDegree
-          (WithBot.coe_le_coe.mpr (le_trans hq_deg (Nat.le_succ k)))
-    have hlt : ((k + 1 : ℕ) : WithBot ℕ) < ((k + 2 : ℕ) : WithBot ℕ) :=
-      WithBot.coe_lt_coe.mpr (Nat.lt_succ_self (k + 1))
-    simpa [Finset.card_univ, Fintype.card_fin] using lt_of_le_of_lt hle hlt
-  let nodes : Fin (k + 2) → ℝ := fun i => (i.val : ℝ) / ((k + 1 : ℕ) : ℝ)
-  have hnodes_inj : Set.InjOn nodes (Finset.univ : Finset (Fin (k + 2))) := by
-    intro i _ j _ hij
-    have hkpos : ((k + 1 : ℕ) : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero k)
-    have hmul : (i.val : ℝ) = (j.val : ℝ) := (div_left_inj' hkpos).mp hij
-    exact Fin.ext (Nat.cast_injective hmul)
-  have hr_eval : ∀ i ∈ (Finset.univ : Finset (Fin (k + 2))), r.eval (nodes i) = 0 := by
-    intro i _
-    have hmem : nodes i ∈ I := by
-      have hkpos : (0 : ℝ) < ((k + 1 : ℕ) : ℝ) := Nat.cast_pos.mpr (Nat.succ_pos k)
-      refine ⟨div_nonneg (Nat.cast_nonneg i.val) (le_of_lt hkpos), ?_⟩
-      rw [div_le_one hkpos]
-      exact Nat.cast_le.mpr (Nat.le_of_lt_succ i.2)
-    simp [r, hq_eq (nodes i) hmem]
-  exact hr_ne (Polynomial.eq_zero_of_degree_lt_of_eval_index_eq_zero Finset.univ
-    hnodes_inj hr_deg_lt hr_eval)
+  let I : Set ℝ := Set.Icc 0 1
+  let V : Submodule ℝ C(I, ℝ) :=
+    (Polynomial.degreeLT ℝ (k + 1)).map (Polynomial.toContinuousMapOnAlgHom I).toLinearMap
+  have : FiniteDimensional ℝ (Polynomial.degreeLT ℝ (k + 1)) :=
+    Module.Finite.equiv (Polynomial.degreeLTEquiv ℝ (k + 1)).symm
+  have hmem : (Polynomial.X ^ (k + 1) : ℝ[X]).toContinuousMapOn I ∈ V := by
+    refine V.closed_of_finiteDimensional.closure_subset (Metric.mem_closure_iff.mpr fun ε hε => ?_)
+    obtain ⟨u, hu, hubd⟩ := huniv 1 le_rfl ((fun t : ℝ => fun _ : Fin 1 => t) '' I)
+      (isCompact_Icc.image (by fun_prop)) (fun x => x 0 ^ (k + 1)) (by fun_prop) hε
+    obtain ⟨q, hqdeg, hqeval⟩ := exists_poly_of_mem_fnnSpace_poly hσp hu
+    refine ⟨q.toContinuousMapOn I, ⟨q, Polynomial.mem_degreeLT.mpr ?_, rfl⟩, ?_⟩
+    · exact Polynomial.degree_le_natDegree.trans_lt
+        (by exact_mod_cast Nat.lt_succ_of_le hqdeg)
+    · refine (ContinuousMap.dist_lt_iff hε).mpr fun x => ?_
+      have hbd := hubd (fun _ => x.1) ⟨x.1, x.2, rfl⟩
+      rw [hqeval] at hbd
+      simpa [Real.dist_eq] using hbd
+  -- Hence `t ^ (k + 1)` agrees on `[0, 1]`, and so everywhere, with such a polynomial.
+  obtain ⟨q, hq, hqX⟩ := hmem
+  have hqe : q = Polynomial.X ^ (k + 1) := Polynomial.eq_of_infinite_eval_eq _ _
+    ((Set.Icc_infinite (zero_lt_one' ℝ)).mono fun t ht => congrArg (fun f : C(I, ℝ) => f ⟨t, ht⟩) hqX)
+  have h := Polynomial.mem_degreeLT.mp hq
+  rw [hqe, Polynomial.degree_X_pow] at h
+  exact lt_irrefl _ h
 
 end PolynomialNotUniversal
 
@@ -302,146 +238,70 @@ private lemma contDiff_mollify (φ : ContDiffBump (0 : ℝ)) {σ : ℝ → ℝ} 
   φ.hasCompactSupport_normed.contDiff_convolution_left
     (ContinuousLinearMap.lsmul ℝ ℝ) φ.contDiff_normed hσ.locallyIntegrable
 
-private lemma intervalIntegral_eq_sum_grid (F : ℝ → ℝ) (hF : Continuous F) (a step : ℝ) :
-    ∀ N : ℕ,
-      (∫ y in a..(a + (N : ℝ) * step), F y) =
-        ∑ k ∈ Finset.range N,
-          ∫ y in (a + (k : ℝ) * step)..(a + ((k + 1 : ℕ) : ℝ) * step), F y
-  | 0 => by simp
-  | N + 1 => by
-    rw [Finset.sum_range_succ, ← intervalIntegral_eq_sum_grid F hF a step N]
-    exact (intervalIntegral.integral_add_adjacent_intervals
-      (hF.intervalIntegrable _ _) (hF.intervalIntegrable _ _)).symm
-
-private lemma mollify_eq_intervalIntegral (φ : ContDiffBump (0 : ℝ)) (σ : ℝ → ℝ) (x : ℝ) :
-    mollify φ σ x = ∫ y in (-φ.rOut)..φ.rOut, φ.normed volume y * σ (x - y) := by
-  have hle : -φ.rOut ≤ φ.rOut := by linarith [φ.rOut_pos]
-  rw [intervalIntegral.integral_of_le hle]
-  change (∫ y, φ.normed volume y * σ (x - y)) =
-    ∫ y in Set.Ioc (-φ.rOut) φ.rOut, φ.normed volume y * σ (x - y)
-  symm
-  refine MeasureTheory.setIntegral_eq_integral_of_forall_compl_eq_zero fun y hy => ?_
-  have hdist : φ.rOut ≤ dist y 0 := by
-    rw [Real.dist_eq, sub_zero]
-    simp only [Set.mem_Ioc, not_and_or, not_lt, not_le] at hy
-    rcases hy with hy | hy
-    · rw [abs_of_nonpos (by linarith [φ.rOut_pos])]; linarith
-    · rw [abs_of_pos (lt_trans φ.rOut_pos hy)]; exact le_of_lt hy
-  have hzero : φ y = 0 := φ.zero_of_le_dist hdist
-  simp [ContDiffBump.normed_def, hzero]
-
+/-- A mollification of `σ` is an integral of approximable functions `x ↦ φ y * σ (x - y)` over a
+compact interval, with values in `C([a, b], ℝ)`; it stays in the closed subspace they span. -/
 private lemma approxByFNN_mollify (φ : ContDiffBump (0 : ℝ)) {σ : ℝ → ℝ} (hσ : Continuous σ) :
     ApproxByFNN σ (mollify φ σ) := by
   refine approxByFNN_of_approx fun a b ε hε => ?_
-  by_cases hab : a ≤ b
-  · set R : ℝ := φ.rOut
-    have hR : 0 < R := φ.rOut_pos
-    let F : ℝ × ℝ → ℝ := fun p => φ.normed volume p.2 * σ (p.1 - p.2)
-    have hF_cont : Continuous F :=
-      (φ.continuous_normed.comp continuous_snd).mul
-        (hσ.comp (continuous_fst.sub continuous_snd))
-    have hcomp : IsCompact (Set.Icc a b ×ˢ Set.Icc (-R) R) := isCompact_Icc.prod isCompact_Icc
-    have hunif : UniformContinuousOn F (Set.Icc a b ×ˢ Set.Icc (-R) R) :=
-      hcomp.uniformContinuousOn_of_continuous hF_cont.continuousOn
-    rw [Metric.uniformContinuousOn_iff] at hunif
-    set η : ℝ := ε / (4 * R)
-    have hη : 0 < η := div_pos hε (by positivity)
-    rcases hunif η hη with ⟨δ, hδ, hδ_spec⟩
-    obtain ⟨N₀, hN₀⟩ := exists_nat_gt ((2 * R) / δ)
-    set N : ℕ := max N₀ 1
-    have hN_pos : 0 < N := lt_of_lt_of_le zero_lt_one (le_max_right N₀ 1)
-    have hN_real : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr hN_pos
-    set step : ℝ := (2 * R) / (N : ℝ)
-    have hstep_pos : 0 < step := div_pos (by linarith) hN_real
-    have hstep_lt : step < δ := by
-      have h1 : (2 * R) / δ < (N : ℝ) :=
-        lt_of_lt_of_le hN₀ (Nat.cast_le.mpr (le_max_left N₀ 1))
-      have h2 : 2 * R < (N : ℝ) * δ := (div_lt_iff₀ hδ).mp h1
-      exact (div_lt_iff₀ hN_real).mpr (by linarith)
-    let yGrid : ℕ → ℝ := fun k => -R + (k : ℝ) * step
-    have hyGrid_N : yGrid N = R := by
-      dsimp [yGrid, step]
-      rw [mul_div_cancel₀ _ (ne_of_gt hN_real)]
-      ring
-    have hyGrid_mem : ∀ k ≤ N, yGrid k ∈ Set.Icc (-R) R := by
-      intro k hk
-      constructor
-      · dsimp [yGrid]
-        have : 0 ≤ (k : ℝ) * step := mul_nonneg (Nat.cast_nonneg k) (le_of_lt hstep_pos)
-        linarith
-      · have hk' : (k : ℝ) ≤ (N : ℝ) := Nat.cast_le.mpr hk
-        have hmul : (k : ℝ) * step ≤ (N : ℝ) * step :=
-          mul_le_mul_of_nonneg_right hk' (le_of_lt hstep_pos)
-        have hNstep : (N : ℝ) * step = 2 * R := mul_div_cancel₀ _ (ne_of_gt hN_real)
-        dsimp [yGrid]; linarith
-    let gR : ℝ → ℝ := fun x =>
-      ∑ k ∈ Finset.range N, (step * φ.normed volume (yGrid k)) * σ (x - yGrid k)
-    refine ⟨gR, ?_, fun x hx => ?_⟩
-    · refine approxByFNN_finset_sum (Finset.range N) _ fun k _ => ?_
-      refine approxByFNN_smul _ ?_
-      have haff := approxByFNN_comp_affine (approxByFNN_self σ) 1 (-yGrid k)
-      simpa [one_mul, sub_eq_add_neg] using haff
-    · have hFx_cont : Continuous (fun y => F (x, y)) :=
-        hF_cont.comp (continuous_const.prodMk continuous_id)
-      have hint_eq : mollify φ σ x =
-          ∑ k ∈ Finset.range N, ∫ y in yGrid k..yGrid (k + 1), F (x, y) := by
-        rw [mollify_eq_intervalIntegral]
-        have h1 := intervalIntegral_eq_sum_grid (fun y => F (x, y)) hFx_cont (-R) step N
-        simpa [R, yGrid, hyGrid_N] using h1
-      have hterm_diff : ∀ k ∈ Finset.range N,
-          |(∫ y in yGrid k..yGrid (k + 1), F (x, y)) -
-              (step * φ.normed volume (yGrid k)) * σ (x - yGrid k)| ≤ η * step := by
-        intro k hk
-        have hklt : k < N := Finset.mem_range.mp hk
-        have hsub_len : yGrid (k + 1) - yGrid k = step := by
-          dsimp [yGrid]; push_cast; ring
-        have hconst : (step * φ.normed volume (yGrid k)) * σ (x - yGrid k) =
-            ∫ _ in yGrid k..yGrid (k + 1), F (x, yGrid k) := by
-          rw [intervalIntegral.integral_const, smul_eq_mul, hsub_len]
-          dsimp [F]; ring
-        rw [hconst, ← intervalIntegral.integral_sub
-          (hFx_cont.intervalIntegrable _ _) intervalIntegrable_const]
-        have hle_grid : yGrid k ≤ yGrid (k + 1) := by linarith
-        have hbound : ∀ y ∈ Set.uIoc (yGrid k) (yGrid (k + 1)),
-            ‖F (x, y) - F (x, yGrid k)‖ ≤ η := by
-          intro y hy
-          rw [Set.uIoc_of_le hle_grid] at hy
-          have hy_mem : y ∈ Set.Icc (-R) R :=
-            ⟨le_trans (hyGrid_mem k (le_of_lt hklt)).1 (le_of_lt hy.1),
-             le_trans hy.2 (hyGrid_mem (k + 1) hklt).2⟩
-          have hdist : dist (x, y) (x, yGrid k) < δ := by
-            rw [Prod.dist_eq, dist_self, max_eq_right dist_nonneg, Real.dist_eq,
-              abs_of_pos (sub_pos.mpr hy.1)]
-            linarith [hy.2, hsub_len, hstep_lt]
-          have hlt := hδ_spec (x, y) ⟨hx, hy_mem⟩ (x, yGrid k)
-            ⟨hx, hyGrid_mem k (le_of_lt hklt)⟩ hdist
-          rw [Real.dist_eq] at hlt
-          simpa [Real.norm_eq_abs] using le_of_lt hlt
-        have hni := intervalIntegral.norm_integral_le_of_norm_le_const hbound
-        rw [Real.norm_eq_abs, hsub_len, abs_of_pos hstep_pos] at hni
-        exact hni
-      have hsum_le : |mollify φ σ x - gR x| ≤ (N : ℝ) * (η * step) := by
-        rw [hint_eq]
-        dsimp [gR]
-        rw [← Finset.sum_sub_distrib]
-        calc
-          |∑ k ∈ Finset.range N, ((∫ y in yGrid k..yGrid (k + 1), F (x, y)) -
-              (step * φ.normed volume (yGrid k)) * σ (x - yGrid k))|
-              ≤ ∑ k ∈ Finset.range N,
-                  |(∫ y in yGrid k..yGrid (k + 1), F (x, y)) -
-                    (step * φ.normed volume (yGrid k)) * σ (x - yGrid k)| :=
-                Finset.abs_sum_le_sum_abs _ _
-          _ ≤ ∑ _k ∈ Finset.range N, (η * step) := Finset.sum_le_sum hterm_diff
-          _ = (N : ℝ) * (η * step) := by simp
-      have hfinal : (N : ℝ) * (η * step) = ε / 2 := by
-        dsimp [η, step]
-        field_simp [ne_of_gt hR, ne_of_gt hN_real]
-        ring
-      linarith
-  · refine ⟨0, approxByFNN_zero σ, fun t ht => ?_⟩
-    exact absurd (le_trans ht.1 ht.2) hab
+  let V : Submodule ℝ C(Set.Icc a b, ℝ) :=
+    { carrier := {f | ∃ g, ApproxByFNN σ g ∧ ∀ t, f t = g t}
+      zero_mem' := ⟨0, approxByFNN_zero σ, fun _ => rfl⟩
+      add_mem' := fun ⟨g, hg, h⟩ ⟨g', hg', h'⟩ =>
+        ⟨_, approxByFNN_add hg hg', fun t => congrArg₂ (· + ·) (h t) (h' t)⟩
+      smul_mem' := fun c _ ⟨g, hg, h⟩ =>
+        ⟨_, approxByFNN_smul c hg, fun t => congrArg (c * ·) (h t)⟩ }
+  let f : C(ℝ, C(Set.Icc a b, ℝ)) := ContinuousMap.curry
+    ⟨fun p : ℝ × Set.Icc a b => φ.normed volume p.1 * σ (p.2 - p.1),
+      (φ.continuous_normed.comp continuous_fst).mul (hσ.comp (by fun_prop))⟩
+  have hf : ∀ y, f y ∈ V := fun y => ⟨_, approxByFNN_smul (φ.normed volume y)
+    (approxByFNN_comp_affine (approxByFNN_self σ) 1 (-y)), fun t => by
+      simp [f, sub_eq_add_neg]⟩
+  set I := Set.Icc (-φ.rOut) φ.rOut
+  have hI : volume I ≠ 0 := by simp [I, φ.rOut_pos]
+  have hfi : IntegrableOn f I := f.continuous.continuousOn.integrableOn_compact isCompact_Icc
+  have hmem : ∫ y in I, f y ∈ V.topologicalClosure := by
+    rw [← measure_smul_setAverage f isCompact_Icc.measure_lt_top.ne]
+    exact V.topologicalClosure.smul_mem _ (V.topologicalClosure.convex.set_average_mem
+      V.isClosed_topologicalClosure hI isCompact_Icc.measure_lt_top.ne
+      (.of_forall fun y => V.le_topologicalClosure (hf y)) hfi)
+  obtain ⟨h, ⟨g, hg, hgh⟩, hd⟩ := Metric.mem_closure_iff.mp hmem ε hε
+  refine ⟨g, hg, fun t ht => ?_⟩
+  have key := (ContinuousMap.dist_apply_le_dist ⟨t, ht⟩).trans_lt hd
+  rw [ContinuousMap.integral_apply hfi, hgh, Real.dist_eq] at key
+  have hsupp : ∫ y in I, f y ⟨t, ht⟩ = mollify φ σ t :=
+    setIntegral_eq_integral_of_forall_compl_eq_zero fun y hy => by
+      have : φ y = 0 := φ.zero_of_le_dist (by
+        rw [Real.dist_eq, sub_zero]
+        exact (not_le.mp fun h => hy (abs_le.mp h)).le)
+      simp [f, ContDiffBump.normed_def, this]
+  rwa [hsupp] at key
 
 /-! ### Step 2: Differentiating with respect to the weight parameter -/
+
+/-- If `F s` is approximable for every `s` and has a jointly continuous derivative `G s` in `s`,
+then `G s` is approximable: by the mean value theorem the difference quotients converge to it
+uniformly on compact intervals. -/
+private lemma approxByFNN_of_hasDerivAt {σ : ℝ → ℝ} {F G : ℝ → ℝ → ℝ}
+    (hF : ∀ s, ApproxByFNN σ (F s)) (hG : Continuous (Function.uncurry G))
+    (hd : ∀ s x, HasDerivAt (fun s => F s x) (G s x) s) (s : ℝ) : ApproxByFNN σ (G s) := by
+  refine approxByFNN_of_approx fun a b ε hε => ?_
+  have hev : ∀ᶠ r in 𝓝 s, ∀ x ∈ Set.Icc a b, |G s x - G r x| < ε := by
+    refine isCompact_Icc.eventually_forall_of_forall_eventually fun x _ => ?_
+    have hc : Continuous fun p : ℝ × ℝ => |G s p.2 - G p.1 p.2| :=
+      ((hG.comp (by fun_prop : Continuous fun p : ℝ × ℝ => (s, p.2))).sub hG).abs
+    exact hc.continuousAt.eventually_lt_const (by simpa using hε)
+  obtain ⟨δ, hδ, h⟩ := Metric.eventually_nhds_iff.mp hev
+  refine ⟨fun x => (δ / 2)⁻¹ * (F (s + δ / 2) x - F s x),
+    approxByFNN_smul _ (approxByFNN_sub (hF _) (hF _)), fun x hx => ?_⟩
+  obtain ⟨r, hr, hr'⟩ := exists_hasDerivAt_eq_slope (fun s => F s x) (fun s => G s x)
+    (lt_add_of_pos_right s (half_pos hδ)) (fun r _ => (hd r x).continuousAt.continuousWithinAt)
+    fun r _ => hd r x
+  rw [add_sub_cancel_left, div_eq_inv_mul] at hr'
+  change |G s x - (δ / 2)⁻¹ * (F (s + δ / 2) x - F s x)| < ε
+  rw [← hr']
+  refine h ?_ x hx
+  rw [Real.dist_eq, abs_of_pos (sub_pos.mpr hr.1)]
+  linarith [hr.2]
 
 private lemma approxByFNN_pow_mul_iteratedDeriv {σ g : ℝ → ℝ}
     (hg : ContDiff ℝ (⊤ : ℕ∞) g) (happrox : ApproxByFNN σ g) :
@@ -450,130 +310,17 @@ private lemma approxByFNN_pow_mul_iteratedDeriv {σ g : ℝ → ℝ}
   | 0, w, b => by
     simpa using approxByFNN_comp_affine happrox w b
   | k + 1, w, b => by
-    have ih := approxByFNN_pow_mul_iteratedDeriv hg happrox k
-    refine approxByFNN_of_approx fun a' b' ε hε => ?_
-    set M : ℝ := max (max |a'| |b'|) 1
-    have hM1 : 1 ≤ M := le_max_right _ _
-    have hMpos : 0 < M := lt_of_lt_of_le zero_lt_one hM1
-    set gk : ℝ → ℝ := iteratedDeriv k g
-    set gk1 : ℝ → ℝ := iteratedDeriv (k + 1) g
-    have hgk_diff : Differentiable ℝ gk :=
+    have hd : Differentiable ℝ (iteratedDeriv k g) :=
       hg.differentiable_iteratedDeriv k (WithTop.coe_lt_coe.mpr (ENat.natCast_lt_top k))
-    have hgk_deriv : ∀ z : ℝ, HasDerivAt gk (gk1 z) z := by
-      intro z
-      have hd := (hgk_diff z).hasDerivAt
-      rwa [← iteratedDeriv_succ] at hd
-    have hgk1_cont : Continuous gk1 := hg.continuous_iteratedDeriv (k + 1) (by simp)
-    set R : ℝ := |w| * M + |b| + M
-    have hunif : UniformContinuousOn gk1 (Set.Icc (-R) R) :=
-      isCompact_Icc.uniformContinuousOn_of_continuous hgk1_cont.continuousOn
-    rw [Metric.uniformContinuousOn_iff] at hunif
-    set η : ℝ := ε / (2 * M ^ (k + 1))
-    have hη : 0 < η := div_pos hε (by positivity)
-    rcases hunif η hη with ⟨δ, hδ, hδ_spec⟩
-    set h : ℝ := min (δ / (2 * M)) (1 / 2)
-    have hh_pos : 0 < h := lt_min (div_pos hδ (by positivity)) (by norm_num)
-    have hh_ne : h ≠ 0 := ne_of_gt hh_pos
-    have hh_le_one : h ≤ 1 := le_trans (min_le_right _ _) (by norm_num)
-    have hhM_lt : h * M < δ := by
-      have h1 : h ≤ δ / (2 * M) := min_le_left _ _
-      have h2 : h * M ≤ (δ / (2 * M)) * M :=
-        mul_le_mul_of_nonneg_right h1 (le_of_lt hMpos)
-      have h3 : (δ / (2 * M)) * M = δ / 2 := by
-        field_simp [ne_of_gt hMpos]
-      linarith
-    let Dh : ℝ → ℝ := fun x =>
-      h⁻¹ * (x ^ k * gk ((w + h) * x + b) - x ^ k * gk (w * x + b))
-    refine ⟨Dh, approxByFNN_smul h⁻¹ (approxByFNN_sub (ih (w + h) b) (ih w b)), fun x hx => ?_⟩
-    have hxM : |x| ≤ M := by
-      rw [abs_le]
-      have ha : -M ≤ a' := by
-        have h1 : |a'| ≤ M := le_trans (le_max_left _ _) (le_max_left _ _)
-        linarith [(abs_le.mp h1).1]
-      have hb : b' ≤ M := by
-        have h1 : |b'| ≤ M := le_trans (le_max_right _ _) (le_max_left _ _)
-        linarith [(abs_le.mp h1).2]
-      exact ⟨le_trans ha hx.1, le_trans hx.2 hb⟩
-    have hwx_mem : w * x + b ∈ Set.Icc (-R) R := by
-      have habs : |w * x + b| ≤ |w| * M + |b| := by
-        calc
-          |w * x + b| ≤ |w * x| + |b| := abs_add_le _ _
-          _ = |w| * |x| + |b| := by rw [abs_mul]
-          _ ≤ |w| * M + |b| := by
-            have := mul_le_mul_of_nonneg_left hxM (abs_nonneg w)
-            linarith
-      rw [abs_le] at habs
-      exact ⟨by dsimp [R]; linarith, by dsimp [R]; linarith⟩
-    -- Apply the mean value inequality on `closedBall 0 (h * M)` to
-    -- `ψ(t) = gk (w * x + b + t) - t * gk1 (w * x + b)`.
-    let ψ : ℝ → ℝ := fun t => gk (w * x + b + t) - t * gk1 (w * x + b)
-    let ψ' : ℝ → ℝ := fun t => gk1 (w * x + b + t) - gk1 (w * x + b)
-    have hψ_deriv : ∀ t : ℝ, HasDerivAt ψ (ψ' t) t := by
-      intro t
-      have h1 : HasDerivAt (fun s : ℝ => gk (w * x + b + s)) (gk1 (w * x + b + t) * 1) t :=
-        (hgk_deriv (w * x + b + t)).comp t ((hasDerivAt_id t).const_add (w * x + b))
-      have h2 : HasDerivAt (fun s : ℝ => s * gk1 (w * x + b)) (1 * gk1 (w * x + b)) t :=
-        (hasDerivAt_id t).mul_const (gk1 (w * x + b))
-      simpa [ψ, ψ'] using h1.fun_sub h2
-    let S : Set ℝ := Metric.closedBall (0 : ℝ) (h * M)
-    have hψ'_bound : ∀ t ∈ S, ‖ψ' t‖ ≤ η := by
-      intro t ht
-      have ht_le : |t| ≤ h * M := by simpa [S, Metric.mem_closedBall, Real.dist_eq] using ht
-      have ht_le_M : |t| ≤ M := le_trans ht_le (by nlinarith)
-      have ht_mem : w * x + b + t ∈ Set.Icc (-R) R := by
-        have habs : |w * x + b + t| ≤ R := by
-          calc
-            |w * x + b + t| ≤ |w * x + b| + |t| := abs_add_le _ _
-            _ ≤ |w * x| + |b| + |t| := by linarith [abs_add_le (w * x) b]
-            _ = |w| * |x| + |b| + |t| := by rw [abs_mul]
-            _ ≤ |w| * M + |b| + M := by
-              have := mul_le_mul_of_nonneg_left hxM (abs_nonneg w)
-              linarith
-        exact abs_le.mp habs
-      have hdist : dist (w * x + b + t) (w * x + b) < δ := by
-        rw [Real.dist_eq]
-        have : w * x + b + t - (w * x + b) = t := by ring
-        rw [this]
-        exact lt_of_le_of_lt ht_le hhM_lt
-      have hlt := hδ_spec (w * x + b + t) ht_mem (w * x + b) hwx_mem hdist
-      rw [Real.dist_eq] at hlt
-      simpa [ψ', Real.norm_eq_abs] using le_of_lt hlt
-    have h0S : (0 : ℝ) ∈ S := Metric.mem_closedBall_self (by positivity)
-    have hhxS : h * x ∈ S := by
-      simp only [S, Metric.mem_closedBall, Real.dist_eq, sub_zero, abs_mul, abs_of_pos hh_pos]
-      exact mul_le_mul_of_nonneg_left hxM (le_of_lt hh_pos)
-    have hmvt := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
-      (fun t _ => (hψ_deriv t).hasDerivWithinAt) hψ'_bound (convex_closedBall 0 (h * M)) h0S hhxS
-    simp only [Real.norm_eq_abs, sub_zero] at hmvt
-    have hψ_diff : ψ (h * x) - ψ 0 =
-        gk ((w + h) * x + b) - gk (w * x + b) - h * x * gk1 (w * x + b) := by
-      dsimp [ψ]
-      have harg : w * x + b + h * x = (w + h) * x + b := by ring
-      rw [harg, add_zero]
-      ring
-    have halg : x ^ (k + 1) * gk1 (w * x + b) - Dh x =
-        -(h⁻¹ * x ^ k * (ψ (h * x) - ψ 0)) := by
-      rw [hψ_diff]
-      dsimp [Dh]
-      field_simp [hh_ne]
-      ring
-    have hx_pow_le : |x| ^ (k + 1) ≤ M ^ (k + 1) :=
-      pow_le_pow_left₀ (abs_nonneg x) hxM (k + 1)
-    calc
-      |x ^ (k + 1) * gk1 (w * x + b) - Dh x|
-          = |-(h⁻¹ * x ^ k * (ψ (h * x) - ψ 0))| := by rw [halg]
-      _ = h⁻¹ * |x| ^ k * |ψ (h * x) - ψ 0| := by
-            rw [abs_neg, abs_mul, abs_mul, abs_inv, abs_of_pos hh_pos, abs_pow]
-      _ ≤ h⁻¹ * |x| ^ k * (η * |h * x|) :=
-            mul_le_mul_of_nonneg_left hmvt (by positivity)
-      _ = η * |x| ^ (k + 1) := by
-            rw [abs_mul, abs_of_pos hh_pos, pow_succ]
-            field_simp [hh_ne]
-      _ ≤ η * M ^ (k + 1) := mul_le_mul_of_nonneg_left hx_pow_le (le_of_lt hη)
-      _ = ε / 2 := by
-            dsimp [η]
-            field_simp [ne_of_gt (pow_pos hMpos (k + 1))]
-      _ < ε := half_lt_self hε
+    have hc : Continuous (iteratedDeriv (k + 1) g) := hg.continuous_iteratedDeriv (k + 1) (by simp)
+    refine approxByFNN_of_hasDerivAt
+      (fun w => approxByFNN_pow_mul_iteratedDeriv hg happrox k w b)
+      (G := fun w x => x ^ (k + 1) * iteratedDeriv (k + 1) g (w * x + b)) (by fun_prop)
+      (fun w x => ?_) w
+    have h := (((hd (w * x + b)).hasDerivAt.comp w
+      (((hasDerivAt_id w).mul_const x).add_const b))).const_mul (x ^ k)
+    rw [← iteratedDeriv_succ] at h
+    exact h.congr_deriv (by ring)
 
 /-! ### Step 3: Nonvanishing `k`-th derivative of some mollification -/
 
@@ -830,25 +577,11 @@ theorem relu_quantum_state_exact {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
     have harg : (∑ i : Fin n, (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i) +
         (1 - ∑ i : Fin n, if u i = 0 then (0 : ℝ) else 1) =
         1 - ∑ i : Fin n, if v i = u i then (0 : ℝ) else 1 := by
-      have hterm : ∀ i : Fin n,
-          (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i -
-          (if u i = 0 then (0 : ℝ) else 1) =
-          -(if v i = u i then (0 : ℝ) else 1) := by
-        intro i
-        have hu : u i = 0 ∨ u i = 1 := by omega
-        have hv : v i = 0 ∨ v i = 1 := by omega
-        rcases hu with hu | hu <;> rcases hv with hv | hv <;>
-          simp [hu, hv, bitEmbed]
-      calc
-        (∑ i : Fin n, (if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i) +
-            (1 - ∑ i : Fin n, if u i = 0 then (0 : ℝ) else 1)
-            = 1 + ∑ i : Fin n, ((if u i = 0 then (-1 : ℝ) else 1) * bitEmbed v i -
-                (if u i = 0 then (0 : ℝ) else 1)) := by
-              rw [Finset.sum_sub_distrib]; ring
-        _ = 1 + ∑ i : Fin n, -(if v i = u i then (0 : ℝ) else 1) := by
-              congr 1; exact Finset.sum_congr rfl fun i _ => hterm i
-        _ = 1 - ∑ i : Fin n, if v i = u i then (0 : ℝ) else 1 := by
-              rw [Finset.sum_neg_distrib]; ring
+      rw [add_sub_left_comm, ← Finset.sum_sub_distrib, sub_eq_add_neg, ← Finset.sum_neg_distrib]
+      refine congrArg (1 + ·) (Finset.sum_congr rfl fun i _ => ?_)
+      rcases (by omega : u i = 0 ∨ u i = 1) with hu | hu <;>
+        rcases (by omega : v i = 0 ∨ v i = 1) with hv | hv <;>
+        simp [hu, hv, bitEmbed]
     rw [harg]
     by_cases hvu : v = u
     · subst hvu
@@ -877,17 +610,7 @@ theorem relu_quantum_state_exact {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) :
       rw [← Finset.sum_coe_sort S]
       refine Fintype.sum_equiv e _ _ fun j => ?_
       simp only [w, b, hspike (e j).1 v]
-    rw [h1]
-    by_cases hv : v ∈ S
-    · rw [ite_eq_left hv, Finset.sum_eq_single v]
-      · simp
-      · intro u _ huv
-        simp [Ne.symm huv]
-      · intro hnot; exact absurd hv hnot
-    · rw [ite_eq_right hv]
-      refine Finset.sum_eq_zero fun u hu => ?_
-      have hne : v ≠ u := fun h => hv (h ▸ hu)
-      simp [hne]
+    simp [h1]
   refine ⟨w, b, C, ?_, ?_⟩
   · calc
       S.card ≤ (Finset.univ : Finset (Fin n → Fin 2)).card := Finset.card_le_univ S
@@ -1126,41 +849,15 @@ theorem llps_quantum_state_exact_iff {σ : ℝ → ℝ} (hσ : Continuous σ) :
         simp [hzero]
       · intro h; exact absurd (Finset.mem_univ _) h
     have hnet_sum : hypercubeAltSum (fun v : Fin n → Fin 2 => netEval (bitEmbed v)) = 0 := by
-      have heval_poly : ∀ v : Fin n → Fin 2,
-          netEval (bitEmbed v) =
-          ∑ j : Fin m, c j *
-            ∑ r ∈ Finset.range (p.natDegree + 1),
-              p.coeff r * (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r := by
-        intro v
-        dsimp only [netEval]
-        refine Finset.sum_congr rfl fun j _ => ?_
-        congr 1
-        rw [hp, Polynomial.eval_eq_sum_range]
-      have hstep : hypercubeAltSum (fun v : Fin n → Fin 2 => netEval (bitEmbed v)) =
-          ∑ v : Fin n → Fin 2, (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) *
-            (∑ j : Fin m, c j *
-              ∑ r ∈ Finset.range (p.natDegree + 1),
-                p.coeff r * (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r) := by
-        unfold hypercubeAltSum
-        exact Finset.sum_congr rfl fun v _ => by dsimp only; rw [heval_poly v]
-      rw [hstep]
-      simp_rw [Finset.mul_sum]
+      simp only [hypercubeAltSum, netEval, hp, Polynomial.eval_eq_sum_range, Finset.mul_sum]
       rw [Finset.sum_comm]
       refine Finset.sum_eq_zero fun j _ => ?_
       rw [Finset.sum_comm]
       refine Finset.sum_eq_zero fun r hr => ?_
-      have hr_lt : r < n := Finset.mem_range.mp hr
-      have hpull : (∑ v : Fin n → Fin 2,
-          (∏ i : Fin n, if v i = 1 then (1 : ℝ) else -1) *
-            (c j *
-              (p.coeff r * (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r))) =
-          c j * p.coeff r *
-            hypercubeAltSum (fun v =>
-              (∑ i : Fin n, W j i * bitEmbed v i + b j) ^ r) := by
-        unfold hypercubeAltSum
-        rw [Finset.mul_sum]
-        refine Finset.sum_congr rfl fun v _ => by ring
-      rw [hpull, hypercubeAltSum_affine_pow_eq_zero hr_lt, mul_zero]
+      have h := hypercubeAltSum_affine_pow_eq_zero (Finset.mem_range.mp hr) (W j) (b j)
+      rw [hypercubeAltSum] at h
+      rw [← mul_zero (c j * p.coeff r), ← h, Finset.mul_sum]
+      exact Finset.sum_congr rfl fun v _ => by ring
     have heq : hypercubeAltSum (fun v : Fin n → Fin 2 => netEval (bitEmbed v)) =
         hypercubeAltSum (fun v : Fin n → Fin 2 => ∏ i : Fin n, bitEmbed v i) := by
       unfold hypercubeAltSum
