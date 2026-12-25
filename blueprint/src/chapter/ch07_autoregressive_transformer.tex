@@ -178,6 +178,27 @@ Let $\chi \ge 1$, let the weights $\eta$ be nonnegative, and let the memories no
 For (2) and (3), suppose that the last spin after the prefix $a_i$ and the suffix $b_j$ can be $1$ exactly if $i = j$, for $i, j \le M$. In a 1D MPS-RNN the last update is an affine function of the memory $h(a_i)$ at the cut, for fixed $b_j$. So there are affine functions $f_j$ with $f_j(h(a_i)) = 0$ exactly for $i \ne j$, and $M \le \chi + 1$. By Theorem~\ref{thm:tensor-rnn} a 2D MPS-RNN with rows of length $L$ has $M \le L \chi + 1$. Now let $a$ and $b$ be the first $L - 1$ spins of the two rows that are above each other. (2) The memory $1 + \sum_r a_r b_r$ is computed by a 2D MPS-RNN, and the last spin can be $1$ if the sum is not $0$. The unit vectors give $M = L - 1 = \chi + 2$. (3) The memory $1 + \prod_r [a_r = b_r]$ is computed by a tensor-RNN, and the last spin can be $1$ if $a = b$. This gives $M = 2^{L-1} = 2^{\chi + 3} > (\chi + 4) \chi + 1$.
 \end{proof}
 
+\begin{theorem}[Strict inclusions for normalized memories]
+\label{thm:tensor-rnn-strict-normalized}
+\lean{RigorousNN.Autoregressive.Tower.exists_signs, RigorousNN.Autoregressive.TensorRNN.prefixProb_eq, RigorousNN.Autoregressive.TensorRNN.scaled, RigorousNN.Autoregressive.TensorRNN.tower_scaled, RigorousNN.Autoregressive.TensorRNN.comparison_pos_iff, RigorousNN.Autoregressive.TensorRNN.card_patterns_le, RigorousNN.Autoregressive.TensorRNN.phaseNet, RigorousNN.Autoregressive.TensorRNN.compare_iff, RigorousNN.Autoregressive.TensorRNN.exists_twoDim_le_card, RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow_l2Scale, RigorousNN.Autoregressive.TensorRNN.testSpins_partialSum, RigorousNN.Autoregressive.TensorRNN.det_openMPS_eq_zero, RigorousNN.Autoregressive.TensorRNN.ratioNet, RigorousNN.Autoregressive.TensorRNN.ratioNet_amplitude, RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS_l2Scale}
+\leanok
+\uses{def:tensor-rnn,thm:tensor-rnn-strict-dim}
+Let the memories be normalized as in~\cite{Wu2023}, let the weights $\eta$ of the constructed networks be positive, and let those of the 1D MPS-RNNs in (2) and (3) be nonnegative.
+\begin{enumerate}
+  \item For $\chi \ge 2$ there is a 1D MPS-RNN of bond dimension $\chi$ on $2(\chi + 1)$ spins whose wave function is not an MPS of bond dimension $\chi$.
+  \item Let $m > 0$ be even. There is a 2D MPS-RNN of bond dimension $2$ on $m + 1$ rows of length $2m$, such that every 1D MPS-RNN with the same wave function has a bond dimension of at least $m/24$.
+  \item For $\chi \ge 2$ there is a 2D MPS-RNN of bond dimension $\chi$ whose wave function is not that of a 1D MPS-RNN of bond dimension $\chi$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) Let the memory be proportional to $(1, S_t)$ with the partial sums $S_t$ of Theorem~\ref{thm:tensor-rnn-strict-dim}. There is no vector term, so the normalization changes the memory only by a positive factor. The conditional probability of $\sigma$ is proportional to $\varepsilon + S_t(\sigma)^2$, where $\varepsilon$ is the weight of the first coordinate. For $\varepsilon = 0$ the matrix of the amplitudes for $\chi + 1$ prefixes and suffixes is triangular and invertible. Its determinant is continuous in $\varepsilon$, so the matrix is invertible for small $\varepsilon > 0$, and an MPS of bond dimension $\chi$ has a singular matrix.
+
+(2) The wave function determines the conditional probabilities. Consider a 1D MPS-RNN of bond dimension $\chi'$ and a cut. For fixed spins after the cut, multiply the memory by the product $s_r$ of the norms of the $r$ steps after the cut. The result is linear in the memory $h$ at the cut and in $s_1, \dots, s_r$, and $s_{r+1}^2$ is a polynomial of degree $2$ in $h, s_1, \dots, s_r$. The sign of $a + b s$ with $s \ge 0$ is determined by the signs of $a$, $b$ and $a^2 - b^2 s^2$. So the sign of $p(0) - \frac14 p(1)$ after $r$ steps is determined by the signs of $6^r$ polynomials of degree $2^{r+1}$ in the $2\chi'$ real coordinates of $h$. By the bound for sign patterns, $m 2^m$ conditions of this kind with $r \le 2m$ have at most $2^{24 m \chi'}$ patterns.
+
+In the 2D MPS-RNN all memories in the first $m$ rows are $(\zeta, 0)/\sqrt2$ with $|\zeta| = 1$. Let $z$ be a primitive root of unity of order $2^m$. The spin $\sigma$ in row $y$ multiplies $\zeta$ by $z^{2^y \sigma}$, so that the memory in each column stores a number with $m$ binary digits. The first $m$ spins of the last row write such a number in the memory in the same way. In the other $m$ steps let $l$ be the memory from the row and $u$ the memory above. The updates are $(l - u, l + u)$ for $\sigma = 0$ and $(2l, 0)$ for $\sigma = 1$, and the weights are $\eta = (1, \frac14)$. The spin $1$ keeps $l$, and $p(0) - \frac14 p(1)$ is a positive multiple of $|l - u|^2$. Hence the $m$ numbers in the last $m$ columns are determined by the conditions, and there are $2^{m^2}$ patterns. This gives $m^2 \le 24 m \chi'$. (3) Take $m = 24 \chi + 2$ in (2).
+\end{proof}
+
 \begin{theorem}[MPS-RNNs with volume-law entanglement]
 \label{thm:mps-rnn-volume-law}
 \lean{RigorousNN.Autoregressive.TensorRNN.stackNet, RigorousNN.Autoregressive.TensorRNN.stack, RigorousNN.Autoregressive.TensorRNN.stackNet_amplitude, RigorousNN.Autoregressive.TensorRNN.mirrorState, RigorousNN.Autoregressive.TensorRNN.tendsto_prod_stackProb, RigorousNN.Autoregressive.TensorRNN.tendsto_traceEntropy, RigorousNN.Autoregressive.TensorRNN.oneRow_volumeLaw, RigorousNN.Autoregressive.TensorRNN.twoDim_volumeLaw}
