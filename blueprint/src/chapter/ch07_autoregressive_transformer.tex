@@ -3,7 +3,7 @@
 Autoregressive neural-network quantum states~\cite{Sharir2020} guarantee exact $\ell^2$ normalization and independent direct sampling without Markov-chain Monte Carlo. Following Wu, Rossi, Vicentini, and Carleo~\cite{Wu2023} and standard multi-head causal self-attention~\cite{Vaswani2017}, we establish:
 \begin{enumerate}
   \item exact universal autoregressive factorization of arbitrary normalized $n$-qubit states;
-  \item an exact zero-overhead bijection between open-boundary Matrix Product States of bond dimension $D$ and one-dimensional linear Tensorial RNNs of hidden dimension $D$, together with an exact unit-normalized Autoregressive Tensorial RNN of hidden dimension $D$ for every right-canonical MPS (proven information-theoretically tight via Schmidt-rank upper bounds) and a two-dimensional area-law Tensorial RNN extension;
+  \item an exact zero-overhead bijection between open-boundary Matrix Product States of bond dimension $D$ and one-dimensional linear Tensorial RNNs of hidden dimension $D$, together with an exact unit-normalized autoregressive tensorial RNN of hidden dimension at most $D$ for every normalized MPS (proven information-theoretically tight via Schmidt-rank upper bounds) and a two-dimensional area-law Tensorial RNN extension;
   \item exact one-layer causal Transformer representations with the optimal number of attention heads: \emph{one} standard-softmax head, with an explicit $O(n)$-parameter readout, realizes every graph state, \emph{every} $n$-qubit Pauli stabilizer state (via causal $\F_2$ reverse row-echelon form), and maximal volume-law entangled states (unconditionally separating $1$-head causal Transformers from periodic MPS of bond dimension $D < 2^{L/2}$ and one-dimensional linear Tensorial RNNs of hidden dimension $D < 2^L$), while a Transformer with no head represents only product states; with an unrestricted readout a single head of key dimension $0$ is already universal.
 \end{enumerate}
 
@@ -63,23 +63,6 @@ An \emph{open-boundary Matrix Product State} of bond dimension $D$ on $n$ sites 
 \begin{proof}
 \leanok
 Part~(1) is an immediate canonical equivalence identifying $\ell = h_0$, $A_k^s = W_k^{(s)}$, and $r = u$, since the recurrent state $h_k$ coincides identically with the left MPS contraction $\ell^\top A_1^{v_1} \cdots A_k^{v_k}$. For part~(2), vectorize the running $D \times D$ matrix product $M_k = A^{v_1} \cdots A^{v_k}$ into $\C^{D^2}$ starting from $h_0 = \operatorname{vec}(I_D)$; right multiplication by $A^{v_k}$ is a fixed linear map on $\C^{D^2}$ independent of site index $k$, and contracting with $\operatorname{vec}(I_D)$ reads out $\Tr(M_L)$.
-\end{proof}
-
-\begin{theorem}[Exact autoregressive tensorial RNN for right-canonical MPS]
-\label{thm:canonical-mps-ar-trnn}
-\lean{RigorousNN.Autoregressive.OpenMPS.IsRightCanonical, RigorousNN.Autoregressive.ARTensorialRNN, RigorousNN.Autoregressive.ARTensorialRNN.toARState, RigorousNN.Autoregressive.ARTensorialRNN.eval, RigorousNN.Autoregressive.canonicalMPS_to_arTensorialRNN}
-\leanok
-\uses{def:ar-state,def:open-mps-trnn,thm:ar-universal}
-Let $n \ge 1$ and let $\Psi_{\mathrm{MPS}}$ be an open-boundary MPS of bond dimension $D$ in right-canonical form: $\|\ell\|_2 = 1$, $\sum_{s \in \{0,1\}} A_k^s (A_k^s)^\dagger = I_D$ for all $1 \le k < n$, and $\sum_{s \in \{0,1\}} (A_n^s r)(A_n^s r)^\dagger = I_D$~\cite{Wu2023}. Then $\Psi_{\mathrm{MPS}}$ is realized \emph{identically} by a unit-normalized autoregressive tensorial RNN of hidden dimension \emph{exactly} $D$ with renormalized hidden-state updates
-\[
-  u_k(s) = h_{k-1} A_k^s, \qquad
-  h_k = \frac{u_k(v_k)}{\|u_k(v_k)\|_2},
-\]
-conditional amplitudes $\psi_k(s \mid v_{<k}) = \|u_k(s)\|_2$ for $k < n$, and final conditional amplitude $\psi_n(s \mid v_{<n}) = u_n(s)^\top r$ carrying the exact complex phase.
-\end{theorem}
-\begin{proof}
-\leanok
-Whenever $\|h_{k-1}\|_2 = 1$, the right-isometry condition gives $\sum_{s \in \{0,1\}} \|h_{k-1} A_k^s\|_2^2 = h_{k-1}(\sum_s A_k^s (A_k^s)^\dagger) h_{k-1}^\dagger = \|h_{k-1}\|_2^2 = 1$ for $k < n$, and similarly $\sum_s |h_{n-1} A_n^s r|^2 = 1$ at $k = n$ (falling back to $\delta_{s,0}$ if an intermediate vector vanishes). Thus every site defines a unit-normalized conditional amplitude, guaranteeing $\sum_v |\Psi(v)|^2 = 1$ by Theorem~\ref{thm:ar-universal}. On any configuration where all intermediate norms $\|u_k(v_k)\|_2$ are nonzero, the renormalizing denominators telescope against $\prod_{k=1}^{n-1} \|u_k(v_k)\|_2$ to recover $\ell^\top A_1^{v_1}\cdots A_n^{v_n} r$ identically; if some first step has $u_{k_0}(v_{k_0}) = 0$, both the autoregressive product and the MPS contraction vanish identically.
 \end{proof}
 
 \begin{theorem}[Information-theoretic tightness and 2D tensor networks]
@@ -546,15 +529,15 @@ For bits $u, w \in \{0, 1\}$, $\ReLU(u + w - 1) = u w$, so a depth-$1$, $L$-neur
 \lean{RigorousNN.Autoregressive.RightCanonicalMPS, RigorousNN.Autoregressive.RightCanonicalMPS.toARState, RigorousNN.Autoregressive.RightCanonicalMPS.toARState_eval, RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS, RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS_eval, RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS_entry_norm_le_one, RigorousNN.Autoregressive.exists_rightCanonical_of_openMPS}
 \leanok
 \uses{thm:ar-universal,thm:mps-trnn-exact}
-Every unit-normalized open-boundary Matrix Product State $\psi$ of bond dimension $D$ on $n$ sites of local dimension $d$ admits an exact variable-bond right-canonical representation with active bond dimensions $d_0 = d_n = 1$, $d_k \le D$, unit-norm left boundary vector, and right-isometric transfer tensors $\sum_{s < d} A_k^s (A_k^s)^\dagger = I_{d_k}$ at every site $k \in \{0, \dots, n - 1\}$ (resolving the $D \le 2$ rank obstruction of uniform-size right-isometric RNNs at the final site). Consequently:
+Every unit-normalized open-boundary Matrix Product State $\psi$ of bond dimension $D$ on $n$ sites of local dimension $d$ admits an exact variable-bond right-canonical representation with active bond dimensions $d_0 = d_n = 1$, $d_k \le D$, unit-norm left boundary vector, and right-isometric transfer tensors $\sum_{s < d} A_k^s (A_k^s)^\dagger = I_{d_k}$ at every site $k \in \{0, \dots, n - 1\}$. The bond dimensions have to vary, since the sum over $s$ at the last site has rank at most $d$. Consequently:
 \begin{enumerate}
-  \item for $d = 2$ and $n \ge 1$, $\psi$ is realized identically on all $2^n$ basis states by an exact normalized autoregressive quantum state (\texttt{ARState}) whose conditional amplitudes satisfy $\sum_s |\psi_k(s \mid v_{<k})|^2 = 1$ at every site and prefix, with hidden state dimension at most $D$;
+  \item for $d = 2$ and $n \ge 1$, $\psi$ is realized identically on all $2^n$ basis states by an exact normalized autoregressive quantum state (\texttt{ARState}) whose conditional amplitudes satisfy $\sum_s |\psi_k(s \mid v_{<k})|^2 = 1$ at every site and prefix, with hidden state dimension at most $D$~\cite{Wu2023}. The hidden state is updated by $u_k(s) = h_k A_k^s$ and $h_{k+1} = u_k(v_k) / \|u_k(v_k)\|_2$, and $\psi_k(s \mid v_{<k})$ is $\|u_k(s)\|_2$ for $k < n - 1$ and the number $u_{n-1}(s)$ for $k = n - 1$, which carries the phase;
   \item zero-padding recovers a uniform-bond open MPS reproducing $\psi$ identically whose every boundary and transfer-matrix entry has complex modulus at most $1$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-Let $\psi(v) = \ell B_0^{v_0} \cdots B_{n-1}^{v_{n-1}} r$ with $D \times D$ matrices $B_k^s$. Start with $C_n = r$, a $D \times 1$ matrix. For $k = n-1, \dots, 0$, form the matrix with $D$ rows and with entries $(B_k^s C_{k+1})(\alpha, \beta)$ in the column $(s, \beta)$. An orthonormal basis of its row space gives a factorization $B_k^s C_{k+1} = C_k A_k^s$ with $\sum_s A_k^s (A_k^s)^\dagger = I$ and at most $D$ rows of $A_k$. Hence $\psi(v) = y A_0^{v_0} \cdots A_{n-1}^{v_{n-1}}$ with $y = \ell C_0$. Right isometries preserve the total squared norm, so $\|y\| = \|\psi\| = 1$. For $n \ge 1$, replace $A_0^s$ by the single row $y A_0^s$; this gives $d_0 = 1$ and preserves the right isometry. Renormalizing the left-contracted prefix vectors at each step produces an exact \texttt{ARState} matching $\psi$ on all $2^n$ bit strings, and the diagonal entries of $\sum_s A_k^s (A_k^s)^\dagger = I$ force $|A_k^s(\alpha, \beta)| \le 1$ everywhere.
+Let $\psi(v) = \ell B_0^{v_0} \cdots B_{n-1}^{v_{n-1}} r$ with $D \times D$ matrices $B_k^s$. Start with $C_n = r$, a $D \times 1$ matrix. For $k = n-1, \dots, 0$, form the matrix with $D$ rows and with entries $(B_k^s C_{k+1})(\alpha, \beta)$ in the column $(s, \beta)$. An orthonormal basis of its row space gives a factorization $B_k^s C_{k+1} = C_k A_k^s$ with $\sum_s A_k^s (A_k^s)^\dagger = I$ and at most $D$ rows of $A_k$. Hence $\psi(v) = y A_0^{v_0} \cdots A_{n-1}^{v_{n-1}}$ with $y = \ell C_0$. Right isometries preserve the total squared norm, so $\|y\| = \|\psi\| = 1$. For $n \ge 1$, replace $A_0^s$ by the single row $y A_0^s$; this gives $d_0 = 1$ and preserves the right isometry. If $\|h_k\|_2 = 1$, right isometry gives $\sum_s \|h_k A_k^s\|_2^2 = 1$, so the conditional amplitudes are normalized; the fallback is $\delta_{s,0}$ if a prefix vector vanishes. The renormalizing denominators telescope against the factors $\|u_k(v_k)\|_2$, and if some $u_k(v_k)$ is $0$ then both sides are $0$. So the \texttt{ARState} matches $\psi$ on all $2^n$ bit strings, and the diagonal entries of $\sum_s A_k^s (A_k^s)^\dagger = I$ force $|A_k^s(\alpha, \beta)| \le 1$ everywhere.
 \end{proof}
 
 \begin{theorem}[End-to-end neural quantum states for 1D gapped local Hamiltonian ground states]

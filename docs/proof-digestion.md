@@ -467,8 +467,8 @@ zero-hypothesis, kernel-checked end-to-end theorems for gapped local
 Hamiltonians in 1D, quasi-1D strips, and 2D:
 
 - **Exact right-canonicalization (`RigorousNN/Autoregressive/CanonicalMPS.lean`)**:
-  - Resolves the $D \le 2$ rank obstruction of fixed-size right-isometric RNNs
-    at the final site by introducing variable-bond `RightCanonicalMPS n D`
+  - At the final site $\sum_s A_n^s r (A_n^s r)^\dagger$ has rank at most $2$, so right isometry
+    with a fixed bond dimension forces $D \le 2$. Hence the variable-bond `RightCanonicalMPS n D`
     ($d_0 = d_n = 1$, $d_k \le D$, exact right-isometries
     $\sum_s A_k^s (A_k^s)^\dagger = I_{d_k}$ at every site).
   - The proof goes from the right end to the left end. An orthonormal basis of a row space gives
