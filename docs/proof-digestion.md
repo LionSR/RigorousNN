@@ -468,11 +468,12 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
     at the final site by introducing variable-bond `RightCanonicalMPS n D`
     ($d_0 = d_n = 1$, $d_k \le D$, exact right-isometries
     $\sum_s A_k^s (A_k^s)^\dagger = I_{d_k}$ at every site).
-  - Orthonormal bases of suffix subspaces (`stdOrthonormalBasis`) yield exact
-    right-canonicalization (`exists_rightCanonical_of_openMPS`) for every
-    unit-normalized `OpenMPS n D`, producing both an exact normalized
-    autoregressive `ARState n` (`toARState`, `toARState_eval`) and a zero-padded
-    `OpenMPS n D` whose every entry has modulus $\le 1$
+  - The proof goes from the right end to the left end. An orthonormal basis of a row space gives
+    $B_k^s C_{k+1} = C_k A_k^s$ with right-isometric $A_k$ and at most $D$ rows. The remaining row
+    vector has norm $1$, since right isometries preserve the total squared norm, and it is absorbed
+    into the first site (`exists_rightCanonical_of_openMPS`).
+  - The result gives an exact normalized autoregressive `ARState n` (`toARState`,
+    `toARState_eval`) and a zero-padded `OpenMPS n D` whose every entry has modulus $\le 1$
     (`toOpenMPS_entry_norm_le_one`).
 - **1D gapped chains (`RigorousNN/NTC/ChainGroundState.lean`)**:
   - `TNLean.MPS.AreaLaw.exists_isOpenMPS_norm_sub_le_of_error_rpow` produces a
