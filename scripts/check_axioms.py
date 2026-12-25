@@ -544,9 +544,9 @@ DECLARATIONS = [
     "RigorousNN.NN.rmsNorm_separates_constants",
     "RigorousNN.NN.maxPool_exact_max_affine",
     "RigorousNN.NN.maxPool_exact_diff_max_affine",
-    "RigorousNN.NN.rotaryAttention_separates_permEquiv",
-    "RigorousNN.NN.causalConv1D_separates_permEquiv",
-    "RigorousNN.NN.rnn_separates_permEquiv",
+    "RigorousNN.NN.rotaryAttention_separates_tokens",
+    "RigorousNN.NN.causalConv1D_separates_tokens",
+    "RigorousNN.NN.rnn_separates_tokens",
     "RigorousNN.Autoregressive.tableHead_attend",
     "RigorousNN.Autoregressive.tableHead_attendLinear",
     # Chapter 10: scaling laws and compute budgets
