@@ -7,7 +7,7 @@ import TNLean.MPS.AreaLaw.Approximation.MPSApproximation
 import RigorousNN.DBM.TensorNetworks
 import RigorousNN.Autoregressive.CanonicalMPS
 import RigorousNN.Autoregressive.MPSReLU
-import RigorousNN.NTC.TensorContraction
+import RigorousNN.NTC.LinearDomain
 
 /-!
 # End-to-End Neural Quantum State Approximations for 1D Gapped Ground States
@@ -1267,6 +1267,65 @@ theorem unitOpenMPS_softplus_nqs_sequential {N D d : ℕ} (hN : 1 ≤ N) (hd : 1
     splitComplexOutBound_mpsSeqCircuit_le hN hχ hd mps' hL hT hR hpow, η, net, hη, hsp, hdepth,
     hneur, hedge, hfid⟩
 
+/-- **Unit matrix product states in logarithmic depth.** Every unit-normalized `OpenMPS N D d` is
+approximated within normalized `ℓ²` error `δ ∈ (0, 1]`, up to a global phase, by a softplus network
+of depth `⌈log₂ N⌉ + 4`. The depth does not depend on `D`, `d` or `δ`. The network reads the parts
+of the one-hot vectors of the spins. -/
+theorem unitOpenMPS_softplus_nqs_log_depth {N D d : ℕ} (hN : 1 ≤ N) (hd : 1 ≤ d)
+    (mps : OpenMPS N D d) (hmps_norm : ‖stateVec mps.eval‖ = 1) {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) :
+    ∃ net : Layer (4 * (N * d)) 2, net.IsSoftplus ∧ net.depth ≤ Nat.clog 2 N + 4 ∧
+      (net.numEdges : ℝ) ≤ (N * (1280 * d + 6464 * (D + 1)) * (D + 1) ^ 2 : ℕ) +
+        (4032 * Real.log (64 / δ) + 8064 * N * Real.log d + 6720) / δ ∧
+      (let ψ : (Fin N → Fin d) → ℂ := fun v =>
+         let g := net.eval (encodeComplex (mpsOneHot v))
+         Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
+       stateVec ψ ≠ 0 ∧
+       ∃ θ : ℝ,
+         ‖((‖stateVec ψ‖⁻¹ : ℝ) : ℂ) • stateVec ψ -
+             Complex.exp ((θ : ℂ) * Complex.I) • stateVec mps.eval‖ ≤ δ) := by
+  have hnorm_sum : (∑ v : Fin N → Fin d, ‖mps.eval v‖ ^ 2) = 1 := by
+    have hsq := norm_stateVec_sq mps.eval
+    rw [hmps_norm, one_pow] at hsq
+    exact hsq.symm
+  obtain ⟨rc, hrc⟩ := exists_rightCanonical_of_openMPS mps hnorm_sum
+  have hcan_vec : stateVec rc.toOpenMPS.eval = stateVec mps.eval := by
+    ext v; exact (rc.toOpenMPS_eval v).trans (hrc v)
+  have hent := rc.toOpenMPS_entry_norm_le_one
+  obtain ⟨mps', -, -, -, hshift, hgap⟩ :=
+    openMPS_exists_nonvanishing_shift_unit rc.toOpenMPS hent.1 hent.2.1 hent.2.2
+      (by linarith : 0 < δ / 4) (by linarith : δ / 4 ≤ 1) hd
+  rw [hcan_vec] at hshift
+  have hd1 : (1 : ℝ) ≤ d := by exact_mod_cast hd
+  have hdN : (1 : ℝ) ≤ (d : ℝ) ^ N := one_le_pow₀ hd1
+  set f : ℝ := δ / 4 / (8 * ((d : ℝ) ^ N) ^ 2) with hf
+  have hf0 : 0 < f := by positivity
+  have hf2 : f ≤ 2 := by
+    rw [hf, div_le_iff₀ (by positivity)]
+    nlinarith [one_le_pow₀ hdN (n := 2)]
+  have hB : ∀ v, ‖mps'.eval v‖ ≤ 2 := fun v => by
+    have h1 : ‖stateVec mps'.eval‖ ≤ 2 := by
+      have := norm_sub_norm_le (stateVec mps'.eval) (stateVec mps.eval)
+      linarith
+    exact (PiLp.norm_apply_le (stateVec mps'.eval) v).trans h1
+  obtain ⟨net, h1, h2, h3, -, h4⟩ := mps_softplus_linear hN (Nat.succ_pos D) hd mps' hf0 hf2
+    (by linarith : 0 < δ / 4) (by linarith)
+    (fun v => ⟨(hgap v).1, (Complex.abs_re_le_norm _).trans (hB v)⟩)
+    (fun v => ⟨(hgap v).2, (Complex.abs_im_le_norm _).trans (hB v)⟩)
+  refine ⟨net, h1, h2, h3.trans_eq ?_, ?_⟩
+  · have hlog : Real.log (2 / f) = Real.log (64 / δ) + 2 * (N * Real.log d) := by
+      rw [show 2 / f = 64 / δ * ((d : ℝ) ^ N) ^ 2 by rw [hf]; field_simp; ring,
+        Real.log_mul (by positivity) (by positivity), Real.log_pow, Real.log_pow]
+      push_cast
+      ring
+    rw [hlog]
+    push_cast
+    field_simp
+    ring
+  · intro ψ
+    have hψ_ne : stateVec ψ ≠ 0 := fun h0 =>
+      Complex.exp_ne_zero _ (congrArg (fun f => f (fun _ => ⟨0, hd⟩)) h0)
+    exact ⟨hψ_ne, softplus_unit_mps_error_combine hδ hδ1 hmps_norm hshift hψ_ne h4⟩
+
 /-! ### Part 4: End-to-End 1D Gapped Local Hamiltonian Ground-State NQS Theorems -/
 
 /-- Explicit polynomial bond-dimension constants extracted from TNLean's 1D area law
@@ -1463,6 +1522,43 @@ theorem gapped_1d_chain_polynomial_dbm
   have herr' : ‖stateVec dbm.eval - Ω‖ ≤ ε := by rwa [hvec]
   exact ⟨D, m₁, m₂, dbm, hD1, hDle, hm₁, hm₂, hnorm', herr',
     fidelity_ge_one_sub_sq_of_unit_dist_le hΩ hnorm' herr'⟩
+
+/-- **Corollary 3 of Sharir, Shashua, and Carleo (2022).** The unique gapped ground state of a
+finite-range Hamiltonian on a chain of `L` sites of local dimension `d` is approximated within
+normalized `ℓ²` error `ε`, up to a global phase, by a softplus network of depth `⌈log₂ L⌉ + 4` whose
+number of edges is polynomial in `L` and `1 / ε`. -/
+theorem gapped_1d_chain_softplus_nqs_log_depth
+    {R d : ℕ} (hd : 1 ≤ d) {J Δ : ℝ} (hJ : 0 ≤ J) (hΔ : 0 < Δ)
+    {L : ℕ} (hL : 1 ≤ L) (h : ChainInteraction L d R)
+    (hh : ∀ X, (h.term X).IsHermitian) (hhJ : ∀ X, ‖h.term X‖ ≤ J)
+    {E₀ : ℝ} {Ω : EuclideanSpace ℂ (Fin L → Fin d)}
+    (hΩ : ‖Ω‖ = 1) (hgap : IsGapped h.hamiltonian E₀ Δ)
+    (hspan : groundSpace h.hamiltonian E₀ = Submodule.span ℂ {Ω})
+    {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) :
+    ∃ (D : ℕ) (net : Layer (4 * (L * d)) 2),
+      (D : ℝ) ≤ chainBondPrefactor R J Δ d * ((L : ℝ) / (ε / 2)) ^ chainBondExponent R J Δ d ∧
+      net.IsSoftplus ∧ net.depth ≤ Nat.clog 2 L + 4 ∧
+      (net.numEdges : ℝ) ≤ (L * (1280 * d + 6464 * (D + 1)) * (D + 1) ^ 2 : ℕ) +
+        (8064 * Real.log (128 / ε) + 16128 * L * Real.log d + 13440) / ε ∧
+      (let ψ : (Fin L → Fin d) → ℂ := fun v =>
+         let g := net.eval (encodeComplex (mpsOneHot v))
+         Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
+       stateVec ψ ≠ 0 ∧
+       (∃ θ : ℝ,
+         ‖((‖stateVec ψ‖⁻¹ : ℝ) : ℂ) • stateVec ψ -
+             Complex.exp ((θ : ℂ) * Complex.I) • Ω‖ ≤ ε) ∧
+       1 - ε ^ 2 ≤ fidelity (fun v => Ω v) ψ) := by
+  obtain ⟨D, mps, -, hDle, hΦ_norm, hΦ_err, _⟩ :=
+    gapped_1d_chain_polynomial_openMPS hd hJ hΔ hL h hh hhJ hΩ hgap hspan
+      (by linarith : 0 < ε / 2) (by linarith : ε / 2 ≤ 1)
+  obtain ⟨net, hsp, hdepth, hedge, hψ_ne, θ, hcomp⟩ :=
+    unitOpenMPS_softplus_nqs_log_depth hL hd mps hΦ_norm
+      (by linarith : 0 < ε / 2) (by linarith : ε / 2 ≤ 1)
+  have hdist := (normalized_dist_le_add hcomp hΦ_err).trans_eq (add_halves ε)
+  refine ⟨D, net, hDle, hsp, hdepth, hedge.trans_eq ?_, hψ_ne, ⟨θ, hdist⟩,
+    fidelity_ge_one_sub_sq_of_normalized_dist_le hΩ hψ_ne hdist⟩
+  rw [show 64 / (ε / 2) = 128 / ε by ring]
+  ring
 
 /-- **End-to-End 1D Gapped Ground State $\to$ Explicit-Polynomial Parallel Softplus NQS
 (`arXiv:2103.10293`)**: every unique gapped ground state of a finite-range chain Hamiltonian of
