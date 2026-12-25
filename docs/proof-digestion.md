@@ -339,10 +339,13 @@ bridge layers or wrapper architectures.
     small network can cut out with the shifted thresholds.
 - **Continuous choice of parameters (Yarotsky 2017 Theorem 3, `RigorousNN/FNN/ContinuousWidths.lean`)**:
   a continuous map from $[-1,1]^N$ to $\mathbb{R}^W$, $W < N$, is equal at two points of distance
-  $\ge \tfrac12$. Otherwise a smooth partition of unity gives a smooth approximate inverse
+  $\ge r$, for every $r < 2$. Otherwise a smooth partition of unity gives a smooth approximate inverse
   $h : \mathbb{R}^W \to \mathbb{R}^N$ with range of measure zero, while Brouwer's theorem, applied to
   $x \mapsto x - h(P(x)) + p$, puts every small $p$ in the range. Brouwer's theorem replaces the
-  Borsuk--Ulam theorem of the original proof.
+  Borsuk--Ulam theorem of the original proof. The constant depends only on $n$: bumps
+  $\varphi(|x|^2)$ in the Euclidean norm have derivatives bounded independently of $d$, and
+  $\varepsilon^{-d/n}\, 2^d/(2d+1)^T$ of them fit into the cube, because an integer vector with
+  $\sum v_i^2 \le T$ is a sum of $T$ vectors $0, \pm e_i$. The same bumps shatter the grid.
 - **Deep ReLU super-convergence via bit extraction (Yarotsky 2018, `RigorousNN/FNN/SuperConvergence.lean`)**:
   - Extend $L$-Lipschitz $f$ on $[0, 1]$ by clamping to $\mathbb{R}$, encode values
     on $N$ coarse intervals $\times$ $N$ fine steps ($h = 1/N^2$) by greedy

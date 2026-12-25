@@ -47,7 +47,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      $c\,\varepsilon^{-d/n}\log^{-p-1}(1/\varepsilon)$ weights at depth $O(\log^p(1/\varepsilon))$,
      and one function that needs more than $\varepsilon^{-\gamma}$ units, $\gamma < d/(4n)$, for
      arbitrarily small $\varepsilon$. If the parameters depend continuously on the function,
-     any approximation needs $c\,\varepsilon^{-d/n}$ of them (`FNN.ContinuousWidths`).
+     any approximation needs $c\,\varepsilon^{-d/n}$ of them, with $c$ depending only on $n$
+     (`FNN.ContinuousWidths`).
    - Hornik's $L^p$ theorem for bounded activations and finite measures on $\mathbb{R}^d$,
      with the counterexample for almost everywhere constant activations (`FNN.HornikLp`).
    - Barron's theorem for every sigmoidal function, every probability measure on a ball,
