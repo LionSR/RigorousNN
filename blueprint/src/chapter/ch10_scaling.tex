@@ -95,7 +95,7 @@ Assume a two-term law and a cluster that delivers a positive number of operation
   \item Every model trained on the cluster for time $t$ has loss at least $L^{\ast}(K)$, and the model with $N^{\ast}(K)$ parameters attains it.
   \item Devices and time are interchangeable: $k$ times as many devices deliver in time $t$ what the cluster delivers in time $k t$, and multiply the reducible loss on the frontier by $k^{-\gamma}$.
   \item An overhead $\rho$ multiplies the reducible loss on the frontier by $(1 + \rho)^{\gamma}$. It changes the constant and not the exponents $a$, $b$, $\gamma$.
-  \item For standard attention in the communication model of Theorem~\ref{thm:attention-comm-vs-compute} with sequence length $n$, the fraction of time spent in matrix products is $1 / (1 + bR/(dB))$ when only the $4n^2$ elements of the score and probability matrices are charged to slow memory, and $1 / (1 + bR/(dB) + bR/(nB))$ with the whole traffic $4nd + 4n^2$; the second tends to the first as $n$ grows.
+  \item For standard attention in the communication model of Theorem~\ref{thm:attention-comm-vs-compute} with sequence length $n$, the fraction of time spent in matrix products is $1 / (1 + bR/(dB))$ when only the $4n^2$ elements of the score and probability matrices are charged to slow memory, and $1 / (1 + bR/(dB) + bR/(nB))$ with the whole traffic $4nd + 4n^2$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
