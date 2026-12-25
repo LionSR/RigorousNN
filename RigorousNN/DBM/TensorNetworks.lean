@@ -90,6 +90,19 @@ private lemma trace_ofFn_prod_eq_sum {L D : ℕ} (hL : 1 ≤ L)
   ext
   simp [finRotate_apply, Fin.val_add]
 
+/-- A sum over labels `η e < D e` is a sum over labels below a common bound `N`, where the terms
+with a label `η e ≥ D e` vanish. -/
+private lemma sum_dite_lt {E : Type*} [Fintype E] [DecidableEq E] {N : ℕ} {D : E → ℕ}
+    [∀ η : E → Fin N, Decidable (∀ e, (η e).val < D e)] (hD : ∀ e, D e ≤ N)
+    (f : ((e : E) → Fin (D e)) → ℂ) :
+    (∑ η : E → Fin N, if h : ∀ e, (η e).val < D e then f fun e => ⟨(η e).val, h e⟩ else 0) =
+      ∑ η, f η := by
+  refine (Fintype.sum_of_injective (fun (η : (e : E) → Fin (D e)) e => Fin.castLE (hD e) (η e))
+    (fun η η' h => funext fun e => Fin.castLE_injective _ (congrFun h e)) _ _
+    (fun η hη => ?_) fun η => ?_).symm
+  · exact dite_eq_right fun h => hη ⟨fun e => ⟨(η e).val, h e⟩, rfl⟩
+  · simp
+
 /-- **Traces of matrix products are DBM amplitudes.** For site-dependent matrices `M i s` of size
 `D ≤ 2 ^ k`, where the `i`-th factor reads the qubit `sites i`, the trace of the ordered product is
 realized by a DBM with `8 * L * (2 ^ k) ^ 2` hidden and `L * (k + 1)` deep units: write every bond
@@ -170,40 +183,8 @@ theorem matrixProductTrace_to_dbm {n L D k : ℕ} (hL : 1 ≤ L) (hD : D ≤ 2 ^
       refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
       rw [dite_eq_right (not_lt.mpr hi)]
   rw [Finset.sum_congr rfl fun α _ => hprod_eq α]
-  let S : Finset (Fin L → Fin (2 ^ k)) :=
-    Finset.univ.filter fun α => ∀ i : Fin L, (α i).val < D
-  have hsum_filt :
-      (∑ α : Fin L → Fin (2 ^ k),
-        if h : ∀ i : Fin L, (α i).val < D then
-          ∏ i : Fin L,
-            M i (v (sites i)) ⟨(α i).val, h i⟩
-              ⟨(α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩).val,
-                h ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩⟩
-        else 0) =
-      ∑ α ∈ S,
-        if h : ∀ i : Fin L, (α i).val < D then
-          ∏ i : Fin L,
-            M i (v (sites i)) ⟨(α i).val, h i⟩
-              ⟨(α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩).val,
-                h ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩⟩
-        else 0 := by
-    symm
-    refine Finset.sum_subset (Finset.subset_univ S) fun α _ hnot => ?_
-    have hnf : ¬ ∀ i : Fin L, (α i).val < D := fun h =>
-      hnot (Finset.mem_filter.mpr ⟨Finset.mem_univ α, h⟩)
-    exact dite_eq_right hnf
-  rw [hsum_filt]
-  refine Finset.sum_bij (fun α hα i => ⟨(α i).val, (Finset.mem_filter.mp hα).2 i⟩) ?_ ?_ ?_ ?_
-  · intro _ _; exact Finset.mem_univ _
-  · intro α₁ _ α₂ _ heq
-    funext i
-    exact Fin.ext (congrArg (fun f : Fin L → Fin D => (f i).val) heq)
-  · intro β _
-    refine ⟨fun i => ⟨(β i).val, lt_of_lt_of_le (β i).isLt hD⟩,
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun i => (β i).isLt⟩, ?_⟩
-    funext i; ext; rfl
-  · intro α hα
-    rw [dite_eq_left (Finset.mem_filter.mp hα).2]
+  exact sum_dite_lt (fun _ => hD) fun α => ∏ i : Fin L,
+    M i (v (sites i)) (α i) (α ⟨(i.val + 1) % L, Nat.mod_lt _ (by omega)⟩)
 
 /-- **Gao--Duan Matrix Product State Theorem** (Nat. Commun. 2017, Theorem 3,
 MPS case): every translation-invariant MPS (`MPTensor.mpv` in
@@ -313,34 +294,7 @@ theorem peps_to_dbm {n k dMax : ℕ} (G : SimpleGraph (Fin n)) [DecidableRel G.A
         fun h => not_lt.mpr he (h ie₀)
       exact dite_eq_right hnv
   rw [Finset.sum_congr rfl fun η _ => hprod_eq η]
-  let S : Finset (ManyBody.Edge G → Fin (2 ^ k)) :=
-    Finset.univ.filter fun η => ∀ e : ManyBody.Edge G, (η e).val < A.bondDim e
-  have hsum_filt :
-      (∑ η : ManyBody.Edge G → Fin (2 ^ k),
-        if h : ∀ e : ManyBody.Edge G, (η e).val < A.bondDim e then
-          ∏ v : Fin n, A.component v (fun ie => ⟨(η ie.1).val, h ie.1⟩) (σ v)
-        else 0) =
-      ∑ η ∈ S,
-        if h : ∀ e : ManyBody.Edge G, (η e).val < A.bondDim e then
-          ∏ v : Fin n, A.component v (fun ie => ⟨(η ie.1).val, h ie.1⟩) (σ v)
-        else 0 := by
-    symm
-    refine Finset.sum_subset (Finset.subset_univ S) fun η _ hnot => ?_
-    have hnf : ¬ ∀ e : ManyBody.Edge G, (η e).val < A.bondDim e := fun h =>
-      hnot (Finset.mem_filter.mpr ⟨Finset.mem_univ η, h⟩)
-    exact dite_eq_right hnf
-  rw [hsum_filt]
-  refine Finset.sum_bij (fun η hη e => ⟨(η e).val, (Finset.mem_filter.mp hη).2 e⟩) ?_ ?_ ?_ ?_
-  · intro _ _; exact Finset.mem_univ _
-  · intro η₁ h₁ η₂ h₂ heq
-    funext e
-    exact Fin.ext (congrArg (fun f : TNLean.PEPS.VirtualConfig A => (f e).val) heq)
-  · intro η' _
-    refine ⟨fun e => ⟨(η' e).val, lt_of_lt_of_le (η' e).isLt (hD e)⟩,
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun e => (η' e).isLt⟩, ?_⟩
-    funext e; ext; rfl
-  · intro η hη
-    rw [dite_eq_left (Finset.mem_filter.mp hη).2]
+  exact sum_dite_lt hD fun η => ∏ v : Fin n, A.component v (fun ie => η ie.1) (σ v)
 
 end DBM
 end RigorousNN

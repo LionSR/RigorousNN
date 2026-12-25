@@ -76,109 +76,65 @@ lemma zeroSpinRBM_eval (n : ℕ) (v : Fin n → Fin 2) :
   rw [SpinRBM.eval_eq_prod]
   simp [zeroSpinRBM, SpinRBM.theta, cosh_pi_I_div_two]
 
-private noncomputable def singlePointZeroSpinRBM (u₀ u₁ : Fin 2) : SpinRBM 2 1 where
-  scale := 0
-  visBias := 0
-  hidBias := fun _ => Real.pi * Complex.I / 2 - 2
-  weights := fun _ => ![spinVal u₀, spinVal u₁]
-
-private lemma cosh_pi_I_div_two_add_real_ne_zero {x : ℝ} (hx : x ≠ 0) :
-    2 * Complex.cosh (Real.pi * Complex.I / 2 + (x : ℂ)) ≠ 0 := by
-  have hval : 2 * Complex.cosh (Real.pi * Complex.I / 2 + (x : ℂ)) =
-      Complex.I * (((Real.exp x - Real.exp (-x) : ℝ) : ℂ)) := by
-    rw [Complex.cosh, neg_add, Complex.exp_add, Complex.exp_add,
-      exp_pi_I_div_two, exp_neg_pi_I_div_two]
+/-- If `x a b = (t + p s a + q s b) / 4` satisfies `|x| ≤ 1`, with equality exactly at the zeros of
+`F`, where `s = ∓ 1`, then `F` is an RBM: one hidden unit gives `2 cos (π x / 2)`, which has the
+zeros of `F`, and the quotient has no zeros. -/
+private lemma exists_rbm_of_zeros (F : Fin 2 → Fin 2 → ℂ) (t p q : ℤ)
+    (h : ∀ a b : Fin 2, |t + p * ![-1, 1] a + q * ![-1, 1] b| ≤ 4 ∧
+      (|t + p * ![-1, 1] a + q * ![-1, 1] b| = 4 ↔ F a b = 0)) :
+    ∃ rbm : SpinRBM 2 2, ∀ a b : Fin 2, rbm.eval ![a, b] = F a b := by
+  let x : Fin 2 → Fin 2 → ℤ := fun a b => t + p * ![-1, 1] a + q * ![-1, 1] b
+  let g : SpinRBM 2 1 :=
+    { scale := 0
+      visBias := 0
+      hidBias := fun _ => Real.pi / 8 * t * Complex.I
+      weights := fun _ => ![Real.pi / 8 * p * Complex.I, Real.pi / 8 * q * Complex.I] }
+  have hg : ∀ a b, g.eval ![a, b] = ((2 * Real.cos (Real.pi / 8 * x a b) : ℝ) : ℂ) := by
+    intro a b
+    have hs : ∀ a : Fin 2, spinVal a = ((![-1, 1] a : ℤ) : ℂ) := fun a => by
+      fin_cases a <;> simp
+    rw [SpinRBM.eval_eq_prod]
+    simp only [g, SpinRBM.theta, Fin.prod_univ_one, Fin.sum_univ_two, Pi.zero_apply, zero_mul,
+      Finset.sum_const_zero, add_zero, Complex.exp_zero, one_mul, Matrix.cons_val_zero,
+      Matrix.cons_val_one, hs]
+    push_cast
+    rw [← Complex.cosh_mul_I]
+    congr 2
+    simp only [x]
     push_cast
     ring
-  rw [hval]
-  refine mul_ne_zero Complex.I_ne_zero (Complex.ofReal_ne_zero.mpr ?_)
-  intro hsub
-  have heq : Real.exp x = Real.exp (-x) := sub_eq_zero.mp hsub
-  have hxneg : x = -x := Real.exp_injective heq
-  exact hx (by linarith)
-
-private lemma singlePointZeroSpinRBM_eval_zero (u₀ u₁ : Fin 2) :
-    (singlePointZeroSpinRBM u₀ u₁).eval ![u₀, u₁] = 0 := by
-  rw [SpinRBM.eval_eq_prod]
-  simp only [singlePointZeroSpinRBM, SpinRBM.theta, Fin.prod_univ_one, Fin.sum_univ_two,
-    Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero, Complex.exp_zero, one_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one]
-  have hsq : ∀ u : Fin 2, spinVal u * spinVal u = 1 := fun u => by
-    fin_cases u <;> norm_num [spinVal]
-  rw [hsq u₀, hsq u₁]
-  have harg : Real.pi * Complex.I / 2 - 2 + (1 + 1) = Real.pi * Complex.I / 2 := by ring
-  rw [harg, cosh_pi_I_div_two, mul_zero]
-
-private lemma singlePointZeroSpinRBM_eval_ne_zero (u₀ u₁ a b : Fin 2)
-    (hne : ¬ (a = u₀ ∧ b = u₁)) :
-    (singlePointZeroSpinRBM u₀ u₁).eval ![a, b] ≠ 0 := by
-  rw [SpinRBM.eval_eq_prod]
-  simp only [singlePointZeroSpinRBM, SpinRBM.theta, Fin.prod_univ_one, Fin.sum_univ_two,
-    Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero, Complex.exp_zero, one_mul,
-    Matrix.cons_val_zero, Matrix.cons_val_one]
-  fin_cases u₀ <;> fin_cases u₁ <;> fin_cases a <;> fin_cases b <;>
-    simp_all only [Fin.mk_zero, Fin.mk_one, Fin.reduceEq, and_self, and_false, false_and,
-      not_true_eq_false, not_false_eq_true, spinVal_zero, spinVal_one]
-  all_goals
-    first
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (1 * 1 + 1 * -1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (1 * -1 + 1 * 1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (-1 * -1 + -1 * 1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (-1 * 1 + -1 * -1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (-1 * -1 + 1 * -1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (-1 * 1 + 1 * 1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (1 * -1 + -1 * -1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (1 * 1 + -1 * 1) =
-          Real.pi * Complex.I / 2 + ((-2 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (-1 * 1 + -1 * 1) =
-          Real.pi * Complex.I / 2 + ((-4 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (-1 * 1 + 1 * -1) =
-          Real.pi * Complex.I / 2 + ((-4 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (1 * -1 + -1 * 1) =
-          Real.pi * Complex.I / 2 + ((-4 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-    | (rw [show Real.pi * Complex.I / 2 - 2 + (1 * -1 + 1 * -1) =
-          Real.pi * Complex.I / 2 + ((-4 : ℝ) : ℂ) by push_cast; ring];
-        exact cosh_pi_I_div_two_add_real_ne_zero (by norm_num))
-
-private lemma oneZero_spinRBM (F : Fin 2 → Fin 2 → ℂ) (u₀ u₁ : Fin 2)
-    (h0 : F u₀ u₁ = 0) (hne : ∀ a b : Fin 2, ¬ (a = u₀ ∧ b = u₁) → F a b ≠ 0) :
-    ∃ rbm : SpinRBM 2 2, ∀ a b : Fin 2, rbm.eval ![a, b] = F a b := by
-  let g := singlePointZeroSpinRBM u₀ u₁
-  let G : Fin 2 → Fin 2 → ℂ := fun a b =>
-    if a = u₀ ∧ b = u₁ then 1 else F a b / g.eval ![a, b]
-  have hG : ∀ a b : Fin 2, G a b ≠ 0 := by
+  have hg0 : ∀ a b, g.eval ![a, b] = 0 ↔ F a b = 0 := by
     intro a b
-    by_cases h : a = u₀ ∧ b = u₁
-    · simp [G, h]
-    · simp only [G, h, ↓reduceIte]
-      exact div_ne_zero (hne a b h) (singlePointZeroSpinRBM_eval_ne_zero u₀ u₁ a b h)
-  rcases twoSpin_nonvanishing_rbm G hG with ⟨rbmG, hrbmG⟩
-  refine ⟨g.mul rbmG, fun a b => ?_⟩
-  rw [SpinRBM.eval_mul, hrbmG ![a, b]]
-  simp only [Matrix.cons_val_zero, Matrix.cons_val_one]
-  by_cases h : a = u₀ ∧ b = u₁
-  · rcases h with ⟨rfl, rfl⟩
-    rw [singlePointZeroSpinRBM_eval_zero, zero_mul, h0]
-  · simp only [G, h, ↓reduceIte]
-    exact mul_div_cancel₀ (F a b) (singlePointZeroSpinRBM_eval_ne_zero u₀ u₁ a b h)
+    have hx := h a b
+    change |x a b| ≤ 4 ∧ (|x a b| = 4 ↔ _) at hx
+    rw [hg, ← hx.2, Complex.ofReal_eq_zero, mul_eq_zero_iff_left two_ne_zero, ← Real.cos_abs,
+      abs_mul, abs_of_pos (by positivity : 0 < Real.pi / 8), ← Int.cast_abs]
+    refine ⟨fun h0 => le_antisymm hx.1 (not_lt.1 fun hlt => ?_), fun h4 => ?_⟩
+    · have h1 : ((|x a b| : ℤ) : ℝ) < 4 := by exact_mod_cast hlt
+      have h2 : (0 : ℝ) ≤ (|x a b| : ℤ) := by exact_mod_cast abs_nonneg _
+      refine (Real.cos_pos_of_mem_Ioo ⟨?_, ?_⟩).ne' h0 <;> nlinarith [Real.pi_pos]
+    · rw [h4, show Real.pi / 8 * ((4 : ℤ) : ℝ) = Real.pi / 2 by push_cast; ring, Real.cos_pi_div_two]
+  obtain ⟨r, hr⟩ := twoSpin_nonvanishing_rbm
+    (fun a b => if F a b = 0 then 1 else F a b / g.eval ![a, b]) fun a b => by
+      split_ifs with h0
+      · exact one_ne_zero
+      · exact div_ne_zero h0 (mt (hg0 a b).1 h0)
+  refine ⟨g.mul r, fun a b => ?_⟩
+  rw [SpinRBM.eval_mul, hr ![a, b]]
+  change _ * (if F a b = 0 then 1 else F a b / g.eval ![a, b]) = _
+  split_ifs with h0
+  · rw [(hg0 a b).2 h0, h0, zero_mul]
+  · exact mul_div_cancel₀ _ (mt (hg0 a b).1 h0)
+
+/-- A set of at most two points of the square is the set where some `|t ± p ± q| ≤ 4` is an
+equality; every other set has at most one point in its complement. -/
+private lemma exists_affine_of_zeros : ∀ Z : Fin 2 → Fin 2 → Bool,
+    (∃ a₀ b₀, ∀ a b, ¬ (a = a₀ ∧ b = b₀) → Z a b = true) ∨
+      ∃ t : Fin 2, ∃ p q : Fin 5, ∀ a b : Fin 2,
+        |2 * (t : ℤ) + ((p : ℤ) - 2) * ![-1, 1] a + ((q : ℤ) - 2) * ![-1, 1] b| ≤ 4 ∧
+        (|2 * (t : ℤ) + ((p : ℤ) - 2) * ![-1, 1] a + ((q : ℤ) - 2) * ![-1, 1] b| = 4 ↔
+          Z a b = true) := by
+  decide
 
 private noncomputable def singlePointNonzeroSpinRBM (u₀ u₁ : Fin 2) (c : ℂ) : SpinRBM 2 2 where
   scale := Complex.log (c / 4)
@@ -222,190 +178,26 @@ private lemma threeZeros_spinRBM (F : Fin 2 → Fin 2 → ℂ) (u₀ u₁ : Fin 
       simp [ha, hb]
     · simp [ha]
 
-private noncomputable def lineProjectorSpinRBM (h w₀ w₁ : ℂ) (useFirst : Bool)
-    (cNeg cPos : ℂ) : SpinRBM 2 1 :=
-  let sc : ℂ := (Complex.log (cNeg / 2) + Complex.log (cPos / 2)) / 2
-  let vb : ℂ := (Complex.log (cPos / 2) - Complex.log (cNeg / 2)) / 2
-  { scale := sc
-    visBias := if useFirst then ![vb, 0] else ![0, vb]
-    hidBias := fun _ => h
-    weights := fun _ => ![w₀, w₁] }
-
-private lemma lineProjectorSpinRBM_eval (h w₀ w₁ : ℂ) (useFirst : Bool)
-    {cNeg cPos : ℂ} (hNeg : cNeg ≠ 0) (hPos : cPos ≠ 0) (a b : Fin 2) :
-    (lineProjectorSpinRBM h w₀ w₁ useFirst cNeg cPos).eval ![a, b] =
-      (if (if useFirst then a else b) = 0 then cNeg else cPos) *
-        Complex.cosh (h + (w₀ * spinVal a + w₁ * spinVal b)) := by
-  have hNeg2 : cNeg / 2 ≠ 0 := div_ne_zero hNeg (by norm_num)
-  have hPos2 : cPos / 2 ≠ 0 := div_ne_zero hPos (by norm_num)
-  rw [SpinRBM.eval_eq_prod]
-  simp only [lineProjectorSpinRBM, SpinRBM.theta, Fin.prod_univ_one, Fin.sum_univ_two,
-    Matrix.cons_val_zero, Matrix.cons_val_one]
-  cases useFirst
-  · simp only [Bool.false_eq_true, ↓reduceIte, Matrix.cons_val_zero, Matrix.cons_val_one,
-      zero_mul, zero_add]
-    fin_cases b
-    · simp only [Fin.mk_zero, spinVal_zero, ↓reduceIte]
-      have harg : (Complex.log (cNeg / 2) + Complex.log (cPos / 2)) / 2 +
-          (Complex.log (cPos / 2) - Complex.log (cNeg / 2)) / 2 * -1 =
-          Complex.log (cNeg / 2) := by ring
-      rw [harg, Complex.exp_log hNeg2]; ring
-    · simp only [Fin.mk_one, spinVal_one, Fin.reduceEq, ↓reduceIte]
-      have harg : (Complex.log (cNeg / 2) + Complex.log (cPos / 2)) / 2 +
-          (Complex.log (cPos / 2) - Complex.log (cNeg / 2)) / 2 * 1 =
-          Complex.log (cPos / 2) := by ring
-      rw [harg, Complex.exp_log hPos2]; ring
-  · simp only [↓reduceIte, Matrix.cons_val_zero, Matrix.cons_val_one, zero_mul, add_zero]
-    fin_cases a
-    · simp only [Fin.mk_zero, spinVal_zero, ↓reduceIte]
-      have harg : (Complex.log (cNeg / 2) + Complex.log (cPos / 2)) / 2 +
-          (Complex.log (cPos / 2) - Complex.log (cNeg / 2)) / 2 * -1 =
-          Complex.log (cNeg / 2) := by ring
-      rw [harg, Complex.exp_log hNeg2]; ring
-    · simp only [Fin.mk_one, spinVal_one, Fin.reduceEq, ↓reduceIte]
-      have harg : (Complex.log (cNeg / 2) + Complex.log (cPos / 2)) / 2 +
-          (Complex.log (cPos / 2) - Complex.log (cNeg / 2)) / 2 * 1 =
-          Complex.log (cPos / 2) := by ring
-      rw [harg, Complex.exp_log hPos2]; ring
-
 /-- **Exact two-spin RBM theorem (dropping nonvanishing)**: every complex two-spin
 factor `F : Fin 2 → Fin 2 → ℂ` (even with arbitrary zeros) is realized identically
 by a spin RBM with at most `2` hidden units. -/
 theorem twoSpin_exact_rbm (F : Fin 2 → Fin 2 → ℂ) :
     ∃ (m : ℕ) (rbm : SpinRBM 2 m), m ≤ 2 ∧ ∀ a b : Fin 2, rbm.eval ![a, b] = F a b := by
-  by_cases h00 : F 0 0 = 0 <;> by_cases h01 : F 0 1 = 0 <;>
-    by_cases h10 : F 1 0 = 0 <;> by_cases h11 : F 1 1 = 0
-  · -- 4 zeros
-    refine ⟨1, zeroSpinRBM 2, by omega, fun a b => ?_⟩
-    rw [zeroSpinRBM_eval]
-    fin_cases a <;> fin_cases b <;> simp [h00, h01, h10, h11]
-  · -- 3 zeros: only (1, 1) nonzero
-    rcases threeZeros_spinRBM F 1 1 h11
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
+  classical
+  rcases exists_affine_of_zeros fun a b => decide (F a b = 0) with
+    ⟨a₀, b₀, h⟩ | ⟨t, p, q, h⟩
+  · simp only [decide_eq_true_eq] at h
+    by_cases h0 : F a₀ b₀ = 0
+    · refine ⟨1, zeroSpinRBM 2, one_le_two, fun a b => ?_⟩
+      rw [zeroSpinRBM_eval]
+      by_cases hab : a = a₀ ∧ b = b₀
+      · rw [hab.1, hab.2, h0]
+      · rw [h a b hab]
+    · obtain ⟨rbm, hrbm⟩ := threeZeros_spinRBM F a₀ b₀ h0 h
+      exact ⟨2, rbm, le_rfl, hrbm⟩
+  · simp only [decide_eq_true_eq] at h
+    obtain ⟨rbm, hrbm⟩ := exists_rbm_of_zeros F _ _ _ h
     exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 3 zeros: only (1, 0) nonzero
-    rcases threeZeros_spinRBM F 1 0 h10
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
-    exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 2 zeros: (1, 0) and (1, 1) nonzero (a = 1)
-    refine ⟨1, lineProjectorSpinRBM (-(Real.pi * Complex.I / 4)) (Real.pi * Complex.I / 4) 0
-      false (F 1 0) (F 1 1), by omega, fun a b => ?_⟩
-    rw [lineProjectorSpinRBM_eval _ _ _ _ h10 h11]
-    fin_cases a <;> fin_cases b <;>
-      simp only [Fin.mk_zero, Fin.mk_one, Fin.reduceEq, Bool.false_eq_true, ↓reduceIte,
-        spinVal_zero, spinVal_one, zero_mul, add_zero]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * -1 =
-        -(Real.pi * Complex.I / 2) by ring, cosh_neg_pi_I_div_two, mul_zero, h00]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * -1 =
-        -(Real.pi * Complex.I / 2) by ring, cosh_neg_pi_I_div_two, mul_zero, h01]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * 1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * 1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-  · -- 3 zeros: only (0, 1) nonzero
-    rcases threeZeros_spinRBM F 0 1 h01
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
-    exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 2 zeros: (0, 1) and (1, 1) nonzero (b = 1)
-    refine ⟨1, lineProjectorSpinRBM (-(Real.pi * Complex.I / 4)) 0 (Real.pi * Complex.I / 4)
-      true (F 0 1) (F 1 1), by omega, fun a b => ?_⟩
-    rw [lineProjectorSpinRBM_eval _ _ _ _ h01 h11]
-    fin_cases a <;> fin_cases b <;>
-      simp only [Fin.mk_zero, Fin.mk_one, Fin.reduceEq, ↓reduceIte,
-        spinVal_zero, spinVal_one, zero_mul, zero_add]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * -1 =
-        -(Real.pi * Complex.I / 2) by ring, cosh_neg_pi_I_div_two, mul_zero, h00]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * 1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * -1 =
-        -(Real.pi * Complex.I / 2) by ring, cosh_neg_pi_I_div_two, mul_zero, h10]
-    · rw [show -(Real.pi * Complex.I / 4) + Real.pi * Complex.I / 4 * 1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-  · -- 2 zeros: (0, 1) and (1, 0) nonzero (a ≠ b)
-    refine ⟨1, lineProjectorSpinRBM 0 (Real.pi * Complex.I / 4) (Real.pi * Complex.I / 4)
-      true (F 0 1) (F 1 0), by omega, fun a b => ?_⟩
-    rw [lineProjectorSpinRBM_eval _ _ _ _ h01 h10]
-    fin_cases a <;> fin_cases b <;>
-      simp only [Fin.mk_zero, Fin.mk_one, Fin.reduceEq, ↓reduceIte,
-        spinVal_zero, spinVal_one, zero_add]
-    · rw [show Real.pi * Complex.I / 4 * -1 + Real.pi * Complex.I / 4 * -1 =
-        -(Real.pi * Complex.I / 2) by ring, cosh_neg_pi_I_div_two, mul_zero, h00]
-    · rw [show Real.pi * Complex.I / 4 * -1 + Real.pi * Complex.I / 4 * 1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show Real.pi * Complex.I / 4 * 1 + Real.pi * Complex.I / 4 * -1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show Real.pi * Complex.I / 4 * 1 + Real.pi * Complex.I / 4 * 1 =
-        Real.pi * Complex.I / 2 by ring, cosh_pi_I_div_two, mul_zero, h11]
-  · -- 1 zero at (0, 0)
-    rcases oneZero_spinRBM F 0 0 h00
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
-    exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 3 zeros: only (0, 0) nonzero
-    rcases threeZeros_spinRBM F 0 0 h00
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
-    exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 2 zeros: (0, 0) and (1, 1) nonzero (a = b)
-    refine ⟨1, lineProjectorSpinRBM 0 (Real.pi * Complex.I / 4) (-(Real.pi * Complex.I / 4))
-      true (F 0 0) (F 1 1), by omega, fun a b => ?_⟩
-    rw [lineProjectorSpinRBM_eval _ _ _ _ h00 h11]
-    fin_cases a <;> fin_cases b <;>
-      simp only [Fin.mk_zero, Fin.mk_one, Fin.reduceEq, ↓reduceIte,
-        spinVal_zero, spinVal_one, zero_add]
-    · rw [show Real.pi * Complex.I / 4 * -1 + -(Real.pi * Complex.I / 4) * -1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show Real.pi * Complex.I / 4 * -1 + -(Real.pi * Complex.I / 4) * 1 =
-        -(Real.pi * Complex.I / 2) by ring, cosh_neg_pi_I_div_two, mul_zero, h01]
-    · rw [show Real.pi * Complex.I / 4 * 1 + -(Real.pi * Complex.I / 4) * -1 =
-        Real.pi * Complex.I / 2 by ring, cosh_pi_I_div_two, mul_zero, h10]
-    · rw [show Real.pi * Complex.I / 4 * 1 + -(Real.pi * Complex.I / 4) * 1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-  · -- 2 zeros: (0, 0) and (1, 0) nonzero (b = 0)
-    refine ⟨1, lineProjectorSpinRBM (Real.pi * Complex.I / 4) 0 (Real.pi * Complex.I / 4)
-      true (F 0 0) (F 1 0), by omega, fun a b => ?_⟩
-    rw [lineProjectorSpinRBM_eval _ _ _ _ h00 h10]
-    fin_cases a <;> fin_cases b <;>
-      simp only [Fin.mk_zero, Fin.mk_one, Fin.reduceEq, ↓reduceIte,
-        spinVal_zero, spinVal_one, zero_mul, zero_add]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * -1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * 1 =
-        Real.pi * Complex.I / 2 by ring, cosh_pi_I_div_two, mul_zero, h01]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * -1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * 1 =
-        Real.pi * Complex.I / 2 by ring, cosh_pi_I_div_two, mul_zero, h11]
-  · -- 1 zero at (0, 1)
-    rcases oneZero_spinRBM F 0 1 h01
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
-    exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 2 zeros: (0, 0) and (0, 1) nonzero (a = 0)
-    refine ⟨1, lineProjectorSpinRBM (Real.pi * Complex.I / 4) (Real.pi * Complex.I / 4) 0
-      false (F 0 0) (F 0 1), by omega, fun a b => ?_⟩
-    rw [lineProjectorSpinRBM_eval _ _ _ _ h00 h01]
-    fin_cases a <;> fin_cases b <;>
-      simp only [Fin.mk_zero, Fin.mk_one, Fin.reduceEq, Bool.false_eq_true, ↓reduceIte,
-        spinVal_zero, spinVal_one, zero_mul, add_zero]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * -1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * -1 = 0 by ring,
-        Complex.cosh_zero, mul_one]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * 1 =
-        Real.pi * Complex.I / 2 by ring, cosh_pi_I_div_two, mul_zero, h10]
-    · rw [show Real.pi * Complex.I / 4 + Real.pi * Complex.I / 4 * 1 =
-        Real.pi * Complex.I / 2 by ring, cosh_pi_I_div_two, mul_zero, h11]
-  · -- 1 zero at (1, 0)
-    rcases oneZero_spinRBM F 1 0 h10
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
-    exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 1 zero at (1, 1)
-    rcases oneZero_spinRBM F 1 1 h11
-        (fun a b h => by fin_cases a <;> fin_cases b <;> simp_all) with ⟨rbm, hrbm⟩
-    exact ⟨2, rbm, le_rfl, hrbm⟩
-  · -- 0 zeros
-    have hnz : ∀ a b : Fin 2, F a b ≠ 0 := fun a b => by
-      fin_cases a <;> fin_cases b <;> simp [h00, h01, h10, h11]
-    rcases twoSpin_nonvanishing_rbm F hnz with ⟨rbm, hrbm⟩
-    exact ⟨1, rbm, by omega, fun a b => by simpa using hrbm ![a, b]⟩
 
 /-- **Exact RBM representation of arbitrary Jastrow wavefunctions (dropping
 nonvanishing)**: every Jastrow wavefunction `∏_{i < j} F i j (v i) (v j)` on

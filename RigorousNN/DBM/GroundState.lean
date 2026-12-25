@@ -79,31 +79,49 @@ lemma pow_mulVec_of_mulVec_eq_smul {ι : Type*} [Fintype ι] [DecidableEq ι]
     rw [pow_succ, ← Matrix.mulVec_mulVec, h, Matrix.mulVec_smul,
       pow_mulVec_of_mulVec_eq_smul X h K, smul_smul, pow_succ, mul_comm]
 
-/-- Helper algebraic inequality: for `a > 0` and `b ≥ 0`, normalizing `(a, b)`
-onto the unit circle gives Euclidean distance to `(1, 0)` bounded by `b / a`. -/
-private lemma normalized_tail_sq_le {a bsq : ℝ} (ha : 0 < a) (hb : 0 ≤ bsq) :
-    (a / Real.sqrt (a ^ 2 + bsq) - 1) ^ 2 + bsq / (a ^ 2 + bsq) ≤ bsq / a ^ 2 := by
-  set r : ℝ := Real.sqrt (a ^ 2 + bsq)
-  have hsum_pos : 0 < a ^ 2 + bsq := by positivity
-  have hr_pos : 0 < r := Real.sqrt_pos.mpr hsum_pos
-  have hr_sq : r ^ 2 = a ^ 2 + bsq := Real.sq_sqrt (le_of_lt hsum_pos)
-  have ha_le_r : a ≤ r := by
-    rw [← Real.sqrt_sq (le_of_lt ha)]
-    exact Real.sqrt_le_sqrt (by linarith)
-  have hlhs : (a / r - 1) ^ 2 + bsq / (a ^ 2 + bsq) = 2 * bsq / (r * (r + a)) := by
-    have hr_ne : r ≠ 0 := ne_of_gt hr_pos
-    have hra_ne : r + a ≠ 0 := by linarith
-    have hsum_ne : a ^ 2 + bsq ≠ 0 := ne_of_gt hsum_pos
-    have hdiff : r ^ 2 - a ^ 2 = bsq := by linarith
-    have hbsq_eq : bsq = r ^ 2 - a ^ 2 := by linarith [hr_sq]
-    field_simp [hr_ne, hra_ne, hsum_ne]
-    rw [hbsq_eq]
+/-- A matrix with the eigenvectors `b i` and eigenvalues `μ i` multiplies the coordinates of a
+vector in the basis `b` by `μ i`. -/
+private lemma mulVec_eq_sum_eigenvectors {ι : Type*} [Fintype ι] {X : Matrix ι ι ℂ}
+    (b : OrthonormalBasis ι ℂ (EuclideanSpace ℂ ι)) {μ : ι → ℂ}
+    (h : ∀ i, X *ᵥ (b i).ofLp = μ i • (b i).ofLp) (φ : EuclideanSpace ℂ ι) :
+    (EuclideanSpace.equiv ι ℂ).symm (X *ᵥ φ.ofLp) = ∑ i, (μ i * inner ℂ (b i) φ) • b i := by
+  have hφ : φ.ofLp = ∑ i, inner ℂ (b i) φ • (b i).ofLp := by
+    conv_lhs => rw [← b.sum_repr' φ]
+    simp [WithLp.ofLp_sum, WithLp.ofLp_smul]
+  ext v
+  change (X *ᵥ φ.ofLp) v = _
+  rw [hφ, Matrix.mulVec_sum]
+  simp only [WithLp.ofLp_sum, WithLp.ofLp_smul, Matrix.mulVec_smul, h, smul_smul, mul_comm (μ _)]
+
+/-- Normalizing `a u + r`, where `u` is a unit vector orthogonal to `r` and `a > 0`, moves it to
+distance at most `‖r‖ / a` of `u`: the chord is not longer than the tangent. -/
+private lemma norm_normalize_sub_le {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    {u r : E} (hu : ‖u‖ = 1) (hur : inner ℂ u r = 0) {a : ℝ} (ha : 0 < a) :
+    ‖(a : ℂ) • u + r‖ ^ 2 = a ^ 2 + ‖r‖ ^ 2 ∧
+      ‖((‖(a : ℂ) • u + r‖⁻¹ : ℝ) : ℂ) • ((a : ℂ) • u + r) - u‖ ≤ ‖r‖ / a := by
+  have key : ∀ x y : ℝ, ‖(x : ℂ) • u + (y : ℂ) • r‖ ^ 2 = x ^ 2 + y ^ 2 * ‖r‖ ^ 2 := by
+    intro x y
+    rw [@norm_add_sq ℂ, inner_smul_left, inner_smul_right, hur, norm_smul, norm_smul, hu]
+    simp [mul_pow]
+  have hsq : ‖(a : ℂ) • u + r‖ ^ 2 = a ^ 2 + ‖r‖ ^ 2 := by simpa using key a 1
+  refine ⟨hsq, le_of_sq_le_sq ?_ (by positivity)⟩
+  set N := ‖(a : ℂ) • u + r‖
+  have hN : 0 < N := by
+    refine (norm_nonneg _).lt_of_ne fun h => ?_
+    rw [show N = 0 from h.symm] at hsq
+    nlinarith [sq_nonneg ‖r‖]
+  have h1 : ((N⁻¹ : ℝ) : ℂ) • ((a : ℂ) • u + r) - u =
+      ((N⁻¹ * a - 1 : ℝ) : ℂ) • u + ((N⁻¹ : ℝ) : ℂ) • r := by
+    push_cast
+    module
+  have h2 : ‖r‖ ^ 2 = N ^ 2 - a ^ 2 := by linarith
+  rw [h1, key, div_pow, h2, le_div_iff₀ (by positivity)]
+  have h3 : 0 ≤ (N - a) ^ 2 * (N + 2 * a) / N := by positivity
+  have h4 : N ^ 2 - a ^ 2 - ((N⁻¹ * a - 1) ^ 2 + N⁻¹ ^ 2 * (N ^ 2 - a ^ 2)) * a ^ 2 =
+      (N - a) ^ 2 * (N + 2 * a) / N := by
+    field_simp
     ring
-  rw [hlhs]
-  have hden : 2 * a ^ 2 ≤ r * (r + a) := by nlinarith
-  have hden_pos : 0 < r * (r + a) := by positivity
-  rw [div_le_div_iff₀ hden_pos (by positivity)]
-  nlinarith
+  linarith
 
 /-- Unified spectral ground-state cooling bound: applying any real spectral
 filter `w : ι → ℝ` whose ground weight `w i₀ > 0` dominates every excited
@@ -124,113 +142,65 @@ theorem spectral_filter_groundState_bound {ι : Type*} [Fintype ι]
     ‖ψHat - phase • b i₀‖ ≤ ρ * (‖φ‖ / γ) := by
   classical
   intro ψ γ phase ψHat
-  have hcoord : ∀ i : ι, inner ℂ (b i) ψ = (w i : ℂ) * inner ℂ (b i) φ := by
+  have hcoord : ∀ i, inner ℂ (b i) ψ = (w i : ℂ) * inner ℂ (b i) φ := fun i => by
+    simp [ψ, inner_sum, inner_smul_right, orthonormal_iff_ite.mp b.orthonormal]
+  have hγc : (γ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 hγ.ne'
+  have hphase : ‖phase‖ = 1 := by
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg hγ.le, div_self hγ.ne']
+  -- Split `ψ` into its component along the ground state and the rest `r`.
+  let u := phase • b i₀
+  have hu : ‖u‖ = 1 := by rw [norm_smul, hphase, b.orthonormal.1 i₀, one_mul]
+  let a := w i₀ * γ
+  have ha : 0 < a := mul_pos hw₀ hγ
+  let r := ψ - (a : ℂ) • u
+  have haphase : (a : ℂ) * phase = w i₀ * inner ℂ (b i₀) φ := by
+    simp only [a, phase, Complex.ofReal_mul]
+    field_simp
+  have hr : ∀ i, inner ℂ (b i) r = if i = i₀ then 0 else (w i : ℂ) * inner ℂ (b i) φ := by
     intro i
-    simp only [ψ, inner_sum, inner_smul_right, orthonormal_iff_ite.mp b.orthonormal]
-    rw [Finset.sum_eq_single i]
-    · simp
-    · intro j _ hji; simp [Ne.symm hji]
-    · intro h; exact absurd (Finset.mem_univ i) h
-  have hnorm_sq_ψ : ‖ψ‖ ^ 2 = ∑ i : ι, (w i) ^ 2 * ‖inner ℂ (b i) φ‖ ^ 2 := by
-    rw [← b.sum_sq_norm_inner_right ψ]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [hcoord i, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs]
-  have hnorm_sq_φ : ‖φ‖ ^ 2 = ∑ i : ι, ‖inner ℂ (b i) φ‖ ^ 2 :=
-    (b.sum_sq_norm_inner_right φ).symm
-  set a : ℝ := w i₀ * γ
-  set bsq : ℝ := ∑ i ∈ Finset.univ.erase i₀, (w i) ^ 2 * ‖inner ℂ (b i) φ‖ ^ 2
-  have ha_pos : 0 < a := mul_pos hw₀ hγ
-  have hbsq_nonneg : 0 ≤ bsq := Finset.sum_nonneg fun _ _ => by positivity
-  have hsplit_ψ : ‖ψ‖ ^ 2 = a ^ 2 + bsq := by
-    rw [hnorm_sq_ψ, ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀)]
-    dsimp [a, bsq, γ]; ring
-  have hsplit_φ : ‖φ‖ ^ 2 - γ ^ 2 = ∑ i ∈ Finset.univ.erase i₀, ‖inner ℂ (b i) φ‖ ^ 2 := by
-    rw [hnorm_sq_φ, ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀)]
-    dsimp [γ]; ring
-  have htail_le : bsq ≤ (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) := by
-    rw [hsplit_φ, Finset.mul_sum]
+    rw [inner_sub_right, hcoord, smul_smul, haphase, inner_smul_right,
+      orthonormal_iff_ite.mp b.orthonormal]
+    split_ifs with h
+    · rw [h, mul_one, sub_self]
+    · rw [mul_zero, sub_zero]
+  have hur : inner ℂ u r = 0 := by rw [inner_smul_left, hr, ite_eq_left rfl, mul_zero]
+  have hφr : ‖r‖ ^ 2 ≤ (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) := by
+    rw [← b.sum_sq_norm_inner_right r, ← b.sum_sq_norm_inner_right φ,
+      ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀),
+      ← Finset.add_sum_erase _ (fun i => ‖inner ℂ (b i) φ‖ ^ 2) (Finset.mem_univ i₀),
+      add_sub_cancel_left, hr, ite_eq_left rfl, norm_zero, zero_pow two_ne_zero, zero_add,
+      Finset.mul_sum]
     refine Finset.sum_le_sum fun i hi => ?_
-    have hne : i ≠ i₀ := (Finset.mem_erase.mp hi).1
-    have hw_sq : (w i) ^ 2 ≤ (ρ * w i₀) ^ 2 := by
-      have h1 : |w i| ≤ ρ * w i₀ := hdom i hne
-      have h2 : |w i| ^ 2 ≤ (ρ * w i₀) ^ 2 :=
-        sq_le_sq' (by linarith [abs_nonneg (w i)]) h1
-      rwa [sq_abs] at h2
-    exact mul_le_mul_of_nonneg_right hw_sq (sq_nonneg _)
-  have hnorm_ge : a ≤ ‖ψ‖ := by
-    have hsq : a ^ 2 ≤ ‖ψ‖ ^ 2 := by linarith
-    have h1 := Real.sqrt_le_sqrt hsq
-    rwa [Real.sqrt_sq (le_of_lt ha_pos), Real.sqrt_sq (norm_nonneg ψ)] at h1
-  have hψ_pos : 0 < ‖ψ‖ := lt_of_lt_of_le ha_pos hnorm_ge
-  have hnorm_ψ_eq : ‖ψ‖ = Real.sqrt (a ^ 2 + bsq) := by
-    rw [← hsplit_ψ, Real.sqrt_sq (norm_nonneg ψ)]
-  have hinfid : 1 - ‖inner ℂ (b i₀) ψHat‖ ^ 2 ≤ ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / γ ^ 2 := by
-    have hinner₀ : ‖inner ℂ (b i₀) ψHat‖ = a / ‖ψ‖ := by
-      simp only [ψHat, inner_smul_right, hcoord i₀, norm_mul, Complex.norm_real,
-        Real.norm_eq_abs, abs_inv, abs_of_pos hψ_pos, abs_of_pos hw₀]
-      dsimp [a, γ]; ring
-    rw [hinner₀, div_pow]
-    have h1 : 1 - a ^ 2 / ‖ψ‖ ^ 2 = bsq / ‖ψ‖ ^ 2 := by
-      have hne : ‖ψ‖ ^ 2 ≠ 0 := ne_of_gt (sq_pos_of_pos hψ_pos)
-      field_simp [hne]
-      linarith [hsplit_ψ]
-    rw [h1]
-    have h2 : bsq / ‖ψ‖ ^ 2 ≤ bsq / a ^ 2 :=
-      div_le_div_of_nonneg_left hbsq_nonneg (sq_pos_of_pos ha_pos) (by linarith [hsplit_ψ])
-    have h3 : bsq / a ^ 2 ≤ ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / γ ^ 2 := by
-      rw [div_le_div_iff₀ (sq_pos_of_pos ha_pos) (sq_pos_of_pos hγ)]
-      have ha2 : a ^ 2 = (w i₀) ^ 2 * γ ^ 2 := by dsimp [a]; ring
-      rw [ha2]
-      have : (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) * γ ^ 2 =
-          ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) * (w i₀ ^ 2 * γ ^ 2) := by ring
-      nlinarith [htail_le, sq_nonneg γ]
-    exact h2.trans h3
-  have hdist : ‖ψHat - phase • b i₀‖ ≤ ρ * (‖φ‖ / γ) := by
-    have hsq_dist : ‖ψHat - phase • b i₀‖ ^ 2 =
-        (a / Real.sqrt (a ^ 2 + bsq) - 1) ^ 2 + bsq / (a ^ 2 + bsq) := by
-      rw [← b.sum_sq_norm_inner_right (ψHat - phase • b i₀),
-        ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀)]
-      congr 1
-      · have hphase_norm : ‖phase‖ = 1 := by
-          dsimp [phase]
-          rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (le_of_lt hγ)]
-          exact div_self (ne_of_gt hγ)
-        have hinner_sub : inner ℂ (b i₀) (ψHat - phase • b i₀) =
-            ((a / Real.sqrt (a ^ 2 + bsq) - 1 : ℝ) : ℂ) * phase := by
-          rw [inner_sub_right, inner_smul_right, inner_smul_right, hcoord i₀,
-            orthonormal_iff_ite.mp b.orthonormal, ite_eq_left rfl, mul_one]
-          rw [hnorm_ψ_eq]
-          have hγc : (γ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ne_of_gt hγ)
-          have hr_ne : (Real.sqrt (a ^ 2 + bsq) : ℂ) ≠ 0 :=
-            Complex.ofReal_ne_zero.mpr (ne_of_gt (by rwa [← hnorm_ψ_eq]))
-          dsimp [a, phase]
-          push_cast
-          field_simp [hγc, hr_ne]
-        rw [hinner_sub, norm_mul, hphase_norm, mul_one, Complex.norm_real,
-          Real.norm_eq_abs, sq_abs]
-      · rw [← hsplit_ψ, Finset.sum_div]
-        refine Finset.sum_congr rfl fun i hi => ?_
-        have hne : i ≠ i₀ := (Finset.mem_erase.mp hi).1
-        rw [inner_sub_right, inner_smul_right, inner_smul_right, hcoord i,
-          orthonormal_iff_ite.mp b.orthonormal, ite_eq_right hne, mul_zero, sub_zero,
-          norm_mul, norm_mul, Complex.norm_real, Complex.norm_real,
-          Real.norm_eq_abs, Real.norm_eq_abs, abs_inv, abs_of_pos hψ_pos]
-        rw [mul_pow, mul_pow, inv_pow, sq_abs, div_eq_inv_mul]
-    have hle1 : ‖ψHat - phase • b i₀‖ ^ 2 ≤ bsq / a ^ 2 := by
-      rw [hsq_dist]
-      exact normalized_tail_sq_le ha_pos hbsq_nonneg
-    have hle2 : bsq / a ^ 2 ≤ (ρ * (‖φ‖ / γ)) ^ 2 := by
-      have ha2 : a ^ 2 = (w i₀) ^ 2 * γ ^ 2 := by dsimp [a]; ring
-      have hφ_ge : ‖φ‖ ^ 2 - γ ^ 2 ≤ ‖φ‖ ^ 2 := by linarith [sq_nonneg γ]
-      have hsub : bsq ≤ (ρ * w i₀) ^ 2 * ‖φ‖ ^ 2 :=
-        htail_le.trans (mul_le_mul_of_nonneg_left hφ_ge (sq_nonneg _))
-      have hrhs : (ρ * (‖φ‖ / γ)) ^ 2 = (ρ ^ 2 * ‖φ‖ ^ 2) / γ ^ 2 := by ring
-      rw [ha2, hrhs, div_le_div_iff₀ (by positivity) (sq_pos_of_pos hγ)]
-      nlinarith [hsub, sq_nonneg γ]
-    have hsq_le : ‖ψHat - phase • b i₀‖ ^ 2 ≤ (ρ * (‖φ‖ / γ)) ^ 2 := hle1.trans hle2
-    have hsr := Real.sqrt_le_sqrt hsq_le
-    rwa [Real.sqrt_sq (norm_nonneg _), Real.sqrt_sq (by positivity)] at hsr
-  exact ⟨hnorm_ge, hinfid, hdist⟩
+    have hi := Finset.ne_of_mem_erase hi
+    rw [hr, ite_eq_right hi, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow]
+    gcongr
+    exact hdom i hi
+  have hψ : (a : ℂ) • u + r = ψ := add_sub_cancel _ _
+  obtain ⟨hsq, hdist⟩ := norm_normalize_sub_le hu hur ha
+  rw [hψ] at hsq hdist
+  have hnorm : a ≤ ‖ψ‖ := le_of_sq_le_sq (by nlinarith [sq_nonneg ‖r‖]) (norm_nonneg _)
+  have hψ0 : 0 < ‖ψ‖ := ha.trans_le hnorm
+  refine ⟨hnorm, ?_, hdist.trans ?_⟩
+  · have h0 : ‖inner ℂ (b i₀) ψHat‖ = a / ‖ψ‖ := by
+      rw [inner_smul_right, hcoord, norm_mul, norm_mul, Complex.norm_real, Complex.norm_real,
+        Real.norm_of_nonneg (inv_nonneg.2 hψ0.le), Real.norm_of_nonneg hw₀.le, inv_mul_eq_div]
+    calc 1 - ‖inner ℂ (b i₀) ψHat‖ ^ 2 = ‖r‖ ^ 2 / ‖ψ‖ ^ 2 := by
+          rw [h0, div_pow, eq_div_iff (by positivity), sub_mul, div_mul_cancel₀ _ (by positivity)]
+          linarith
+      _ ≤ (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / a ^ 2 := by
+          gcongr
+          exact (sq_nonneg _).trans hφr
+      _ = ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / γ ^ 2 := by
+          simp only [a]
+          field_simp
+  · have h1 : ‖r‖ ≤ ρ * w i₀ * ‖φ‖ := by
+      refine le_of_sq_le_sq (hφr.trans ?_) (by positivity)
+      rw [mul_pow _ ‖φ‖]
+      exact mul_le_mul_of_nonneg_left (sub_le_self _ (sq_nonneg γ)) (sq_nonneg _)
+    calc ‖r‖ / a ≤ ρ * w i₀ * ‖φ‖ / a := by gcongr
+      _ = ρ * (‖φ‖ / γ) := by
+          simp only [a]
+          field_simp
 
 /-- **Imaginary-time ground-state convergence**: for any Hermitian matrix `H`
 with unique ground state `i₀` and spectral gap `Δ > 0`, normalized imaginary-time
@@ -255,25 +225,13 @@ theorem imaginaryTime_groundState_approx {ι : Type*} [Fintype ι] [DecidableEq 
   have hψ_eq :
       (EuclideanSpace.equiv ι ℂ).symm (NormedSpace.exp ((-τ : ℂ) • H) *ᵥ φ.ofLp) =
       ∑ i : ι, ((Real.exp (-τ * hH.eigenvalues i) : ℂ) * inner ℂ (b i) φ) • b i := by
-    have hφ_exp : φ = ∑ i : ι, inner ℂ (b i) φ • b i := (b.sum_repr' φ).symm
-    have hφ_ofLp : φ.ofLp = ∑ i : ι, inner ℂ (b i) φ • (b i).ofLp := by
-      conv_lhs => rw [hφ_exp]
-      simp [WithLp.ofLp_sum, WithLp.ofLp_smul]
-    ext v
-    change (NormedSpace.exp ((-τ : ℂ) • H) *ᵥ φ.ofLp) v = _
-    rw [hφ_ofLp, Matrix.mulVec_sum]
-    simp only [WithLp.ofLp_sum, WithLp.ofLp_smul, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [Matrix.mulVec_smul]
+    refine mulVec_eq_sum_eigenvectors b (fun i => ?_) φ
     have heig : ((-τ : ℂ) • H) *ᵥ (b i).ofLp =
         ((-τ * hH.eigenvalues i : ℝ) : ℂ) • (b i).ofLp := by
-      rw [Matrix.smul_mulVec, hH.mulVec_eigenvectorBasis i]
-      ext u
-      simp only [Pi.smul_apply, Complex.real_smul, smul_eq_mul]
-      push_cast; ring
-    rw [exp_mulVec_of_mulVec_eq_smul _ heig, smul_smul, Complex.ofReal_exp]
-    simp only [Pi.smul_apply, smul_eq_mul]
-    ring
+      rw [Matrix.smul_mulVec, hH.mulVec_eigenvectorBasis i, ← Complex.coe_smul, smul_smul]
+      push_cast
+      rfl
+    rw [exp_mulVec_of_mulVec_eq_smul _ heig, Complex.ofReal_exp]
   have hbound := spectral_filter_groundState_bound b
     (fun i => Real.exp (-τ * hH.eigenvalues i)) i₀
     (le_of_lt (Real.exp_pos (-τ * Δ)))
@@ -333,16 +291,7 @@ theorem powerMethod_groundState_approx {ι : Type*} [Fintype ι] [DecidableEq ι
   have hψ_eq :
       (EuclideanSpace.equiv ι ℂ).symm ((A ^ K) *ᵥ φ.ofLp) =
       ∑ i : ι, (((μ i ^ K : ℝ) : ℂ) * inner ℂ (b i) φ) • b i := by
-    have hφ_exp : φ = ∑ i : ι, inner ℂ (b i) φ • b i := (b.sum_repr' φ).symm
-    have hφ_ofLp : φ.ofLp = ∑ i : ι, inner ℂ (b i) φ • (b i).ofLp := by
-      conv_lhs => rw [hφ_exp]
-      simp [WithLp.ofLp_sum, WithLp.ofLp_smul]
-    ext v
-    change ((A ^ K) *ᵥ φ.ofLp) v = _
-    rw [hφ_ofLp, Matrix.mulVec_sum]
-    simp only [WithLp.ofLp_sum, WithLp.ofLp_smul, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [Matrix.mulVec_smul]
+    refine mulVec_eq_sum_eigenvectors b (fun i => ?_) φ
     have heigA : A *ᵥ (b i).ofLp = ((μ i : ℝ) : ℂ) • (b i).ofLp := by
       dsimp [A, μ]
       rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec, Matrix.smul_mulVec,
@@ -350,42 +299,23 @@ theorem powerMethod_groundState_approx {ι : Type*} [Fintype ι] [DecidableEq ι
       ext u
       simp only [Pi.sub_apply, Pi.smul_apply, Complex.real_smul]
       push_cast; ring
-    rw [pow_mulVec_of_mulVec_eq_smul A heigA K, smul_smul, Complex.ofReal_pow]
-    simp only [Pi.smul_apply, smul_eq_mul]
-    ring
+    rw [pow_mulVec_of_mulVec_eq_smul A heigA K, Complex.ofReal_pow]
   have hdom : ∀ i : ι, i ≠ i₀ →
       |μ i ^ K| ≤ Real.exp (-(K : ℝ) * Δ / (3 * Λ)) * μ i₀ ^ K := by
     intro i hne
     rw [abs_of_pos (pow_pos (hμ_pos i) K)]
     have hstep : μ i ≤ Real.exp (-Δ / (3 * Λ)) * μ i₀ := by
-      have hdiff : Δ / (4 * Λ) ≤ μ i₀ - μ i := by
-        have hg := hgap i hne
-        have h4Λ : 0 < 4 * Λ := by positivity
-        have heq : μ i₀ - μ i = (hH.eigenvalues i - hH.eigenvalues i₀) / (4 * Λ) := by
-          dsimp [μ]; ring
-        rw [heq, div_le_div_iff_of_pos_right h4Λ]
+      have hdiff : μ i ≤ μ i₀ - Δ / (4 * Λ) := by
+        have : μ i₀ - μ i - Δ / (4 * Λ) =
+            (hH.eigenvalues i - (hH.eigenvalues i₀ + Δ)) / (4 * Λ) := by
+          dsimp [μ]
+          ring
+        have := div_nonneg (sub_nonneg.2 (hgap i hne)) (by positivity : 0 ≤ 4 * Λ)
         linarith
-      have hratio : μ i / μ i₀ ≤ 1 - Δ / (3 * Λ) := by
-        have hμ₀_pos := hμ_pos i₀
-        have hμ₀_le := (hμ_bounds i₀).2
-        rw [div_le_iff₀ hμ₀_pos]
-        have h1 : Δ / (3 * Λ) * μ i₀ ≤ Δ / (4 * Λ) := by
-          have h34 : μ i₀ / (3 * Λ) ≤ 1 / (4 * Λ) := by
-            rw [div_le_div_iff₀ (by positivity) (by positivity)]
-            nlinarith
-          have : Δ / (3 * Λ) * μ i₀ = Δ * (μ i₀ / (3 * Λ)) := by ring
-          rw [this]
-          calc
-            Δ * (μ i₀ / (3 * Λ)) ≤ Δ * (1 / (4 * Λ)) := mul_le_mul_of_nonneg_left h34 hΔ
-            _ = Δ / (4 * Λ) := by ring
-        have h2 : (1 - Δ / (3 * Λ)) * μ i₀ = μ i₀ - Δ / (3 * Λ) * μ i₀ := by ring
-        linarith
-      have hexp : 1 - Δ / (3 * Λ) ≤ Real.exp (-Δ / (3 * Λ)) := by
-        have h1 := Real.add_one_le_exp (-Δ / (3 * Λ))
-        have h2 : -Δ / (3 * Λ) = -(Δ / (3 * Λ)) := neg_div _ _
-        linarith
-      have hcomb := hratio.trans hexp
-      rwa [div_le_iff₀ (hμ_pos i₀)] at hcomb
+      calc μ i ≤ μ i₀ - Δ / (3 * Λ) * (3 / 4) := hdiff.trans_eq (by field_simp)
+        _ ≤ μ i₀ - Δ / (3 * Λ) * μ i₀ := by gcongr; exact (hμ_bounds i₀).2
+        _ = (-Δ / (3 * Λ) + 1) * μ i₀ := by ring
+        _ ≤ _ := mul_le_mul_of_nonneg_right (Real.add_one_le_exp _) (hμ_pos i₀).le
     have hpow := pow_le_pow_left₀ (le_of_lt (hμ_pos i)) hstep K
     rw [mul_pow, ← Real.exp_nat_mul] at hpow
     have harg : (K : ℝ) * (-Δ / (3 * Λ)) = -(K : ℝ) * Δ / (3 * Λ) := by ring
@@ -1030,28 +960,10 @@ theorem gapped_localHamiltonian_groundState_dbm {n m k : ℕ} (hm : 0 < m)
   let b := hH.eigenvectorBasis
   have hunit : ‖b i₀‖ = 1 := b.orthonormal.1 i₀
   rcases exists_basis_overlap_ge (b i₀) hunit with ⟨vStar, hvStar⟩
-  let φ : EuclideanSpace ℂ (Fin n → Fin 2) :=
-    (EuclideanSpace.equiv _ ℂ).symm (Pi.single vStar (1 : ℂ))
-  have hφ_norm : ‖φ‖ = 1 := by
-    rw [EuclideanSpace.norm_eq]
-    have hsum : ∑ v : Fin n → Fin 2, ‖φ.ofLp v‖ ^ 2 = 1 := by
-      rw [Finset.sum_eq_single vStar]
-      · simp [φ]
-      · intro v _ hne
-        change ‖Pi.single (M := fun _ => ℂ) vStar (1 : ℂ) v‖ ^ 2 = 0
-        rw [Pi.single_eq_of_ne hne]; simp
-      · intro h; exact absurd (Finset.mem_univ vStar) h
-    rw [hsum, Real.sqrt_one]
-  have hinner_eq : inner ℂ (b i₀) φ = star ((b i₀).ofLp vStar) := by
-    rw [PiLp.inner_apply]
-    rw [Finset.sum_eq_single vStar]
-    · simp [φ]
-    · intro v _ hne
-      change inner ℂ ((b i₀).ofLp v) (Pi.single (M := fun _ => ℂ) vStar (1 : ℂ) v) = 0
-      rw [Pi.single_eq_of_ne hne]; simp
-    · intro h; exact absurd (Finset.mem_univ vStar) h
+  let φ : EuclideanSpace ℂ (Fin n → Fin 2) := EuclideanSpace.single vStar 1
+  have hφ_norm : ‖φ‖ = 1 := by simp [φ]
   have hγ_eq : ‖inner ℂ (b i₀) φ‖ = ‖(b i₀).ofLp vStar‖ := by
-    rw [hinner_eq, norm_star]
+    rw [EuclideanSpace.inner_single_right, one_mul, RCLike.norm_conj]
   have hsqrt_pos : 0 < Real.sqrt ((2 : ℝ) ^ n) := Real.sqrt_pos.mpr (by positivity)
   have hγ_ge : 1 / Real.sqrt ((2 : ℝ) ^ n) ≤ ‖inner ℂ (b i₀) φ‖ := by
     rwa [hγ_eq]

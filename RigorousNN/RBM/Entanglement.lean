@@ -531,104 +531,43 @@ any subsystem `S ⊆ Fin n`, the Schmidt rank across `(S, Sᶜ)` is at most
 theorem rbm_schmidtRank_le {n m : ℕ} (rbm : BinaryRBM n m) (S : Finset (Fin n)) :
     (bipartitionMatrix S rbm.eval).rank ≤ 2 ^ (boundaryHidden rbm S).card := by
   classical
-  let B : Finset (Fin m) := boundaryHidden rbm S
-  let A_hid : Finset (Fin m) := Bᶜ.filter fun j => ∀ i ∉ S, rbm.weights j i = 0
-  let C_hid : Finset (Fin m) := Bᶜ.filter fun j => ¬ (∀ i ∉ S, rbm.weights j i = 0)
-  have hAC_disj : Disjoint A_hid C_hid := by
-    rw [Finset.disjoint_left]
-    intro j h1 h2
-    exact (Finset.mem_filter.mp h2).2 (Finset.mem_filter.mp h1).2
-  have hAC_union : A_hid ∪ C_hid = Bᶜ := by
-    ext j
-    simp only [Finset.mem_union, Finset.mem_filter, A_hid, C_hid]
-    tauto
-  let θA : Fin m → (↥S → Fin 2) → ℂ :=
-    fun j vA => rbm.hidBias j + ∑ i : ↥S, rbm.weights j i.1 * bitVal (vA i)
-  let θB : Fin m → (↥Sᶜ → Fin 2) → ℂ :=
-    fun j vB => ∑ i : ↥Sᶜ, rbm.weights j i.1 * bitVal (vB i)
-  let prefA : (↥S → Fin 2) → ℂ := fun vA =>
-    Complex.exp (rbm.scale + ∑ i : ↥S, rbm.visBias i.1 * bitVal (vA i)) *
-      ∏ j ∈ A_hid, (1 + Complex.exp (θA j vA))
-  let prefB : (↥Sᶜ → Fin 2) → ℂ := fun vB =>
-    Complex.exp (∑ i : ↥Sᶜ, rbm.visBias i.1 * bitVal (vB i)) *
-      ∏ j ∈ C_hid, (1 + Complex.exp (rbm.hidBias j + θB j vB))
-  let φ : (↥B → Fin 2) → (↥S → Fin 2) → ℂ := fun h vA =>
-    prefA vA * ∏ j : ↥B, Complex.exp (bitVal (h j) * θA j.1 vA)
-  let χ : (↥B → Fin 2) → (↥Sᶜ → Fin 2) → ℂ := fun h vB =>
-    prefB vB * ∏ j : ↥B, Complex.exp (bitVal (h j) * θB j.1 vB)
-  have hfact : ∀ vA vB,
-      bipartitionMatrix S rbm.eval vA vB = ∑ h : ↥B → Fin 2, φ h vA * χ h vB := by
-    intro vA vB
-    simp only [bipartitionMatrix, BinaryRBM.eval_eq_prod]
-    rw [sum_joinConfig S rbm.visBias vA vB, ← add_assoc, Complex.exp_add]
-    rw [← Finset.prod_mul_prod_compl B, ← hAC_union, Finset.prod_union hAC_disj]
-    have htheta : ∀ j : Fin m, rbm.theta (joinConfig S vA vB) j = θA j vA + θB j vB := by
-      intro j
-      simp only [BinaryRBM.theta, θA, θB, sum_joinConfig S (rbm.weights j) vA vB, add_assoc]
-    have hA_prod :
-        (∏ j ∈ A_hid, (1 + Complex.exp (rbm.theta (joinConfig S vA vB) j))) =
-        ∏ j ∈ A_hid, (1 + Complex.exp (θA j vA)) := by
-      refine Finset.prod_congr rfl fun j hj => ?_
-      have hzero : ∀ i ∉ S, rbm.weights j i = 0 := (Finset.mem_filter.mp hj).2
-      have hθB0 : θB j vB = 0 := by
-        refine Finset.sum_eq_zero fun i _ => ?_
-        rw [hzero i.1 (Finset.mem_compl.mp i.2), zero_mul]
-      rw [htheta j, hθB0, add_zero]
-    have hC_prod :
-        (∏ j ∈ C_hid, (1 + Complex.exp (rbm.theta (joinConfig S vA vB) j))) =
-        ∏ j ∈ C_hid, (1 + Complex.exp (rbm.hidBias j + θB j vB)) := by
-      refine Finset.prod_congr rfl fun j hj => ?_
-      have hjB : j ∉ B := Finset.mem_compl.mp (Finset.mem_filter.mp hj).1
-      have hne_out : ∃ i ∉ S, rbm.weights j i ≠ 0 := by
-        have hnot := (Finset.mem_filter.mp hj).2
-        push Not at hnot
-        exact hnot
-      have hzero_in : ∀ i ∈ S, rbm.weights j i = 0 := by
-        intro i hi
-        by_contra hne
-        exact hjB ((mem_boundaryHidden rbm S j).mpr ⟨⟨i, hi, hne⟩, hne_out⟩)
-      have hsumA0 : ∑ i : ↥S, rbm.weights j i.1 * bitVal (vA i) = 0 := by
-        refine Finset.sum_eq_zero fun i _ => ?_
-        rw [hzero_in i.1 i.2, zero_mul]
-      rw [htheta j]
-      simp only [θA, hsumA0, add_zero]
-    have hB_prod :
-        (∏ j ∈ B, (1 + Complex.exp (rbm.theta (joinConfig S vA vB) j))) =
-        ∑ h : ↥B → Fin 2,
-          (∏ j : ↥B, Complex.exp (bitVal (h j) * θA j.1 vA)) *
-          (∏ j : ↥B, Complex.exp (bitVal (h j) * θB j.1 vB)) := by
-      rw [← Finset.prod_coe_sort B]
-      have hterm : ∀ j : ↥B,
-          1 + Complex.exp (rbm.theta (joinConfig S vA vB) j.1) =
-          ∑ b : Fin 2,
-            Complex.exp (bitVal b * θA j.1 vA) * Complex.exp (bitVal b * θB j.1 vB) := by
-        intro j
-        rw [Fin.sum_univ_two, htheta j.1, Complex.exp_add]
-        simp [bitVal]
-      simp_rw [hterm, Fintype.prod_sum, Finset.prod_mul_distrib]
-    rw [hA_prod, hC_prod, hB_prod]
-    have hpull :
-        Complex.exp (rbm.scale + ∑ i : ↥S, rbm.visBias i.1 * bitVal (vA i)) *
-          Complex.exp (∑ i : ↥Sᶜ, rbm.visBias i.1 * bitVal (vB i)) *
-          ((∑ h : ↥B → Fin 2,
-              (∏ j : ↥B, Complex.exp (bitVal (h j) * θA j.1 vA)) *
-              (∏ j : ↥B, Complex.exp (bitVal (h j) * θB j.1 vB))) *
-            ((∏ j ∈ A_hid, (1 + Complex.exp (θA j vA))) *
-              ∏ j ∈ C_hid, (1 + Complex.exp (rbm.hidBias j + θB j vB)))) =
-        (prefA vA * prefB vB) *
-          ∑ h : ↥B → Fin 2,
-            (∏ j : ↥B, Complex.exp (bitVal (h j) * θA j.1 vA)) *
-            (∏ j : ↥B, Complex.exp (bitVal (h j) * θB j.1 vB)) := by
-      dsimp only [prefA, prefB]
-      ring
-    rw [hpull, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun h _ => ?_
-    dsimp only [φ, χ]
-    ring
-  have hrank := matrix_rank_le_of_sum_mul (bipartitionMatrix S rbm.eval) φ χ hfact
-  have hcard : Fintype.card (↥B → Fin 2) = 2 ^ B.card := by
-    simp [Fintype.card_fin]
-  simpa [hcard] using hrank
+  let α : Fin m → (↥S → Fin 2) → ℂ := fun j vA => ∑ i, rbm.weights j i.1 * bitVal (vA i)
+  let β : Fin m → (↥Sᶜ → Fin 2) → ℂ := fun j vB => ∑ i, rbm.weights j i.1 * bitVal (vB i)
+  -- The factor of a hidden unit is a sum of two products, and one product off the boundary.
+  let κ : Fin m → ℕ := fun j => if j ∈ boundaryHidden rbm S then 2 else 1
+  have hunit : ∀ j, ∃ (P : Fin (κ j) → (↥S → Fin 2) → ℂ) (Q : Fin (κ j) → (↥Sᶜ → Fin 2) → ℂ),
+      ∀ vA vB, 1 + Complex.exp (rbm.theta (joinConfig S vA vB) j) = ∑ b, P b vA * Q b vB := by
+    intro j
+    have hθ : ∀ vA vB, rbm.theta (joinConfig S vA vB) j = rbm.hidBias j + (α j vA + β j vB) :=
+      fun vA vB => by rw [BinaryRBM.theta, sum_joinConfig]
+    by_cases hj : j ∈ boundaryHidden rbm S
+    · rw [show κ j = 2 from ite_eq_left hj]
+      refine ⟨![1, fun vA => Complex.exp (rbm.hidBias j + α j vA)],
+        ![1, fun vB => Complex.exp (β j vB)], fun vA vB => ?_⟩
+      simp [Fin.sum_univ_two, hθ, ← Complex.exp_add, add_assoc]
+    · rw [show κ j = 1 from ite_eq_right hj]
+      rw [mem_boundaryHidden, not_and_or] at hj
+      push Not at hj
+      rcases hj with h0 | h0
+      · refine ⟨1, fun _ vB => 1 + Complex.exp (rbm.hidBias j + β j vB), fun vA vB => ?_⟩
+        have : α j vA = 0 := Finset.sum_eq_zero fun i _ => by rw [h0 i.1 i.2, zero_mul]
+        simp [hθ, this]
+      · refine ⟨fun _ vA => 1 + Complex.exp (rbm.hidBias j + α j vA), 1, fun vA vB => ?_⟩
+        have : β j vB = 0 := Finset.sum_eq_zero fun i _ => by
+          rw [h0 i.1 (Finset.mem_compl.1 i.2), zero_mul]
+        simp [hθ, this]
+  choose P Q hPQ using hunit
+  refine (matrix_rank_le_of_sum_mul (κ := (j : Fin m) → Fin (κ j)) _
+    (fun h vA => Complex.exp (rbm.scale + ∑ i : ↥S, rbm.visBias i.1 * bitVal (vA i)) *
+      ∏ j, P j (h j) vA)
+    (fun h vB => Complex.exp (∑ i : ↥Sᶜ, rbm.visBias i.1 * bitVal (vB i)) * ∏ j, Q j (h j) vB)
+    fun vA vB => ?_).trans_eq ?_
+  · simp only [bipartitionMatrix, BinaryRBM.eval_eq_prod]
+    rw [sum_joinConfig, ← add_assoc, Complex.exp_add]
+    simp_rw [hPQ, Fintype.prod_sum, Finset.prod_mul_distrib, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun h _ => by ring
+  · simp only [Fintype.card_pi, Fintype.card_fin, κ, Finset.prod_ite_mem, Finset.univ_inter,
+      Finset.prod_const]
 
 /-! ### Section 4: Exact Volume-Law RBM Construction -/
 
