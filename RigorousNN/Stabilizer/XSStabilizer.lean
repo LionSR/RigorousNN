@@ -242,23 +242,6 @@ lemma orderedTriples_card (n : ℕ) :
           fin_cases k <;> simp
   rw [hbij, Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin]
 
-private lemma list_quadPhase_rbm {n : ℕ} (quad : Fin n → Fin n → ZMod 4) :
-    ∀ pairs : List (Fin n × Fin n),
-      ∃ rbm : BinaryRBM n pairs.length,
-        ∀ v : Fin n → Fin 2,
-          rbm.eval v =
-            (pairs.map fun p =>
-              Complex.exp ((Complex.I * Real.pi / 2) * ((quad p.1 p.2).val : ℂ) *
-                bitVal (v p.1) * bitVal (v p.2))).prod
-  | [] => ⟨BinaryRBM.one n, fun v => by simp⟩
-  | p :: rest => by
-    rcases list_quadPhase_rbm quad rest with ⟨rbmRest, hRest⟩
-    refine ⟨rbmRest.mul
-      (quadPhaseGadgetRBM p.1 p.2 ((Complex.I * Real.pi / 2) * ((quad p.1 p.2).val : ℂ))),
-      fun v => ?_⟩
-    rw [BinaryRBM.eval_mul, hRest v, quadPhaseGadgetRBM_eval, List.map_cons, List.prod_cons,
-      mul_comm]
-
 /-- **XS-Stabilizer-to-RBM Theorem (Lu, Gao & Duan 2019, Theorem 2)**:
 every consistent regular XS-stabilizer cubic normal form on `n` qubits is
 realized identically by a binary RBM with at most
@@ -283,90 +266,30 @@ theorem XSNormalForm.exists_efficient_rbm {n R : ℕ} (nf : XSNormalForm n R)
     simp only [rbmLin, Finset.univ_eq_empty, Finset.prod_empty, mul_one, Complex.exp_add,
       Complex.exp_log nf.hscale, Complex.exp_sum]
   -- 2. Quadratic ZMod 4 phase (`n.choose 2` hidden units).
-  let allPairs : Finset (Fin n × Fin n) :=
-    (Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2
-  have hPairsCard : allPairs.toList.length = n.choose 2 := by
-    rw [Finset.length_toList, orderedPairs_card]
-  rcases list_quadPhase_rbm nf.quad allPairs.toList with ⟨rbmQuad, hQuad⟩
-  have hQuad_eval : ∀ v : Fin n → Fin 2,
-      rbmQuad.eval v = ∏ a : Fin n, ∏ b : Fin n with a < b,
-        Complex.exp ((Complex.I * Real.pi / 2) * ((nf.quad a b).val : ℂ) *
-          bitVal (v a) * bitVal (v b)) := by
-    intro v
-    rw [hQuad v]
-    have hlist :
-        (allPairs.toList.map fun p =>
-          Complex.exp ((Complex.I * Real.pi / 2) * ((nf.quad p.1 p.2).val : ℂ) *
-            bitVal (v p.1) * bitVal (v p.2))).prod =
-        ∏ p ∈ allPairs,
-          Complex.exp ((Complex.I * Real.pi / 2) * ((nf.quad p.1 p.2).val : ℂ) *
-            bitVal (v p.1) * bitVal (v p.2)) := by
-      rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList allPairs, Multiset.map_coe,
-        Multiset.prod_coe]
-    rw [hlist]
-    unfold allPairs
-    rw [Finset.prod_filter, Finset.prod_product]
-    refine Finset.prod_congr rfl fun a _ => ?_
-    rw [Finset.prod_filter]
-  -- 3. Cubic ZMod 2 phase (`≤ 2 * n.choose 3` hidden units via `hypergraph3State_rbm`).
-  let allTriples : Finset (Fin n × Fin n × Fin n) :=
-    (Finset.univ ×ˢ (Finset.univ ×ˢ Finset.univ)).filter
-      fun t : Fin n × Fin n × Fin n => t.1 < t.2.1 ∧ t.2.1 < t.2.2
-  let activeTriples : Finset (Fin n × Fin n × Fin n) :=
-    allTriples.filter fun t => nf.cubic t.1 t.2.1 t.2.2 ≠ 0
-  have hTriples_le : activeTriples.toList.length ≤ n.choose 3 := by
-    rw [Finset.length_toList]
-    calc
-      activeTriples.card ≤ allTriples.card := Finset.card_le_card (Finset.filter_subset _ _)
-      _ = n.choose 3 := orderedTriples_card n
-  rcases hypergraph3State_rbm activeTriples.toList with ⟨rbmCub, hCub⟩
+  obtain ⟨mQuad, rbmQuad, hmQuad, hQuad⟩ := BinaryRBM.exists_finset_prod_le (k := 1)
+    ((Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2) _ fun p _ =>
+      ⟨1, quadPhaseGadgetRBM p.1 p.2 ((Complex.I * Real.pi / 2) * ((nf.quad p.1 p.2).val : ℂ)),
+        le_rfl, quadPhaseGadgetRBM_eval _ _ _⟩
+  rw [orderedPairs_card] at hmQuad
+  -- 3. Cubic ZMod 2 phase (at most `2 * n.choose 3` hidden units).
+  obtain ⟨mCub, rbmCub, hmCub, hCub⟩ := BinaryRBM.exists_finset_prod_le (k := 2)
+    ((Finset.univ ×ˢ (Finset.univ ×ˢ Finset.univ)).filter
+      fun t : Fin n × Fin n × Fin n => t.1 < t.2.1 ∧ t.2.1 < t.2.2)
+    (fun t v => (-1 : ℂ) ^
+      ((nf.cubic t.1 t.2.1 t.2.2).val * (v t.1).val * (v t.2.1).val * (v t.2.2).val))
+    fun t _ => by
+      rcases zmod2_cases (nf.cubic t.1 t.2.1 t.2.2) with h | h
+      · exact ⟨0, BinaryRBM.one n, by simp, by simp [h]⟩
+      · exact ⟨2, cczGadgetRBM t.1 t.2.1 t.2.2, le_rfl, fun v => by
+          rw [cczGadgetRBM_eval, h, ZMod.val_one, one_mul]⟩
+  rw [orderedTriples_card] at hmCub
   have hCub_eval : ∀ v : Fin n → Fin 2,
       rbmCub.eval v = ∏ a : Fin n, ∏ b : Fin n with a < b, ∏ c : Fin n with b < c,
         (-1 : ℂ) ^ ((nf.cubic a b c).val * (v a).val * (v b).val * (v c).val) := by
     intro v
-    rw [hCub v, hypergraph3State]
-    have hlist :
-        (activeTriples.toList.map fun e =>
-          (-1 : ℂ) ^ ((v e.1 : ℕ) * (v e.2.1 : ℕ) * (v e.2.2 : ℕ))).prod =
-        ∏ t ∈ activeTriples,
-          (-1 : ℂ) ^ ((v t.1 : ℕ) * (v t.2.1 : ℕ) * (v t.2.2 : ℕ)) := by
-      rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList activeTriples, Multiset.map_coe,
-        Multiset.prod_coe]
-    rw [hlist]
-    have htriple :
-        (∏ a : Fin n, ∏ b : Fin n with a < b, ∏ c : Fin n with b < c,
-          (-1 : ℂ) ^ ((nf.cubic a b c).val * (v a).val * (v b).val * (v c).val)) =
-        ∏ t ∈ allTriples,
-          (-1 : ℂ) ^ ((nf.cubic t.1 t.2.1 t.2.2).val * (v t.1).val * (v t.2.1).val *
-            (v t.2.2).val) := by
-      unfold allTriples
-      rw [Finset.prod_filter, Finset.prod_product]
-      refine Finset.prod_congr rfl fun a _ => ?_
-      rw [Finset.prod_product, Finset.prod_filter]
-      refine Finset.prod_congr rfl fun b _ => ?_
-      by_cases hab : a < b
-      · rw [ite_eq_left hab, Finset.prod_filter]
-        refine Finset.prod_congr rfl fun c _ => by simp [hab]
-      · rw [ite_eq_right hab]
-        symm
-        exact Finset.prod_eq_one fun c _ => by simp [hab]
-    rw [htriple]
-    symm
-    rw [← Finset.prod_subset
-      (Finset.filter_subset (fun t => nf.cubic t.1 t.2.1 t.2.2 ≠ 0) allTriples)]
-    · refine Finset.prod_congr rfl fun t ht => ?_
-      have hne : nf.cubic t.1 t.2.1 t.2.2 ≠ 0 := (Finset.mem_filter.mp ht).2
-      have h1 : nf.cubic t.1 t.2.1 t.2.2 = 1 := by
-        rcases zmod2_cases (nf.cubic t.1 t.2.1 t.2.2) with h0 | h1
-        · exact absurd h0 hne
-        · exact h1
-      have hv1 : (1 : ZMod 2).val = 1 := rfl
-      rw [h1, hv1, one_mul]
-    · intro t ht hnot
-      have h0 : nf.cubic t.1 t.2.1 t.2.2 = 0 := by
-        by_contra hne
-        exact hnot (Finset.mem_filter.mpr ⟨ht, hne⟩)
-      simp [h0]
+    simp only [hCub, Finset.prod_filter, Finset.prod_product]
+    refine Finset.prod_congr rfl fun a _ => Finset.prod_congr rfl fun b _ => ?_
+    by_cases hab : a < b <;> simp [hab]
   -- 4. Parity constraints compressed to `≤ n` hidden units.
   rcases hnonzero with ⟨v₀, hv₀⟩
   have hv₀_cs : ∀ pc ∈ List.ofFn nf.constraints, pc.evalMod2 v₀ = 0 := by
@@ -386,12 +309,12 @@ theorem XSNormalForm.exists_efficient_rbm {n R : ℕ} (nf : XSNormalForm n R)
     intro v
     rw [constraintsToRBM_eval, hcs'_eq v, List.map_ofFn, List.prod_ofFn]
     rfl
-  refine ⟨(((0 + allPairs.toList.length) + 2 * activeTriples.toList.length) + cs'.length),
-    ((rbmLin.mul rbmQuad).mul rbmCub).mul (constraintsToRBM cs'), ?_, fun v => ?_⟩
-  · omega
-  · rw [BinaryRBM.eval_mul, BinaryRBM.eval_mul, BinaryRBM.eval_mul,
-      hLin v, hQuad_eval v, hCub_eval v, hCs_eval v]
-    rfl
+  refine ⟨_, ((rbmLin.mul rbmQuad).mul rbmCub).mul (constraintsToRBM cs'), by omega, fun v => ?_⟩
+  rw [BinaryRBM.eval_mul, BinaryRBM.eval_mul, BinaryRBM.eval_mul, hLin v, hQuad v, hCub_eval v,
+    hCs_eval v, XSNormalForm.eval]
+  congr 3
+  exact prod_orderedPairs fun a b => Complex.exp ((Complex.I * Real.pi / 2) *
+    ((nf.quad a b).val : ℂ) * bitVal (v a) * bitVal (v b))
 
 /-! ### Pauli-Stabilizer Group and Unique-Eigenstate Bridge -/
 

@@ -38,7 +38,7 @@ Its full wavefunction amplitude on $v = (v_1, \dots, v_n) \in \{0,1\}^n$ is the 
 \end{theorem}
 \begin{proof}
 \leanok
-Part~(1) follows by induction on $n$, splitting the sum over $\{0,1\}^n$ into prefixes $v_{<n} \in \{0,1\}^{n-1}$ and the final spin $v_n \in \{0,1\}$ so that $\sum_{v_n} |\psi_n(v_n \mid v_{<n})|^2 = 1$ collapses at each step. For part~(2), define the marginal probabilities $P(v_{\le k}) = \sum_{w \in \{0,1\}^{n-k}} |\psi(v_{\le k}, w)|^2$. For $k < n$, set $\psi_k(s \mid v_{<k}) = \sqrt{P(v_{<k}, s) / P(v_{<k})}$ whenever $P(v_{<k}) > 0$ (and $\delta_{s,0}$ on zero-probability prefixes); at the final site $k = n$, set $\psi_n(s \mid v_{<n}) = \psi(v_{<n}, s) / \sqrt{P(v_{<n})}$ when $P(v_{<n}) > 0$ (and $\delta_{s,0}$ otherwise). The conditional norms sum identically to $1$, and the product telescopes to $\psi(v)$ on every configuration $v \in \{0,1\}^n$.
+Part~(1) follows by induction on $n$, splitting the sum over $\{0,1\}^n$ into prefixes $v_{<n} \in \{0,1\}^{n-1}$ and the final spin $v_n \in \{0,1\}$ so that $\sum_{v_n} |\psi_n(v_n \mid v_{<n})|^2 = 1$ collapses at each step. Part~(2) also follows by induction on $n$. Let $\varphi(p) = \bigl(\sum_s |\psi(p, s)|^2\bigr)^{1/2}$ for $p \in \{0,1\}^{n-1}$. This is a normalized state on $n - 1$ sites, and it is $1$ if $n = 1$. So it is an autoregressive state by induction. Add the last site with $\psi_n(s \mid p) = \psi(p, s)/\varphi(p)$ if $\varphi(p) \ne 0$ and $\psi_n(s \mid p) = \delta_{s,0}$ otherwise.
 \end{proof}
 
 \section{Tight tensorial RNN representations of 1D MPS and 2D area-law states}
@@ -98,7 +98,7 @@ For (1), splitting the linear tensorial RNN contraction at index $k$ yields
 \[
   \Psi_{\mathrm{RNN}}(v_A, v_B) = \sum_{\alpha=1}^{D} \bigl(h_k(v_A)\bigr)_\alpha \,\bigl(\mathrm{tail}_k(v_B)\bigr)_\alpha,
 \]
-a sum of $D$ rank-$1$ outer products, bounding the Schmidt rank by $D$; combining this with Theorem~\ref{thm:rbm-volume-law-mps} separates volume-law RBMs from linear tensorial RNNs with $D < 2^L$. For (2), cutting the $L_x \times L_y$ bond network along column $c_x$ severs $L_y$ horizontal indices taking $D^{L_y}$ joint configurations, expressing the bipartition matrix as a sum of $D^{L_y}$ outer products. Copying each spin along $L$ decoupled horizontal rows with $D = 2$ produces $L$ parallel GHZ chains whose vertical-cut bipartition matrix is diagonal of full rank $2^L$.
+a sum of $D$ rank-$1$ outer products, bounding the Schmidt rank by $D$; combining this with Theorem~\ref{thm:rbm-volume-law-mps} separates volume-law RBMs from linear tensorial RNNs with $D < 2^L$. For (2), cutting the $L_x \times L_y$ bond network along column $c_x$ severs $L_y$ horizontal indices taking $D^{L_y}$ joint configurations. If two bond configurations agree on the severed bonds, their left and right parts can be exchanged, so for fixed severed bonds the sum over the other bonds is a product of a function of $v_A$ and a function of $v_B$, expressing the bipartition matrix as a sum of $D^{L_y}$ outer products. Copying each spin along $L$ decoupled horizontal rows with $D = 2$ produces $L$ parallel GHZ chains whose vertical-cut bipartition matrix is diagonal of full rank $2^L$.
 \end{proof}
 
 \begin{definition}[1D MPS-RNN, 2D MPS-RNN, and tensor-RNN]
@@ -542,7 +542,7 @@ Every unit-normalized open-boundary Matrix Product State $\psi$ of bond dimensio
 \end{theorem}
 \begin{proof}
 \leanok
-For each cut $k \in \{0, \dots, n\}$, let $V_k \subset \C^{d^{n-k}}$ be the complex span of the suffix vectors $t \mapsto \psi(p \cdot t)$ over all prefixes $p \in \{0, \dots, d-1\}^k$. Factoring $\psi$ across cut $k$ shows $\dim V_k \le D$, while normalization gives $\dim V_0 = \dim V_n = 1$. Equipping each $V_k$ with an orthonormal basis $\{e_{k,\alpha}\}$ and setting $A_k^s(\alpha, \beta) = \braket{e_{k+1,\beta}}{\operatorname{slice}_s(e_{k,\alpha})}$ yields exact right-isometries by Parseval's identity, because the $d$ slicing maps partition the suffix coordinates orthogonally. Renormalizing the left-contracted prefix vectors at each step produces an exact \texttt{ARState} matching $\psi$ on all $2^n$ bit strings, and the diagonal entries of $\sum_s A_k^s (A_k^s)^\dagger = I$ force $|A_k^s(\alpha, \beta)| \le 1$ everywhere.
+Let $\psi(v) = \ell B_0^{v_0} \cdots B_{n-1}^{v_{n-1}} r$ with $D \times D$ matrices $B_k^s$. Start with $C_n = r$, a $D \times 1$ matrix. For $k = n-1, \dots, 0$, form the matrix with $D$ rows and with entries $(B_k^s C_{k+1})(\alpha, \beta)$ in the column $(s, \beta)$. An orthonormal basis of its row space gives a factorization $B_k^s C_{k+1} = C_k A_k^s$ with $\sum_s A_k^s (A_k^s)^\dagger = I$ and at most $D$ rows of $A_k$. Hence $\psi(v) = y A_0^{v_0} \cdots A_{n-1}^{v_{n-1}}$ with $y = \ell C_0$. Right isometries preserve the total squared norm, so $\|y\| = \|\psi\| = 1$. For $n \ge 1$, replace $A_0^s$ by the single row $y A_0^s$; this gives $d_0 = 1$ and preserves the right isometry. Renormalizing the left-contracted prefix vectors at each step produces an exact \texttt{ARState} matching $\psi$ on all $2^n$ bit strings, and the diagonal entries of $\sum_s A_k^s (A_k^s)^\dagger = I$ force $|A_k^s(\alpha, \beta)| \le 1$ everywhere.
 \end{proof}
 
 \begin{theorem}[End-to-end neural quantum states for 1D gapped local Hamiltonian ground states]

@@ -26,7 +26,7 @@ the exact right-isometry condition `∑_s A_k^s (A_k^s)ᴴ = I_{d_k}` at *every*
   `RightCanonicalMPS.toOpenMPS_entry_norm_le_one` — zero-padded `OpenMPS n D` whose every
   tensor and boundary entry has complex modulus at most `1`.
 * `exists_rightCanonical_of_openMPS` — exact right-canonicalization of any unit-normalized
-  `OpenMPS n D` via orthonormal bases of suffix subspaces (`stdOrthonormalBasis`).
+  `OpenMPS n D`, by one factorization `A_k^s C_{k+1} = C_k T_k^s` for each site from the right end.
 -/
 
 open scoped BigOperators Matrix
@@ -132,34 +132,12 @@ noncomputable def hiddenState {n D : ℕ} (rc : RightCanonicalMPS n D) :
       let nsq := vecNormSq raw
       if nsq = 0 then 0 else (((Real.sqrt nsq)⁻¹ : ℝ) : ℂ) • raw
 
-private lemma vecNormSq_nonneg' {d : ℕ} (x : Fin d → ℂ) : 0 ≤ vecNormSq x :=
-  Finset.sum_nonneg fun _ _ => sq_nonneg _
-
-private lemma vecNormSq_eq_zero_iff' {d : ℕ} (x : Fin d → ℂ) : vecNormSq x = 0 ↔ x = 0 := by
-  unfold vecNormSq
-  rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)]
-  constructor
-  · intro h; funext α; exact norm_eq_zero.mp (sq_eq_zero_iff.mp (h α (Finset.mem_univ α)))
-  · rintro rfl α _; simp
-
 lemma hiddenState_norm_sq_zero_or_one {n D : ℕ} (rc : RightCanonicalMPS n D) :
     ∀ (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2),
       vecNormSq (rc.hiddenState k hk pref) = 0 ∨
         vecNormSq (rc.hiddenState k hk pref) = 1
   | 0, _, _ => Or.inr rc.leftVec_norm_sq
-  | k + 1, hk, pref => by
-    dsimp only [hiddenState]
-    set raw := rc.hiddenState k (Nat.le_of_succ_le hk) (Fin.init pref) ᵥ*
-      rc.tensors ⟨k, hk⟩ (pref (Fin.last k))
-    by_cases h0 : vecNormSq raw = 0
-    · left
-      simp only [h0, ↓reduceIte]
-      simp [vecNormSq]
-    · right
-      simp only [h0, ↓reduceIte]
-      rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-        Real.sq_sqrt (vecNormSq_nonneg' raw)]
-      exact inv_mul_cancel₀ h0
+  | _ + 1, _, _ => vecNormSq_normalize _
 
 /-- Exact autoregressive quantum state (`ARState n`) realized by a `RightCanonicalMPS n D`
 with hidden state dimension `≤ D` at every step. -/
@@ -190,7 +168,7 @@ noncomputable def toARState {n D : ℕ} (rc : RightCanonicalMPS n D) : ARState n
             ‖((Real.sqrt (vecNormSq (h ᵥ* rc.tensors k s)) : ℝ) : ℂ)‖ ^ 2 =
               vecNormSq (h ᵥ* rc.tensors k s) := fun s => by
           rw [Complex.norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _),
-            Real.sq_sqrt (vecNormSq_nonneg' _)]
+            Real.sq_sqrt (vecNormSq_nonneg _)]
         simp_rw [hterm]
         rw [sum_vecNormSq_vecMul (rc.tensors k) (rc.right_iso k) h, hh1]
     · simp only [hk, ↓reduceDIte]
@@ -243,70 +221,18 @@ theorem toARState_eval {n D : ℕ} (hn : 1 ≤ n) (rc : RightCanonicalMPS n D)
       have hkn : k + 1 < m + 1 := by omega
       have hkle : k ≤ m := by omega
       obtain ⟨ih_smul, ih_zero⟩ := ihk hkle
-      set P : ℂ := ∏ j : Fin k,
-        rc.toARState.cond ⟨j.1, by omega⟩
-          (fun r : Fin j.1 => v ⟨r.1, by omega⟩) (v ⟨j.1, by omega⟩)
-      set h := rc.hiddenState k (by omega) (fun r : Fin k => v ⟨r.1, by omega⟩)
-      set raw := h ᵥ* rc.tensors ⟨k, by omega⟩ (v ⟨k, by omega⟩)
-      have hpref_init :
-          Fin.init (fun r : Fin (k + 1) => v ⟨r.1, by omega⟩) =
-            (fun r : Fin k => v ⟨r.1, by omega⟩) := by funext r; rfl
-      have hnext :
-          rc.hiddenState (k + 1) (by omega) (fun r : Fin (k + 1) => v ⟨r.1, by omega⟩) =
-            if vecNormSq raw = 0 then 0
-            else (((Real.sqrt (vecNormSq raw))⁻¹ : ℝ) : ℂ) • raw := by
-        dsimp only [hiddenState]; rw [hpref_init]; rfl
-      have hcond :
-          rc.toARState.cond ⟨k, by omega⟩ (fun r : Fin k => v ⟨r.1, by omega⟩)
-              (v ⟨k, by omega⟩) =
-            if vecNormSq h = 0 then (if v ⟨k, by omega⟩ = 0 then 1 else 0)
-            else ((Real.sqrt (vecNormSq raw) : ℝ) : ℂ) := by
-        simp only [toARState, hkn, ↓reduceDIte]; rfl
-      have hpre_eq : rc.prefixVec v (k + 1) (by omega) = P • raw := by
-        change rc.prefixVec v k (by omega) ᵥ* rc.tensors ⟨k, by omega⟩ (v ⟨k, by omega⟩) =
-          P • raw
-        rw [← ih_smul, Matrix.smul_vecMul]
-      have hP_succ :
-          (∏ j : Fin (k + 1),
-            rc.toARState.cond ⟨j.1, by omega⟩
-              (fun r : Fin j.1 => v ⟨r.1, by omega⟩) (v ⟨j.1, by omega⟩)) =
-            P * rc.toARState.cond ⟨k, by omega⟩
-              (fun r : Fin k => v ⟨r.1, by omega⟩) (v ⟨k, by omega⟩) :=
-        Fin.prod_univ_castSucc _
       dsimp only
-      rw [hP_succ, hnext, hcond]
-      constructor
-      · rw [hpre_eq]
-        by_cases hh0 : vecNormSq h = 0
-        · have hzero : h = 0 := (vecNormSq_eq_zero_iff' h).mp hh0
-          have hraw0 : raw = 0 := by simp [raw, hzero]
-          simp [hraw0, vecNormSq]
-        · simp only [hh0, ↓reduceIte]
-          by_cases hraw0 : vecNormSq raw = 0
-          · have hr0 : raw = 0 := (vecNormSq_eq_zero_iff' raw).mp hraw0
-            simp [hr0]
-          · simp only [hraw0, ↓reduceIte]
-            rw [smul_smul, mul_assoc]
-            have hsqrt : Real.sqrt (vecNormSq raw) ≠ 0 := by
-              intro hs
-              exact hraw0 ((Real.sqrt_eq_zero (vecNormSq_nonneg' raw)).mp hs)
-            have hcancel :
-                ((Real.sqrt (vecNormSq raw) : ℝ) : ℂ) *
-                  (((Real.sqrt (vecNormSq raw))⁻¹ : ℝ) : ℂ) = 1 := by
-              rw [← Complex.ofReal_mul, mul_inv_cancel₀ hsqrt, Complex.ofReal_one]
-            rw [hcancel, mul_one]
-      · intro hnext0
-        by_cases hh0 : vecNormSq h = 0
-        · rw [ih_zero hh0, zero_mul]
-        · simp only [hh0, ↓reduceIte]
-          by_cases hraw0 : vecNormSq raw = 0
-          · simp [hraw0]
-          · exfalso
-            simp only [hraw0, ↓reduceIte] at hnext0
-            rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-              Real.sq_sqrt (vecNormSq_nonneg' raw),
-              inv_mul_cancel₀ hraw0] at hnext0
-            norm_num at hnext0
+      rw [Fin.prod_univ_castSucc]
+      have hcond : ∀ s, rc.toARState.cond ⟨k, by omega⟩ (fun r : Fin k => v ⟨r.1, by omega⟩) s =
+          if vecNormSq (rc.hiddenState k (by omega) fun r : Fin k => v ⟨r.1, by omega⟩) = 0
+          then (if s = 0 then 1 else 0)
+          else ((Real.sqrt (vecNormSq (rc.hiddenState k (by omega)
+            (fun r : Fin k => v ⟨r.1, by omega⟩) ᵥ* rc.tensors ⟨k, by omega⟩ s)) : ℝ) : ℂ) :=
+        fun s => by simp only [toARState, hkn, ↓reduceDIte]
+      have := smul_normalize_vecMul ih_smul ih_zero (rc.tensors ⟨k, by omega⟩ (v ⟨k, by omega⟩))
+        (if v ⟨k, by omega⟩ = 0 then 1 else 0)
+      rw [← hcond] at this
+      exact this
   obtain ⟨ih, hP_zero⟩ := haux m le_rfl
   unfold ARState.eval eval
   rw [Fin.prod_univ_castSucc]
@@ -333,6 +259,25 @@ theorem toARState_eval {n D : ℕ} (hn : 1 ≤ n) (rc : RightCanonicalMPS n D)
 
 /-! ### Part 3: Zero-Padded `OpenMPS` with Entrywise Norm `≤ 1` -/
 
+/-- Zero-padding commutes with the product of a row vector and a matrix. -/
+private lemma vecMul_zeroPad {m₁ m₂ D : ℕ} (h₁ : m₁ ≤ D) {x : Fin D → ℂ} {x₀ : Fin m₁ → ℂ}
+    {M : Matrix (Fin D) (Fin D) ℂ} {M₀ : Matrix (Fin m₁) (Fin m₂) ℂ}
+    (hx : ∀ i, x i = if h : i.val < m₁ then x₀ ⟨i.val, h⟩ else 0)
+    (hM : ∀ i j, M i j = if hi : i.val < m₁ then
+      if hj : j.val < m₂ then M₀ ⟨i.val, hi⟩ ⟨j.val, hj⟩ else 0 else 0) (j : Fin D) :
+    (x ᵥ* M) j = if hj : j.val < m₂ then (x₀ ᵥ* M₀) ⟨j.val, hj⟩ else 0 := by
+  have h : (x ᵥ* M) j = ∑ i : Fin m₁, x₀ i * if hj : j.val < m₂ then M₀ i ⟨j.val, hj⟩ else 0 := by
+    refine (Fintype.sum_of_injective (Fin.castLE h₁) (Fin.castLE_injective h₁) _ _
+      (fun i hi => ?_) fun i => ?_).symm
+    · rw [hx, dite_eq_right fun h => hi ⟨⟨i.val, h⟩, rfl⟩, zero_mul]
+    · change _ = x _ * M _ j
+      rw [hx, hM]
+      simp
+  rw [h]
+  split_ifs
+  · rfl
+  · simp
+
 /-- Zero-pad a `RightCanonicalMPS n D` into a uniform `OpenMPS n D`. -/
 def toOpenMPS {n D d : ℕ} (rc : RightCanonicalMPS n D d) : OpenMPS n D d where
   leftVec i :=
@@ -353,46 +298,8 @@ private lemma toOpenMPS_prefixVec {n D d : ℕ} (rc : RightCanonicalMPS n D d)
           rc.prefixVec v k hk ⟨i.val, h⟩
         else 0
   | 0, _, _ => rfl
-  | k + 1, hk, j => by
-    have hkle : k ≤ n := Nat.le_of_succ_le hk
-    rw [OpenMPS.prefixVec, Matrix.vecMul, dotProduct]
-    simp_rw [rc.toOpenMPS_prefixVec v k hkle]
-    by_cases hj : j.val < rc.bondDim ⟨k + 1, Nat.lt_succ_of_le hk⟩
-    · rw [dite_eq_left hj, prefixVec, Matrix.vecMul, dotProduct]
-      have hterm : ∀ i : Fin D,
-          (if hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩ then
-            rc.prefixVec v k hkle ⟨i.val, hi⟩ else 0) *
-          rc.toOpenMPS.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) i j =
-          if hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩ then
-            rc.prefixVec v k hkle ⟨i.val, hi⟩ *
-              rc.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) ⟨i.val, hi⟩ ⟨j.val, hj⟩
-          else 0 := fun i => by
-        by_cases hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩
-        · have hi' : i.val < rc.bondDim (⟨k, hk⟩ : Fin n).castSucc := hi
-          have hj' : j.val < rc.bondDim (⟨k, hk⟩ : Fin n).succ := hj
-          simp only [toOpenMPS, hi, hi', hj', ↓reduceDIte]
-        · simp only [hi, ↓reduceDIte, zero_mul]
-      rw [Finset.sum_congr rfl (fun i _ => hterm i)]
-      rw [← Finset.sum_subset (Finset.filter_subset
-          (fun i : Fin D => i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩) Finset.univ)
-          (fun i _ hi => dite_eq_right (by simpa [Finset.mem_filter] using hi))]
-      refine Finset.sum_bij'
-        (fun i hi => ⟨i.val, (Finset.mem_filter.mp hi).2⟩)
-        (fun α _ => ⟨α.val, lt_of_lt_of_le α.isLt (rc.bondDim_le _)⟩)
-        (fun _ _ => Finset.mem_univ _)
-        (fun α _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, α.isLt⟩)
-        (fun _ _ => by ext; rfl)
-        (fun _ _ => by ext; rfl)
-        (fun i hi => by
-          have hlt := (Finset.mem_filter.mp hi).2
-          rw [dite_eq_left hlt])
-    · rw [dite_eq_right hj]
-      refine Finset.sum_eq_zero fun i _ => ?_
-      by_cases hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩
-      · have hi' : i.val < rc.bondDim (⟨k, hk⟩ : Fin n).castSucc := hi
-        have hj' : ¬ (j.val < rc.bondDim (⟨k, hk⟩ : Fin n).succ) := hj
-        simp only [toOpenMPS, hi, hi', hj', ↓reduceDIte, mul_zero]
-      · simp only [hi, ↓reduceDIte, zero_mul]
+  | k + 1, hk, j => vecMul_zeroPad (rc.bondDim_le _)
+      (rc.toOpenMPS_prefixVec v k (Nat.le_of_succ_le hk)) (fun _ _ => rfl) j
 
 /-- The zero-padded `OpenMPS n D` reproduces `rc.eval v` identically on all `2^n` bit strings. -/
 theorem toOpenMPS_eval {n D d : ℕ} (rc : RightCanonicalMPS n D d)
@@ -437,161 +344,131 @@ theorem toOpenMPS_entry_norm_le_one {n D d : ℕ} (rc : RightCanonicalMPS n D d)
 
 end RightCanonicalMPS
 
+/-- An open-boundary MPS can be written with any larger bond dimension. -/
+lemma OpenMPS.exists_eval_eq_of_le {n D D' d : ℕ} (mps : OpenMPS n D d) (h : D ≤ D') :
+    ∃ mps' : OpenMPS n D' d, ∀ v, mps'.eval v = mps.eval v := by
+  let mps' : OpenMPS n D' d :=
+    { leftVec := fun i => if hi : i.val < D then mps.leftVec ⟨i.val, hi⟩ else 0
+      tensors := fun k s i j => if hi : i.val < D then
+        if hj : j.val < D then mps.tensors k s ⟨i.val, hi⟩ ⟨j.val, hj⟩ else 0 else 0
+      rightVec := fun j => if hj : j.val < D then mps.rightVec ⟨j.val, hj⟩ else 0 }
+  have hpre : ∀ v (k : ℕ) (hk : k ≤ n) (i : Fin D'), mps'.prefixVec v k hk i =
+      if hi : i.val < D then mps.prefixVec v k hk ⟨i.val, hi⟩ else 0 := fun v k => by
+    induction k with
+    | zero => exact fun _ _ => rfl
+    | succ k ih => exact fun hk =>
+        RightCanonicalMPS.vecMul_zeroPad h (ih (Nat.le_of_succ_le hk)) fun _ _ => rfl
+  refine ⟨mps', fun v => (Fintype.sum_of_injective (Fin.castLE h) (Fin.castLE_injective h) _ _
+    (fun i hi => ?_) fun i => ?_).symm⟩
+  · rw [hpre, dite_eq_right fun h => hi ⟨⟨i.val, h⟩, rfl⟩, zero_mul]
+  · rw [hpre]
+    simp [mps']
+
 /-! ### Part 4: Exact Right-Canonicalization of Any Unit-Normalized `OpenMPS` -/
 
 section Canonicalization
 
-/-- Join a length-`k` prefix and a length-`(n - k)` suffix into a length-`n` bit string. -/
-private def joinBits {n k d : ℕ} (hk : k ≤ n) (p : Fin k → Fin d) (t : Fin (n - k) → Fin d) :
-    Fin n → Fin d :=
-  fun i => if h : i.val < k then p ⟨i.val, h⟩ else t ⟨i.val - k, by omega⟩
+variable {n d D : ℕ}
 
-/-- Suffix slice of a wavefunction `Φ` conditioned on prefix `p : Fin k → Fin d`. -/
-private noncomputable def suffixVec {n d : ℕ} (Φ : (Fin n → Fin d) → ℂ)
-    (k : ℕ) (hk : k ≤ n) (p : Fin k → Fin d) :
-    EuclideanSpace ℂ (Fin (n - k) → Fin d) :=
-  (EuclideanSpace.equiv _ ℂ).symm (fun t => Φ (joinBits hk p t))
+/-- The row vector `x A_0^{v_0} ⋯ A_{k-1}^{v_{k-1}}` for matrices with variable bond dimensions. -/
+private def rowChain {bd : Fin (n + 1) → ℕ}
+    (A : (k : Fin n) → Fin d → Matrix (Fin (bd k.castSucc)) (Fin (bd k.succ)) ℂ)
+    (x : Fin (bd 0) → ℂ) (v : Fin n → Fin d) :
+    (k : ℕ) → (hk : k ≤ n) → Fin (bd ⟨k, Nat.lt_succ_of_le hk⟩) → ℂ
+  | 0, _ => x
+  | k + 1, hk => rowChain A x v k (Nat.le_of_succ_le hk) ᵥ* A ⟨k, hk⟩ (v ⟨k, hk⟩)
 
-/-- One-bit slicing linear map `SuffixSpace n k →ₗ[ℂ] SuffixSpace n (k + 1)` fixing the first
-suffix bit to `s : Fin d`. -/
-private noncomputable def sliceBit {n k d : ℕ} (hk : k < n) (s : Fin d) :
-    EuclideanSpace ℂ (Fin (n - k) → Fin d) →ₗ[ℂ]
-      EuclideanSpace ℂ (Fin (n - (k + 1)) → Fin d) where
-  toFun x := (EuclideanSpace.equiv _ ℂ).symm fun t =>
-    x (fun r => if hr : r.val = 0 then s else t ⟨r.val - 1, by omega⟩)
-  map_add' x y := by ext t; rfl
-  map_smul' c x := by ext t; rfl
-
-private lemma sliceBit_suffixVec {n d : ℕ} (Φ : (Fin n → Fin d) → ℂ) {k : ℕ} (hk : k < n)
-    (p : Fin k → Fin d) (s : Fin d) :
-    sliceBit hk s (suffixVec Φ k (Nat.le_of_lt hk) p) =
-      suffixVec Φ (k + 1) hk (Fin.snoc p s) := by
-  ext t
-  change Φ (joinBits (Nat.le_of_lt hk) p
-      (fun r => if hr : r.val = 0 then s else t ⟨r.val - 1, by omega⟩)) =
-    Φ (joinBits hk (Fin.snoc p s) t)
-  congr 1
-  funext i
-  unfold joinBits
-  by_cases hi : i.val < k
-  · have hi' : i.val < k + 1 := by omega
-    rw [dite_eq_left hi, dite_eq_left hi']
-    have hidx : (⟨i.val, hi'⟩ : Fin (k + 1)) = (⟨i.val, hi⟩ : Fin k).castSucc := rfl
-    rw [hidx, Fin.snoc_castSucc]
-  · rw [dite_eq_right hi]
-    by_cases heq : i.val = k
-    · have hi' : i.val < k + 1 := by omega
-      have h0 : i.val - k = 0 := by omega
-      rw [dite_eq_left hi']
-      dsimp only
-      rw [dite_eq_left h0]
-      have hidx : (⟨i.val, hi'⟩ : Fin (k + 1)) = Fin.last k := by ext; simp [heq]
-      rw [hidx, Fin.snoc_last]
-    · have hnot : ¬ (i.val < k + 1) := by omega
-      have hne0 : ¬ (i.val - k = 0) := by omega
-      rw [dite_eq_right hnot]
-      dsimp only
-      rw [dite_eq_right hne0]
-      congr 1
-
-/-- Bijection splitting `Fin (n - k) → Fin d` into its head bit and tail suffix. -/
-private def suffixSplitEquiv {n k d : ℕ} (hk : k < n) :
-    (Fin (n - k) → Fin d) ≃ Fin d × (Fin (n - (k + 1)) → Fin d) where
-  toFun t := (t ⟨0, by omega⟩, fun r => t ⟨r.val + 1, by omega⟩)
-  invFun p r := if h : r.val = 0 then p.1 else p.2 ⟨r.val - 1, by omega⟩
-  left_inv t := by
-    funext r
-    dsimp only
-    by_cases h : r.val = 0
-    · rw [dite_eq_left h]; congr 1; ext; exact h.symm
-    · rw [dite_eq_right h]; congr 1; ext; dsimp; omega
-  right_inv p := by
-    rcases p with ⟨s, t⟩
-    ext
-    · simp
-    · simp
-
-private lemma sum_inner_sliceBit {n k d : ℕ} (hk : k < n)
-    (x y : EuclideanSpace ℂ (Fin (n - k) → Fin d)) :
-    (∑ s : Fin d, @inner ℂ _ _ (sliceBit hk s x) (sliceBit hk s y)) =
-      @inner ℂ _ _ x y := by
-  simp only [EuclideanSpace.inner_eq_star_dotProduct, dotProduct]
-  rw [← Fintype.sum_prod_type']
-  refine (Fintype.sum_equiv (suffixSplitEquiv hk).symm _ _ fun ⟨s, t⟩ => ?_).trans rfl
-  rfl
-
-/-- Right-contracted suffix vector of an `OpenMPS n D` from virtual index `α` at cut `k`. -/
-private def openMPSRightVec {n D d : ℕ} (mps : OpenMPS n D d) :
-    (k : ℕ) → (hk : k ≤ n) → Fin D → (Fin (n - k) → Fin d) → ℂ
-  | k, hk, α, t =>
-      if h : k < n then
-        ∑ β : Fin D,
-          mps.tensors ⟨k, h⟩ (t ⟨0, by omega⟩) α β *
-            openMPSRightVec mps (k + 1) h β (fun r => t ⟨r.val + 1, by omega⟩)
-      else mps.rightVec α
-termination_by k => n - k
-
-private lemma openMPS_eval_split {n D d : ℕ} (mps : OpenMPS n D d)
-    (v : Fin n → Fin d) :
-    ∀ (k : ℕ) (hk : k ≤ n),
-      mps.eval v =
-        ∑ α : Fin D,
-          mps.prefixVec v k hk α *
-            openMPSRightVec mps k hk α (fun r => v ⟨k + r.val, by omega⟩) := by
-  suffices h : ∀ (m k : ℕ) (hm : n - k = m) (hk : k ≤ n),
-      mps.eval v =
-        ∑ α : Fin D,
-          mps.prefixVec v k hk α *
-            openMPSRightVec mps k hk α (fun r => v ⟨k + r.val, by omega⟩) from
-    fun k hk => h (n - k) k rfl hk
-  intro m
-  induction m with
-  | zero =>
-    intro k hm hk
-    have hkn : k = n := by omega
-    subst hkn
-    rw [OpenMPS.eval, dotProduct]
-    refine Finset.sum_congr rfl fun α _ => ?_
-    rw [openMPSRightVec]
-    simp
-  | succ m ih =>
-    intro k hm hk
-    have hlt : k < n := by omega
-    have hih := ih (k + 1) (by omega) hlt
-    rw [hih]
-    have hpre : ∀ β : Fin D,
-        mps.prefixVec v (k + 1) hlt β =
-          ∑ α : Fin D,
-            mps.prefixVec v k hk α * mps.tensors ⟨k, hlt⟩ (v ⟨k, hlt⟩) α β :=
-      fun _ => rfl
-    simp_rw [hpre, Finset.sum_mul]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun α _ => ?_
-    rw [openMPSRightVec, dite_eq_left hlt, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun β _ => ?_
-    have h0 :
-        (⟨k + (⟨0, by omega⟩ : Fin (n - k)).val, by omega⟩ : Fin n) = ⟨k, hlt⟩ := by
-      ext; simp
-    have htail :
-        (fun r : Fin (n - (k + 1)) => v ⟨k + (r.val + 1), by omega⟩) =
-          (fun r : Fin (n - (k + 1)) => v ⟨k + 1 + r.val, by omega⟩) := by
-      funext r; congr 1; ext; dsimp; omega
-    rw [h0, htail, mul_assoc]
-
-private lemma openMPS_prefixVec_joinBits {n D d : ℕ} (mps : OpenMPS n D d)
-    {k : ℕ} (hk : k ≤ n) (p : Fin k → Fin d) (t₁ t₂ : Fin (n - k) → Fin d) :
-    ∀ (j : ℕ) (hj : j ≤ k),
-      mps.prefixVec (joinBits hk p t₁) j (hj.trans hk) =
-        mps.prefixVec (joinBits hk p t₂) j (hj.trans hk)
+/-- Absorb the first matrix into the initial vector. -/
+private lemma rowChain_succ {bd : Fin (n + 2) → ℕ}
+    (A : (k : Fin (n + 1)) → Fin d → Matrix (Fin (bd k.castSucc)) (Fin (bd k.succ)) ℂ)
+    (x : Fin (bd 0) → ℂ) (v : Fin (n + 1) → Fin d) : ∀ (k : ℕ) (hk : k ≤ n),
+    rowChain A x v (k + 1) (Nat.succ_le_succ hk) =
+      rowChain (bd := fun j => bd j.succ) (fun j => A j.succ) (x ᵥ* A 0 (v 0))
+        (fun j => v j.succ) k hk
   | 0, _ => rfl
-  | j + 1, hj => by
-    have hj' : j ≤ k := Nat.le_of_succ_le hj
-    rw [OpenMPS.prefixVec, OpenMPS.prefixVec,
-      openMPS_prefixVec_joinBits mps hk p t₁ t₂ j hj']
-    have hbit :
-        joinBits hk p t₁ ⟨j, hj.trans hk⟩ = joinBits hk p t₂ ⟨j, hj.trans hk⟩ := by
-      simp [joinBits, show j < k by omega]
-    rw [hbit]
+  | k + 1, hk => by
+    rw [rowChain, rowChain_succ A x v k (Nat.le_of_succ_le hk)]
+    rfl
+
+/-- Right isometries preserve the total squared norm. -/
+private lemma sum_vecNormSq_rowChain : ∀ {n : ℕ} {bd : Fin (n + 1) → ℕ}
+    (A : (k : Fin n) → Fin d → Matrix (Fin (bd k.castSucc)) (Fin (bd k.succ)) ℂ)
+    (_ : ∀ k, ∑ s, A k s * (A k s)ᴴ = 1) (x : Fin (bd 0) → ℂ),
+    ∑ v, vecNormSq (rowChain A x v n le_rfl) = vecNormSq x
+  | 0, _, _, _, _ => by simp [rowChain]
+  | n + 1, bd, A, hA, x => by
+    rw [← (Fin.consEquiv fun _ : Fin (n + 1) => Fin d).sum_comp, Fintype.sum_prod_type]
+    refine Eq.trans (Finset.sum_congr rfl fun s _ => ?_) (sum_vecNormSq_vecMul (A 0) (hA 0) x)
+    refine Eq.trans (Finset.sum_congr rfl fun w _ => ?_) (sum_vecNormSq_rowChain
+      (bd := fun j => bd j.succ) (fun j => A j.succ) (fun j => hA j.succ) (x ᵥ* A 0 s))
+    exact congrArg vecNormSq (rowChain_succ A x (Fin.cons s w) n le_rfl)
+
+/-- Every matrix `X` with `D` rows is `L * Q`, where the rows of `Q` are orthonormal and `Q` has at
+most `D` rows. -/
+private lemma exists_mul_rowIsometry {κ : Type*} [Fintype κ] (X : Matrix (Fin D) κ ℂ) :
+    ∃ (r : ℕ) (L : Matrix (Fin D) (Fin r) ℂ) (Q : Matrix (Fin r) κ ℂ),
+      r ≤ D ∧ Q * Qᴴ = 1 ∧ X = L * Q := by
+  let row : Fin D → EuclideanSpace ℂ κ := fun i => (EuclideanSpace.equiv κ ℂ).symm (X i)
+  let V := Submodule.span ℂ (Set.range row)
+  let b := stdOrthonormalBasis ℂ V
+  refine ⟨Module.finrank ℂ V, .of fun i j => @inner ℂ _ _ (b j : EuclideanSpace ℂ κ) (row i),
+    .of fun j t => (b j : EuclideanSpace ℂ κ) t, ?_, ?_, ?_⟩
+  · exact (finrank_range_le_card (R := ℂ) row).trans_eq (Fintype.card_fin D)
+  · ext j l
+    have h := orthonormal_iff_ite.mp b.orthonormal l j
+    rw [Submodule.coe_inner, EuclideanSpace.inner_eq_star_dotProduct] at h
+    rw [Matrix.one_apply, Matrix.mul_apply]
+    exact h.trans (by simp only [eq_comm])
+  · ext i t
+    have h := b.sum_repr' ⟨row i, Submodule.subset_span ⟨i, rfl⟩⟩
+    have h' := congrArg (fun y : V => (y : EuclideanSpace ℂ κ) t) h
+    simpa [Matrix.mul_apply, row] using h'.symm
+
+/-- Right-canonical form from the right end to the left end, by one factorization
+`A_k^s C_{k+1} = C_k T_k^s` for each site. -/
+private lemma exists_rightIsometric_chain (hD : 1 ≤ D) (R : Fin D → ℂ) : ∀ {n : ℕ}
+    (A : Fin n → Fin d → Matrix (Fin D) (Fin D) ℂ),
+    ∃ (bd : Fin (n + 1) → ℕ)
+      (T : (k : Fin n) → Fin d → Matrix (Fin (bd k.castSucc)) (Fin (bd k.succ)) ℂ)
+      (C : Matrix (Fin D) (Fin (bd 0)) ℂ) (hlast : bd (Fin.last n) = 1),
+      (∀ k, bd k ≤ D) ∧ (∀ k, ∑ s, T k s * (T k s)ᴴ = 1) ∧
+      ∀ x v, rowChain (bd := fun _ => D) A x v n le_rfl ⬝ᵥ R =
+        rowChain T (x ᵥ* C) v n le_rfl ⟨0, hlast.symm ▸ Nat.one_pos⟩
+  | 0, _ => ⟨fun _ => 1, fun k => k.elim0, .of fun i _ => R i, rfl, fun _ => hD,
+      fun k => k.elim0, fun _ _ => rfl⟩
+  | n + 1, A => by
+    obtain ⟨bd, T, C, hlast, hbd, hT, heval⟩ := exists_rightIsometric_chain hD R
+      fun k => A k.succ
+    obtain ⟨r, L, Q, hr, hQ, hX⟩ := exists_mul_rowIsometry
+      (.of fun i (p : Fin d × Fin (bd 0)) => (A 0 p.1 * C) i p.2)
+    let T₀ : Fin d → Matrix (Fin r) (Fin (bd 0)) ℂ := fun s => .of fun i j => Q i (s, j)
+    have hstep : ∀ s, A 0 s * C = L * T₀ s := fun s => by
+      ext i j
+      exact congrFun (congrFun hX i) (s, j)
+    have hT₀ : ∑ s, T₀ s * (T₀ s)ᴴ = 1 := by
+      rw [← hQ]
+      ext i j
+      simp only [Matrix.sum_apply, Matrix.mul_apply, Fintype.sum_prod_type]
+      rfl
+    refine ⟨Fin.cons r bd, Fin.cases T₀ T, L, hlast, Fin.cases hr hbd, Fin.cases hT₀ hT,
+      fun x v => ?_⟩
+    refine (congrArg (· ⬝ᵥ R) (rowChain_succ (bd := fun _ => D) A x v n le_rfl)).trans ?_
+    refine (heval _ _).trans ?_
+    rw [Matrix.vecMul_vecMul, hstep, ← Matrix.vecMul_vecMul]
+    exact (congrFun (rowChain_succ (bd := Fin.cons r bd) (Fin.cases T₀ T) (x ᵥ* L) v n le_rfl)
+      _).symm
+
+private lemma OpenMPS.prefixVec_eq_rowChain (mps : OpenMPS n D d) (v : Fin n → Fin d) :
+    ∀ (k : ℕ) (hk : k ≤ n), mps.prefixVec v k hk =
+      rowChain (bd := fun _ => D) mps.tensors mps.leftVec v k hk
+  | 0, _ => rfl
+  | k + 1, hk => by rw [OpenMPS.prefixVec, prefixVec_eq_rowChain mps v k]; rfl
+
+private lemma RightCanonicalMPS.prefixVec_eq_rowChain (rc : RightCanonicalMPS n D d)
+    (v : Fin n → Fin d) : ∀ (k : ℕ) (hk : k ≤ n), rc.prefixVec v k hk =
+      rowChain rc.tensors rc.leftVec v k hk
+  | 0, _ => rfl
+  | k + 1, hk => by rw [RightCanonicalMPS.prefixVec, prefixVec_eq_rowChain rc v k]; rfl
 
 /-- **Exact Right-Canonicalization of Unit-Normalized Open MPS**:
 every `OpenMPS n D` with unit Euclidean norm (`∑ v, ‖mps.eval v‖^2 = 1`) admits an exact
@@ -599,302 +476,55 @@ variable-bond `RightCanonicalMPS n D` reproducing all `2^n` amplitudes identical
 theorem exists_rightCanonical_of_openMPS {n D d : ℕ} (mps : OpenMPS n D d)
     (hnorm : (∑ v : Fin n → Fin d, ‖mps.eval v‖ ^ 2) = 1) :
     ∃ rc : RightCanonicalMPS n D d, ∀ v : Fin n → Fin d, rc.eval v = mps.eval v := by
-  classical
-  obtain ⟨v₀, -, -⟩ := Finset.exists_ne_zero_of_sum_ne_zero (hnorm.trans_ne one_ne_zero)
-  let V : (k : Fin (n + 1)) → Submodule ℂ (EuclideanSpace ℂ (Fin (n - k.1) → Fin d)) :=
-    fun k => Submodule.span ℂ (Set.range (suffixVec mps.eval k.1 (Nat.le_of_lt_succ k.2)))
-  have hfin_le : ∀ k : Fin (n + 1), Module.finrank ℂ (V k) ≤ D := by
-    intro k
-    let Rvec : Fin D → EuclideanSpace ℂ (Fin (n - k.1) → Fin d) :=
-      fun α => (EuclideanSpace.equiv _ ℂ).symm
-        (openMPSRightVec mps k.1 (Nat.le_of_lt_succ k.2) α)
-    have hsub : V k ≤ Submodule.span ℂ (Set.range Rvec) := by
-      rw [Submodule.span_le]
-      rintro _ ⟨p, rfl⟩
-      let t0 : Fin (n - k.1) → Fin d := fun r => v₀ ⟨r, by omega⟩
-      have hcomb : suffixVec mps.eval k.1 (Nat.le_of_lt_succ k.2) p =
-          ∑ α : Fin D, mps.prefixVec (joinBits (Nat.le_of_lt_succ k.2) p t0)
-              k.1 (Nat.le_of_lt_succ k.2) α • Rvec α := by
-        ext t
-        change mps.eval (joinBits (Nat.le_of_lt_succ k.2) p t) =
-          (∑ α : Fin D, mps.prefixVec (joinBits (Nat.le_of_lt_succ k.2) p t0)
-              k.1 (Nat.le_of_lt_succ k.2) α • Rvec α) t
-        rw [openMPS_eval_split mps (joinBits (Nat.le_of_lt_succ k.2) p t)
-          k.1 (Nat.le_of_lt_succ k.2)]
-        rw [openMPS_prefixVec_joinBits mps (Nat.le_of_lt_succ k.2) p t t0 k.1 le_rfl]
-        have hsum_apply :
-            (∑ α : Fin D, mps.prefixVec (joinBits (Nat.le_of_lt_succ k.2) p t0)
-                k.1 (Nat.le_of_lt_succ k.2) α • Rvec α) t =
-              ∑ α : Fin D, mps.prefixVec (joinBits (Nat.le_of_lt_succ k.2) p t0)
-                k.1 (Nat.le_of_lt_succ k.2) α * Rvec α t := by
-          simp
-        rw [hsum_apply]
-        refine Finset.sum_congr rfl fun α _ => ?_
-        congr 1
-        have htail :
-            (fun r : Fin (n - k.1) =>
-                joinBits (Nat.le_of_lt_succ k.2) p t ⟨k.1 + r.val, by omega⟩) = t := by
-          funext r
-          unfold joinBits
-          have hnot : ¬ (k.1 + r.val < k.1) := by omega
-          rw [dite_eq_right hnot]
-          congr 1; ext; dsimp; omega
-        rw [htail]; rfl
-      rw [hcomb]
-      exact Submodule.sum_mem _ fun α _ =>
-        Submodule.smul_mem _ _ (Submodule.subset_span ⟨α, rfl⟩)
-    let φ : (Fin D → ℂ) →ₗ[ℂ] EuclideanSpace ℂ (Fin (n - k.1) → Fin d) :=
-      Fintype.linearCombination ℂ Rvec
-    have hsub_range : V k ≤ LinearMap.range φ := by
-      rw [Fintype.range_linearCombination]
-      exact hsub
-    calc Module.finrank ℂ (V k)
-        ≤ Module.finrank ℂ (LinearMap.range φ) := Submodule.finrank_mono hsub_range
-      _ ≤ Module.finrank ℂ (Fin D → ℂ) := LinearMap.finrank_range_le φ
-      _ = D := by simp
-  -- Global state vector in `SuffixSpace n 0`
-  let Φ0 : EuclideanSpace ℂ (Fin (n - 0) → Fin d) :=
-    suffixVec mps.eval 0 (Nat.zero_le n) Fin.elim0
-  have hΦ0_norm : ‖Φ0‖ ^ 2 = 1 := by
-    rw [EuclideanSpace.norm_sq_eq]
-    have hEq : (∑ t : Fin (n - 0) → Fin d, ‖Φ0 t‖ ^ 2) =
-        ∑ v : Fin n → Fin d, ‖mps.eval v‖ ^ 2 := by
-      refine Fintype.sum_equiv
-        (Equiv.arrowCongr (finCongr (Nat.sub_zero n)) (Equiv.refl _))
-        _ _ fun t => ?_
-      change ‖mps.eval (joinBits (Nat.zero_le n) Fin.elim0 t)‖ ^ 2 =
-        ‖mps.eval (fun i : Fin n => t (finCongr (Nat.sub_zero n).symm i))‖ ^ 2
-      have harg : joinBits (Nat.zero_le n) Fin.elim0 t =
-          (fun i : Fin n => t (finCongr (Nat.sub_zero n).symm i)) := by
-        funext i; unfold joinBits; simp
-      rw [harg]
-    rw [hEq, hnorm]
-  have hΦ0_ne : Φ0 ≠ 0 := by
-    intro h0; rw [h0, norm_zero, zero_pow (by norm_num)] at hΦ0_norm; norm_num at hΦ0_norm
-  have hdim0 : Module.finrank ℂ (V 0) = 1 := by
-    have hrange : Set.range (suffixVec mps.eval 0 (Nat.zero_le n)) = {Φ0} := by
-      ext x; simp only [Set.mem_range, Set.mem_singleton_iff]
-      constructor
-      · rintro ⟨p, rfl⟩; congr 1; funext i; exact Fin.elim0 i
-      · rintro rfl; exact ⟨Fin.elim0, rfl⟩
-    change Module.finrank ℂ
-      (Submodule.span ℂ (Set.range (suffixVec mps.eval 0 (Nat.zero_le n)))) = 1
-    rw [hrange, finrank_span_singleton hΦ0_ne]
-  let emptyT : Fin (n - n) → Fin d := fun i => Fin.elim0 (Fin.cast (Nat.sub_self n) i)
-  have hdimLast : Module.finrank ℂ (V (Fin.last n)) = 1 := by
-    have htop_dim : Module.finrank ℂ (EuclideanSpace ℂ (Fin (n - n) → Fin d)) = 1 := by
-      rw [finrank_euclideanSpace, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin,
-        Nat.sub_self, pow_zero]
-    have hle1 : Module.finrank ℂ (V (Fin.last n)) ≤ 1 :=
-      (Submodule.finrank_le (V (Fin.last n))).trans_eq htop_dim
-    have hne_bot : V (Fin.last n) ≠ ⊥ := by
-      have hex : ∃ v : Fin n → Fin d, mps.eval v ≠ 0 := by
-        by_contra hall
-        push Not at hall
-        have h0 : (∑ v : Fin n → Fin d, ‖mps.eval v‖ ^ 2) = 0 :=
-          Finset.sum_eq_zero fun v _ => by simp [hall v]
-        linarith
-      obtain ⟨v, hv⟩ := hex
-      intro hbot
-      have hmem : suffixVec mps.eval n le_rfl v ∈ V (Fin.last n) :=
-        Submodule.subset_span ⟨v, rfl⟩
-      rw [hbot, Submodule.mem_bot] at hmem
-      have hev : suffixVec mps.eval n le_rfl v emptyT = 0 := by
-        rw [hmem]; rfl
-      have hjoin : joinBits le_rfl v emptyT = v := by
-        funext i; unfold joinBits; rw [dite_eq_left i.isLt]
-      exact hv (by simpa [suffixVec, hjoin] using hev)
-    have : Nontrivial (V (Fin.last n)) := Submodule.nontrivial_iff_ne_bot.mpr hne_bot
-    have hpos : 0 < Module.finrank ℂ (V (Fin.last n)) := Module.finrank_pos
-    omega
-  -- Orthonormal basis of every suffix subspace `V k`
-  let b : (k : Fin (n + 1)) → OrthonormalBasis (Fin (Module.finrank ℂ (V k))) ℂ (V k) :=
-    fun k => stdOrthonormalBasis ℂ (V k)
-  -- Closure of suffix subspaces under `sliceBit`
-  have hslice_mem : ∀ (k : Fin n) (s : Fin d) (x : V k.castSucc),
-      sliceBit k.isLt s x.1 ∈ V k.succ := by
-    intro k s x
-    refine Submodule.span_induction (p := fun y _ => sliceBit k.isLt s y ∈ V k.succ)
-      ?_ ?_ ?_ ?_ x.2
-    · rintro _ ⟨p, rfl⟩
-      change sliceBit k.isLt s (suffixVec mps.eval k.1 (Nat.le_of_lt k.isLt) p) ∈ V k.succ
-      rw [sliceBit_suffixVec]
-      exact Submodule.subset_span ⟨Fin.snoc p s, rfl⟩
-    · simp
-    · intro y₁ y₂ _ _ h₁ h₂; rw [map_add]; exact Submodule.add_mem _ h₁ h₂
-    · intro c y _ hy; rw [map_smul]; exact Submodule.smul_mem _ c hy
-  -- Unit phase at the 1-dimensional right boundary `Fin.last n`
-  let last0 : Fin (Module.finrank ℂ (V (Fin.last n))) := ⟨0, by rw [hdimLast]; omega⟩
-  let uPhase : ℂ := (b (Fin.last n) last0).1 emptyT
-  have huPhase_norm : ‖uPhase‖ = 1 := by
-    have hbnorm : ‖(b (Fin.last n) last0).1‖ = 1 :=
-      (b (Fin.last n)).orthonormal.1 last0
-    have hsq : ‖uPhase‖ ^ 2 = 1 := by
-      have h1 : (∑ t : Fin (n - n) → Fin d, ‖(b (Fin.last n) last0).1 t‖ ^ 2) = 1 := by
-        have := (EuclideanSpace.norm_sq_eq (b (Fin.last n) last0).1).symm
-        rw [hbnorm, one_pow] at this
-        exact this
-      rw [Finset.sum_eq_single emptyT] at h1
-      · exact h1
-      · intro t _ ht
-        exfalso; apply ht; funext i; exact Fin.elim0 (Fin.cast (Nat.sub_self n) i)
-      · intro hmem; exact absurd (Finset.mem_univ _) hmem
-    nlinarith [norm_nonneg uPhase]
-  -- Define left vector and transfer matrices
-  let Φ0V : V 0 := ⟨Φ0, Submodule.subset_span ⟨Fin.elim0, rfl⟩⟩
-  let leftV : Fin (Module.finrank ℂ (V 0)) → ℂ :=
-    fun α => uPhase * @inner ℂ _ _ (b 0 α).1 Φ0
-  let tens : (k : Fin n) → Fin d →
-      Matrix (Fin (Module.finrank ℂ (V k.castSucc))) (Fin (Module.finrank ℂ (V k.succ))) ℂ :=
-    fun k s α β =>
-      @inner ℂ _ _ (b k.succ β).1 (sliceBit k.isLt s (b k.castSucc α).1)
-  -- Verify `leftVec_norm_sq = 1`
-  have hleft_norm : vecNormSq leftV = 1 := by
-    unfold vecNormSq
-    have hterm : ∀ α : Fin (Module.finrank ℂ (V 0)),
-        ‖leftV α‖ ^ 2 = ‖(b 0).repr Φ0V α‖ ^ 2 := fun α => by
-      dsimp only [leftV]
-      rw [norm_mul, huPhase_norm, one_mul, OrthonormalBasis.repr_apply_apply]
-      rfl
-    simp_rw [hterm]
-    have hparseval :
-        (∑ α : Fin (Module.finrank ℂ (V 0)), ‖(b 0).repr Φ0V α‖ ^ 2) = ‖Φ0V‖ ^ 2 := by
-      have := EuclideanSpace.norm_sq_eq ((b 0).repr Φ0V)
-      rw [(b 0).repr.norm_map] at this
-      exact this.symm
-    rw [hparseval]
-    exact hΦ0_norm
-  -- Verify `right_iso` at every site `k : Fin n`
-  have hright_iso : ∀ k : Fin n, ∑ s : Fin d, tens k s * (tens k s)ᴴ = 1 := by
-    intro k
-    ext α γ
-    rw [Matrix.sum_apply, Matrix.one_apply]
-    have hmul : ∀ s : Fin d,
-        (tens k s * (tens k s)ᴴ) α γ =
-          @inner ℂ _ _ (sliceBit k.isLt s (b k.castSucc γ).1)
-            (sliceBit k.isLt s (b k.castSucc α).1) := by
-      intro s
-      rw [Matrix.mul_apply]
-      let xα : V k.succ := ⟨_, hslice_mem k s (b k.castSucc α)⟩
-      let xγ : V k.succ := ⟨_, hslice_mem k s (b k.castSucc γ)⟩
-      have hparseval := (b k.succ).sum_inner_mul_inner xγ xα
-      change (∑ j, tens k s α j * (tens k s)ᴴ j γ) = @inner ℂ _ _ xγ xα
-      rw [← hparseval]
-      refine Finset.sum_congr rfl fun β _ => ?_
-      rw [Matrix.conjTranspose_apply, mul_comm]
-      change (starRingEnd ℂ) (@inner ℂ _ _ ((b k.succ) β) xγ) *
-          @inner ℂ _ _ ((b k.succ) β) xα =
-        @inner ℂ _ _ xγ ((b k.succ) β) * @inner ℂ _ _ ((b k.succ) β) xα
-      rw [inner_conj_symm]
-    simp_rw [hmul, sum_inner_sliceBit]
-    have hortho := (b k.castSucc).orthonormal
-    by_cases hαγ : α = γ
-    · subst hαγ
-      simp only [↓reduceIte]
-      change @inner ℂ _ _ (b k.castSucc α) (b k.castSucc α) = 1
-      rw [inner_self_eq_norm_sq_to_K, hortho.1 α]; simp
-    · simp only [hαγ, ↓reduceIte]
-      exact hortho.2 (Ne.symm hαγ)
-  let rc : RightCanonicalMPS n D d :=
-    { bondDim := fun k => Module.finrank ℂ (V k)
-      bondDim_le := hfin_le
-      bondDim_zero := hdim0
-      bondDim_last := hdimLast
-      leftVec := leftV
-      leftVec_norm_sq := hleft_norm
-      tensors := tens
-      right_iso := hright_iso }
-  -- Prove exact reconstruction at every cut `k ≤ n`
-  have hrecon : ∀ (k : ℕ) (hk : k ≤ n) (v : Fin n → Fin d),
-      (∑ α : Fin (rc.bondDim ⟨k, Nat.lt_succ_of_le hk⟩),
-          rc.prefixVec v k hk α • (b ⟨k, Nat.lt_succ_of_le hk⟩ α).1) =
-        uPhase • suffixVec mps.eval k hk
-          (fun r : Fin k => v ⟨r.1, lt_of_lt_of_le r.2 hk⟩) := by
-    intro k
-    induction k with
-    | zero =>
-      intro hk v
-      have hsum : (∑ α : Fin (Module.finrank ℂ (V 0)),
-          @inner ℂ _ _ (b 0 α).1 Φ0 • (b 0 α).1) = Φ0 := by
-        have hrepr := (b 0).sum_repr' Φ0V
-        have hcoe := congrArg (V 0).subtype hrepr
-        rw [map_sum] at hcoe
-        simp only [map_smul, Submodule.coe_subtype] at hcoe
-        exact hcoe
-      have hpref0 : (fun r : Fin 0 => v ⟨r.1, lt_of_lt_of_le r.2 hk⟩) = Fin.elim0 := by
-        funext r; exact Fin.elim0 r
-      rw [hpref0]
-      change (∑ α : Fin (Module.finrank ℂ (V 0)),
-          (uPhase * @inner ℂ _ _ (b 0 α).1 Φ0) • (b 0 α).1) = uPhase • Φ0
-      simp_rw [mul_smul]
-      rw [← Finset.smul_sum, hsum]
-      rfl
-    | succ k ih =>
-      intro hk v
-      have hkle : k ≤ n := Nat.le_of_succ_le hk
-      have hih := ih hkle v
-      -- Slice both sides by `sliceBit hk (v ⟨k, hk⟩)`
-      have hslice_eq := congrArg (sliceBit hk (v ⟨k, hk⟩)) hih
-      rw [map_sum, map_smul, sliceBit_suffixVec] at hslice_eq
-      have hsnoc_pref :
-          Fin.snoc (fun r : Fin k => v ⟨r.1, lt_of_lt_of_le r.2 hkle⟩) (v ⟨k, hk⟩) =
-            (fun r : Fin (k + 1) => v ⟨r.1, lt_of_lt_of_le r.2 hk⟩) := by
-        funext r
-        refine Fin.lastCases ?_ (fun r' => ?_) r
-        · simp
-        · simp
-      rw [hsnoc_pref] at hslice_eq
-      rw [← hslice_eq]
-      -- Expand each sliced basis vector in `b (k + 1)`
-      have hexp : ∀ α : Fin (rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩),
-          sliceBit hk (v ⟨k, hk⟩) (b ⟨k, Nat.lt_succ_of_le hkle⟩ α).1 =
-            ∑ β : Fin (rc.bondDim ⟨k + 1, Nat.lt_succ_of_le hk⟩),
-              tens ⟨k, hk⟩ (v ⟨k, hk⟩) α β •
-                (b ⟨k + 1, Nat.lt_succ_of_le hk⟩ β).1 := by
-        intro α
-        let y : V ⟨k + 1, Nat.lt_succ_of_le hk⟩ :=
-          ⟨_, hslice_mem ⟨k, hk⟩ (v ⟨k, hk⟩) (b ⟨k, Nat.lt_succ_of_le hkle⟩ α)⟩
-        have hrepr := (b ⟨k + 1, Nat.lt_succ_of_le hk⟩).sum_repr' y
-        have hcoe := congrArg (V ⟨k + 1, Nat.lt_succ_of_le hk⟩).subtype hrepr
-        rw [map_sum] at hcoe
-        simp only [map_smul, Submodule.coe_subtype] at hcoe
-        exact hcoe.symm
-      simp_rw [map_smul, hexp, Finset.smul_sum, smul_smul]
-      rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl fun β _ => ?_
-      rw [← Finset.sum_smul]
-      rfl
-  refine ⟨rc, fun v => ?_⟩
-  have hn_eq := hrecon n le_rfl v
-  have hev : (∑ α : Fin (rc.bondDim (Fin.last n)),
-      rc.prefixVec v n le_rfl α • (b (Fin.last n) α).1) emptyT =
-        (uPhase • suffixVec mps.eval n le_rfl (fun r : Fin n => v ⟨r.1, r.2⟩)) emptyT :=
-    congrArg (fun x : EuclideanSpace ℂ (Fin (n - n) → Fin d) => x emptyT) hn_eq
-  have hsum_apply :
-      (∑ α : Fin (rc.bondDim (Fin.last n)),
-          rc.prefixVec v n le_rfl α • (b (Fin.last n) α).1) emptyT =
-        rc.eval v * uPhase := by
-    have h1 :
-        (∑ α : Fin (rc.bondDim (Fin.last n)),
-            rc.prefixVec v n le_rfl α • (b (Fin.last n) α).1) emptyT =
-          ∑ α : Fin (rc.bondDim (Fin.last n)),
-            rc.prefixVec v n le_rfl α * (b (Fin.last n) α).1 emptyT := by simp
-    rw [h1, Finset.sum_eq_single rc.lastIdx]
-    · rfl
-    · intro α _ hα
-      exfalso; apply hα; ext; change α.val = 0
-      have hlt : α.val < 1 := rc.bondDim_last ▸ α.isLt
-      omega
-    · intro hmem; exact absurd (Finset.mem_univ _) hmem
-  have hrhs :
-      (uPhase • suffixVec mps.eval n le_rfl (fun r : Fin n => v ⟨r.1, r.2⟩)) emptyT =
-        uPhase * mps.eval v := by
-    change uPhase * mps.eval (joinBits le_rfl (fun r : Fin n => v ⟨r.1, r.2⟩) emptyT) = _
-    congr 2; funext i; unfold joinBits; rw [dite_eq_left i.isLt]
-  rw [hsum_apply, hrhs] at hev
-  have hu_ne : uPhase ≠ 0 := by
-    intro h0; rw [h0, norm_zero] at huPhase_norm; norm_num at huPhase_norm
-  exact mul_right_cancel₀ hu_ne (hev.trans (mul_comm uPhase (mps.eval v)))
+  have hD : 1 ≤ D := by
+    rcases Nat.eq_zero_or_pos D with rfl | h
+    · simp [OpenMPS.eval] at hnorm
+    · exact h
+  obtain ⟨bd, T, C, hlast, hbd, hT, heval⟩ :=
+    exists_rightIsometric_chain hD mps.rightVec mps.tensors
+  set y := mps.leftVec ᵥ* C
+  have hev : ∀ v, mps.eval v = rowChain T y v n le_rfl ⟨0, hlast.symm ▸ Nat.one_pos⟩ := fun v => by
+    rw [OpenMPS.eval, OpenMPS.prefixVec_eq_rowChain, heval]
+  have hy : vecNormSq y = 1 := by
+    rw [← sum_vecNormSq_rowChain T hT y, ← hnorm]
+    refine Finset.sum_congr rfl fun v _ => ?_
+    rw [hev, vecNormSq]
+    exact Fintype.sum_eq_single _ fun j hj => absurd (Fin.ext (by
+      have := j.isLt; have : bd ⟨n, Nat.lt_succ_self n⟩ = 1 := hlast; simp; omega)) hj
+  cases n with
+  | zero => exact ⟨⟨bd, hbd, hlast, hlast, y, hy, T, hT⟩, fun v => (hev v).symm⟩
+  | succ n =>
+    -- Absorb the unit vector `y` into the first site.
+    let T₀ : Fin d → Matrix (Fin 1) (Fin (bd (Fin.succ 0))) ℂ := fun s => .of fun _ => y ᵥ* T 0 s
+    have hT₀ : ∑ s, T₀ s * (T₀ s)ᴴ = 1 := by
+      ext i j
+      obtain rfl : i = j := Subsingleton.elim i j
+      have h : ∀ s, (T₀ s * (T₀ s)ᴴ) i i = (vecNormSq (y ᵥ* T 0 s) : ℂ) := fun s => by
+        rw [Matrix.mul_apply, vecNormSq, Complex.ofReal_sum]
+        refine Finset.sum_congr rfl fun β _ => ?_
+        rw [Complex.ofReal_pow, ← Complex.mul_conj']
+        rfl
+      rw [Matrix.one_apply_eq, Matrix.sum_apply, Finset.sum_congr rfl fun s _ => h s,
+        ← Complex.ofReal_sum]
+      exact congrArg _ ((sum_vecNormSq_vecMul (T 0) (hT 0) y).trans hy)
+    let rc : RightCanonicalMPS (n + 1) D d :=
+      { bondDim := Fin.cons 1 fun k => bd k.succ
+        bondDim_le := Fin.cases hD fun k => hbd k.succ
+        bondDim_zero := rfl
+        bondDim_last := hlast
+        leftVec := fun _ => 1
+        leftVec_norm_sq := by simp [vecNormSq]
+        tensors := Fin.cases T₀ fun k => T k.succ
+        right_iso := Fin.cases hT₀ fun k => hT k.succ }
+    refine ⟨rc, fun v => ?_⟩
+    rw [RightCanonicalMPS.eval, RightCanonicalMPS.prefixVec_eq_rowChain, hev]
+    refine (congrFun (rowChain_succ rc.tensors rc.leftVec v n le_rfl) _).trans
+      (Eq.trans ?_ (congrFun (rowChain_succ T y v n le_rfl) _).symm)
+    have h : rc.leftVec ᵥ* rc.tensors 0 (v 0) = y ᵥ* T 0 (v 0) := by
+      ext β
+      exact (Fin.sum_univ_one fun α : Fin 1 => 1 * T₀ (v 0) α β).trans (one_mul _)
+    exact congrArg (fun z => rowChain (bd := fun j => bd j.succ) (fun j => T j.succ) z
+      (fun j => v j.succ) n le_rfl _) h
 
 end Canonicalization
 

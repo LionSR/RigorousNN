@@ -17,21 +17,13 @@ realizations on a compact set $K \subset \mathbb{R}^d$ is a real linear subspace
 
 The proof separates the activation from the dimension.
 
-- **One dimension, continuous sigmoidal $\sigma$ (Cybenko 1989).** Let $g \in C([a,b])$ vary by
-  at most $\varepsilon$ on intervals of length $\delta$, take a mesh
-  $a = t_0 < \dots < t_N = b$ of width at most $\delta$, and put
-  $$
-    S(x) = g(t_0) + \sum_{k=1}^{N} \bigl(g(t_k) - g(t_{k-1})\bigr)\,\sigma\bigl(\lambda(x - t_{k-1})\bigr).
-  $$
-  For $x \in [t_{j-1}, t_j]$ and $\lambda$ large, $\sigma$ is within $\eta$ of its limits in
-  every term except $k \in \{j, j+1\}$, and those two jumps have size at most $\varepsilon$. The
-  other jumps telescope to $g(t_{j-1})$. With $|\sigma| \le M$ this gives
-  $|S - g| \le (2M + 1)\varepsilon + \eta \sum_k |g(t_k) - g(t_{k-1})|$, uniformly on $[a,b]$.
-  Monotonicity of $\sigma$ is not used, and neither is a representation theorem for measures.
-- **One dimension, $\ReLU$.** The ramp $\ReLU(t) - \ReLU(t-1)$ is a continuous sigmoidal
-  function, so the previous step applies with two $\ReLU$ units for each ramp.
 - **One dimension, continuous non-polynomial $\sigma$ (Leshno--Lin--Pinkus--Schocken 1993).**
   Mollify $\sigma$; derivatives in the weight at $0$ give every monomial $t^k$.
+- **One dimension, continuous sigmoidal $\sigma$ (Cybenko 1989).** A polynomial with a finite
+  limit at $+\infty$ is constant, so no polynomial has the limits $0$ and $1$ at $\mp\infty$.
+  The previous step applies. Monotonicity of $\sigma$ is not used.
+- **One dimension, $\ReLU$.** The ramp $\ReLU(t) - \ReLU(t-1)$ is a continuous sigmoidal
+  function, so the previous step applies with two $\ReLU$ units for each ramp.
 - **From one dimension to $d$ (`uat_of_oneDim`).** The span of
   $x \mapsto \cos\langle w, x\rangle$ and $x \mapsto \sin\langle w, x\rangle$ is a subalgebra
   of $C(K, \mathbb{R})$ by the product-to-sum identities. It separates points: if
@@ -56,9 +48,10 @@ The proof separates the activation from the dimension.
 ### 1a. Barron rates by sampling (Barron 1993; Maurey)
 
 One sampling statement carries all the $L^2$ rates. For vectors $G_j$ of norm at most $B$ with
-mean $f$ under a probability vector $p$, the average of $m$ independent samples has expected
-squared error $(\sum_j p_j\|G_j\|^2 - \|f\|^2)/m \le (B^2 - \|f\|^2)/m$
-(`maurey_empirical_bound`). Applied to the signed ridge functions $\pm C\,\sigma(\langle w_j, x\rangle + b_j)$
+mean $f$ under a probability vector $p$, some average of $m$ of them has squared error at most
+$(B^2 - \|f\|^2)/m$ (`maurey_empirical_bound`). The vectors are chosen one after another: with
+$x_j = f - G_j$ and $V = \sum_j p_j\|x_j\|^2 \le B^2 - \|f\|^2$, the mean of $\|S + x_j\|^2$ is
+$\|S\|^2 + V$, so each step can be chosen to add at most $V$ to the squared norm of the sum. Applied to the signed ridge functions $\pm C\,\sigma(\langle w_j, x\rangle + b_j)$
 with $C = \sum_j |c_j|$ it gives `barron_l2_rate_variance_reduced`; dropping $\|f\|^2$ gives
 `barron_l2_rate`, and centering $\sigma$ halves the constant. The Fourier--Barron theorem needs
 two facts about the ridge function only: cosines on bounded intervals are combinations of its
@@ -187,6 +180,13 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   $q(v) = \sum_{a < b} Q_{ab} v_a v_b$ ($Q_{ab} \in \{0,1\}$), and each $L_r(v)$
   is an affine $\mathbb{F}_2$-linear form (and by Gaussian elimination over
   $\mathbb{F}_2$, we may take $R \le n$).
+- **Proof without coordinates (`IsQuadraticPhase`)**: the exponents are the sums of
+  $k\,[\ell(x)]$, where $\ell$ is an affine form over $\mathbb{F}_2$ and $[\cdot]$ is the
+  representative $0, 1 \in \mathbb{Z}/4\mathbb{Z}$, because $2ab = [a] + [b] - [a+b]$ for bits. An
+  affine substitution preserves this class. Every step is one: a phase gate adds $[v_q]$, a $CZ$ gate
+  adds $2 v_a v_b$, a Hadamard gate replaces $v_q$ by a new bit $b$ and adds $2 v_q b$, and an even
+  coefficient of the eliminated bit expresses another hidden bit as an affine form. Coordinates are
+  needed only at the end, for the normal form.
 - **Exact RBM realization of the normal form**:
   1. Global scalar $C \neq 0$ and linear phase $i^{l(v)}$: realized by
      $c = \log C$ and visible biases $a_j = \frac{i\pi}{2} \alpha_j$.
@@ -220,6 +220,10 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   identities on binary spins and map directly onto `QICLean.Circuit.Core.Qudit`
   (`hadamard`, `phaseShift`, `controlled_phaseShift`) and `TNLean.MPS.Defs` /
   `TNLean.PEPS.Defs`.
+- **One reduction (`DeepBM.eval_ofRBM`)**: a DBM is an RBM on its visible and deep units, summed
+  over the deep units. RBMs are closed under products (`BinaryRBM.mul`) and under connecting their
+  inputs to units of a larger system (`BinaryRBM.comap`). The edge reduction (`fbm_to_dbm`), the
+  fusion rules and the factor graphs follow from these three facts.
 - **Factor graphs and matrix products (`factorGraph_to_dbm`, `matrixProductTrace_to_dbm`)**: a
   contraction of local tensors is a DBM once every tensor is an RBM factor; a tensor with zeros
   is first written as a sum over one selector bit of a nowhere zero tensor. The trace of an
@@ -230,8 +234,12 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
 - **Carleo, Nomura & Imada (2018)**: The two-body Hubbard--Stratonovich
   identity (Methods Eq. 20), four-body gadget (Methods Eq. 21), and $N$-body
   classical Ising identity (Methods Eq. 22) hold identically on $\{-1,+1\}$
-  spins; we track exact sign/domain conditions ($\Gamma_l \delta_\tau > 0$,
-  $\delta_\tau$ small enough for real $\operatorname{arcosh}$ arguments).
+  spins. The field and exchange couplings must be positive; $\delta_\tau > 0$ is arbitrary,
+  since $\operatorname{arcosh}(e^{2|V|})$ is always real.
+  The off-diagonal propagators share one step (`exists_newDeepUnit`). The exponent of a DBM is
+  linear in the visible spins $s$, so $\sum_d \Psi(s + (d - s_l) u)$ is again a DBM, with one new
+  deep unit $d$. The vector $u = e_l$ replaces $s_l$ by $d$ and gives the transverse field;
+  $u = e_l - e_m$ also replaces $s_m$ by $s_l + s_m - d$ and gives the exchange term.
 
 ## 5. Frontier Quantitative Universal Approximation (Hanin--Sellke 2017; Yarotsky 2017; Barron 1993; Yarotsky 2018)
 
@@ -453,11 +461,12 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
     at the final site by introducing variable-bond `RightCanonicalMPS n D`
     ($d_0 = d_n = 1$, $d_k \le D$, exact right-isometries
     $\sum_s A_k^s (A_k^s)^\dagger = I_{d_k}$ at every site).
-  - Orthonormal bases of suffix subspaces (`stdOrthonormalBasis`) yield exact
-    right-canonicalization (`exists_rightCanonical_of_openMPS`) for every
-    unit-normalized `OpenMPS n D`, producing both an exact normalized
-    autoregressive `ARState n` (`toARState`, `toARState_eval`) and a zero-padded
-    `OpenMPS n D` whose every entry has modulus $\le 1$
+  - The proof goes from the right end to the left end. An orthonormal basis of a row space gives
+    $B_k^s C_{k+1} = C_k A_k^s$ with right-isometric $A_k$ and at most $D$ rows. The remaining row
+    vector has norm $1$, since right isometries preserve the total squared norm, and it is absorbed
+    into the first site (`exists_rightCanonical_of_openMPS`).
+  - The result gives an exact normalized autoregressive `ARState n` (`toARState`,
+    `toARState_eval`) and a zero-padded `OpenMPS n D` whose every entry has modulus $\le 1$
     (`toOpenMPS_entry_norm_le_one`).
 - **1D gapped chains (`RigorousNN/NTC/ChainGroundState.lean`)**:
   - `TNLean.MPS.AreaLaw.exists_isOpenMPS_norm_sub_le_of_error_rpow` produces a

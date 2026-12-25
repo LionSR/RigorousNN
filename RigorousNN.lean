@@ -20,6 +20,7 @@ import RigorousNN.NN.Softplus
 import RigorousNN.FNN.Defs
 import RigorousNN.FNN.UAT
 import RigorousNN.FNN.LLPS
+import RigorousNN.FNN.Cybenko
 import RigorousNN.FNN.UATVariants
 import RigorousNN.FNN.DepthSeparation
 import RigorousNN.FNN.PiecewiseAffine

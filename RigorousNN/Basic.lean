@@ -59,6 +59,12 @@ lemma exists_add_inv_eq (s : ℂ) : ∃ x : ℂ, x ≠ 0 ∧ x + x⁻¹ = s := b
   dsimp [x, y]
   ring
 
+/-- A product over the pairs `i < j` as an iterated product. -/
+lemma prod_orderedPairs {M : Type*} [CommMonoid M] {n : ℕ} (f : Fin n → Fin n → M) :
+    ∏ p ∈ (Finset.univ ×ˢ Finset.univ).filter (fun p : Fin n × Fin n => p.1 < p.2), f p.1 p.2 =
+      ∏ i, ∏ j with i < j, f i j := by
+  simp only [Finset.prod_filter, Finset.prod_product]
+
 /-- The number of strictly ordered pairs `(i, j) : Fin n × Fin n` with `i < j`
 equals `n.choose 2` (reused in stabilizer normal-form and Jastrow RBM bounds). -/
 lemma orderedPairs_card (n : ℕ) :

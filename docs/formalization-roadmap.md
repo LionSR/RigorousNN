@@ -12,8 +12,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Single-hidden-layer FNNs (`FNN.Defs`): width, weights, biases, realization
      on $\mathbb{R}^d$, closure under scalar multiplication and addition.
    - Cybenko's (1989) universal approximation for continuous sigmoidal activations
-     on compact sets $K \subset \mathbb{R}^d$ (`FNN.UAT`): step functions in one
-     dimension, then Stone--Weierstrass for ridge functions. The $\ReLU$ case
+     on compact sets $K \subset \mathbb{R}^d$ (`FNN.Cybenko`): a sigmoidal
+     function is not a polynomial, so this is a case of the next theorem. The $\ReLU$ case
      follows, since $\ReLU(t) - \ReLU(t-1)$ is sigmoidal.
    - Sharp Leshno--Lin--Pinkus--Schocken (1993) / Pinkus (1999) characterization:
      a continuous activation $\sigma : \mathbb{R} \to \mathbb{R}$ is universal

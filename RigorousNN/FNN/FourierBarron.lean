@@ -676,48 +676,17 @@ theorem cos_approx_by_sigmoid {a : ℝ} (ha : 0 < a) (θ : ℝ) {K : ℕ} (zs : 
             Real.sigmoid (Fin.append uPos uNeg q * zs k + Fin.append bBoth bBoth q)) -
           cosStep a θ M s (zs k)| ≤ η / 2 := by
       rw [hsplit]
-      have hpos_bd :
-          |∑ j : Fin M, cPos j * (Real.sigmoid (β * (zs k - ((j : ℝ) * h + s))) -
-            step (zs k - ((j : ℝ) * h + s)))| ≤ a * δ := by
-        calc
-          |∑ j : Fin M, cPos j * (Real.sigmoid (β * (zs k - ((j : ℝ) * h + s))) -
-              step (zs k - ((j : ℝ) * h + s)))|
-              ≤ ∑ j : Fin M, |cPos j * (Real.sigmoid (β * (zs k - ((j : ℝ) * h + s))) -
-                  step (zs k - ((j : ℝ) * h + s)))| := Finset.abs_sum_le_sum_abs _ _
-          _ ≤ ∑ j : Fin M, |cPos j| * δ := by
-                refine Finset.sum_le_sum fun j _ => ?_
-                rw [abs_mul]
-                exact mul_le_mul_of_nonneg_left (hsig_pos_err k j) (abs_nonneg _)
-          _ = (∑ j : Fin M, |cPos j|) * δ := (Finset.sum_mul _ _ _).symm
-          _ ≤ a * δ := mul_le_mul_of_nonneg_right hl1_pos hδ_pos.le
-      have hneg_bd :
-          |∑ j : Fin M, cNeg j * (Real.sigmoid (β * (-zs k - ((j : ℝ) * h + s))) -
-            step (-zs k - ((j : ℝ) * h + s)))| ≤ a * δ := by
-        calc
-          |∑ j : Fin M, cNeg j * (Real.sigmoid (β * (-zs k - ((j : ℝ) * h + s))) -
-              step (-zs k - ((j : ℝ) * h + s)))|
-              ≤ ∑ j : Fin M, |cNeg j * (Real.sigmoid (β * (-zs k - ((j : ℝ) * h + s))) -
-                  step (-zs k - ((j : ℝ) * h + s)))| := Finset.abs_sum_le_sum_abs _ _
-          _ ≤ ∑ j : Fin M, |cNeg j| * δ := by
-                refine Finset.sum_le_sum fun j _ => ?_
-                rw [abs_mul]
-                exact mul_le_mul_of_nonneg_left (hsig_neg_err k j) (abs_nonneg _)
-          _ = (∑ j : Fin M, |cNeg j|) * δ := (Finset.sum_mul _ _ _).symm
-          _ ≤ a * δ := mul_le_mul_of_nonneg_right hl1_neg hδ_pos.le
-      calc
-        |(∑ j : Fin M, cPos j * (Real.sigmoid (β * (zs k - ((j : ℝ) * h + s))) -
-              step (zs k - ((j : ℝ) * h + s)))) +
-            (∑ j : Fin M, cNeg j * (Real.sigmoid (β * (-zs k - ((j : ℝ) * h + s))) -
-              step (-zs k - ((j : ℝ) * h + s))))|
-            ≤ |∑ j : Fin M, cPos j * (Real.sigmoid (β * (zs k - ((j : ℝ) * h + s))) -
-                step (zs k - ((j : ℝ) * h + s)))| +
-              |∑ j : Fin M, cNeg j * (Real.sigmoid (β * (-zs k - ((j : ℝ) * h + s))) -
-                step (-zs k - ((j : ℝ) * h + s)))| := abs_add_le _ _
-        _ ≤ a * δ + a * δ := add_le_add hpos_bd hneg_bd
-        _ = η / 2 := by
-              dsimp [δ]
-              field_simp [ha.ne']
-              ring
+      have hbd : ∀ c e : Fin M → ℝ, ∑ j, |c j| ≤ a → (∀ j, |e j| ≤ δ) →
+          |∑ j, c j * e j| ≤ a * δ := fun c e hc he => by
+        refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum fun j _ => ?_).trans
+          ((Finset.sum_mul _ _ _).symm.trans_le (mul_le_mul_of_nonneg_right hc hδ_pos.le)))
+        rw [abs_mul]
+        exact mul_le_mul_of_nonneg_left (he j) (abs_nonneg _)
+      refine (abs_add_le _ _).trans ((add_le_add (hbd _ _ hl1_pos (hsig_pos_err k))
+        (hbd _ _ hl1_neg (hsig_neg_err k))).trans_eq ?_)
+      dsimp [δ]
+      field_simp
+      ring
     have hcos_step := le_trans (cosStep_approx ha θ hM hs_mem.1 hs_mem.2 (hzs k)) hstep_bd
     calc
       |(Real.cos (zs k + θ) - Real.cos θ) -

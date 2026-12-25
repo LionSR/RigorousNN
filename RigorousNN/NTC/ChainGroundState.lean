@@ -60,106 +60,25 @@ private lemma openMPS_prefixVec_eq_sum {n D d : ℕ} (mps : OpenMPS n D d)
     (v : Fin n → Fin d) :
     ∀ (k : ℕ) (hk : k ≤ n) (b : Fin D),
       mps.prefixVec v k hk b =
-        ∑ α : Fin (k + 1) → Fin D,
-          if α (Fin.last k) = b then
-            mps.leftVec (α 0) *
-              ∏ j : Fin k,
-                mps.tensors ⟨j.val, lt_of_lt_of_le j.isLt hk⟩
-                  (v ⟨j.val, lt_of_lt_of_le j.isLt hk⟩) (α j.castSucc) (α j.succ)
-          else 0 := by
-  intro k
-  induction k with
-  | zero =>
-    intro hk b
-    have h0 : (0 : Fin 1) = Fin.last 0 := rfl
-    rw [OpenMPS.prefixVec]
-    let e : (Fin 1 → Fin D) ≃ Fin D :=
-      { toFun := fun α => α 0
-        invFun := fun a _ => a
-        left_inv := fun α => by funext i; fin_cases i; rfl
-        right_inv := fun _ => rfl }
-    rw [Fintype.sum_equiv e _ (fun a : Fin D => if a = b then mps.leftVec a else 0)
-      (fun α => by
-        dsimp only [e, Equiv.coe_fn_mk]
-        rw [← h0, Fin.prod_univ_zero, mul_one])]
-    simp
-  | succ k ih =>
-    intro hk b
-    have hkle : k ≤ n := Nat.le_of_succ_le hk
-    rw [OpenMPS.prefixVec, Matrix.vecMul, dotProduct]
-    simp_rw [ih hkle]
-    have hmove :
-        (∑ a : Fin D,
-          (∑ α : Fin (k + 1) → Fin D,
-            if α (Fin.last k) = a then
-              mps.leftVec (α 0) *
-                ∏ j : Fin k,
-                  mps.tensors ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩
-                    (v ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩) (α j.castSucc) (α j.succ)
-            else 0) * mps.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) a b) =
-        ∑ α : Fin (k + 1) → Fin D,
-          mps.leftVec (α 0) *
-            (∏ j : Fin k,
-              mps.tensors ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩
-                (v ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩) (α j.castSucc) (α j.succ)) *
-            mps.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) (α (Fin.last k)) b := by
-      simp_rw [Finset.sum_mul]
-      rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl fun α _ => ?_
-      simp only [ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
-    rw [hmove]
-    let eSnoc : ((Fin (k + 1) → Fin D) × Fin D) ≃ (Fin (k + 2) → Fin D) :=
-      { toFun := fun p => Fin.snoc p.1 p.2
-        invFun := fun β => (Fin.init β, β (Fin.last (k + 1)))
-        left_inv := fun ⟨α, c⟩ => Prod.ext (by simp) (by simp)
-        right_inv := fun β => Fin.snoc_init_self β }
-    rw [← Fintype.sum_equiv eSnoc
-      (fun p : (Fin (k + 1) → Fin D) × Fin D =>
-        if p.2 = b then
-          mps.leftVec (p.1 0) *
-            (∏ j : Fin k,
-              mps.tensors ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩
-                (v ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩) (p.1 j.castSucc) (p.1 j.succ)) *
-            mps.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) (p.1 (Fin.last k)) p.2
-        else 0)]
-    · rw [Fintype.sum_prod_type]
-      refine Finset.sum_congr rfl fun α _ => ?_
-      simp
-    · intro ⟨α, c⟩
-      let β : Fin (k + 2) → Fin D := Fin.snoc α c
-      change (if c = b then
-          mps.leftVec (α 0) *
-            (∏ j : Fin k,
-              mps.tensors ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩
-                (v ⟨j.val, lt_of_lt_of_le j.isLt hkle⟩) (α j.castSucc) (α j.succ)) *
-            mps.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) (α (Fin.last k)) c
-        else 0) =
-        if β (Fin.last (k + 1)) = b then
-          mps.leftVec (β 0) *
-            ∏ j : Fin (k + 1),
+        ∑ α : Fin k → Fin D,
+          mps.leftVec (Fin.snoc (α := fun _ => Fin D) α b 0) *
+            ∏ j : Fin k,
               mps.tensors ⟨j.val, lt_of_lt_of_le j.isLt hk⟩
-                (v ⟨j.val, lt_of_lt_of_le j.isLt hk⟩) (β j.castSucc) (β j.succ)
-        else 0
-      have hβ_last : β (Fin.last (k + 1)) = c := by simp [β]
-      have hβ_c : ∀ p : Fin (k + 1), β p.castSucc = α p := fun p => by simp [β]
-      rw [hβ_last]
-      by_cases hc : c = b
-      · simp only [hc, ↓reduceIte]
-        have h0 : β (0 : Fin (k + 2)) = α 0 := by
-          have : (0 : Fin (k + 2)) = (0 : Fin (k + 1)).castSucc := rfl
-          rw [this, hβ_c]
-        rw [h0, Fin.prod_univ_castSucc, mul_assoc]
-        congr 2
-        · refine Finset.prod_congr rfl fun j _ => ?_
-          have h1 : (j.castSucc.castSucc : Fin (k + 2)) = j.castSucc.castSucc := rfl
-          have h2 : (j.castSucc.succ : Fin (k + 2)) = j.succ.castSucc := by ext; rfl
-          rw [h1, h2, hβ_c, hβ_c]
-          rfl
-        · have h1 : ((Fin.last k).castSucc : Fin (k + 2)) = (Fin.last k).castSucc := rfl
-          have h2 : ((Fin.last k).succ : Fin (k + 2)) = Fin.last (k + 1) := by ext; simp
-          rw [h1, h2, hβ_c, hβ_last, hc]
-          rfl
-      · simp [hc]
+                (v ⟨j.val, lt_of_lt_of_le j.isLt hk⟩)
+                (Fin.snoc (α := fun _ => Fin D) α b j.castSucc)
+                (Fin.snoc (α := fun _ => Fin D) α b j.succ)
+  | 0, _, b => by simp [OpenMPS.prefixVec, Fin.snoc]
+  | k + 1, hk, b => by
+    change (∑ a, mps.prefixVec v k (Nat.le_of_succ_le hk) a *
+      mps.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) a b) = _
+    rw [← (Fin.snocEquiv fun _ : Fin (k + 1) => Fin D).sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun a _ => ?_
+    rw [openMPS_prefixVec_eq_sum mps v k (Nat.le_of_succ_le hk), Finset.sum_mul]
+    refine Finset.sum_congr rfl fun α _ => ?_
+    rw [Fin.prod_univ_castSucc, ← mul_assoc]
+    simp only [Fin.snocEquiv_apply, Fin.succ_castSucc, Fin.snoc_castSucc, Fin.succ_last,
+      Fin.snoc_last, ← Fin.castSucc_zero]
+    rfl
 
 /-- Exact virtual-path sum formula for `OpenMPS.eval`. -/
 theorem openMPS_eval_eq_sum {n D d : ℕ} (mps : OpenMPS n D d) (v : Fin n → Fin d) :
@@ -168,11 +87,12 @@ theorem openMPS_eval_eq_sum {n D d : ℕ} (mps : OpenMPS n D d) (v : Fin n → F
         mps.leftVec (α 0) *
           (∏ j : Fin n, mps.tensors j (v j) (α j.castSucc) (α j.succ)) *
           mps.rightVec (α (Fin.last n)) := by
-  rw [OpenMPS.eval, dotProduct]
-  simp_rw [openMPS_prefixVec_eq_sum mps v n le_rfl, Finset.sum_mul]
-  rw [Finset.sum_comm]
+  rw [OpenMPS.eval, dotProduct, ← (Fin.snocEquiv fun _ : Fin (n + 1) => Fin D).sum_comp,
+    Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun b _ => ?_
+  rw [openMPS_prefixVec_eq_sum mps v n le_rfl, Finset.sum_mul]
   refine Finset.sum_congr rfl fun α _ => ?_
-  simp only [ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
+  simp only [Fin.snocEquiv_apply, Fin.snoc_last]
 
 /-- Convert a TNLean `OBCChainTensor d D n` (with scalar factor `c` and `1 ≤ D`) into a
 `RigorousNN.Autoregressive.OpenMPS n D d` via zero-padding. -/
@@ -192,83 +112,33 @@ private lemma zeroPad_apply_eq {D m₁ m₂ : ℕ} (M : Matrix (Fin m₁) (Fin m
 theorem obcChainTensor_to_openMPS_eval {n D d : ℕ} (hD : 1 ≤ D)
     (A : OBCChainTensor d D n) (c : ℂ) (v : Fin n → Fin d) :
     (obcChainTensor_to_openMPS hD A c).eval v = c * A.coeff v := by
-  classical
   rw [openMPS_eval_eq_sum, OBCChainTensor.coeff, Finset.mul_sum]
-  have hterm : ∀ α : Fin (n + 1) → Fin D,
-      (obcChainTensor_to_openMPS hD A c).leftVec (α 0) *
-        (∏ j : Fin n,
-          (obcChainTensor_to_openMPS hD A c).tensors j (v j) (α j.castSucc) (α j.succ)) *
-        (obcChainTensor_to_openMPS hD A c).rightVec (α (Fin.last n)) =
-      if h : ∀ k : Fin (n + 1), (α k).val < A.bondDim k then
-        c * ∏ j : Fin n,
-          A.tensor j (v j) ⟨(α j.castSucc).val, h j.castSucc⟩ ⟨(α j.succ).val, h j.succ⟩
-      else 0 := by
-    intro α
-    by_cases h : ∀ k : Fin (n + 1), (α k).val < A.bondDim k
-    · rw [dite_eq_left h]
-      dsimp only [obcChainTensor_to_openMPS]
-      have h0 : α 0 = ⟨0, hD⟩ := by
-        apply Fin.ext
-        have := h 0; rw [A.left_dim] at this; dsimp; omega
-      have hlast : α (Fin.last n) = ⟨0, hD⟩ := by
-        apply Fin.ext
-        have := h (Fin.last n); rw [A.right_dim] at this; dsimp; omega
-      rw [h0, hlast, Pi.single_eq_same, Pi.single_eq_same, mul_one]
-      congr 1
-      refine Finset.prod_congr rfl fun j _ => ?_
-      change Matrix.zeroPad D (A.tensor j (v j)) (α j.castSucc) (α j.succ) = _
-      rw [zeroPad_apply_eq, dite_eq_left (h j.castSucc), dite_eq_left (h j.succ)]
-    · rw [dite_eq_right h]
-      push Not at h
-      obtain ⟨k, hk⟩ := h
-      by_cases hk0 : k = 0
-      · subst hk0
-        have hne : α 0 ≠ ⟨0, hD⟩ := by
-          intro heq
-          have : (α 0).val = 0 := congrArg Fin.val heq
-          rw [A.left_dim] at hk
-          omega
-        simp [obcChainTensor_to_openMPS, Pi.single_eq_of_ne hne]
-      · have hpos : 0 < k.val := Nat.pos_of_ne_zero (fun hv => hk0 (Fin.ext hv))
-        let j : Fin n := ⟨k.val - 1, by omega⟩
-        have hj : j.succ = k := by ext; simp [j]; omega
-        have hnot : ¬ (α j.succ).val < A.bondDim j.succ := by rw [hj]; omega
-        have hzero :
-            (obcChainTensor_to_openMPS hD A c).tensors j (v j) (α j.castSucc) (α j.succ) = 0 := by
-          change Matrix.zeroPad D (A.tensor j (v j)) (α j.castSucc) (α j.succ) = 0
-          rw [zeroPad_apply_eq]
-          by_cases h1 : (α j.castSucc).val < A.bondDim j.castSucc
-          · rw [dite_eq_left h1, dite_eq_right hnot]
-          · rw [dite_eq_right h1]
-        have hprod :
-            (∏ i : Fin n,
-              (obcChainTensor_to_openMPS hD A c).tensors i (v i) (α i.castSucc) (α i.succ)) = 0 :=
-          Finset.prod_eq_zero (Finset.mem_univ j) hzero
-        rw [hprod, mul_zero, zero_mul]
-  rw [Finset.sum_congr rfl (fun α _ => hterm α)]
-  let lift : ((k : Fin (n + 1)) → Fin (A.bondDim k)) → (Fin (n + 1) → Fin D) :=
-    fun β k => ⟨(β k).val, lt_of_lt_of_le (β k).isLt (A.bondDim_le k)⟩
-  rw [← Finset.sum_subset (Finset.filter_subset
-      (fun α : Fin (n + 1) → Fin D => ∀ k : Fin (n + 1), (α k).val < A.bondDim k) Finset.univ)
-      (fun α _ hα => by
-        have hnot : ¬ ∀ k : Fin (n + 1), (α k).val < A.bondDim k := by
-          simpa [Finset.mem_filter] using hα
-        exact dite_eq_right hnot)]
-  refine (Finset.sum_bij'
-    (fun β _ => lift β)
-    (fun α hα => fun k => ⟨(α k).val, (Finset.mem_filter.mp hα).2 k⟩)
-    (s := Finset.univ)
-    (t := Finset.univ.filter (fun α : Fin (n + 1) → Fin D =>
-      ∀ k : Fin (n + 1), (α k).val < A.bondDim k))
-    ?_ ?_ ?_ ?_ ?_).symm
-  · intro β _
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun k => (β k).isLt⟩
-  · intro _ _; exact Finset.mem_univ _
-  · intro β _; funext k; ext; simp [lift]
-  · intro α hα; funext k; ext; rfl
-  · intro β _
-    have hlt : ∀ k : Fin (n + 1), (lift β k).val < A.bondDim k := fun k => (β k).isLt
-    rw [dite_eq_left hlt]
+  symm
+  refine Fintype.sum_of_injective
+    (fun (β : (k : Fin (n + 1)) → Fin (A.bondDim k)) k => Fin.castLE (A.bondDim_le k) (β k))
+    (fun β β' h => funext fun k => Fin.castLE_injective _ (congrFun h k)) _ _
+    (fun α hα => ?_) fun β => ?_
+  · obtain ⟨k, hk⟩ : ∃ k, ¬ (α k).val < A.bondDim k := by
+      by_contra! h
+      exact hα ⟨fun k => ⟨(α k).val, h k⟩, rfl⟩
+    induction k using Fin.cases with
+    | zero =>
+      have hne : α 0 ≠ ⟨0, hD⟩ := fun h => hk (by rw [h, A.left_dim]; exact Nat.one_pos)
+      simp [obcChainTensor_to_openMPS, Pi.single_eq_of_ne hne]
+    | succ j =>
+      rw [Finset.prod_eq_zero (Finset.mem_univ j), mul_zero, zero_mul]
+      change Matrix.zeroPad D (A.tensor j (v j)) (α j.castSucc) (α j.succ) = 0
+      rw [zeroPad_apply_eq]
+      simp [hk]
+  · have h : ∀ k, A.bondDim k = 1 → Fin.castLE (A.bondDim_le k) (β k) = ⟨0, hD⟩ := fun k hk =>
+      Fin.ext (by have := (β k).isLt; simp; omega)
+    simp only [obcChainTensor_to_openMPS, h _ A.left_dim, h _ A.right_dim, Pi.single_eq_same,
+      mul_one]
+    congr 1
+    refine Finset.prod_congr rfl fun j _ => ?_
+    change _ = Matrix.zeroPad D (A.tensor j (v j)) _ _
+    rw [zeroPad_apply_eq]
+    simp
 
 /-- Any state satisfying TNLean's `IsOpenMPS n d D ψ` is represented identically by a
 `RigorousNN.Autoregressive.OpenMPS n (max 1 D) d`. -/
@@ -404,6 +274,7 @@ theorem openMPS_to_dbm {n D : ℕ} (hn : 1 ≤ n) (hD : 1 ≤ D) (mps : OpenMPS 
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
     let k : ℕ := Nat.clog 2 D
     have hDk : D ≤ 2 ^ k := Nat.le_pow_clog (by norm_num : 1 < 2) D
+    obtain ⟨mps', hmps'⟩ := mps.exists_eval_eq_of_le hDk
     let eBits : (Fin k → Fin 2) ≃ Fin (2 ^ k) := finFunctionFinEquiv
     let eLat : Fin (m + 1) × Fin k ≃ Fin ((m + 1) * k) := finProdFinEquiv
     let c : Fin (m + 2) → ℕ := fun _ => (k + k) + 1
@@ -421,25 +292,15 @@ theorem openMPS_to_dbm {n D : ℕ} (hn : 1 ≤ n) (hD : 1 ≤ D) (mps : OpenMPS 
             (Fin.addCases (motive := fun _ => Fin (m + 2) ⊕ Fin ((m + 1) * k))
               (fun r => Sum.inr (eLat (j.castSucc, r)))
               (fun r => Sum.inr (eLat (j.succ, r))))))
-    let leftF : Fin 2 → Fin D → ℂ := fun s b =>
-      ∑ a : Fin D, mps.leftVec a * mps.tensors 0 s a b
-    let rightF : Fin 2 → Fin D → ℂ := fun s a =>
-      ∑ b : Fin D, mps.tensors (Fin.last (m + 1)) s a b * mps.rightVec b
     let T : (i : Fin (m + 2)) → (Fin ((k + k) + 1) → Fin 2) → ℂ :=
       Fin.cases
-        (fun x =>
-          let b := (eBits (fun r => x (Fin.castAdd k r).succ)).val
-          if hb : b < D then leftF (x 0) ⟨b, hb⟩ else 0)
+        (fun x => ∑ a, mps'.leftVec a *
+          mps'.tensors 0 (x 0) a (eBits fun r => x (Fin.castAdd k r).succ))
         (Fin.lastCases
-          (fun x =>
-            let a := (eBits (fun r => x (Fin.castAdd k r).succ)).val
-            if ha : a < D then rightF (x 0) ⟨a, ha⟩ else 0)
-          (fun j x =>
-            let a := (eBits (fun r => x (Fin.castAdd k r).succ)).val
-            let b := (eBits (fun r => x (Fin.natAdd k r).succ)).val
-            if ha : a < D then
-              if hb : b < D then mps.tensors j.succ.castSucc (x 0) ⟨a, ha⟩ ⟨b, hb⟩ else 0
-            else 0))
+          (fun x => ∑ b, mps'.tensors (Fin.last (m + 1)) (x 0)
+            (eBits fun r => x (Fin.castAdd k r).succ) b * mps'.rightVec b)
+          (fun j x => mps'.tensors j.succ.castSucc (x 0)
+            (eBits fun r => x (Fin.castAdd k r).succ) (eBits fun r => x (Fin.natAdd k r).succ)))
     rcases factorGraph_to_dbm c port T with ⟨dbm, hdbm⟩
     have hm₁ : (∑ u : Fin (m + 2), 4 * 2 ^ (c u)) ≤ 32 * (m + 2) * D ^ 2 := by
       have hH : (∑ u : Fin (m + 2), 4 * 2 ^ (c u)) = 8 * (m + 2) * (2 ^ k) ^ 2 := by
@@ -455,140 +316,24 @@ theorem openMPS_to_dbm {n D : ℕ} (hn : 1 ≤ n) (hD : 1 ≤ D) (mps : OpenMPS 
         _ = 32 * (m + 2) * D ^ 2 := by ring
     refine ⟨∑ u : Fin (m + 2), 4 * 2 ^ (c u), (m + 1) * k + (m + 2), dbm, hm₁,
       by simp [k], fun v => ?_⟩
-    rw [hdbm v, openMPS_eval_eq_sum_internal]
+    rw [hdbm v, ← hmps' v, openMPS_eval_eq_sum_internal]
     let eAll : (Fin (m + 1) → Fin (2 ^ k)) ≃ (Fin ((m + 1) * k) → Fin 2) :=
       (Equiv.piCongrRight fun _ => eBits.symm).trans
         (((Equiv.curry (Fin (m + 1)) (Fin k) (Fin 2)).symm).trans
           (Equiv.arrowCongr eLat (Equiv.refl (Fin 2))))
     rw [← Fintype.sum_equiv eAll _ _ (fun _ => rfl)]
-    have hprod_eq : ∀ α : Fin (m + 1) → Fin (2 ^ k),
-        (∏ i : Fin (m + 2), T i (fun p => Sum.elim v (eAll α) (port i p))) =
-        if h : ∀ j : Fin (m + 1), (α j).val < D then
-          leftF (v 0) ⟨(α 0).val, h 0⟩ *
-            (∏ j : Fin m, mps.tensors j.succ.castSucc (v j.succ.castSucc)
-              ⟨(α j.castSucc).val, h j.castSucc⟩ ⟨(α j.succ).val, h j.succ⟩) *
-            rightF (v (Fin.last (m + 1))) ⟨(α (Fin.last m)).val, h (Fin.last m)⟩
-        else 0 := by
-      intro α
-      rw [Fin.prod_univ_succ, Fin.prod_univ_castSucc]
-      have hT0 : T 0 (fun p => Sum.elim v (eAll α) (port 0 p)) =
-          if h0 : (α 0).val < D then leftF (v 0) ⟨(α 0).val, h0⟩ else 0 := by
-        have hv0 : Sum.elim v (eAll α) (port 0 0) = v 0 := by simp [port]
-        have hb0 : (fun r : Fin k => Sum.elim v (eAll α) (port 0 (Fin.castAdd k r).succ)) =
-            eBits.symm (α 0) := by
-          funext r; simp [port, eAll]
-        dsimp only [T, Fin.cases_zero]
-        rw [hv0, hb0, Equiv.apply_symm_apply]
-      have hTlast :
-          T (Fin.last m).succ (fun p => Sum.elim v (eAll α) (port (Fin.last m).succ p)) =
-          if hL : (α (Fin.last m)).val < D then
-            rightF (v (Fin.last (m + 1))) ⟨(α (Fin.last m)).val, hL⟩
-          else 0 := by
-        have hvL : Sum.elim v (eAll α) (port (Fin.last m).succ 0) = v (Fin.last (m + 1)) := by
-          simp only [port, Fin.cases_succ, Fin.lastCases_last, Fin.cons_zero, Sum.elim_inl]
-        have haL : (fun r : Fin k =>
-            Sum.elim v (eAll α) (port (Fin.last m).succ (Fin.castAdd k r).succ)) =
-            eBits.symm (α (Fin.last m)) := by
-          funext r
-          simp only [port, Fin.cases_succ, Fin.lastCases_last, Fin.cons_succ,
-            Fin.addCases_left, Sum.elim_inr, eAll]
-          simp
-        simp only [T, Fin.cases_succ, Fin.lastCases_last]
-        rw [hvL, haL, Equiv.apply_symm_apply]
-      have hTmid : ∀ j : Fin m,
-          T j.castSucc.succ (fun p => Sum.elim v (eAll α) (port j.castSucc.succ p)) =
-          if ha : (α j.castSucc).val < D then
-            if hb : (α j.succ).val < D then
-              mps.tensors j.succ.castSucc (v j.succ.castSucc)
-                ⟨(α j.castSucc).val, ha⟩ ⟨(α j.succ).val, hb⟩
-            else 0
-          else 0 := fun j => by
-        have hvj : Sum.elim v (eAll α) (port j.castSucc.succ 0) = v j.succ.castSucc := by
-          simp only [port, Fin.cases_succ, Fin.lastCases_castSucc, Fin.cons_zero, Sum.elim_inl]
-        have haj : (fun r : Fin k =>
-            Sum.elim v (eAll α) (port j.castSucc.succ (Fin.castAdd k r).succ)) =
-            eBits.symm (α j.castSucc) := by
-          funext r
-          simp only [port, Fin.cases_succ, Fin.lastCases_castSucc, Fin.cons_succ,
-            Fin.addCases_left, Sum.elim_inr, eAll]
-          simp
-        have hbj : (fun r : Fin k =>
-            Sum.elim v (eAll α) (port j.castSucc.succ (Fin.natAdd k r).succ)) =
-            eBits.symm (α j.succ) := by
-          funext r
-          simp only [port, Fin.cases_succ, Fin.lastCases_castSucc, Fin.cons_succ,
-            Fin.addCases_right, Sum.elim_inr, eAll]
-          simp
-        simp only [T, Fin.cases_succ, Fin.lastCases_castSucc]
-        rw [hvj, haj, hbj, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
-      rw [hT0, hTlast]
-      simp_rw [hTmid]
-      by_cases h : ∀ j : Fin (m + 1), (α j).val < D
-      · rw [dite_eq_left h, dite_eq_left (h 0), dite_eq_left (h (Fin.last m))]
-        have hmid_eq :
-            (∏ j : Fin m,
-              if ha : (α j.castSucc).val < D then
-                if hb : (α j.succ).val < D then
-                  mps.tensors j.succ.castSucc (v j.succ.castSucc)
-                    ⟨(α j.castSucc).val, ha⟩ ⟨(α j.succ).val, hb⟩
-                else 0
-              else 0) =
-            ∏ j : Fin m, mps.tensors j.succ.castSucc (v j.succ.castSucc)
-              ⟨(α j.castSucc).val, h j.castSucc⟩ ⟨(α j.succ).val, h j.succ⟩ :=
-          Finset.prod_congr rfl fun j _ => by
-            rw [dite_eq_left (h j.castSucc), dite_eq_left (h j.succ)]
-        rw [hmid_eq]; ring
-      · rw [dite_eq_right h]
-        push Not at h
-        obtain ⟨j, hj⟩ := h
-        by_cases hj0 : j = 0
-        · subst hj0
-          have hnot0 : ¬ (α 0).val < D := by omega
-          rw [dite_eq_right hnot0, zero_mul]
-        · by_cases hjL : j = Fin.last m
-          · subst hjL
-            have hnotL : ¬ (α (Fin.last m)).val < D := by omega
-            rw [dite_eq_right hnotL, mul_zero, mul_zero]
-          · have hlt : j.val < m := by
-              have hle := j.isLt
-              have hne : j.val ≠ m := fun he => hjL (Fin.ext he)
-              omega
-            let i : Fin m := ⟨j.val, hlt⟩
-            have hi : i.castSucc = j := Fin.ext rfl
-            have hnotj : ¬ (α j).val < D := by omega
-            have hzero :
-                (∏ x : Fin m,
-                  if ha : (α x.castSucc).val < D then
-                    if hb : (α x.succ).val < D then
-                      mps.tensors x.succ.castSucc (v x.succ.castSucc)
-                        ⟨(α x.castSucc).val, ha⟩ ⟨(α x.succ).val, hb⟩
-                    else 0
-                  else 0) = 0 :=
-              Finset.prod_eq_zero (Finset.mem_univ i) (by rw [hi, dite_eq_right hnotj])
-            rw [hzero, zero_mul, mul_zero]
-    rw [Finset.sum_congr rfl (fun α _ => hprod_eq α)]
-    let lift : (Fin (m + 1) → Fin D) → (Fin (m + 1) → Fin (2 ^ k)) :=
-      fun β j => ⟨(β j).val, lt_of_lt_of_le (β j).isLt hDk⟩
-    rw [← Finset.sum_subset (Finset.filter_subset
-        (fun α : Fin (m + 1) → Fin (2 ^ k) => ∀ j : Fin (m + 1), (α j).val < D) Finset.univ)
-        (fun α _ hα => by
-          have hnot : ¬ ∀ j : Fin (m + 1), (α j).val < D := by
-            simpa [Finset.mem_filter] using hα
-          exact dite_eq_right hnot)]
-    refine (Finset.sum_bij'
-      (fun β _ => lift β)
-      (fun α hα => fun j => ⟨(α j).val, (Finset.mem_filter.mp hα).2 j⟩)
-      (s := Finset.univ)
-      (t := Finset.univ.filter (fun α : Fin (m + 1) → Fin (2 ^ k) =>
-        ∀ j : Fin (m + 1), (α j).val < D))
-      ?_ ?_ ?_ ?_ ?_).symm
-    · intro β _; exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun j => (β j).isLt⟩
-    · intro _ _; exact Finset.mem_univ _
-    · intro β _; funext j; ext; simp [lift]
-    · intro α hα; funext j; ext; rfl
-    · intro β _
-      have hlt : ∀ j : Fin (m + 1), (lift β j).val < D := fun j => (β j).isLt
-      rw [dite_eq_left hlt]
+    refine Finset.sum_congr rfl fun α _ => ?_
+    rw [Fin.prod_univ_succ, Fin.prod_univ_castSucc, mul_assoc]
+    have hbits : ∀ j : Fin (m + 1), (fun r : Fin k => eAll α (eLat (j, r))) = eBits.symm (α j) :=
+      fun j => by funext r; simp [eAll]
+    refine congrArg₂ (· * ·) ?_ (congrArg₂ (· * ·) (Finset.prod_congr rfl fun j _ => ?_) ?_)
+    · simp only [T, port, Fin.cases_zero, Fin.cons_zero, Fin.cons_succ, Fin.addCases_left,
+        Sum.elim_inl, Sum.elim_inr, hbits, Equiv.apply_symm_apply]
+    · simp only [T, port, Fin.cases_succ, Fin.lastCases_castSucc, Fin.cons_zero, Fin.cons_succ,
+        Fin.addCases_left, Fin.addCases_right, Sum.elim_inl, Sum.elim_inr, hbits,
+        Equiv.apply_symm_apply]
+    · simp only [T, port, Fin.cases_succ, Fin.lastCases_last, Fin.cons_zero, Fin.cons_succ,
+        Fin.addCases_left, Sum.elim_inl, Sum.elim_inr, hbits, Equiv.apply_symm_apply]
 
 /-! ### Part 3: Quantitative Nonvanishing Shift, Fidelity, and Universal Softplus MPS Compilers -/
 
@@ -657,80 +402,28 @@ lemma openMPSAddConst_entry_norm_le_one {n D d : ℕ} (mps : OpenMPS n D d) {c :
 at distance at least `r / (2 * (S.card + 1))` from every element of `S`. -/
 theorem exists_mem_Ioo_dist_ge_of_finset {r : ℝ} (hr : 0 < r) (S : Finset ℝ) :
     ∃ t ∈ Set.Ioo (0 : ℝ) r, ∀ s ∈ S, r / (2 * ((S.card : ℝ) + 1)) ≤ |t - s| := by
-  classical
-  let M : ℕ := S.card + 1
-  have hMpos : (0 : ℝ) < (M : ℝ) := by exact_mod_cast Nat.succ_pos S.card
-  let h : ℝ := r / (M : ℝ)
-  have hh : 0 < h := div_pos hr hMpos
-  let hit : Finset (Fin M) :=
-    Finset.univ.filter fun j : Fin M => ∃ s ∈ S, (j.val : ℝ) * h ≤ s ∧ s < ((j.val : ℝ) + 1) * h
-  have hcard : hit.card ≤ S.card := by
-    let pick : Fin M → ℝ := fun j =>
-      if hmem : ∃ s ∈ S, (j.val : ℝ) * h ≤ s ∧ s < ((j.val : ℝ) + 1) * h then
-        Classical.choose hmem
-      else 0
-    have hmap : ∀ j ∈ hit, pick j ∈ S := by
-      intro j hj
-      have hex : ∃ s ∈ S, (j.val : ℝ) * h ≤ s ∧ s < ((j.val : ℝ) + 1) * h :=
-        (Finset.mem_filter.mp hj).2
-      simpa only [pick, dite_eq_left hex] using (Classical.choose_spec hex).1
-    have hinj : Set.InjOn pick hit := by
-      intro j₁ hj₁ j₂ hj₂ heq
-      have hex₁ : ∃ s ∈ S, (j₁.val : ℝ) * h ≤ s ∧ s < ((j₁.val : ℝ) + 1) * h :=
-        (Finset.mem_filter.mp hj₁).2
-      have hex₂ : ∃ s ∈ S, (j₂.val : ℝ) * h ≤ s ∧ s < ((j₂.val : ℝ) + 1) * h :=
-        (Finset.mem_filter.mp hj₂).2
-      have hs₁ := (Classical.choose_spec hex₁).2
-      have hs₂ := (Classical.choose_spec hex₂).2
-      have hpeq : Classical.choose hex₁ = Classical.choose hex₂ := by
-        simpa only [pick, dite_eq_left hex₁, dite_eq_left hex₂] using heq
-      rw [hpeq] at hs₁
-      by_contra hne
-      rcases lt_or_gt_of_ne (Fin.val_ne_of_ne hne) with hlt | hgt
-      · have hle : ((j₁.val : ℝ) + 1) ≤ (j₂.val : ℝ) := by exact_mod_cast hlt
-        have hmul : ((j₁.val : ℝ) + 1) * h ≤ (j₂.val : ℝ) * h :=
-          mul_le_mul_of_nonneg_right hle hh.le
-        linarith
-      · have hle : ((j₂.val : ℝ) + 1) ≤ (j₁.val : ℝ) := by exact_mod_cast hgt
-        have hmul : ((j₂.val : ℝ) + 1) * h ≤ (j₁.val : ℝ) * h :=
-          mul_le_mul_of_nonneg_right hle hh.le
-        linarith
-    exact Finset.card_le_card_of_injOn pick hmap hinj
-  have hlt : hit.card < (Finset.univ : Finset (Fin M)).card := by
-    rw [Finset.card_univ, Fintype.card_fin]
-    omega
-  obtain ⟨j, _, hjnot⟩ := Finset.exists_mem_notMem_of_card_lt_card hlt
-  have hmiss : ∀ s ∈ S, ¬ ((j.val : ℝ) * h ≤ s ∧ s < ((j.val : ℝ) + 1) * h) := by
-    intro s hs
-    have hnot : ¬ ∃ s' ∈ S, (j.val : ℝ) * h ≤ s' ∧ s' < ((j.val : ℝ) + 1) * h := by
-      simpa [hit] using hjnot
-    exact fun hpair => hnot ⟨s, hs, hpair⟩
-  let t : ℝ := ((j.val : ℝ) + 1 / 2) * h
-  refine ⟨t, ⟨?_, ?_⟩, fun s hs => ?_⟩
-  · have hj0 : (0 : ℝ) ≤ (j.val : ℝ) := Nat.cast_nonneg _
-    exact mul_pos (by linarith) hh
-  · have hjM : ((j.val : ℝ) + 1) ≤ (M : ℝ) := by exact_mod_cast j.isLt
-    have h1 : ((j.val : ℝ) + 1 / 2) * h < (M : ℝ) * h :=
-      mul_lt_mul_of_pos_right (by linarith) hh
-    have hMh : (M : ℝ) * h = r := mul_div_cancel₀ r hMpos.ne'
-    dsimp only [t]
-    linarith
-  · have hhalf : r / (2 * ((S.card : ℝ) + 1)) = h / 2 := by
-      dsimp only [h, M]
-      push_cast
-      field_simp [hMpos.ne']
-    rw [hhalf]
-    have hnot := hmiss s hs
-    by_cases hle : s < (j.val : ℝ) * h
-    · have hpos : h / 2 < t - s := by dsimp only [t]; linarith
-      rw [abs_of_pos (by linarith)]; linarith
-    · push Not at hle
-      have hge : ((j.val : ℝ) + 1) * h ≤ s := by
-        by_contra hlt'
-        push Not at hlt'
-        exact hnot ⟨hle, hlt'⟩
-      have hneg : t - s ≤ -(h / 2) := by dsimp only [t]; linarith
-      rw [abs_of_nonpos (by linarith)]; linarith
+  have hM : (0 : ℝ) < S.card + 1 := by positivity
+  set h : ℝ := r / (S.card + 1) with hh
+  have hh0 : 0 < h := div_pos hr hM
+  -- Otherwise two of the `|S| + 1` midpoints are at distance less than `h / 2` from the same point.
+  by_contra! H
+  have hmid : ∀ j : Fin (S.card + 1), ∃ s ∈ S, |((j : ℝ) + 1 / 2) * h - s| < h / 2 := fun j => by
+    have hj : (j : ℝ) + 1 ≤ S.card + 1 := by exact_mod_cast j.2
+    have hr' : (S.card + 1) * h = r := mul_div_cancel₀ r hM.ne'
+    obtain ⟨s, hs, hlt⟩ := H (((j : ℝ) + 1 / 2) * h) ⟨by positivity, by nlinarith⟩
+    exact ⟨s, hs, hlt.trans_eq (by rw [hh]; field_simp)⟩
+  choose f hfS hf using hmid
+  obtain ⟨i, -, j, -, hij, hfij⟩ := Finset.exists_ne_map_eq_of_card_lt_of_maps_to
+    (s := Finset.univ) (t := S) (f := f) (by simp) fun j _ => hfS j
+  have h1 := abs_lt.1 (hf i)
+  have h2 := abs_lt.1 (hf j)
+  rw [← hfij] at h2
+  rcases lt_or_gt_of_ne hij with hlt | hlt
+  · have : (i : ℝ) + 1 ≤ j := by exact_mod_cast hlt
+    nlinarith
+  · have : (j : ℝ) + 1 ≤ i := by exact_mod_cast hlt
+    nlinarith
+
 
 /-- Euclidean vector associated with a wavefunction `Fin n → Fin d → ℂ`. -/
 noncomputable def stateVec {n d : ℕ} (ψ : (Fin n → Fin d) → ℂ) :
@@ -766,103 +459,49 @@ theorem openMPS_exists_nonvanishing_shift_unit {n D d : ℕ} (mps : OpenMPS n D 
         δ / (8 * ((d : ℝ) ^ n) ^ 2) ≤ |(mps'.eval v).re| ∧
         δ / (8 * ((d : ℝ) ^ n) ^ 2) ≤ |(mps'.eval v).im| := by
   classical
-  have hd0 : (0 : ℝ) < d := by exact_mod_cast hd
-  let r : ℝ := δ / (2 * Real.sqrt ((d : ℝ) ^ n))
-  have hr : 0 < r := by positivity
-  let Sre : Finset ℝ := Finset.univ.image (fun v : Fin n → Fin d => -(mps.eval v).re)
-  let Sim : Finset ℝ := Finset.univ.image (fun v : Fin n → Fin d => -(mps.eval v).im)
-  obtain ⟨δr, hδr_Ioo, hδr_dist⟩ := exists_mem_Ioo_dist_ge_of_finset hr Sre
-  obtain ⟨δi, hδi_Ioo, hδi_dist⟩ := exists_mem_Ioo_dist_ge_of_finset hr Sim
-  let c : ℂ := (δr : ℂ) + Complex.I * (δi : ℂ)
-  let mps' : OpenMPS n (D + 1) d := openMPSAddConst mps c
-  have hnorm_c : ‖c‖ ≤ 2 * r := by
-    calc ‖c‖ ≤ |c.re| + |c.im| := Complex.norm_le_abs_re_add_abs_im c
-      _ = |δr| + |δi| := by simp [c]
-      _ = δr + δi := by rw [abs_of_pos hδr_Ioo.1, abs_of_pos hδi_Ioo.1]
-      _ ≤ 2 * r := by linarith [hδr_Ioo.2, hδi_Ioo.2]
-  have h2n_ge1 : (1 : ℝ) ≤ (d : ℝ) ^ n := one_le_pow₀ (by exact_mod_cast hd)
-  have hsqrt_ge1 : 1 ≤ Real.sqrt ((d : ℝ) ^ n) := by
-    rw [← Real.sqrt_one]; exact Real.sqrt_le_sqrt h2n_ge1
-  have hnorm_c_le1 : ‖c‖ ≤ 1 := by
-    have h2r_le : 2 * r ≤ δ := by
-      dsimp only [r]
-      have hpos : (0 : ℝ) < Real.sqrt ((d : ℝ) ^ n) := by positivity
-      have hrew : 2 * (δ / (2 * Real.sqrt ((d : ℝ) ^ n))) = δ / Real.sqrt ((d : ℝ) ^ n) := by
-        field_simp [hpos.ne']
-      rw [hrew]
-      exact div_le_self hδ.le hsqrt_ge1
-    linarith
-  have hent := openMPSAddConst_entry_norm_le_one mps hnorm_c_le1 hL hT hR
-  have hdist : ‖stateVec mps'.eval - stateVec mps.eval‖ ≤ δ := by
-    have hsq : ‖stateVec mps'.eval - stateVec mps.eval‖ ^ 2 ≤ δ ^ 2 := by
-      rw [EuclideanSpace.norm_sq_eq]
-      have hsum :
-          (∑ v : Fin n → Fin d, ‖(stateVec mps'.eval - stateVec mps.eval) v‖ ^ 2) =
-            (d : ℝ) ^ n * ‖c‖ ^ 2 := by
-        have hterm : ∀ v : Fin n → Fin d,
-            ‖(stateVec mps'.eval - stateVec mps.eval) v‖ ^ 2 = ‖c‖ ^ 2 := fun v => by
-          have : (stateVec mps'.eval - stateVec mps.eval) v = c := by
-            change mps'.eval v - mps.eval v = c
-            rw [openMPSAddConst_eval mps c v, add_sub_cancel_left]
-          rw [this]
-        simp_rw [hterm, Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
-          nsmul_eq_mul]
-        push_cast; ring
-      rw [hsum]
-      have h2r : (2 * r) ^ 2 = δ ^ 2 / (d : ℝ) ^ n := by
-        dsimp only [r]
-        have hpos : (0 : ℝ) < (d : ℝ) ^ n := by positivity
-        have hsq' : (Real.sqrt ((d : ℝ) ^ n)) ^ 2 = (d : ℝ) ^ n := Real.sq_sqrt hpos.le
-        field_simp [hpos.ne', (Real.sqrt_pos.mpr hpos).ne']
-        rw [hsq']
-      calc (d : ℝ) ^ n * ‖c‖ ^ 2
-          ≤ (d : ℝ) ^ n * (2 * r) ^ 2 :=
-            mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) hnorm_c 2) (by positivity)
-        _ = (d : ℝ) ^ n * (δ ^ 2 / (d : ℝ) ^ n) := by rw [h2r]
-        _ = δ ^ 2 := mul_div_cancel₀ _ (by positivity)
-    nlinarith [norm_nonneg (stateVec mps'.eval - stateVec mps.eval)]
-  have hS_le : ∀ S : Finset ℝ, S.card ≤ d ^ n →
-      δ / (8 * ((d : ℝ) ^ n) ^ 2) ≤ r / (2 * ((S.card : ℝ) + 1)) := by
-    intro S hScard
-    have hsqrt_le : Real.sqrt ((d : ℝ) ^ n) ≤ (d : ℝ) ^ n := by
-      calc Real.sqrt ((d : ℝ) ^ n) ≤ Real.sqrt (((d : ℝ) ^ n) ^ 2) :=
-            Real.sqrt_le_sqrt (by nlinarith)
-        _ = (d : ℝ) ^ n := Real.sqrt_sq (by positivity)
-    have hcard_le : (S.card : ℝ) + 1 ≤ 2 * (d : ℝ) ^ n := by
-      have hc : (S.card : ℝ) ≤ (d : ℝ) ^ n := by exact_mod_cast hScard
-      linarith
-    have hden_le : 4 * Real.sqrt ((d : ℝ) ^ n) * ((S.card : ℝ) + 1) ≤ 8 * ((d : ℝ) ^ n) ^ 2 := by
-      nlinarith [Real.sqrt_nonneg ((d : ℝ) ^ n)]
-    have hrew : r / (2 * ((S.card : ℝ) + 1)) =
-        δ / (4 * Real.sqrt ((d : ℝ) ^ n) * ((S.card : ℝ) + 1)) := by
-      dsimp only [r]
-      have hpos : (0 : ℝ) < Real.sqrt ((d : ℝ) ^ n) := by positivity
-      have hcard_pos : (0 : ℝ) < (S.card : ℝ) + 1 := by positivity
-      field_simp [hpos.ne', hcard_pos.ne']
-      ring
-    rw [hrew]
-    exact div_le_div_of_nonneg_left hδ.le (by positivity) hden_le
-  have hSre_card : Sre.card ≤ d ^ n := by
-    calc Sre.card ≤ (Finset.univ : Finset (Fin n → Fin d)).card := Finset.card_image_le
-      _ = d ^ n := by simp
-  have hSim_card : Sim.card ≤ d ^ n := by
-    calc Sim.card ≤ (Finset.univ : Finset (Fin n → Fin d)).card := Finset.card_image_le
-      _ = d ^ n := by simp
-  refine ⟨mps', hent.1, hent.2.1, hent.2.2, hdist, fun v => ?_⟩
-  have hev : mps'.eval v = mps.eval v + c := openMPSAddConst_eval mps c v
-  constructor
-  · have hmem : -(mps.eval v).re ∈ Sre := Finset.mem_image_of_mem _ (Finset.mem_univ v)
-    have h1 := hδr_dist _ hmem
-    have h2 : |δr - -(mps.eval v).re| = |(mps'.eval v).re| := by
-      rw [hev]; simp [c, add_comm]
-    rw [← h2]
-    exact (hS_le Sre hSre_card).trans h1
-  · have hmem : -(mps.eval v).im ∈ Sim := Finset.mem_image_of_mem _ (Finset.mem_univ v)
-    have h1 := hδi_dist _ hmem
-    have h2 : |δi - -(mps.eval v).im| = |(mps'.eval v).im| := by
-      rw [hev]; simp [c, add_comm]
-    rw [← h2]
-    exact (hS_le Sim hSim_card).trans h1
+  obtain ⟨q, hq1, hq⟩ : ∃ q : ℝ, 1 ≤ q ∧ (d : ℝ) ^ n = q ^ 2 :=
+    ⟨Real.sqrt ((d : ℝ) ^ n), Real.one_le_sqrt.2 (one_le_pow₀ (by exact_mod_cast hd)),
+      (Real.sq_sqrt (by positivity)).symm⟩
+  have hq0 : 0 < q := one_pos.trans_le hq1
+  -- A small number that is far from `-f v` for every `v`.
+  have hshift : ∀ f : (Fin n → Fin d) → ℝ, ∃ t ∈ Set.Ioo (0 : ℝ) (δ / (2 * q)),
+      ∀ v, δ / (8 * ((d : ℝ) ^ n) ^ 2) ≤ |f v + t| := by
+    intro f
+    obtain ⟨t, ht, hdist⟩ := exists_mem_Ioo_dist_ge_of_finset (r := δ / (2 * q)) (by positivity)
+      (Finset.univ.image fun v => -f v)
+    refine ⟨t, ht, fun v => ?_⟩
+    have h := hdist _ (Finset.mem_image_of_mem _ (Finset.mem_univ v))
+    rw [sub_neg_eq_add, add_comm t] at h
+    refine le_trans ?_ h
+    have hcard : ((Finset.univ.image fun v => -f v).card : ℝ) ≤ q ^ 2 := by
+      rw [← hq]
+      exact_mod_cast Finset.card_image_le.trans_eq (by simp)
+    rw [hq, div_div]
+    refine div_le_div_of_nonneg_left hδ.le (by positivity) ?_
+    calc 2 * q * (2 * (((Finset.univ.image fun v => -f v).card : ℝ) + 1))
+        ≤ 2 * q * (2 * (q ^ 2 + q ^ 2)) := by gcongr; nlinarith
+      _ = 8 * q ^ 3 := by ring
+      _ ≤ 8 * (q ^ 2) ^ 2 := by rw [← pow_mul]; gcongr; norm_num
+  obtain ⟨x, hx, hxv⟩ := hshift fun v => (mps.eval v).re
+  obtain ⟨y, hy, hyv⟩ := hshift fun v => (mps.eval v).im
+  have hc : ‖(⟨x, y⟩ : ℂ)‖ ≤ δ / q := by
+    refine (Complex.norm_le_abs_re_add_abs_im _).trans ?_
+    rw [abs_of_pos hx.1, abs_of_pos hy.1]
+    have : δ / q = δ / (2 * q) + δ / (2 * q) := by field_simp; ring
+    linarith [hx.2, hy.2]
+  have hent := openMPSAddConst_entry_norm_le_one mps
+    (hc.trans ((div_le_self hδ.le hq1).trans hδ1)) hL hT hR
+  refine ⟨openMPSAddConst mps ⟨x, y⟩, hent.1, hent.2.1, hent.2.2, ?_, fun v => ?_⟩
+  · refine le_of_sq_le_sq ?_ hδ.le
+    have h : ∀ v, (stateVec (openMPSAddConst mps ⟨x, y⟩).eval - stateVec mps.eval) v = ⟨x, y⟩ :=
+      fun v => (congrArg (· - mps.eval v) (openMPSAddConst_eval mps _ v)).trans
+        (add_sub_cancel_left _ _)
+    simp only [EuclideanSpace.norm_sq_eq, h, Finset.sum_const, Finset.card_univ, Fintype.card_fun,
+      Fintype.card_fin, nsmul_eq_mul, Nat.cast_pow, hq]
+    calc q ^ 2 * ‖(⟨x, y⟩ : ℂ)‖ ^ 2 ≤ q ^ 2 * (δ / q) ^ 2 := by gcongr
+      _ = δ ^ 2 := by field_simp
+  · rw [openMPSAddConst_eval]
+    exact ⟨hxv v, hyv v⟩
 
 /-- Normalized `ℓ²` closeness `≤ δ` up to a global phase implies quantum state fidelity
 `1 - δ ^ 2 ≤ fidelity Ω ψ`. -/

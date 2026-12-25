@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
 import RigorousNN.Autoregressive.LinearAttention
-import RigorousNN.FNN.UAT
+import RigorousNN.FNN.Cybenko
 
 /-!
 # Sharp head count for continuous positional softmax pooling

@@ -51,6 +51,39 @@ noncomputable def DeepBM.eval {n m₁ m₂ : ℕ} (dbm : DeepBM n m₁ m₂)
          (∑ j : Fin m₁, ∑ i : Fin n, dbm.visHid j i * bitVal (h j) * bitVal (v i)) +
          (∑ k : Fin m₂, ∑ j : Fin m₁, dbm.hidDeep k j * bitVal (d k) * bitVal (h j)))
 
+/-- An RBM on `n + k` units is a DBM with `n` visible units if the last `k` units are deep. -/
+def DeepBM.ofRBM {n m k : ℕ} (rbm : BinaryRBM (n + k) m) : DeepBM n m k where
+  scale := rbm.scale
+  visBias := fun i => rbm.visBias (Fin.castAdd k i)
+  hidBias := rbm.hidBias
+  deepBias := fun r => rbm.visBias (Fin.natAdd n r)
+  visHid := fun j i => rbm.weights j (Fin.castAdd k i)
+  hidDeep := fun r j => rbm.weights j (Fin.natAdd n r)
+
+/-- The RBM on the visible and the deep units of a DBM. -/
+def DeepBM.toRBM {n m k : ℕ} (dbm : DeepBM n m k) : BinaryRBM (n + k) m where
+  scale := dbm.scale
+  visBias := Fin.append dbm.visBias dbm.deepBias
+  hidBias := dbm.hidBias
+  weights := fun j => Fin.append (dbm.visHid j) fun r => dbm.hidDeep r j
+
+/-- A DBM is the sum of an RBM over the deep units. -/
+lemma DeepBM.eval_ofRBM {n m k : ℕ} (rbm : BinaryRBM (n + k) m) (v : Fin n → Fin 2) :
+    (DeepBM.ofRBM rbm).eval v = ∑ d : Fin k → Fin 2, rbm.eval (Fin.append v d) := by
+  simp only [DeepBM.eval, BinaryRBM.eval, DeepBM.ofRBM, ← Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine congrArg _ (Finset.sum_congr rfl fun d _ => Finset.sum_congr rfl fun h _ => ?_)
+  simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right, Finset.sum_add_distrib]
+  rw [Finset.sum_comm (s := (Finset.univ : Finset (Fin k)))]
+  simp only [mul_right_comm _ (bitVal (d _))]
+  congr 1
+  ring
+
+lemma DeepBM.eval_eq_sum {n m k : ℕ} (dbm : DeepBM n m k) (v : Fin n → Fin 2) :
+    dbm.eval v = ∑ d : Fin k → Fin 2, dbm.toRBM.eval (Fin.append v d) := by
+  rw [← DeepBM.eval_ofRBM]
+  simp [DeepBM.ofRBM, DeepBM.toRBM]
+
 /-- Embed any binary RBM as a DBM with `0` deep units. -/
 def DeepBM.ofBinaryRBM {n m : ℕ} (rbm : BinaryRBM n m) : DeepBM n m 0 where
   scale := rbm.scale
@@ -100,71 +133,13 @@ def DeepBM.mul {n m₁ m₂ m₁' m₂' : ℕ}
 theorem DeepBM.eval_mul {n m₁ m₂ m₁' m₂' : ℕ}
     (dbm₁ : DeepBM n m₁ m₂) (dbm₂ : DeepBM n m₁' m₂') (v : Fin n → Fin 2) :
     (dbm₁.mul dbm₂).eval v = dbm₁.eval v * dbm₂.eval v := by
-  unfold DeepBM.eval
-  let heH : (Fin m₁ → Fin 2) × (Fin m₁' → Fin 2) ≃ (Fin (m₁ + m₁') → Fin 2) :=
-    { toFun := fun p => Fin.append p.1 p.2
-      invFun := fun h => (fun j => h (Fin.castAdd m₁' j), fun j => h (Fin.natAdd m₁ j))
-      left_inv := fun ⟨h₁, h₂⟩ =>
-        Prod.ext (funext fun j => by simp) (funext fun j => by simp)
-      right_inv := fun h => funext fun j =>
-        Fin.addCases (fun a => by simp) (fun b => by simp) j }
-  let heD : (Fin m₂ → Fin 2) × (Fin m₂' → Fin 2) ≃ (Fin (m₂ + m₂') → Fin 2) :=
-    { toFun := fun p => Fin.append p.1 p.2
-      invFun := fun d => (fun k => d (Fin.castAdd m₂' k), fun k => d (Fin.natAdd m₂ k))
-      left_inv := fun ⟨d₁, d₂⟩ =>
-        Prod.ext (funext fun k => by simp) (funext fun k => by simp)
-      right_inv := fun d => funext fun k =>
-        Fin.addCases (fun a => by simp) (fun b => by simp) k }
-  rw [← Fintype.sum_equiv heH _ _ (fun _ => rfl), Fintype.sum_prod_type]
-  simp_rw [← Fintype.sum_equiv heD _ _ (fun _ => rfl), Fintype.sum_prod_type]
-  have hterm : ∀ (h₁ : Fin m₁ → Fin 2) (h₂ : Fin m₁' → Fin 2)
-      (d₁ : Fin m₂ → Fin 2) (d₂ : Fin m₂' → Fin 2),
-      Complex.exp
-        ((∑ i : Fin n, (dbm₁.mul dbm₂).visBias i * bitVal (v i)) +
-         (∑ j : Fin (m₁ + m₁'), (dbm₁.mul dbm₂).hidBias j * bitVal (heH (h₁, h₂) j)) +
-         (∑ k : Fin (m₂ + m₂'), (dbm₁.mul dbm₂).deepBias k * bitVal (heD (d₁, d₂) k)) +
-         (∑ j : Fin (m₁ + m₁'), ∑ i : Fin n,
-            (dbm₁.mul dbm₂).visHid j i * bitVal (heH (h₁, h₂) j) * bitVal (v i)) +
-         (∑ k : Fin (m₂ + m₂'), ∑ j : Fin (m₁ + m₁'),
-            (dbm₁.mul dbm₂).hidDeep k j * bitVal (heD (d₁, d₂) k) * bitVal (heH (h₁, h₂) j))) =
-      Complex.exp
-        ((∑ i : Fin n, dbm₁.visBias i * bitVal (v i)) +
-         (∑ j : Fin m₁, dbm₁.hidBias j * bitVal (h₁ j)) +
-         (∑ k : Fin m₂, dbm₁.deepBias k * bitVal (d₁ k)) +
-         (∑ j : Fin m₁, ∑ i : Fin n, dbm₁.visHid j i * bitVal (h₁ j) * bitVal (v i)) +
-         (∑ k : Fin m₂, ∑ j : Fin m₁, dbm₁.hidDeep k j * bitVal (d₁ k) * bitVal (h₁ j))) *
-      Complex.exp
-        ((∑ i : Fin n, dbm₂.visBias i * bitVal (v i)) +
-         (∑ j : Fin m₁', dbm₂.hidBias j * bitVal (h₂ j)) +
-         (∑ k : Fin m₂', dbm₂.deepBias k * bitVal (d₂ k)) +
-         (∑ j : Fin m₁', ∑ i : Fin n, dbm₂.visHid j i * bitVal (h₂ j) * bitVal (v i)) +
-         (∑ k : Fin m₂', ∑ j : Fin m₁', dbm₂.hidDeep k j * bitVal (d₂ k) * bitVal (h₂ j))) := by
-    intro h₁ h₂ d₁ d₂
-    rw [← Complex.exp_add]
-    congr 1
-    dsimp only [DeepBM.mul, heH, heD]
-    simp only [Equiv.coe_fn_mk, Fin.sum_univ_add, add_mul, Finset.sum_add_distrib,
-      Fin.append_left, Fin.append_right, Fin.addCases_left, Fin.addCases_right, zero_mul,
-      Finset.sum_const_zero, add_zero, zero_add]
-    ring
-  simp_rw [hterm]
-  have hsum_sep :
-      ∀ (A : (Fin m₁ → Fin 2) → (Fin m₂ → Fin 2) → ℂ)
-        (B : (Fin m₁' → Fin 2) → (Fin m₂' → Fin 2) → ℂ),
-        (∑ h₁, ∑ h₂, ∑ d₁, ∑ d₂, A h₁ d₁ * B h₂ d₂) =
-        (∑ h₁, ∑ d₁, A h₁ d₁) * (∑ h₂, ∑ d₂, B h₂ d₂) := by
-    intro A B
-    calc
-      (∑ h₁, ∑ h₂, ∑ d₁, ∑ d₂, A h₁ d₁ * B h₂ d₂)
-          = ∑ h₁, ∑ h₂, (∑ d₁, A h₁ d₁) * (∑ d₂, B h₂ d₂) := by
-              refine Finset.sum_congr rfl fun h₁ _ => Finset.sum_congr rfl fun h₂ _ => ?_
-              rw [Finset.sum_mul]
-              refine Finset.sum_congr rfl fun d₁ _ => (Finset.mul_sum _ _ _).symm
-      _ = (∑ h₁, ∑ d₁, A h₁ d₁) * (∑ h₂, ∑ d₂, B h₂ d₂) := by
-            rw [Finset.sum_mul]
-            refine Finset.sum_congr rfl fun h₁ _ => (Finset.mul_sum _ _ _).symm
-  rw [hsum_sep]
-  simp only [DeepBM.mul, Complex.exp_add]
+  simp only [DeepBM.eval_eq_sum, Finset.sum_mul_sum]
+  rw [← (Fin.appendEquiv m₂ m₂').sum_comp, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun d₁ _ => Finset.sum_congr rfl fun d₂ _ => ?_
+  simp only [BinaryRBM.eval_eq_prod, BinaryRBM.theta, DeepBM.toRBM, DeepBM.mul, Fin.appendEquiv,
+    Equiv.coe_fn_mk, Fin.sum_univ_add, Fin.prod_univ_add, Fin.append_left, Fin.append_right,
+    Fin.addCases_left, Fin.addCases_right, add_mul, zero_mul, Finset.sum_add_distrib,
+    Finset.sum_const_zero, Complex.exp_add, Complex.exp_zero, mul_one, one_mul]
   ring
 
 /-! ### Spin `{-1, +1}` two-hidden-layer DBM (used in Chapter 6) -/
@@ -287,177 +262,34 @@ arbitrary quadratic edges is realized identically by a `DeepBM n E k`. -/
 theorem fbm_to_dbm {n k : ℕ} (gbm : GeneralBM n k) :
     ∃ dbm : DeepBM n gbm.edges.length k,
       ∀ v : Fin n → Fin 2, dbm.eval v = gbm.eval v := by
-  let E : ℕ := gbm.edges.length
-  let sE : Fin E → ℂ := fun e => (edgeSplit_gadget (gbm.edges.get e).2.2).choose
-  let dE : Fin E → ℂ := fun e => (edgeSplit_gadget (gbm.edges.get e).2.2).choose_spec.choose
-  let cE : Fin E → ℂ := fun e =>
-    (edgeSplit_gadget (gbm.edges.get e).2.2).choose_spec.choose_spec.choose
-  let bE : Fin E → ℂ := fun e =>
-    (edgeSplit_gadget (gbm.edges.get e).2.2).choose_spec.choose_spec.choose_spec.choose
-  have hspec : ∀ (e : Fin E) (x₁ x₂ : Fin 2),
-      (∑ h : Fin 2,
-        Complex.exp (sE e + dE e * (bitVal x₁ + bitVal x₂) +
-          cE e * bitVal h + bE e * (bitVal x₁ + bitVal x₂) * bitVal h)) =
-        Complex.exp ((gbm.edges.get e).2.2 * bitVal x₁ * bitVal x₂) :=
-    fun e =>
-      (edgeSplit_gadget (gbm.edges.get e).2.2).choose_spec.choose_spec.choose_spec.choose_spec
-  let dbm : DeepBM n E k :=
-    { scale := gbm.scale + ∑ e : Fin E, sE e
-      visBias := fun i =>
-        gbm.bias (Fin.castAdd k i) +
-        ∑ e : Fin E,
-          ((if (gbm.edges.get e).1 = Fin.castAdd k i then dE e else 0) +
-           (if (gbm.edges.get e).2.1 = Fin.castAdd k i then dE e else 0))
-      hidBias := cE
-      deepBias := fun r =>
-        gbm.bias (Fin.natAdd n r) +
-        ∑ e : Fin E,
-          ((if (gbm.edges.get e).1 = Fin.natAdd n r then dE e else 0) +
-           (if (gbm.edges.get e).2.1 = Fin.natAdd n r then dE e else 0))
-      visHid := fun e i =>
-        (if (gbm.edges.get e).1 = Fin.castAdd k i then bE e else 0) +
-        (if (gbm.edges.get e).2.1 = Fin.castAdd k i then bE e else 0)
-      hidDeep := fun r e =>
-        (if (gbm.edges.get e).1 = Fin.natAdd n r then bE e else 0) +
-        (if (gbm.edges.get e).2.1 = Fin.natAdd n r then bE e else 0) }
-  refine ⟨dbm, fun v => ?_⟩
-  unfold DeepBM.eval GeneralBM.eval
-  dsimp only [dbm]
-  rw [Complex.exp_add, Finset.sum_comm, mul_assoc]
-  congr 1
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun d _ => ?_
-  let x : Fin (n + k) → Fin 2 := Fin.append v d
-  have hsum_ind : ∀ (w : Fin E → ℂ),
-      (∑ i : Fin n,
-        (∑ e : Fin E,
-          ((if (gbm.edges.get e).1 = Fin.castAdd k i then w e else 0) +
-           (if (gbm.edges.get e).2.1 = Fin.castAdd k i then w e else 0))) * bitVal (v i)) +
-      (∑ r : Fin k,
-        (∑ e : Fin E,
-          ((if (gbm.edges.get e).1 = Fin.natAdd n r then w e else 0) +
-           (if (gbm.edges.get e).2.1 = Fin.natAdd n r then w e else 0))) * bitVal (d r)) =
-      ∑ e : Fin E, w e * (bitVal (x (gbm.edges.get e).1) + bitVal (x (gbm.edges.get e).2.1)) := by
-    intro w
-    trans ∑ u : Fin (n + k),
-        (∑ e : Fin E,
-          ((if (gbm.edges.get e).1 = u then w e else 0) +
-           (if (gbm.edges.get e).2.1 = u then w e else 0))) * bitVal (x u)
-    · rw [Fin.sum_univ_add]
-      simp [x]
-    simp_rw [Finset.sum_mul]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun e _ => ?_
-    simp only [add_mul, Finset.sum_add_distrib, ite_mul, zero_mul, Finset.sum_ite_eq,
-      Finset.mem_univ, ↓reduceIte]
+  -- One hidden unit for each edge.
+  have hedge : ∀ e : Fin (n + k) × Fin (n + k) × ℂ, ∃ r : BinaryRBM (n + k) 1,
+      ∀ x, r.eval x = Complex.exp (e.2.2 * bitVal (x e.1) * bitVal (x e.2.1)) := fun e => by
+    obtain ⟨s, d, c, b, h⟩ := edgeSplit_gadget e.2.2
+    refine ⟨BinaryRBM.comap (c := 2) ⟨s, fun _ => d, fun _ => c, fun _ _ => b⟩ ![e.1, e.2.1],
+      fun x => ?_⟩
+    rw [BinaryRBM.eval_comap, ← h, BinaryRBM.eval_eq_prod]
+    simp only [BinaryRBM.theta, Fin.sum_univ_two, Fin.prod_univ_one, Function.comp_apply,
+      Matrix.cons_val_zero, Matrix.cons_val_one, bitVal_zero, bitVal_one, mul_zero, mul_one,
+      Complex.exp_add, Complex.exp_zero, mul_add]
     ring
-  have hterm : ∀ h : Fin E → Fin 2,
-      Complex.exp (∑ e : Fin E, sE e) *
-      Complex.exp
-        ((∑ i : Fin n,
-            (gbm.bias (Fin.castAdd k i) +
-              ∑ e : Fin E,
-                ((if (gbm.edges.get e).1 = Fin.castAdd k i then dE e else 0) +
-                 (if (gbm.edges.get e).2.1 = Fin.castAdd k i then dE e else 0))) * bitVal (v i)) +
-         (∑ e : Fin E, cE e * bitVal (h e)) +
-         (∑ r : Fin k,
-            (gbm.bias (Fin.natAdd n r) +
-              ∑ e : Fin E,
-                ((if (gbm.edges.get e).1 = Fin.natAdd n r then dE e else 0) +
-                 (if (gbm.edges.get e).2.1 = Fin.natAdd n r then dE e else 0))) * bitVal (d r)) +
-         (∑ e : Fin E, ∑ i : Fin n,
-            ((if (gbm.edges.get e).1 = Fin.castAdd k i then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.castAdd k i then bE e else 0)) *
-              bitVal (h e) * bitVal (v i)) +
-         (∑ r : Fin k, ∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = Fin.natAdd n r then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.natAdd n r then bE e else 0)) *
-              bitVal (d r) * bitVal (h e))) =
-      Complex.exp (∑ a : Fin (n + k), gbm.bias a * bitVal (x a)) *
-      ∏ e : Fin E,
-        Complex.exp (sE e + dE e * (bitVal (x (gbm.edges.get e).1) +
-            bitVal (x (gbm.edges.get e).2.1)) +
-          cE e * bitVal (h e) +
-          bE e * (bitVal (x (gbm.edges.get e).1) +
-            bitVal (x (gbm.edges.get e).2.1)) * bitVal (h e)) := by
-    intro h
-    rw [← Complex.exp_add, ← Complex.exp_sum, ← Complex.exp_add]
-    congr 1
-    have hbias_split :
-        (∑ a : Fin (n + k), gbm.bias a * bitVal (x a)) =
-          (∑ i : Fin n, gbm.bias (Fin.castAdd k i) * bitVal (v i)) +
-          (∑ r : Fin k, gbm.bias (Fin.natAdd n r) * bitVal (d r)) := by
-      rw [Fin.sum_univ_add]; simp [x]
-    have hvh_hd :
-        (∑ e : Fin E, ∑ i : Fin n,
-            ((if (gbm.edges.get e).1 = Fin.castAdd k i then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.castAdd k i then bE e else 0)) *
-              bitVal (h e) * bitVal (v i)) +
-        (∑ r : Fin k, ∑ e : Fin E,
-            ((if (gbm.edges.get e).1 = Fin.natAdd n r then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.natAdd n r then bE e else 0)) *
-              bitVal (d r) * bitVal (h e)) =
-        ∑ e : Fin E,
-          bE e * (bitVal (x (gbm.edges.get e).1) + bitVal (x (gbm.edges.get e).2.1)) *
-            bitVal (h e) := by
-      rw [Finset.sum_comm (s := Finset.univ (α := Fin k))]
-      rw [← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun e _ => ?_
-      have h1 :
-          (∑ i : Fin n,
-            ((if (gbm.edges.get e).1 = Fin.castAdd k i then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.castAdd k i then bE e else 0)) *
-              bitVal (h e) * bitVal (v i)) +
-          (∑ r : Fin k,
-            ((if (gbm.edges.get e).1 = Fin.natAdd n r then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = Fin.natAdd n r then bE e else 0)) *
-              bitVal (d r) * bitVal (h e)) =
-          ∑ u : Fin (n + k),
-            ((if (gbm.edges.get e).1 = u then bE e else 0) +
-             (if (gbm.edges.get e).2.1 = u then bE e else 0)) * bitVal (x u) * bitVal (h e) := by
-        rw [Fin.sum_univ_add]
-        congr 1
-        · refine Finset.sum_congr rfl fun i _ => by simp [x]; ring
-        · refine Finset.sum_congr rfl fun r _ => by simp [x]
-      rw [h1]
-      simp only [add_mul, Finset.sum_add_distrib, ite_mul, zero_mul, Finset.sum_ite_eq,
-        Finset.mem_univ, ↓reduceIte]
-      ring
-    have hsplit : ∀ {m : ℕ} (a b c : Fin m → ℂ),
-        ∑ i, (a i + b i) * c i = ∑ i, a i * c i + ∑ i, b i * c i := fun a b c => by
-      simp_rw [add_mul, Finset.sum_add_distrib]
-    rw [hsplit, hsplit, hbias_split, Finset.sum_add_distrib, Finset.sum_add_distrib,
-      Finset.sum_add_distrib]
-    linear_combination hsum_ind dE + hvh_hd
-  rw [Finset.mul_sum, Finset.sum_congr rfl fun h _ => hterm h, ← Finset.mul_sum]
-  rw [Complex.exp_add]
-  congr 1
-  rw [← Fintype.prod_sum (fun (e : Fin E) (h : Fin 2) =>
-    Complex.exp (sE e + dE e * (bitVal (x (gbm.edges.get e).1) +
-        bitVal (x (gbm.edges.get e).2.1)) +
-      cE e * bitVal h +
-      bE e * (bitVal (x (gbm.edges.get e).1) +
-        bitVal (x (gbm.edges.get e).2.1)) * bitVal h))]
-  have hprod_eq :
-      (∏ e : Fin E,
-        ∑ h : Fin 2,
-          Complex.exp (sE e + dE e * (bitVal (x (gbm.edges.get e).1) +
-              bitVal (x (gbm.edges.get e).2.1)) +
-            cE e * bitVal h +
-            bE e * (bitVal (x (gbm.edges.get e).1) +
-              bitVal (x (gbm.edges.get e).2.1)) * bitVal h)) =
-      ∏ e : Fin E,
-        Complex.exp ((gbm.edges.get e).2.2 * bitVal (x (gbm.edges.get e).1) *
-          bitVal (x (gbm.edges.get e).2.1)) :=
-    Finset.prod_congr rfl fun e _ => hspec e (x (gbm.edges.get e).1) (x (gbm.edges.get e).2.1)
-  rw [hprod_eq, ← Complex.exp_sum]
-  congr 1
-  rw [← List.sum_ofFn]
-  congr 1
-  apply List.ext_getElem
-  · simp [E]
-  · intro i h1 h2
-    simp [E, x]
+  have hedges : ∀ l : List (Fin (n + k) × Fin (n + k) × ℂ), ∃ r : BinaryRBM (n + k) l.length,
+      ∀ x, r.eval x =
+        Complex.exp (l.map fun e => e.2.2 * bitVal (x e.1) * bitVal (x e.2.1)).sum := fun l => by
+    induction l with
+    | nil => exact ⟨BinaryRBM.one _, by simp⟩
+    | cons e l ih =>
+      obtain ⟨r, hr⟩ := ih
+      obtain ⟨r', hr'⟩ := hedge e
+      exact ⟨r.mul r', fun x => by
+        rw [BinaryRBM.eval_mul, hr, hr', List.map_cons, List.sum_cons, Complex.exp_add, mul_comm]⟩
+  obtain ⟨r, hr⟩ := hedges gbm.edges
+  refine ⟨DeepBM.ofRBM (BinaryRBM.mul r ⟨gbm.scale, gbm.bias, Fin.elim0, Fin.elim0⟩), fun v => ?_⟩
+  rw [DeepBM.eval_ofRBM, GeneralBM.eval, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun d _ => ?_
+  rw [BinaryRBM.eval_mul, hr, BinaryRBM.eval_eq_prod]
+  simp only [Fin.prod_univ_zero, mul_one, Complex.exp_add]
+  ring
 
 end DBM
 end RigorousNN

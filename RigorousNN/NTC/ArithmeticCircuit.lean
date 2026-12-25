@@ -224,21 +224,82 @@ theorem exists_eval_gt_numEdges_mul_maxWeight_pow :
   rw [repeatedSquaring_eval, repeatedSquaring_maxWeight, repeatedSquaring_numEdges]
   norm_num
 
-/-- The bound `(W F) ^ (d F ^ d) * B ^ (F ^ d)` is monotone in the weight, the fan-in and the
-depth. -/
-private lemma evalBound_mono {W₁ W B : ℝ} {F₁ F d₁ d : ℕ} (hW₁ : 1 ≤ W₁) (hW : W₁ ≤ W)
-    (hF₁ : 1 ≤ F₁) (hF : F₁ ≤ F) (hd : d₁ ≤ d) (hB : 1 ≤ B) :
-    (W₁ * F₁) ^ (d₁ * F₁ ^ d₁) * B ^ (F₁ ^ d₁) ≤ (W * F) ^ (d * F ^ d) * B ^ (F ^ d) := by
-  have hFr : (F₁ : ℝ) ≤ F := by exact_mod_cast hF
-  have h1 : (1 : ℝ) ≤ F := by exact_mod_cast hF₁.trans hF
-  have hA : W₁ * F₁ ≤ W * F := mul_le_mul hW hFr (Nat.cast_nonneg _) (by linarith)
-  have hA1 : 1 ≤ W * F := one_le_mul_of_one_le_of_one_le (hW₁.trans hW) h1
-  have he : F₁ ^ d₁ ≤ F ^ d :=
-    (Nat.pow_le_pow_left hF _).trans (Nat.pow_le_pow_right (hF₁.trans hF) hd)
-  exact mul_le_mul
-    ((pow_le_pow_left₀ (by positivity) hA _).trans
-      (pow_le_pow_right₀ hA1 (Nat.mul_le_mul hd he)))
-    (pow_le_pow_right₀ hB he) (by positivity) (by positivity)
+/-- The bound of `eval_le_bound` with any upper bounds `W` and `F` for the weights and the fan-in.
+The same `W` and `F` then serve for all parts of the circuit. -/
+private lemma norm_eval_le {K : Type} [NormedField K] {W : ℝ} {F : ℕ} (hF : 1 ≤ F) (hW : 1 ≤ W)
+    {a b : ℕ} (c : ArithCircuit K a b) (hcW : c.maxWeight ≤ W) (hcF : c.maxFanIn ≤ F)
+    {B : ℝ} (hB : 1 ≤ B) {x : Fin a → K} (hx : ∀ i, ‖x i‖ ≤ B) (j : Fin b) :
+    ‖c.eval x j‖ ≤ (W * F) ^ (c.depth * F ^ c.depth) * B ^ (F ^ c.depth) := by
+  have hF' : (1 : ℝ) ≤ F := by exact_mod_cast hF
+  have hA : 1 ≤ W * F := one_le_mul_of_one_le_of_one_le hW hF'
+  have mono : ∀ {B : ℝ}, 1 ≤ B → ∀ {d d' : ℕ}, d ≤ d' →
+      (W * F) ^ (d * F ^ d) * B ^ (F ^ d) ≤ (W * F) ^ (d' * F ^ d') * B ^ (F ^ d') := by
+    intro B hB d d' hd
+    have he := Nat.pow_le_pow_right hF hd
+    gcongr
+  induction c generalizing B with
+  | identity => simpa [depth] using hx j
+  | @wsum a b w =>
+    classical
+    have hw : ∀ i, ‖w j i‖ ≤ W := fun i => by
+      refine le_trans ?_ ((le_max_right 1 _).trans hcW)
+      exact_mod_cast (Finset.le_sup (f := fun i => ‖w j i‖₊) (Finset.mem_univ i)).trans
+        (Finset.le_sup (f := fun j => Finset.univ.sup fun i => ‖w j i‖₊) (Finset.mem_univ j))
+    have hcard : (Finset.univ.filter fun i => w j i ≠ 0).card ≤ F :=
+      ((Finset.le_sup (f := fun r => (Finset.univ.filter fun i => w r i ≠ 0).card)
+        (Finset.mem_univ j)).trans (le_max_right 1 _)).trans hcF
+    have hsum : ∑ i, w j i * x i = ∑ i with w j i ≠ 0, w j i * x i :=
+      (Finset.sum_filter_of_ne fun i _ h => left_ne_zero_of_mul h).symm
+    rw [eval_wsum, hsum]
+    calc ‖∑ i with w j i ≠ 0, w j i * x i‖
+        ≤ ((Finset.univ.filter fun i => w j i ≠ 0).card : ℝ) * (W * B) := by
+          rw [← nsmul_eq_mul]
+          refine norm_sum_le_of_le _ (fun i _ => ?_) |>.trans_eq (Finset.sum_const _)
+          rw [norm_mul]
+          exact mul_le_mul (hw i) (hx i) (norm_nonneg _) (by linarith)
+      _ ≤ F * (W * B) := by gcongr
+      _ = (W * F) * B := by ring
+      _ ≤ _ := by
+          simp only [depth, one_mul, pow_one]
+          exact mul_le_mul (le_self_pow₀ hA (by omega)) (le_self_pow₀ hB (by omega))
+            (by linarith) (by positivity)
+  | @prod a =>
+    rw [eval_prod, norm_prod]
+    calc ∏ i, ‖x i‖ ≤ ∏ _i : Fin a, B := by gcongr with i; exact hx i
+      _ = B ^ a := by simp
+      _ ≤ B ^ F := pow_le_pow_right₀ hB ((le_max_right 1 a).trans hcF)
+      _ ≤ _ := by
+          simp only [depth, one_mul, pow_one]
+          exact le_mul_of_one_le_left (by positivity) (one_le_pow₀ hA)
+  | seq c₁ c₂ ih₁ ih₂ =>
+    rw [eval_seq]
+    refine (ih₂ ((le_max_right _ _).trans hcW) ((le_max_right _ _).trans hcF)
+      (one_le_mul_of_one_le_of_one_le (one_le_pow₀ hA) (one_le_pow₀ hB))
+      (ih₁ ((le_max_left _ _).trans hcW) ((le_max_left _ _).trans hcF) hB hx) j).trans ?_
+    simp only [depth, mul_pow _ (B ^ _), ← pow_mul, ← mul_assoc, ← pow_add]
+    have he : F ^ c₂.depth ≤ F ^ (c₁.depth + c₂.depth) := Nat.pow_le_pow_right hF (by omega)
+    rw [mul_assoc c₁.depth, ← pow_add]
+    refine mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hA ?_) (by positivity)
+    rw [add_mul, add_comm]
+    gcongr
+  | par c₁ c₂ ih₁ ih₂ =>
+    rw [eval_par]
+    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
+    · rw [Fin.append_left]
+      exact (ih₁ ((le_max_left _ _).trans hcW) ((le_max_left _ _).trans hcF) hB
+        (fun k => hx (Fin.castAdd _ k)) i).trans (mono hB (le_max_left _ _))
+    · rw [Fin.append_right]
+      exact (ih₂ ((le_max_right _ _).trans hcW) ((le_max_right _ _).trans hcF) hB
+        (fun k => hx (Fin.natAdd _ k)) i).trans (mono hB (le_max_right _ _))
+  | concat c₁ c₂ ih₁ ih₂ =>
+    rw [eval_concat]
+    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
+    · rw [Fin.append_left]
+      exact (ih₁ ((le_max_left _ _).trans hcW) ((le_max_left _ _).trans hcF) hB hx i).trans
+        (mono hB (le_max_left _ _))
+    · rw [Fin.append_right]
+      exact (ih₂ ((le_max_right _ _).trans hcW) ((le_max_right _ _).trans hcF) hB hx i).trans
+        (mono hB (le_max_right _ _))
 
 /-- Explicit magnitude bound on circuit outputs in terms of `maxWeight`, `maxFanIn`, `depth`,
 and the input bound `B ≥ 1`. -/
@@ -246,159 +307,8 @@ theorem eval_le_bound {K : Type} [NormedField K] {a b : ℕ} (c : ArithCircuit K
     {B : ℝ} (hB : 1 ≤ B) {x : Fin a → K} (hx : ∀ i, ‖x i‖ ≤ B) (j : Fin b) :
     ‖c.eval x j‖ ≤
       (c.maxWeight * (c.maxFanIn : ℝ)) ^ (c.depth * c.maxFanIn ^ c.depth) *
-        B ^ (c.maxFanIn ^ c.depth) := by
-  induction c generalizing B with
-  | identity =>
-    simpa [depth, maxFanIn, maxWeight] using hx j
-  | @wsum a b W =>
-    classical
-    set S := Finset.univ.filter fun i : Fin a => W j i ≠ 0
-    have hF1 : 1 ≤ (wsum W).maxFanIn := one_le_maxFanIn _
-    have hM1 : 1 ≤ (wsum W).maxWeight := one_le_maxWeight _
-    have hA1 : 1 ≤ (wsum W).maxWeight * ((wsum W).maxFanIn : ℝ) := by
-      have : (1 : ℝ) ≤ ((wsum W).maxFanIn : ℝ) := by exact_mod_cast hF1
-      nlinarith
-    have hScard : S.card ≤ (wsum W).maxFanIn := by
-      refine le_trans ?_ (le_max_right 1 _)
-      exact Finset.le_sup (f := fun r : Fin b => (Finset.univ.filter fun i => W r i ≠ 0).card)
-        (Finset.mem_univ j)
-    have hWle : ∀ i : Fin a, ‖W j i‖ ≤ (wsum W).maxWeight := fun i => by
-      refine le_trans ?_ (le_max_right 1 _)
-      have h1 : ‖W j i‖₊ ≤ Finset.univ.sup fun i' : Fin a => ‖W j i'‖₊ :=
-        Finset.le_sup (f := fun i' : Fin a => ‖W j i'‖₊) (Finset.mem_univ i)
-      have h2 : (Finset.univ.sup fun i' : Fin a => ‖W j i'‖₊) ≤
-          Finset.univ.sup fun r : Fin b => Finset.univ.sup fun i' : Fin a => ‖W r i'‖₊ :=
-        Finset.le_sup (f := fun r : Fin b => Finset.univ.sup fun i' : Fin a => ‖W r i'‖₊)
-          (Finset.mem_univ j)
-      exact_mod_cast h1.trans h2
-    have hsum : ∑ i : Fin a, W j i * x i = ∑ i ∈ S, W j i * x i := by
-      refine (Finset.sum_subset (Finset.subset_univ _) fun i _ hi => ?_).symm
-      simp only [S, Finset.mem_filter, Finset.mem_univ, true_and, not_not] at hi
-      rw [hi, zero_mul]
-    rw [eval_wsum, hsum]
-    calc ‖∑ i ∈ S, W j i * x i‖
-        ≤ ∑ i ∈ S, ‖W j i * x i‖ := norm_sum_le _ _
-      _ = ∑ i ∈ S, ‖W j i‖ * ‖x i‖ := by simp_rw [norm_mul]
-      _ ≤ ∑ _i ∈ S, (wsum W).maxWeight * B :=
-          Finset.sum_le_sum fun i _ =>
-            mul_le_mul (hWle i) (hx i) (norm_nonneg _) (by linarith)
-      _ = (S.card : ℝ) * ((wsum W).maxWeight * B) := by
-          rw [Finset.sum_const, nsmul_eq_mul]
-      _ ≤ ((wsum W).maxFanIn : ℝ) * ((wsum W).maxWeight * B) := by
-          refine mul_le_mul_of_nonneg_right ?_ (by positivity)
-          exact_mod_cast hScard
-      _ = ((wsum W).maxWeight * ((wsum W).maxFanIn : ℝ)) * B := by ring
-      _ ≤ ((wsum W).maxWeight * ((wsum W).maxFanIn : ℝ)) ^ ((wsum W).depth *
-            (wsum W).maxFanIn ^ (wsum W).depth) * B ^ ((wsum W).maxFanIn ^ (wsum W).depth) := by
-          simp only [depth, one_mul, pow_one]
-          exact mul_le_mul (le_self_pow₀ hA1 (by omega)) (le_self_pow₀ hB (by omega))
-            (by linarith) (by positivity)
-  | @prod a =>
-    have hF1 : 1 ≤ (prod (K := K) (a := a)).maxFanIn := one_le_maxFanIn _
-    have haF : a ≤ (prod (K := K) (a := a)).maxFanIn := le_max_right 1 a
-    have hA1 : 1 ≤ (prod (K := K) (a := a)).maxWeight *
-        ((prod (K := K) (a := a)).maxFanIn : ℝ) := by
-      simp only [maxWeight, one_mul]
-      exact_mod_cast hF1
-    have hprod : ∀ s : Finset (Fin a), ∏ i ∈ s, ‖x i‖ ≤ B ^ s.card := by
-      intro s
-      induction s using Finset.induction_on with
-      | empty => simp
-      | @insert i s hi ih =>
-        rw [Finset.prod_insert hi, Finset.card_insert_of_notMem hi, pow_succ']
-        exact mul_le_mul (hx i) ih (Finset.prod_nonneg fun _ _ => norm_nonneg _) (by linarith)
-    rw [eval_prod, norm_prod]
-    calc ∏ i : Fin a, ‖x i‖
-        ≤ B ^ a := by simpa only [Finset.card_univ, Fintype.card_fin] using hprod Finset.univ
-      _ ≤ B ^ (prod (K := K) (a := a)).maxFanIn := pow_le_pow_right₀ hB haF
-      _ = 1 * B ^ (prod (K := K) (a := a)).maxFanIn := (one_mul _).symm
-      _ ≤ ((prod (K := K) (a := a)).maxWeight * ((prod (K := K) (a := a)).maxFanIn : ℝ)) ^
-            ((prod (K := K) (a := a)).depth *
-              (prod (K := K) (a := a)).maxFanIn ^ (prod (K := K) (a := a)).depth) *
-            B ^ ((prod (K := K) (a := a)).maxFanIn ^ (prod (K := K) (a := a)).depth) := by
-          simp only [depth, one_mul, pow_one]
-          exact le_mul_of_one_le_left (pow_nonneg (by linarith : 0 ≤ B) _) (one_le_pow₀ hA1)
-  | seq c₁ c₂ ih₁ ih₂ =>
-    set M := (seq c₁ c₂).maxWeight
-    set F := (seq c₁ c₂).maxFanIn
-    set A := M * (F : ℝ)
-    have hF1 : 1 ≤ F := one_le_maxFanIn (seq c₁ c₂)
-    have hM1 : 1 ≤ M := one_le_maxWeight (seq c₁ c₂)
-    have hA1 : 1 ≤ A := by
-      have : (1 : ℝ) ≤ (F : ℝ) := by exact_mod_cast hF1
-      nlinarith
-    have hF₁ : c₁.maxFanIn ≤ F := le_max_left _ _
-    have hF₂ : c₂.maxFanIn ≤ F := le_max_right _ _
-    have hM₁ : c₁.maxWeight ≤ M := le_max_left _ _
-    have hM₂ : c₂.maxWeight ≤ M := le_max_right _ _
-    have hA₁_nn : 0 ≤ c₁.maxWeight * (c₁.maxFanIn : ℝ) :=
-      mul_nonneg (by linarith [one_le_maxWeight c₁]) (Nat.cast_nonneg _)
-    have hA₂_nn : 0 ≤ c₂.maxWeight * (c₂.maxFanIn : ℝ) :=
-      mul_nonneg (by linarith [one_le_maxWeight c₂]) (Nat.cast_nonneg _)
-    have hA₁ : c₁.maxWeight * (c₁.maxFanIn : ℝ) ≤ A :=
-      mul_le_mul hM₁ (by exact_mod_cast hF₁) (Nat.cast_nonneg _) (by linarith)
-    have hA₂ : c₂.maxWeight * (c₂.maxFanIn : ℝ) ≤ A :=
-      mul_le_mul hM₂ (by exact_mod_cast hF₂) (Nat.cast_nonneg _) (by linarith)
-    set B₁ := A ^ (c₁.depth * F ^ c₁.depth) * B ^ (F ^ c₁.depth)
-    have hB₁_ge : 1 ≤ B₁ := by
-      have h1 : 1 ≤ A ^ (c₁.depth * F ^ c₁.depth) := one_le_pow₀ hA1
-      have h2 : 1 ≤ B ^ (F ^ c₁.depth) := one_le_pow₀ hB
-      nlinarith
-    have hy : ∀ k, ‖c₁.eval x k‖ ≤ B₁ := fun k => by
-      have hk := ih₁ hB hx k
-      have he1 : c₁.maxFanIn ^ c₁.depth ≤ F ^ c₁.depth := Nat.pow_le_pow_left hF₁ _
-      have he2 : c₁.depth * c₁.maxFanIn ^ c₁.depth ≤ c₁.depth * F ^ c₁.depth :=
-        Nat.mul_le_mul_left _ he1
-      refine hk.trans (mul_le_mul ?_ (pow_le_pow_right₀ hB he1) (by positivity) (by positivity))
-      exact (pow_le_pow_left₀ hA₁_nn hA₁ _).trans (pow_le_pow_right₀ hA1 he2)
-    have h2 := ih₂ hB₁_ge hy j
-    have heF2 : c₂.maxFanIn ^ c₂.depth ≤ F ^ c₂.depth := Nat.pow_le_pow_left hF₂ _
-    have heA2 : c₂.depth * c₂.maxFanIn ^ c₂.depth ≤ c₂.depth * F ^ c₂.depth :=
-      Nat.mul_le_mul_left _ heF2
-    have hstep : ‖c₂.eval (c₁.eval x) j‖ ≤
-        A ^ (c₂.depth * F ^ c₂.depth) * B₁ ^ (F ^ c₂.depth) := by
-      refine h2.trans (mul_le_mul ?_ (pow_le_pow_right₀ hB₁_ge heF2)
-        (by positivity) (by positivity))
-      exact (pow_le_pow_left₀ hA₂_nn hA₂ _).trans (pow_le_pow_right₀ hA1 heA2)
-    have hexpand : A ^ (c₂.depth * F ^ c₂.depth) * B₁ ^ (F ^ c₂.depth) =
-        A ^ (c₂.depth * F ^ c₂.depth + c₁.depth * F ^ (c₁.depth + c₂.depth)) *
-          B ^ (F ^ (c₁.depth + c₂.depth)) := by
-      simp only [B₁, mul_pow, ← pow_mul, mul_assoc, ← pow_add]
-      rw [← mul_assoc, ← pow_add]
-    have hexp_le : c₂.depth * F ^ c₂.depth + c₁.depth * F ^ (c₁.depth + c₂.depth) ≤
-        (c₁.depth + c₂.depth) * F ^ (c₁.depth + c₂.depth) := by
-      have hpow_le : F ^ c₂.depth ≤ F ^ (c₁.depth + c₂.depth) :=
-        Nat.pow_le_pow_right hF1 (Nat.le_add_left _ _)
-      have hmul := Nat.mul_le_mul_left c₂.depth hpow_le
-      have hadd : (c₁.depth + c₂.depth) * F ^ (c₁.depth + c₂.depth) =
-          c₁.depth * F ^ (c₁.depth + c₂.depth) + c₂.depth * F ^ (c₁.depth + c₂.depth) :=
-        Nat.add_mul _ _ _
-      omega
-    rw [eval_seq]
-    calc ‖c₂.eval (c₁.eval x) j‖
-        ≤ A ^ (c₂.depth * F ^ c₂.depth + c₁.depth * F ^ (c₁.depth + c₂.depth)) *
-            B ^ (F ^ (c₁.depth + c₂.depth)) := hexpand ▸ hstep
-      _ ≤ A ^ ((c₁.depth + c₂.depth) * F ^ (c₁.depth + c₂.depth)) *
-            B ^ (F ^ (c₁.depth + c₂.depth)) :=
-          mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hA1 hexp_le) (by positivity)
-  | par c₁ c₂ ih₁ ih₂ =>
-    rw [eval_par]
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
-    · rw [Fin.append_left]
-      exact (ih₁ hB (fun k => hx (Fin.castAdd _ k)) i).trans (evalBound_mono (one_le_maxWeight c₁) (le_max_left _ _)
-        (one_le_maxFanIn c₁) (le_max_left _ _) (le_max_left _ _) hB)
-    · rw [Fin.append_right]
-      exact (ih₂ hB (fun k => hx (Fin.natAdd _ k)) i).trans (evalBound_mono (one_le_maxWeight c₂) (le_max_right _ _)
-        (one_le_maxFanIn c₂) (le_max_right _ _) (le_max_right _ _) hB)
-  | concat c₁ c₂ ih₁ ih₂ =>
-    rw [eval_concat]
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
-    · rw [Fin.append_left]
-      exact (ih₁ hB hx i).trans (evalBound_mono (one_le_maxWeight c₁) (le_max_left _ _)
-        (one_le_maxFanIn c₁) (le_max_left _ _) (le_max_left _ _) hB)
-    · rw [Fin.append_right]
-      exact (ih₂ hB hx i).trans (evalBound_mono (one_le_maxWeight c₂) (le_max_right _ _)
-        (one_le_maxFanIn c₂) (le_max_right _ _) (le_max_right _ _) hB)
+        B ^ (c.maxFanIn ^ c.depth) :=
+  norm_eval_le (one_le_maxFanIn c) (one_le_maxWeight c) c le_rfl le_rfl hB hx j
 
 /-! ### Positivity, nonnegativity, and exact Step 1 softplus compilation -/
 

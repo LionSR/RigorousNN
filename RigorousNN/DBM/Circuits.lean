@@ -129,162 +129,33 @@ lemma UniversalGate.apply_generalBM {n k : ℕ} (gate : UniversalGate n) (gbm : 
     simp only [List.map_cons, List.sum_cons, eNew, Fin.append_left]
     ring
   | H q =>
-    let oldPos : Fin (n + k) := Fin.castAdd k q
-    let newLat : Fin (n + (k + 1)) := Fin.last (n + k)
-    let emb : Fin (n + k) → Fin (n + (k + 1)) := fun a =>
-      if a = oldPos then newLat else a.castSucc
-    let eH : Fin (n + (k + 1)) × Fin (n + (k + 1)) × ℂ :=
-      (oldPos.castSucc, newLat, Real.pi * Complex.I)
+    -- A new latent bit `b` replaces `v q` in the old exponent.
+    let new : Fin (n + (k + 1)) := Fin.natAdd n (Fin.last k)
+    let emb : Fin (n + k) → Fin (n + (k + 1)) := Fin.addCases
+      (fun i => if i = q then new else Fin.castAdd (k + 1) i) fun j => Fin.natAdd n j.castSucc
     let gbm' : GeneralBM n (k + 1) :=
       { scale := gbm.scale + Complex.log Complex.invSqrtTwo
-        bias := fun x =>
-          if x = newLat then gbm.bias oldPos
-          else if x = oldPos.castSucc then 0
-          else if h : x.val < n + k then gbm.bias ⟨x.val, h⟩ else 0
-        edges := eH :: gbm.edges.map fun e => (emb e.1, emb e.2.1, e.2.2) }
+        bias := pushCoeff emb gbm.bias
+        edges := (Fin.castAdd (k + 1) q, new, Real.pi * Complex.I) ::
+          gbm.edges.map fun e => (emb e.1, emb e.2.1, e.2.2) }
     refine ⟨k + 1, gbm', le_rfl, by simp [gbm'], fun v => ?_⟩
-    unfold GeneralBM.eval UniversalGate.apply
-    dsimp only [gbm']
-    have hinv_ne : Complex.invSqrtTwo ≠ 0 := Complex.invSqrt_ne_zero (by norm_num : (0 : ℝ) < 2)
-    rw [Complex.exp_add, Complex.exp_log hinv_ne]
-    let eSnoc : Fin 2 × (Fin k → Fin 2) ≃ (Fin (k + 1) → Fin 2) :=
-      { toFun := fun p => Fin.snoc p.2 p.1
-        invFun := fun d => (d (Fin.last k), Fin.init d)
-        left_inv := fun ⟨b, d⟩ => Prod.ext (by simp) (funext fun i => by simp [Fin.init])
-        right_inv := fun d => Fin.snoc_init_self d }
-    rw [← Fintype.sum_equiv eSnoc _ _ (fun _ => rfl), Fintype.sum_prod_type, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun b _ => ?_
-    rw [hadamard_eq_exp]
-    dsimp only [eSnoc]
-    simp only [Equiv.coe_fn_mk]
-    calc
-      Complex.exp gbm.scale * Complex.invSqrtTwo *
-          ∑ d : Fin k → Fin 2, _
-          = Complex.invSqrtTwo * Complex.exp (Real.pi * Complex.I * bitVal (v q) * bitVal b) *
-              (Complex.exp gbm.scale *
-                ∑ d : Fin k → Fin 2,
-                  Complex.exp
-                    ((∑ a : Fin (n + k),
-                        gbm.bias a * bitVal (Fin.append (Function.update v q b) d a)) +
-                     (gbm.edges.map fun e =>
-                        e.2.2 * bitVal (Fin.append (Function.update v q b) d e.1) *
-                          bitVal (Fin.append (Function.update v q b) d e.2.1)).sum)) := by
-            have hlhs :
-                Complex.invSqrtTwo * Complex.exp (Real.pi * Complex.I * bitVal (v q) * bitVal b) *
-                  (Complex.exp gbm.scale *
-                    ∑ d : Fin k → Fin 2,
-                      Complex.exp
-                        ((∑ a : Fin (n + k),
-                            gbm.bias a * bitVal (Fin.append (Function.update v q b) d a)) +
-                         (gbm.edges.map fun e =>
-                            e.2.2 * bitVal (Fin.append (Function.update v q b) d e.1) *
-                              bitVal (Fin.append (Function.update v q b) d e.2.1)).sum)) =
-                Complex.exp gbm.scale * Complex.invSqrtTwo *
-                  ∑ d : Fin k → Fin 2,
-                    Complex.exp
-                      (Real.pi * Complex.I * bitVal (v q) * bitVal b +
-                       ((∑ a : Fin (n + k),
-                            gbm.bias a * bitVal (Fin.append (Function.update v q b) d a)) +
-                         (gbm.edges.map fun e =>
-                            e.2.2 * bitVal (Fin.append (Function.update v q b) d e.1) *
-                              bitVal (Fin.append (Function.update v q b) d e.2.1)).sum)) := by
-              simp_rw [Complex.exp_add, ← Finset.mul_sum]; ring
-            rw [hlhs]
-            congr 1
-            refine Finset.sum_congr rfl fun d _ => ?_
-            congr 1
-            let x := Fin.append v (Fin.snoc d b)
-            let y := Fin.append (Function.update v q b) d
-            have hx_emb : ∀ a : Fin (n + k), x (emb a) = y a := by
-              intro a
-              by_cases ha : a = oldPos
-              · subst ha
-                have h1 : emb oldPos = newLat := by simp [emb]
-                rw [h1]
-                have hnew : newLat = Fin.natAdd n (Fin.last k) := by ext; simp [newLat]
-                simp only [x, y, oldPos]
-                rw [hnew, Fin.append_right, Fin.snoc_last, Fin.append_left, Function.update_self]
-              · have h1 : emb a = a.castSucc := by simp [emb, ha]
-                rw [h1]
-                refine Fin.addCases (fun i => ?_) (fun j => ?_) a ha
-                · intro hne_old
-                  have hiq : i ≠ q := fun hi => hne_old (by subst hi; rfl)
-                  have hc : (Fin.castAdd k i).castSucc = Fin.castAdd (k + 1) i := by ext; simp
-                  rw [hc]; simp [x, y, Function.update_of_ne hiq]
-                · intro _
-                  have hc : (Fin.natAdd n j).castSucc = Fin.natAdd n j.castSucc := by ext; simp
-                  rw [hc]; simp [x, y]
-            have hx_old : x oldPos.castSucc = v q := by
-              have hc : oldPos.castSucc = Fin.castAdd (k + 1) q := by ext; simp [oldPos]
-              rw [hc]; simp [x]
-            have hx_new : x newLat = b := by
-              have hnew : newLat = Fin.natAdd n (Fin.last k) := by ext; simp [newLat]
-              simp only [x]; rw [hnew, Fin.append_right, Fin.snoc_last]
-            have hbias_eq :
-                (∑ a : Fin (n + (k + 1)),
-                  (if a = newLat then gbm.bias oldPos
-                   else if a = oldPos.castSucc then 0
-                   else if h : a.val < n + k then gbm.bias ⟨a.val, h⟩ else 0) * bitVal (x a)) =
-                ∑ a : Fin (n + k), gbm.bias a * bitVal (y a) := by
-              have hsplit : ∀ f : Fin (n + (k + 1)) → ℂ,
-                  (∑ a : Fin (n + (k + 1)), f a) =
-                    (∑ a : Fin (n + k), f a.castSucc) + f (Fin.last (n + k)) :=
-                Fin.sum_univ_castSucc
-              rw [hsplit]
-              have hlast :
-                  (if Fin.last (n + k) = newLat then gbm.bias oldPos
-                   else if Fin.last (n + k) = oldPos.castSucc then 0
-                   else if h : (Fin.last (n + k)).val < n + k then gbm.bias ⟨_, h⟩ else 0) *
-                    bitVal (x (Fin.last (n + k))) =
-                  gbm.bias oldPos * bitVal (y oldPos) := by
-                have hyo : y oldPos = b := by
-                  have := hx_emb oldPos; simpa [emb, hx_new] using this.symm
-                simp [newLat, hx_new, hyo]
-              rw [hlast]
-              have hcast :
-                  (∑ a : Fin (n + k),
-                    (if a.castSucc = newLat then gbm.bias oldPos
-                     else if a.castSucc = oldPos.castSucc then 0
-                     else if h : a.castSucc.val < n + k then gbm.bias ⟨a.castSucc.val, h⟩ else 0) *
-                      bitVal (x a.castSucc)) =
-                  ∑ a : Fin (n + k), if a = oldPos then 0 else gbm.bias a * bitVal (y a) := by
-                refine Finset.sum_congr rfl fun a _ => ?_
-                have hne1 : a.castSucc ≠ newLat := Fin.castSucc_ne_last a
-                by_cases ha : a = oldPos
-                · subst ha; simp [hne1]
-                · have hne2 : a.castSucc ≠ oldPos.castSucc :=
-                    fun h => ha (Fin.castSucc_injective _ h)
-                  have hxa : x a.castSucc = y a := by
-                    have := hx_emb a; simpa [emb, ha] using this
-                  simp [hne1, hne2, a.isLt, ha, hxa]
-              rw [hcast, add_comm]
-              conv_rhs => rw [← Finset.add_sum_erase _ _ (Finset.mem_univ oldPos)]
-              congr 1
-              have hfilt : (Finset.univ.filter fun a : Fin (n + k) => a ≠ oldPos) =
-                  Finset.univ.erase oldPos := by ext a; simp [and_comm]
-              rw [← hfilt, Finset.sum_filter]
-              refine Finset.sum_congr rfl fun a _ => by by_cases h : a = oldPos <;> simp [h]
-            have hedges_eq :
-                ((eH :: gbm.edges.map fun e => (emb e.1, emb e.2.1, e.2.2)).map
-                  fun e => e.2.2 * bitVal (x e.1) * bitVal (x e.2.1)).sum =
-                Real.pi * Complex.I * bitVal (v q) * bitVal b +
-                (gbm.edges.map fun e => e.2.2 * bitVal (y e.1) * bitVal (y e.2.1)).sum := by
-              simp only [List.map_cons, List.sum_cons, eH, hx_old, hx_new, List.map_map]
-              congr 1
-              congr 1
-              refine List.map_congr_left fun e _ => ?_
-              simp only [Function.comp_apply, hx_emb]
-            change (∑ a : Fin (n + (k + 1)),
-                (if a = newLat then gbm.bias oldPos
-                 else if a = oldPos.castSucc then 0
-                 else if h : a.val < n + k then gbm.bias ⟨a.val, h⟩ else 0) * bitVal (x a)) +
-              ((eH :: gbm.edges.map fun e => (emb e.1, emb e.2.1, e.2.2)).map
-                fun e => e.2.2 * bitVal (x e.1) * bitVal (x e.2.1)).sum =
-              Real.pi * Complex.I * bitVal (v q) * bitVal b +
-                ((∑ a : Fin (n + k), gbm.bias a * bitVal (y a)) +
-                 (gbm.edges.map fun e => e.2.2 * bitVal (y e.1) * bitVal (y e.2.1)).sum)
-            rw [hbias_eq, hedges_eq]
-            ring
+    have hemb : ∀ (b : Fin 2) (d : Fin k → Fin 2) a, Fin.append v (Fin.snoc d b) (emb a) =
+        Fin.append (Function.update v q b) d a := by
+      intro b d
+      refine Fin.addCases (fun i => ?_) fun j => ?_
+      · rcases eq_or_ne i q with rfl | hi
+        · simp only [emb, new, Fin.addCases_left, ite_true, Fin.append_right, Fin.snoc_last,
+            Fin.append_left, Function.update_self]
+        · simp [emb, hi]
+      · simp [emb]
+    simp only [GeneralBM.eval, UniversalGate.apply, gbm', hadamard_eq_exp, Finset.mul_sum]
+    rw [← (Fin.snocEquiv fun _ : Fin (k + 1) => Fin 2).sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun b _ => Finset.sum_congr rfl fun d _ => ?_
+    simp only [Fin.snocEquiv_apply, sum_pushCoeff_mul emb _ fun a =>
+      bitVal (Fin.append v (Fin.snoc d b) a), hemb, List.map_cons, List.sum_cons, List.map_map,
+      Function.comp_def, new, Fin.append_left, Fin.append_right, Fin.snoc_last, Complex.exp_add,
+      Complex.exp_log (Complex.invSqrt_ne_zero (by norm_num : (0 : ℝ) < 2))]
+    ring
 
 /-- Every `UniversalCircuit n` of length `G` acting on `|+⟩^{⊗ n}` is represented
 identically by a `GeneralBM n k` with `k ≤ G` and `edges.length ≤ G`. -/

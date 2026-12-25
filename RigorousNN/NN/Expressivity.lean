@@ -7,7 +7,7 @@ import Mathlib.Algebra.Polynomial.Div
 import Mathlib.Algebra.Polynomial.Eval.Defs
 import RigorousNN.NN.Attention
 import RigorousNN.FNN.DeepSquare
-import RigorousNN.FNN.UAT
+import RigorousNN.FNN.Cybenko
 
 /-!
 # Exact Expressive Power and Architectural Separations

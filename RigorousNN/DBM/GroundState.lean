@@ -79,31 +79,49 @@ lemma pow_mulVec_of_mulVec_eq_smul {ι : Type*} [Fintype ι] [DecidableEq ι]
     rw [pow_succ, ← Matrix.mulVec_mulVec, h, Matrix.mulVec_smul,
       pow_mulVec_of_mulVec_eq_smul X h K, smul_smul, pow_succ, mul_comm]
 
-/-- Helper algebraic inequality: for `a > 0` and `b ≥ 0`, normalizing `(a, b)`
-onto the unit circle gives Euclidean distance to `(1, 0)` bounded by `b / a`. -/
-private lemma normalized_tail_sq_le {a bsq : ℝ} (ha : 0 < a) (hb : 0 ≤ bsq) :
-    (a / Real.sqrt (a ^ 2 + bsq) - 1) ^ 2 + bsq / (a ^ 2 + bsq) ≤ bsq / a ^ 2 := by
-  set r : ℝ := Real.sqrt (a ^ 2 + bsq)
-  have hsum_pos : 0 < a ^ 2 + bsq := by positivity
-  have hr_pos : 0 < r := Real.sqrt_pos.mpr hsum_pos
-  have hr_sq : r ^ 2 = a ^ 2 + bsq := Real.sq_sqrt (le_of_lt hsum_pos)
-  have ha_le_r : a ≤ r := by
-    rw [← Real.sqrt_sq (le_of_lt ha)]
-    exact Real.sqrt_le_sqrt (by linarith)
-  have hlhs : (a / r - 1) ^ 2 + bsq / (a ^ 2 + bsq) = 2 * bsq / (r * (r + a)) := by
-    have hr_ne : r ≠ 0 := ne_of_gt hr_pos
-    have hra_ne : r + a ≠ 0 := by linarith
-    have hsum_ne : a ^ 2 + bsq ≠ 0 := ne_of_gt hsum_pos
-    have hdiff : r ^ 2 - a ^ 2 = bsq := by linarith
-    have hbsq_eq : bsq = r ^ 2 - a ^ 2 := by linarith [hr_sq]
-    field_simp [hr_ne, hra_ne, hsum_ne]
-    rw [hbsq_eq]
+/-- A matrix with the eigenvectors `b i` and eigenvalues `μ i` multiplies the coordinates of a
+vector in the basis `b` by `μ i`. -/
+private lemma mulVec_eq_sum_eigenvectors {ι : Type*} [Fintype ι] {X : Matrix ι ι ℂ}
+    (b : OrthonormalBasis ι ℂ (EuclideanSpace ℂ ι)) {μ : ι → ℂ}
+    (h : ∀ i, X *ᵥ (b i).ofLp = μ i • (b i).ofLp) (φ : EuclideanSpace ℂ ι) :
+    (EuclideanSpace.equiv ι ℂ).symm (X *ᵥ φ.ofLp) = ∑ i, (μ i * inner ℂ (b i) φ) • b i := by
+  have hφ : φ.ofLp = ∑ i, inner ℂ (b i) φ • (b i).ofLp := by
+    conv_lhs => rw [← b.sum_repr' φ]
+    simp [WithLp.ofLp_sum, WithLp.ofLp_smul]
+  ext v
+  change (X *ᵥ φ.ofLp) v = _
+  rw [hφ, Matrix.mulVec_sum]
+  simp only [WithLp.ofLp_sum, WithLp.ofLp_smul, Matrix.mulVec_smul, h, smul_smul, mul_comm (μ _)]
+
+/-- Normalizing `a u + r`, where `u` is a unit vector orthogonal to `r` and `a > 0`, moves it to
+distance at most `‖r‖ / a` of `u`: the chord is not longer than the tangent. -/
+private lemma norm_normalize_sub_le {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    {u r : E} (hu : ‖u‖ = 1) (hur : inner ℂ u r = 0) {a : ℝ} (ha : 0 < a) :
+    ‖(a : ℂ) • u + r‖ ^ 2 = a ^ 2 + ‖r‖ ^ 2 ∧
+      ‖((‖(a : ℂ) • u + r‖⁻¹ : ℝ) : ℂ) • ((a : ℂ) • u + r) - u‖ ≤ ‖r‖ / a := by
+  have key : ∀ x y : ℝ, ‖(x : ℂ) • u + (y : ℂ) • r‖ ^ 2 = x ^ 2 + y ^ 2 * ‖r‖ ^ 2 := by
+    intro x y
+    rw [@norm_add_sq ℂ, inner_smul_left, inner_smul_right, hur, norm_smul, norm_smul, hu]
+    simp [mul_pow]
+  have hsq : ‖(a : ℂ) • u + r‖ ^ 2 = a ^ 2 + ‖r‖ ^ 2 := by simpa using key a 1
+  refine ⟨hsq, le_of_sq_le_sq ?_ (by positivity)⟩
+  set N := ‖(a : ℂ) • u + r‖
+  have hN : 0 < N := by
+    refine (norm_nonneg _).lt_of_ne fun h => ?_
+    rw [show N = 0 from h.symm] at hsq
+    nlinarith [sq_nonneg ‖r‖]
+  have h1 : ((N⁻¹ : ℝ) : ℂ) • ((a : ℂ) • u + r) - u =
+      ((N⁻¹ * a - 1 : ℝ) : ℂ) • u + ((N⁻¹ : ℝ) : ℂ) • r := by
+    push_cast
+    module
+  have h2 : ‖r‖ ^ 2 = N ^ 2 - a ^ 2 := by linarith
+  rw [h1, key, div_pow, h2, le_div_iff₀ (by positivity)]
+  have h3 : 0 ≤ (N - a) ^ 2 * (N + 2 * a) / N := by positivity
+  have h4 : N ^ 2 - a ^ 2 - ((N⁻¹ * a - 1) ^ 2 + N⁻¹ ^ 2 * (N ^ 2 - a ^ 2)) * a ^ 2 =
+      (N - a) ^ 2 * (N + 2 * a) / N := by
+    field_simp
     ring
-  rw [hlhs]
-  have hden : 2 * a ^ 2 ≤ r * (r + a) := by nlinarith
-  have hden_pos : 0 < r * (r + a) := by positivity
-  rw [div_le_div_iff₀ hden_pos (by positivity)]
-  nlinarith
+  linarith
 
 /-- Unified spectral ground-state cooling bound: applying any real spectral
 filter `w : ι → ℝ` whose ground weight `w i₀ > 0` dominates every excited
@@ -124,113 +142,65 @@ theorem spectral_filter_groundState_bound {ι : Type*} [Fintype ι]
     ‖ψHat - phase • b i₀‖ ≤ ρ * (‖φ‖ / γ) := by
   classical
   intro ψ γ phase ψHat
-  have hcoord : ∀ i : ι, inner ℂ (b i) ψ = (w i : ℂ) * inner ℂ (b i) φ := by
+  have hcoord : ∀ i, inner ℂ (b i) ψ = (w i : ℂ) * inner ℂ (b i) φ := fun i => by
+    simp [ψ, inner_sum, inner_smul_right, orthonormal_iff_ite.mp b.orthonormal]
+  have hγc : (γ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 hγ.ne'
+  have hphase : ‖phase‖ = 1 := by
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg hγ.le, div_self hγ.ne']
+  -- Split `ψ` into its component along the ground state and the rest `r`.
+  let u := phase • b i₀
+  have hu : ‖u‖ = 1 := by rw [norm_smul, hphase, b.orthonormal.1 i₀, one_mul]
+  let a := w i₀ * γ
+  have ha : 0 < a := mul_pos hw₀ hγ
+  let r := ψ - (a : ℂ) • u
+  have haphase : (a : ℂ) * phase = w i₀ * inner ℂ (b i₀) φ := by
+    simp only [a, phase, Complex.ofReal_mul]
+    field_simp
+  have hr : ∀ i, inner ℂ (b i) r = if i = i₀ then 0 else (w i : ℂ) * inner ℂ (b i) φ := by
     intro i
-    simp only [ψ, inner_sum, inner_smul_right, orthonormal_iff_ite.mp b.orthonormal]
-    rw [Finset.sum_eq_single i]
-    · simp
-    · intro j _ hji; simp [Ne.symm hji]
-    · intro h; exact absurd (Finset.mem_univ i) h
-  have hnorm_sq_ψ : ‖ψ‖ ^ 2 = ∑ i : ι, (w i) ^ 2 * ‖inner ℂ (b i) φ‖ ^ 2 := by
-    rw [← b.sum_sq_norm_inner_right ψ]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [hcoord i, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs]
-  have hnorm_sq_φ : ‖φ‖ ^ 2 = ∑ i : ι, ‖inner ℂ (b i) φ‖ ^ 2 :=
-    (b.sum_sq_norm_inner_right φ).symm
-  set a : ℝ := w i₀ * γ
-  set bsq : ℝ := ∑ i ∈ Finset.univ.erase i₀, (w i) ^ 2 * ‖inner ℂ (b i) φ‖ ^ 2
-  have ha_pos : 0 < a := mul_pos hw₀ hγ
-  have hbsq_nonneg : 0 ≤ bsq := Finset.sum_nonneg fun _ _ => by positivity
-  have hsplit_ψ : ‖ψ‖ ^ 2 = a ^ 2 + bsq := by
-    rw [hnorm_sq_ψ, ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀)]
-    dsimp [a, bsq, γ]; ring
-  have hsplit_φ : ‖φ‖ ^ 2 - γ ^ 2 = ∑ i ∈ Finset.univ.erase i₀, ‖inner ℂ (b i) φ‖ ^ 2 := by
-    rw [hnorm_sq_φ, ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀)]
-    dsimp [γ]; ring
-  have htail_le : bsq ≤ (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) := by
-    rw [hsplit_φ, Finset.mul_sum]
+    rw [inner_sub_right, hcoord, smul_smul, haphase, inner_smul_right,
+      orthonormal_iff_ite.mp b.orthonormal]
+    split_ifs with h
+    · rw [h, mul_one, sub_self]
+    · rw [mul_zero, sub_zero]
+  have hur : inner ℂ u r = 0 := by rw [inner_smul_left, hr, ite_eq_left rfl, mul_zero]
+  have hφr : ‖r‖ ^ 2 ≤ (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) := by
+    rw [← b.sum_sq_norm_inner_right r, ← b.sum_sq_norm_inner_right φ,
+      ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀),
+      ← Finset.add_sum_erase _ (fun i => ‖inner ℂ (b i) φ‖ ^ 2) (Finset.mem_univ i₀),
+      add_sub_cancel_left, hr, ite_eq_left rfl, norm_zero, zero_pow two_ne_zero, zero_add,
+      Finset.mul_sum]
     refine Finset.sum_le_sum fun i hi => ?_
-    have hne : i ≠ i₀ := (Finset.mem_erase.mp hi).1
-    have hw_sq : (w i) ^ 2 ≤ (ρ * w i₀) ^ 2 := by
-      have h1 : |w i| ≤ ρ * w i₀ := hdom i hne
-      have h2 : |w i| ^ 2 ≤ (ρ * w i₀) ^ 2 :=
-        sq_le_sq' (by linarith [abs_nonneg (w i)]) h1
-      rwa [sq_abs] at h2
-    exact mul_le_mul_of_nonneg_right hw_sq (sq_nonneg _)
-  have hnorm_ge : a ≤ ‖ψ‖ := by
-    have hsq : a ^ 2 ≤ ‖ψ‖ ^ 2 := by linarith
-    have h1 := Real.sqrt_le_sqrt hsq
-    rwa [Real.sqrt_sq (le_of_lt ha_pos), Real.sqrt_sq (norm_nonneg ψ)] at h1
-  have hψ_pos : 0 < ‖ψ‖ := lt_of_lt_of_le ha_pos hnorm_ge
-  have hnorm_ψ_eq : ‖ψ‖ = Real.sqrt (a ^ 2 + bsq) := by
-    rw [← hsplit_ψ, Real.sqrt_sq (norm_nonneg ψ)]
-  have hinfid : 1 - ‖inner ℂ (b i₀) ψHat‖ ^ 2 ≤ ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / γ ^ 2 := by
-    have hinner₀ : ‖inner ℂ (b i₀) ψHat‖ = a / ‖ψ‖ := by
-      simp only [ψHat, inner_smul_right, hcoord i₀, norm_mul, Complex.norm_real,
-        Real.norm_eq_abs, abs_inv, abs_of_pos hψ_pos, abs_of_pos hw₀]
-      dsimp [a, γ]; ring
-    rw [hinner₀, div_pow]
-    have h1 : 1 - a ^ 2 / ‖ψ‖ ^ 2 = bsq / ‖ψ‖ ^ 2 := by
-      have hne : ‖ψ‖ ^ 2 ≠ 0 := ne_of_gt (sq_pos_of_pos hψ_pos)
-      field_simp [hne]
-      linarith [hsplit_ψ]
-    rw [h1]
-    have h2 : bsq / ‖ψ‖ ^ 2 ≤ bsq / a ^ 2 :=
-      div_le_div_of_nonneg_left hbsq_nonneg (sq_pos_of_pos ha_pos) (by linarith [hsplit_ψ])
-    have h3 : bsq / a ^ 2 ≤ ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / γ ^ 2 := by
-      rw [div_le_div_iff₀ (sq_pos_of_pos ha_pos) (sq_pos_of_pos hγ)]
-      have ha2 : a ^ 2 = (w i₀) ^ 2 * γ ^ 2 := by dsimp [a]; ring
-      rw [ha2]
-      have : (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) * γ ^ 2 =
-          ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) * (w i₀ ^ 2 * γ ^ 2) := by ring
-      nlinarith [htail_le, sq_nonneg γ]
-    exact h2.trans h3
-  have hdist : ‖ψHat - phase • b i₀‖ ≤ ρ * (‖φ‖ / γ) := by
-    have hsq_dist : ‖ψHat - phase • b i₀‖ ^ 2 =
-        (a / Real.sqrt (a ^ 2 + bsq) - 1) ^ 2 + bsq / (a ^ 2 + bsq) := by
-      rw [← b.sum_sq_norm_inner_right (ψHat - phase • b i₀),
-        ← Finset.add_sum_erase _ _ (Finset.mem_univ i₀)]
-      congr 1
-      · have hphase_norm : ‖phase‖ = 1 := by
-          dsimp [phase]
-          rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (le_of_lt hγ)]
-          exact div_self (ne_of_gt hγ)
-        have hinner_sub : inner ℂ (b i₀) (ψHat - phase • b i₀) =
-            ((a / Real.sqrt (a ^ 2 + bsq) - 1 : ℝ) : ℂ) * phase := by
-          rw [inner_sub_right, inner_smul_right, inner_smul_right, hcoord i₀,
-            orthonormal_iff_ite.mp b.orthonormal, ite_eq_left rfl, mul_one]
-          rw [hnorm_ψ_eq]
-          have hγc : (γ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ne_of_gt hγ)
-          have hr_ne : (Real.sqrt (a ^ 2 + bsq) : ℂ) ≠ 0 :=
-            Complex.ofReal_ne_zero.mpr (ne_of_gt (by rwa [← hnorm_ψ_eq]))
-          dsimp [a, phase]
-          push_cast
-          field_simp [hγc, hr_ne]
-        rw [hinner_sub, norm_mul, hphase_norm, mul_one, Complex.norm_real,
-          Real.norm_eq_abs, sq_abs]
-      · rw [← hsplit_ψ, Finset.sum_div]
-        refine Finset.sum_congr rfl fun i hi => ?_
-        have hne : i ≠ i₀ := (Finset.mem_erase.mp hi).1
-        rw [inner_sub_right, inner_smul_right, inner_smul_right, hcoord i,
-          orthonormal_iff_ite.mp b.orthonormal, ite_eq_right hne, mul_zero, sub_zero,
-          norm_mul, norm_mul, Complex.norm_real, Complex.norm_real,
-          Real.norm_eq_abs, Real.norm_eq_abs, abs_inv, abs_of_pos hψ_pos]
-        rw [mul_pow, mul_pow, inv_pow, sq_abs, div_eq_inv_mul]
-    have hle1 : ‖ψHat - phase • b i₀‖ ^ 2 ≤ bsq / a ^ 2 := by
-      rw [hsq_dist]
-      exact normalized_tail_sq_le ha_pos hbsq_nonneg
-    have hle2 : bsq / a ^ 2 ≤ (ρ * (‖φ‖ / γ)) ^ 2 := by
-      have ha2 : a ^ 2 = (w i₀) ^ 2 * γ ^ 2 := by dsimp [a]; ring
-      have hφ_ge : ‖φ‖ ^ 2 - γ ^ 2 ≤ ‖φ‖ ^ 2 := by linarith [sq_nonneg γ]
-      have hsub : bsq ≤ (ρ * w i₀) ^ 2 * ‖φ‖ ^ 2 :=
-        htail_le.trans (mul_le_mul_of_nonneg_left hφ_ge (sq_nonneg _))
-      have hrhs : (ρ * (‖φ‖ / γ)) ^ 2 = (ρ ^ 2 * ‖φ‖ ^ 2) / γ ^ 2 := by ring
-      rw [ha2, hrhs, div_le_div_iff₀ (by positivity) (sq_pos_of_pos hγ)]
-      nlinarith [hsub, sq_nonneg γ]
-    have hsq_le : ‖ψHat - phase • b i₀‖ ^ 2 ≤ (ρ * (‖φ‖ / γ)) ^ 2 := hle1.trans hle2
-    have hsr := Real.sqrt_le_sqrt hsq_le
-    rwa [Real.sqrt_sq (norm_nonneg _), Real.sqrt_sq (by positivity)] at hsr
-  exact ⟨hnorm_ge, hinfid, hdist⟩
+    have hi := Finset.ne_of_mem_erase hi
+    rw [hr, ite_eq_right hi, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow]
+    gcongr
+    exact hdom i hi
+  have hψ : (a : ℂ) • u + r = ψ := add_sub_cancel _ _
+  obtain ⟨hsq, hdist⟩ := norm_normalize_sub_le hu hur ha
+  rw [hψ] at hsq hdist
+  have hnorm : a ≤ ‖ψ‖ := le_of_sq_le_sq (by nlinarith [sq_nonneg ‖r‖]) (norm_nonneg _)
+  have hψ0 : 0 < ‖ψ‖ := ha.trans_le hnorm
+  refine ⟨hnorm, ?_, hdist.trans ?_⟩
+  · have h0 : ‖inner ℂ (b i₀) ψHat‖ = a / ‖ψ‖ := by
+      rw [inner_smul_right, hcoord, norm_mul, norm_mul, Complex.norm_real, Complex.norm_real,
+        Real.norm_of_nonneg (inv_nonneg.2 hψ0.le), Real.norm_of_nonneg hw₀.le, inv_mul_eq_div]
+    calc 1 - ‖inner ℂ (b i₀) ψHat‖ ^ 2 = ‖r‖ ^ 2 / ‖ψ‖ ^ 2 := by
+          rw [h0, div_pow, eq_div_iff (by positivity), sub_mul, div_mul_cancel₀ _ (by positivity)]
+          linarith
+      _ ≤ (ρ * w i₀) ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / a ^ 2 := by
+          gcongr
+          exact (sq_nonneg _).trans hφr
+      _ = ρ ^ 2 * (‖φ‖ ^ 2 - γ ^ 2) / γ ^ 2 := by
+          simp only [a]
+          field_simp
+  · have h1 : ‖r‖ ≤ ρ * w i₀ * ‖φ‖ := by
+      refine le_of_sq_le_sq (hφr.trans ?_) (by positivity)
+      rw [mul_pow _ ‖φ‖]
+      exact mul_le_mul_of_nonneg_left (sub_le_self _ (sq_nonneg γ)) (sq_nonneg _)
+    calc ‖r‖ / a ≤ ρ * w i₀ * ‖φ‖ / a := by gcongr
+      _ = ρ * (‖φ‖ / γ) := by
+          simp only [a]
+          field_simp
 
 /-- **Imaginary-time ground-state convergence**: for any Hermitian matrix `H`
 with unique ground state `i₀` and spectral gap `Δ > 0`, normalized imaginary-time
@@ -255,25 +225,13 @@ theorem imaginaryTime_groundState_approx {ι : Type*} [Fintype ι] [DecidableEq 
   have hψ_eq :
       (EuclideanSpace.equiv ι ℂ).symm (NormedSpace.exp ((-τ : ℂ) • H) *ᵥ φ.ofLp) =
       ∑ i : ι, ((Real.exp (-τ * hH.eigenvalues i) : ℂ) * inner ℂ (b i) φ) • b i := by
-    have hφ_exp : φ = ∑ i : ι, inner ℂ (b i) φ • b i := (b.sum_repr' φ).symm
-    have hφ_ofLp : φ.ofLp = ∑ i : ι, inner ℂ (b i) φ • (b i).ofLp := by
-      conv_lhs => rw [hφ_exp]
-      simp [WithLp.ofLp_sum, WithLp.ofLp_smul]
-    ext v
-    change (NormedSpace.exp ((-τ : ℂ) • H) *ᵥ φ.ofLp) v = _
-    rw [hφ_ofLp, Matrix.mulVec_sum]
-    simp only [WithLp.ofLp_sum, WithLp.ofLp_smul, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [Matrix.mulVec_smul]
+    refine mulVec_eq_sum_eigenvectors b (fun i => ?_) φ
     have heig : ((-τ : ℂ) • H) *ᵥ (b i).ofLp =
         ((-τ * hH.eigenvalues i : ℝ) : ℂ) • (b i).ofLp := by
-      rw [Matrix.smul_mulVec, hH.mulVec_eigenvectorBasis i]
-      ext u
-      simp only [Pi.smul_apply, Complex.real_smul, smul_eq_mul]
-      push_cast; ring
-    rw [exp_mulVec_of_mulVec_eq_smul _ heig, smul_smul, Complex.ofReal_exp]
-    simp only [Pi.smul_apply, smul_eq_mul]
-    ring
+      rw [Matrix.smul_mulVec, hH.mulVec_eigenvectorBasis i, ← Complex.coe_smul, smul_smul]
+      push_cast
+      rfl
+    rw [exp_mulVec_of_mulVec_eq_smul _ heig, Complex.ofReal_exp]
   have hbound := spectral_filter_groundState_bound b
     (fun i => Real.exp (-τ * hH.eigenvalues i)) i₀
     (le_of_lt (Real.exp_pos (-τ * Δ)))
@@ -333,16 +291,7 @@ theorem powerMethod_groundState_approx {ι : Type*} [Fintype ι] [DecidableEq ι
   have hψ_eq :
       (EuclideanSpace.equiv ι ℂ).symm ((A ^ K) *ᵥ φ.ofLp) =
       ∑ i : ι, (((μ i ^ K : ℝ) : ℂ) * inner ℂ (b i) φ) • b i := by
-    have hφ_exp : φ = ∑ i : ι, inner ℂ (b i) φ • b i := (b.sum_repr' φ).symm
-    have hφ_ofLp : φ.ofLp = ∑ i : ι, inner ℂ (b i) φ • (b i).ofLp := by
-      conv_lhs => rw [hφ_exp]
-      simp [WithLp.ofLp_sum, WithLp.ofLp_smul]
-    ext v
-    change ((A ^ K) *ᵥ φ.ofLp) v = _
-    rw [hφ_ofLp, Matrix.mulVec_sum]
-    simp only [WithLp.ofLp_sum, WithLp.ofLp_smul, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [Matrix.mulVec_smul]
+    refine mulVec_eq_sum_eigenvectors b (fun i => ?_) φ
     have heigA : A *ᵥ (b i).ofLp = ((μ i : ℝ) : ℂ) • (b i).ofLp := by
       dsimp [A, μ]
       rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec, Matrix.smul_mulVec,
@@ -350,42 +299,23 @@ theorem powerMethod_groundState_approx {ι : Type*} [Fintype ι] [DecidableEq ι
       ext u
       simp only [Pi.sub_apply, Pi.smul_apply, Complex.real_smul]
       push_cast; ring
-    rw [pow_mulVec_of_mulVec_eq_smul A heigA K, smul_smul, Complex.ofReal_pow]
-    simp only [Pi.smul_apply, smul_eq_mul]
-    ring
+    rw [pow_mulVec_of_mulVec_eq_smul A heigA K, Complex.ofReal_pow]
   have hdom : ∀ i : ι, i ≠ i₀ →
       |μ i ^ K| ≤ Real.exp (-(K : ℝ) * Δ / (3 * Λ)) * μ i₀ ^ K := by
     intro i hne
     rw [abs_of_pos (pow_pos (hμ_pos i) K)]
     have hstep : μ i ≤ Real.exp (-Δ / (3 * Λ)) * μ i₀ := by
-      have hdiff : Δ / (4 * Λ) ≤ μ i₀ - μ i := by
-        have hg := hgap i hne
-        have h4Λ : 0 < 4 * Λ := by positivity
-        have heq : μ i₀ - μ i = (hH.eigenvalues i - hH.eigenvalues i₀) / (4 * Λ) := by
-          dsimp [μ]; ring
-        rw [heq, div_le_div_iff_of_pos_right h4Λ]
+      have hdiff : μ i ≤ μ i₀ - Δ / (4 * Λ) := by
+        have : μ i₀ - μ i - Δ / (4 * Λ) =
+            (hH.eigenvalues i - (hH.eigenvalues i₀ + Δ)) / (4 * Λ) := by
+          dsimp [μ]
+          ring
+        have := div_nonneg (sub_nonneg.2 (hgap i hne)) (by positivity : 0 ≤ 4 * Λ)
         linarith
-      have hratio : μ i / μ i₀ ≤ 1 - Δ / (3 * Λ) := by
-        have hμ₀_pos := hμ_pos i₀
-        have hμ₀_le := (hμ_bounds i₀).2
-        rw [div_le_iff₀ hμ₀_pos]
-        have h1 : Δ / (3 * Λ) * μ i₀ ≤ Δ / (4 * Λ) := by
-          have h34 : μ i₀ / (3 * Λ) ≤ 1 / (4 * Λ) := by
-            rw [div_le_div_iff₀ (by positivity) (by positivity)]
-            nlinarith
-          have : Δ / (3 * Λ) * μ i₀ = Δ * (μ i₀ / (3 * Λ)) := by ring
-          rw [this]
-          calc
-            Δ * (μ i₀ / (3 * Λ)) ≤ Δ * (1 / (4 * Λ)) := mul_le_mul_of_nonneg_left h34 hΔ
-            _ = Δ / (4 * Λ) := by ring
-        have h2 : (1 - Δ / (3 * Λ)) * μ i₀ = μ i₀ - Δ / (3 * Λ) * μ i₀ := by ring
-        linarith
-      have hexp : 1 - Δ / (3 * Λ) ≤ Real.exp (-Δ / (3 * Λ)) := by
-        have h1 := Real.add_one_le_exp (-Δ / (3 * Λ))
-        have h2 : -Δ / (3 * Λ) = -(Δ / (3 * Λ)) := neg_div _ _
-        linarith
-      have hcomb := hratio.trans hexp
-      rwa [div_le_iff₀ (hμ_pos i₀)] at hcomb
+      calc μ i ≤ μ i₀ - Δ / (3 * Λ) * (3 / 4) := hdiff.trans_eq (by field_simp)
+        _ ≤ μ i₀ - Δ / (3 * Λ) * μ i₀ := by gcongr; exact (hμ_bounds i₀).2
+        _ = (-Δ / (3 * Λ) + 1) * μ i₀ := by ring
+        _ ≤ _ := mul_le_mul_of_nonneg_right (Real.add_one_le_exp _) (hμ_pos i₀).le
     have hpow := pow_le_pow_left₀ (le_of_lt (hμ_pos i)) hstep K
     rw [mul_pow, ← Real.exp_nat_mul] at hpow
     have harg : (K : ℝ) * (-Δ / (3 * Λ)) = -(K : ℝ) * Δ / (3 * Λ) := by ring
@@ -676,159 +606,6 @@ def prefixStepTensor (x : Fin 3 → Fin 2) : ℂ :=
      (x 0 = 0 ∧ x 1 = 1 ∧ x 2 = 1) ∨
      (x 0 = 1 ∧ x 1 = 0 ∧ x 2 = 1) then 1 else 0
 
-/-- Exact prefix-counter contraction: summing over the internal counter bits
-`c 0, ..., c m` with boundary conditions `c 0 = 0` and `c m = 1` produces `1`
-if and only if `s : Fin m → Fin 2` has Hamming weight `1` (`∃ r₀, s = Pi.single r₀ 1`). -/
-lemma prefixCounter_sum_eq (m : ℕ) (s : Fin m → Fin 2) :
-    (∑ c : Fin (m + 1) → Fin 2,
-      (if c 0 = 0 then (1 : ℂ) else 0) *
-      (if c (Fin.last m) = 1 then (1 : ℂ) else 0) *
-      ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r, c r.succ]) =
-    if ∃ r₀ : Fin m, s = Pi.single r₀ 1 then (1 : ℂ) else 0 := by
-  -- Prove a stronger statement by induction on `m` with arbitrary start/end counter values.
-  have hgen : ∀ (m : ℕ) (s : Fin m → Fin 2) (cStart cEnd : Fin 2),
-      (∑ c : Fin (m + 1) → Fin 2,
-        (if c 0 = cStart then (1 : ℂ) else 0) *
-        (if c (Fin.last m) = cEnd then (1 : ℂ) else 0) *
-        ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r, c r.succ]) =
-      if cStart = 0 ∧ cEnd = 0 then (if ∀ r, s r = 0 then 1 else 0)
-      else if cStart = 1 ∧ cEnd = 1 then (if ∀ r, s r = 0 then 1 else 0)
-      else if cStart = 0 ∧ cEnd = 1 then (if ∃ r₀, s = Pi.single r₀ 1 then 1 else 0)
-      else 0 := by
-    intro m
-    induction m with
-    | zero =>
-      intro s cStart cEnd
-      rw [Fintype.sum_equiv (Equiv.funUnique (Fin 1) (Fin 2))
-        (fun c => (if c 0 = cStart then (1 : ℂ) else 0) *
-          (if c (Fin.last 0) = cEnd then (1 : ℂ) else 0) *
-          ∏ r : Fin 0, prefixStepTensor ![c r.castSucc, s r, c r.succ])
-        (fun b : Fin 2 => (if b = cStart then (1 : ℂ) else 0) *
-          (if b = cEnd then (1 : ℂ) else 0))
-        (fun c => by simp)]
-      rw [Fin.sum_univ_two]
-      have h0 : ∀ r : Fin 0, s r = 0 := fun r => r.elim0
-      fin_cases cStart <;> fin_cases cEnd <;> simp [h0]
-    | succ m ih =>
-      intro s cStart cEnd
-      let eC : (Fin (m + 1) → Fin 2) × Fin 2 ≃ (Fin (m + 2) → Fin 2) :=
-        { toFun := fun p => Fin.snoc p.1 p.2
-          invFun := fun c => (Fin.init c, c (Fin.last (m + 1)))
-          left_inv := fun ⟨c, b⟩ => Prod.ext (funext fun i => by simp [Fin.init]) (by simp)
-          right_inv := fun c => Fin.snoc_init_self c }
-      rw [← Fintype.sum_equiv eC _ _ (fun _ => rfl), Fintype.sum_prod_type]
-      have hsplit : ∀ (c : Fin (m + 1) → Fin 2) (b : Fin 2),
-          (if eC (c, b) 0 = cStart then (1 : ℂ) else 0) *
-          (if eC (c, b) (Fin.last (m + 1)) = cEnd then (1 : ℂ) else 0) *
-          (∏ r : Fin (m + 1), prefixStepTensor ![eC (c, b) r.castSucc, s r, eC (c, b) r.succ]) =
-          (if b = cEnd then (1 : ℂ) else 0) *
-          (if c 0 = cStart then (1 : ℂ) else 0) *
-          (∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r.castSucc, c r.succ]) *
-          prefixStepTensor ![c (Fin.last m), s (Fin.last m), b] := by
-        intro c b
-        rw [Fin.prod_univ_castSucc]
-        have h0 : eC (c, b) 0 = c 0 := by
-          have h : (0 : Fin (m + 2)) = (0 : Fin (m + 1)).castSucc := rfl
-          rw [h]; simp [eC]
-        have hlast : eC (c, b) (Fin.last (m + 1)) = b := by simp [eC]
-        have hmid : eC (c, b) (Fin.last m).castSucc = c (Fin.last m) := by simp [eC]
-        have hsucc_last : (Fin.last m).succ = Fin.last (m + 1) := rfl
-        have hprod :
-            (∏ r : Fin m, prefixStepTensor
-              ![eC (c, b) r.castSucc.castSucc, s r.castSucc, eC (c, b) r.castSucc.succ]) =
-            ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r.castSucc, c r.succ] := by
-          refine Finset.prod_congr rfl fun r _ => ?_
-          have h1 : eC (c, b) r.castSucc.castSucc = c r.castSucc := by simp [eC]
-          have h2 : eC (c, b) r.castSucc.succ = c r.succ := by
-            dsimp [eC]
-            have h : r.castSucc.succ = r.succ.castSucc := Fin.ext rfl
-            rw [h]
-            exact Fin.snoc_castSucc (α := fun _ => Fin 2) b c r.succ
-          rw [h1, h2]
-        rw [h0, hlast, hsucc_last, hlast, hmid, hprod]; ring
-      simp_rw [hsplit]
-      rw [Finset.sum_comm]
-      rw [Finset.sum_eq_single cEnd]
-      · simp only [↓reduceIte, one_mul]
-        -- Partition the sum over `c` by the value `cMid = c (Fin.last m) ∈ {0, 1}`.
-        have hpart :
-            (∑ c : Fin (m + 1) → Fin 2,
-              (if c 0 = cStart then (1 : ℂ) else 0) *
-              (∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r.castSucc, c r.succ]) *
-              prefixStepTensor ![c (Fin.last m), s (Fin.last m), cEnd]) =
-            ∑ cMid : Fin 2,
-              prefixStepTensor ![cMid, s (Fin.last m), cEnd] *
-              (∑ c : Fin (m + 1) → Fin 2,
-                (if c 0 = cStart then (1 : ℂ) else 0) *
-                (if c (Fin.last m) = cMid then (1 : ℂ) else 0) *
-                ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r.castSucc, c r.succ]) := by
-          simp_rw [Finset.mul_sum]
-          rw [Finset.sum_comm]
-          refine Finset.sum_congr rfl fun c _ => ?_
-          rw [Finset.sum_eq_single (c (Fin.last m))]
-          · simp only [↓reduceIte, mul_one]; ring
-          · intro b _ hb; simp [Ne.symm hb]
-          · intro h; exact absurd (Finset.mem_univ _) h
-        rw [hpart]
-        simp_rw [ih (fun r => s r.castSucc) cStart]
-        rw [Fin.sum_univ_two]
-        have hAllZero : (∀ r : Fin (m + 1), s r = 0) ↔
-            (∀ r : Fin m, s r.castSucc = 0) ∧ s (Fin.last m) = 0 := by
-          constructor
-          · intro h; exact ⟨fun r => h r.castSucc, h (Fin.last m)⟩
-          · rintro ⟨h1, h2⟩ r
-            exact Fin.lastCases h2 h1 r
-        have hOneHot : (∃ r₀ : Fin (m + 1), s = Pi.single r₀ 1) ↔
-            ((∃ r₀ : Fin m, (fun r => s r.castSucc) = Pi.single r₀ 1) ∧ s (Fin.last m) = 0) ∨
-            ((∀ r : Fin m, s r.castSucc = 0) ∧ s (Fin.last m) = 1) := by
-          constructor
-          · rintro ⟨r₀, hr₀⟩
-            rcases Fin.eq_castSucc_or_eq_last r₀ with ⟨r₀', rfl⟩ | rfl
-            · left
-              refine ⟨⟨r₀', funext fun r => ?_⟩, ?_⟩
-              · rw [hr₀]
-                by_cases hrr : r = r₀'
-                · subst hrr
-                  simp [Pi.single_eq_same]
-                · have hne : r.castSucc ≠ r₀'.castSucc := fun h => hrr (Fin.castSucc_inj.mp h)
-                  rw [Pi.single_eq_of_ne (M := fun _ => Fin 2) hne,
-                      Pi.single_eq_of_ne (M := fun _ => Fin 2) hrr]
-              · rw [hr₀]
-                exact Pi.single_eq_of_ne (M := fun _ => Fin 2) (Fin.castSucc_lt_last r₀').ne' 1
-            · right
-              refine ⟨fun r => ?_, ?_⟩
-              · rw [hr₀]
-                exact Pi.single_eq_of_ne (M := fun _ => Fin 2) (Fin.castSucc_lt_last r).ne 1
-              · rw [hr₀]
-                exact Pi.single_eq_same (M := fun _ => Fin 2) (Fin.last m) 1
-          · rintro (⟨⟨r₀', hr₀'⟩, hlast⟩ | ⟨hinit, hlast⟩)
-            · refine ⟨r₀'.castSucc, funext fun r => ?_⟩
-              refine Fin.lastCases ?_ ?_ r
-              · rw [hlast, Pi.single_eq_of_ne (M := fun _ => Fin 2) (Fin.castSucc_lt_last r₀').ne']
-              · intro r'
-                have h := congrFun hr₀' r'
-                rw [h]
-                by_cases hrr : r' = r₀'
-                · subst hrr; simp
-                · have hne : r'.castSucc ≠ r₀'.castSucc := fun h => hrr (Fin.castSucc_inj.mp h)
-                  rw [Pi.single_eq_of_ne (M := fun _ => Fin 2) hrr,
-                      Pi.single_eq_of_ne (M := fun _ => Fin 2) hne]
-            · refine ⟨Fin.last m, funext fun r => ?_⟩
-              refine Fin.lastCases ?_ ?_ r
-              · simp [hlast]
-              · intro r'
-                rw [hinit r',
-                  Pi.single_eq_of_ne (M := fun _ => Fin 2) (Fin.castSucc_lt_last r').ne]
-        generalize hsl : s (Fin.last m) = sl
-        rw [hsl] at hAllZero hOneHot
-        fin_cases cStart <;> fin_cases cEnd <;> fin_cases sl <;>
-          simp [prefixStepTensor, hAllZero, hOneHot]
-      · intro b _ hb
-        refine Finset.sum_eq_zero fun c _ => ?_
-        simp [hb]
-      · intro h; exact absurd (Finset.mem_univ cEnd) h
-  simpa using hgen m s 0 1
-
 /-- Apply a single controlled local gate `ctrlMat (selBit)` (wired to deep
 selector bit `selIdx : Fin dLat`) to a `FactorGraph n dLat`, introducing
 `term.arity` new deep bits for the old values of the touched qubits and one
@@ -856,10 +633,6 @@ noncomputable def FactorGraph.applyControlledGate {n dLat : ℕ} (fg : FactorGra
     let yLoc : Fin term.arity → Fin 2 := fun p => x (Fin.natAdd (1 + term.arity) p)
     term.ctrlMat b vLoc yLoc
   lifted.addTensor (1 + term.arity + term.arity) portNew TNew
-
-lemma FactorGraph.applyControlledGate_numTensors {n dLat : ℕ} (fg : FactorGraph n dLat)
-    (selIdx : Fin dLat) (term : LocalTerm n) :
-    (fg.applyControlledGate selIdx term).numTensors = fg.numTensors + 1 := rfl
 
 lemma FactorGraph.applyControlledGate_hiddenCount {n dLat : ℕ} (fg : FactorGraph n dLat)
     (selIdx : Fin dLat) (term : LocalTerm n) :
@@ -923,6 +696,93 @@ lemma FactorGraph.applyControlledGate_slice {n dLat : ℕ} (fg : FactorGraph n d
         have hnot : i ∉ Set.range term.sites := fun ⟨q, hq⟩ => hi ⟨q, hq⟩
         rw [term.updateSites_other v y hnot]
 
+/-- The contraction of a factor graph with the latent bit `i` fixed to `c`. -/
+def FactorGraph.evalAt {n dLat : ℕ} (fg : FactorGraph n dLat) (i : Fin dLat) (c : Fin 2)
+    (v : Fin n → Fin 2) : ℂ :=
+  ∑ d : Fin dLat → Fin 2, if d i = c then
+    ∏ u : Fin fg.numTensors, fg.tensor u (fun p => Sum.elim v d (fg.port u p)) else 0
+
+lemma sum_append {a b : ℕ} (f : (Fin (a + b) → Fin 2) → ℂ) :
+    ∑ d, f d = ∑ x : Fin a → Fin 2, ∑ y : Fin b → Fin 2, f (Fin.append x y) := by
+  rw [← (Fin.appendEquiv a b).sum_comp, Fintype.sum_prod_type]
+  rfl
+
+/-- The new latent bits of a lifted factor graph are not used. -/
+lemma FactorGraph.lift_prod {n dLat extra : ℕ} (fg : FactorGraph n dLat) (v : Fin n → Fin 2)
+    (d : Fin dLat → Fin 2) (e : Fin extra → Fin 2) :
+    ∏ u, (fg.lift (Sum.map id (Fin.castAdd extra))).tensor u (fun p => Sum.elim v (Fin.append d e)
+      ((fg.lift (Sum.map id (Fin.castAdd extra))).port u p)) =
+        ∏ u, fg.tensor u (fun p => Sum.elim v d (fg.port u p)) := by
+  refine Finset.prod_congr rfl fun u _ => congrArg (fg.tensor u) (funext fun p => ?_)
+  dsimp only [FactorGraph.lift]
+  cases fg.port u p <;> simp
+
+/-- One term of a sum of local operators. The latent bit `i` tells whether an operator has already
+been applied. A new selector bit `s` decides whether `term` is applied, and a new bit `i'` takes the
+place of `i`. -/
+lemma FactorGraph.exists_localSum_step {n dLat : ℕ} (fg : FactorGraph n dLat) (i : Fin dLat)
+    (term : LocalTerm n) :
+    ∃ (fg' : FactorGraph n (dLat + 2 + term.arity)) (i' : Fin (dLat + 2 + term.arity)),
+      fg'.numTensors = fg.numTensors + 2 ∧
+      fg'.hiddenCount = fg.hiddenCount + (8 * 4 ^ term.arity + 32) ∧
+      fg'.evalAt i' 0 = fg.evalAt i 0 ∧
+      fg'.evalAt i' 1 = fg.evalAt i 1 + term.embed *ᵥ fg.evalAt i 0 := by
+  classical
+  let fg₁ : FactorGraph n (dLat + 2) := (fg.lift (Sum.map id (Fin.castAdd 2))).addTensor 3
+    ![Sum.inr (Fin.castAdd 2 i), Sum.inr (Fin.natAdd dLat 0), Sum.inr (Fin.natAdd dLat 1)]
+    prefixStepTensor
+  have key : ∀ c', (fg₁.applyControlledGate (Fin.natAdd dLat 0) term).evalAt
+      (Fin.castAdd term.arity (Fin.natAdd dLat 1)) c' = ∑ s : Fin 2, ∑ c : Fin 2,
+        prefixStepTensor ![c, s, c'] •
+          ((if s = 1 then term.embed else (1 : Matrix _ _ ℂ)) *ᵥ fg.evalAt i c) := by
+    intro c'
+    have h₁ : ∀ (d : Fin dLat → Fin 2) (e : Fin 2 → Fin 2),
+        (fun w => ∏ u, fg₁.tensor u (fun p => Sum.elim w (Fin.append d e) (fg₁.port u p))) =
+          prefixStepTensor ![d i, e 0, e 1] •
+            fun w => ∏ u, fg.tensor u (fun p => Sum.elim w d (fg.port u p)) := fun d e => by
+      funext w
+      rw [FactorGraph.addTensor_prod, FactorGraph.lift_prod, mul_comm]
+      congr 2
+      funext p
+      fin_cases p <;> simp
+    have h₂ : ∀ c, fg.evalAt i c = ∑ d : Fin dLat → Fin 2, if d i = c then
+        fun w => ∏ u, fg.tensor u (fun p => Sum.elim w d (fg.port u p)) else 0 := fun c => by
+      funext w
+      rw [FactorGraph.evalAt, Finset.sum_apply]
+      exact Finset.sum_congr rfl fun d _ => by split_ifs <;> rfl
+    funext v
+    rw [FactorGraph.evalAt, sum_append]
+    simp only [Fin.append_left, Finset.sum_ite_irrel, Finset.sum_const_zero,
+      FactorGraph.applyControlledGate_slice]
+    rw [sum_append]
+    simp only [Fin.append_right, h₁, h₂, Matrix.mulVec_smul, Matrix.mulVec_sum, Finset.sum_apply,
+      Finset.smul_sum, Pi.smul_apply]
+    have hR : ∀ s : Fin 2, ∑ c, ∑ d : Fin dLat → Fin 2, prefixStepTensor ![c, s, c'] •
+        ((if s = 1 then term.embed else (1 : Matrix _ _ ℂ)) *ᵥ (if d i = c then
+          fun w => ∏ u, fg.tensor u (fun p => Sum.elim w d (fg.port u p)) else 0)) v =
+        ∑ d : Fin dLat → Fin 2, prefixStepTensor ![d i, s, c'] •
+          ((if s = 1 then term.embed else (1 : Matrix _ _ ℂ)) *ᵥ
+            fun w => ∏ u, fg.tensor u (fun p => Sum.elim w d (fg.port u p))) v := fun s => by
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun d _ => ?_
+      rw [Finset.sum_eq_single (d i) (fun c _ hc => by simp [hc.symm]) (by simp),
+        ite_eq_left rfl]
+    simp only [hR]
+    rw [Finset.sum_comm (s := (Finset.univ : Finset (Fin 2)))]
+    refine Finset.sum_congr rfl fun d _ => ?_
+    rw [← (finTwoArrowEquiv (Fin 2)).symm.sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun s _ => ?_
+    simp [finTwoArrowEquiv]
+  refine ⟨fg₁.applyControlledGate (Fin.natAdd dLat 0) term,
+    Fin.castAdd term.arity (Fin.natAdd dLat 1), rfl, ?_, ?_, ?_⟩
+  · rw [FactorGraph.applyControlledGate_hiddenCount, FactorGraph.addTensor_hiddenCount,
+      FactorGraph.lift_hiddenCount]
+    ring
+  · rw [key]
+    simp [Fin.sum_univ_two, prefixStepTensor]
+  · rw [key]
+    simp [Fin.sum_univ_two, prefixStepTensor]
+
 /-- One step of `∑_{r : Fin m} (B r).embed` applied to any `FactorGraph n dLat`:
 introduces `m` selector bits, `m + 1` prefix-counter bits, `m` prefix-step
 tensors, `2` boundary tensors, and `m` controlled local gates. -/
@@ -934,435 +794,50 @@ theorem FactorGraph.applyLocalSum {n dLat m k : ℕ} (fg : FactorGraph n dLat)
       fg'.hiddenCount ≤ fg.hiddenCount + m * (8 * 4 ^ k + 32) + 16 ∧
       ∀ v : Fin n → Fin 2,
         fg'.eval v = ((∑ r : Fin m, (B r).embed) *ᵥ fg.eval) v := by
-  -- Step 1: Allocate `m` selector bits and `m + 1` prefix-counter bits.
-  let d0 : ℕ := dLat + m + (m + 1)
-  let fg0 : FactorGraph n d0 :=
-    (fg.lift (Sum.map id (Fin.castAdd m))).lift (Sum.map id (Fin.castAdd (m + 1)))
-  let selIdx : Fin m → Fin d0 := fun r => Fin.castAdd (m + 1) (Fin.natAdd dLat r)
-  let cntIdx : Fin (m + 1) → Fin d0 := fun j => Fin.natAdd (dLat + m) j
-  -- Add boundary tensors `δ(c_0 = 0)` and `δ(c_m = 1)`.
-  let fg1 : FactorGraph n d0 :=
-    (fg0.addTensor 1 (fun _ => Sum.inr (cntIdx 0)) (fun x => if x 0 = 0 then 1 else 0)).addTensor
-      1 (fun _ => Sum.inr (cntIdx (Fin.last m))) (fun x => if x 0 = 1 then 1 else 0)
-  -- Add the `m` prefix-counter transition tensors `T_step(c_r, s_r, c_{r+1})`.
-  have hprefix : ∀ (j : ℕ) (hj : j ≤ m),
-      ∃ fgP : FactorGraph n d0,
-        fgP.numTensors = fg1.numTensors + j ∧
-        fgP.hiddenCount = fg1.hiddenCount + 32 * j ∧
-        ∀ (v : Fin n → Fin 2) (d : Fin d0 → Fin 2),
-          (∏ u : Fin fgP.numTensors, fgP.tensor u (fun p => Sum.elim v d (fgP.port u p))) =
-            (∏ u : Fin fg1.numTensors, fg1.tensor u (fun p => Sum.elim v d (fg1.port u p))) *
-            ∏ r : Fin j,
-              prefixStepTensor
-                ![d (cntIdx ⟨r.val, by omega⟩), d (selIdx ⟨r.val, by omega⟩),
-                  d (cntIdx ⟨r.val + 1, by omega⟩)] := by
-    intro j
-    induction j with
-    | zero =>
-      intro _
-      exact ⟨fg1, by simp, by simp, fun _ _ => by simp⟩
-    | succ j ih =>
-      intro hj
-      rcases ih (Nat.le_of_succ_le hj) with ⟨fgP, hnt, hhc, hprod⟩
-      let portP : Fin 3 → Fin n ⊕ Fin d0 :=
-        ![Sum.inr (cntIdx ⟨j, by omega⟩), Sum.inr (selIdx ⟨j, by omega⟩),
-          Sum.inr (cntIdx ⟨j + 1, by omega⟩)]
-      refine ⟨fgP.addTensor 3 portP prefixStepTensor,
-        by change fgP.numTensors + 1 = _; omega, ?_, ?_⟩
-      · rw [FactorGraph.addTensor_hiddenCount, hhc]; ring
-      · intro v d
-        rw [FactorGraph.addTensor_prod, hprod v d, Fin.prod_univ_castSucc, mul_assoc]
-        congr 1
-  rcases hprefix m le_rfl with ⟨fgPre, hPre_nt, hPre_hc, hPre_prod⟩
-  -- Step 2: Sequentially attach the `m` controlled local gates `B 0, ..., B (m-1)`.
-  have hgates : ∀ (j : ℕ) (hj : j ≤ m),
-      ∃ (dRem : ℕ) (fgG : FactorGraph n (d0 + dRem)),
-        dRem ≤ j * k ∧
-        fgG.numTensors = fgPre.numTensors + j ∧
-        fgG.hiddenCount ≤ fgPre.hiddenCount + j * (8 * 4 ^ k) ∧
-        ∀ (v : Fin n → Fin 2) (d : Fin d0 → Fin 2),
-          (∑ y : Fin dRem → Fin 2,
-            ∏ u : Fin fgG.numTensors,
-              fgG.tensor u (fun p => Sum.elim v (Fin.append d y) (fgG.port u p))) =
-          (((List.finRange j).foldl
-              (fun acc r =>
-                (if d (selIdx ⟨r.val, by omega⟩) = 1 then
-                  (B ⟨r.val, by omega⟩).embed else (1 : Matrix _ _ ℂ)) * acc)
-              (1 : Matrix _ _ ℂ)) *ᵥ
-            (fun w => ∏ u : Fin fgPre.numTensors,
-              fgPre.tensor u (fun p => Sum.elim w d (fgPre.port u p)))) v := by
-    intro j
-    induction j with
-    | zero =>
-      intro _
-      refine ⟨0, fgPre, by simp, by simp, by simp, fun v d => ?_⟩
-      rw [Fintype.sum_unique]
-      simp only [List.finRange_zero, List.foldl_nil, Matrix.one_mulVec]
-      refine Finset.prod_congr rfl fun u _ => ?_
-      congr 1; funext p
-      cases fgPre.port u p with
-      | inl i => rfl
-      | inr r =>
-        simp only [Sum.elim_inr]
-        exact Fin.append_left d _ r
-    | succ j ih =>
-      intro hj
-      rcases ih (Nat.le_of_succ_le hj) with ⟨dRem, fgG, hdRem, hntG, hhcG, hevalG⟩
-      let term : LocalTerm n := B ⟨j, hj⟩
-      let fgRaw : FactorGraph n ((d0 + dRem) + term.arity) :=
-        fgG.applyControlledGate (Fin.castAdd dRem (selIdx ⟨j, hj⟩)) term
-      have hassoc : (d0 + dRem) + term.arity = d0 + (dRem + term.arity) := Nat.add_assoc _ _ _
-      let fgNext : FactorGraph n (d0 + (dRem + term.arity)) :=
-        { numTensors := fgRaw.numTensors
-          arity := fgRaw.arity
-          port := fun u p => Sum.map id (Fin.cast hassoc) (fgRaw.port u p)
-          tensor := fgRaw.tensor }
-      have har : term.arity ≤ k := hB ⟨j, hj⟩
-      refine ⟨dRem + term.arity, fgNext,
-        by calc dRem + term.arity ≤ j * k + k := by omega
-                _ = (j + 1) * k := by ring,
-        by
-          change fgRaw.numTensors = _
-          rw [FactorGraph.applyControlledGate_numTensors, hntG]; omega,
-        ?_, ?_⟩
-      · change fgRaw.hiddenCount ≤ _
-        rw [FactorGraph.applyControlledGate_hiddenCount]
-        have h4 : 8 * 4 ^ term.arity ≤ 8 * 4 ^ k :=
-          Nat.mul_le_mul_left 8 (Nat.pow_le_pow_right (by norm_num) har)
-        calc
-          fgG.hiddenCount + 8 * 4 ^ term.arity
-              ≤ fgPre.hiddenCount + j * (8 * 4 ^ k) + 8 * 4 ^ k := by omega
-          _ = fgPre.hiddenCount + (j + 1) * (8 * 4 ^ k) := by ring
-      · intro v d
-        let eSplit : (Fin dRem → Fin 2) × (Fin term.arity → Fin 2) ≃
-            (Fin (dRem + term.arity) → Fin 2) :=
-          { toFun := fun p => Fin.append p.1 p.2
-            invFun := fun y =>
-              (fun a => y (Fin.castAdd term.arity a), fun b => y (Fin.natAdd dRem b))
-            left_inv := fun ⟨a, b⟩ =>
-              Prod.ext (funext fun x => by simp) (funext fun y => by simp)
-            right_inv := fun y => funext fun i =>
-              Fin.addCases (fun a => by simp) (fun b => by simp) i }
-        rw [← Fintype.sum_equiv eSplit _ _ (fun _ => rfl), Fintype.sum_prod_type]
-        have happ : ∀ (y₁ : Fin dRem → Fin 2) (y₂ : Fin term.arity → Fin 2)
-            (u : Fin fgRaw.numTensors) (p : Fin (fgRaw.arity u)),
-            Sum.elim v (Fin.append d (Fin.append y₁ y₂))
-              (Sum.map id (Fin.cast hassoc) (fgRaw.port u p)) =
-            Sum.elim v (Fin.append (Fin.append d y₁) y₂) (fgRaw.port u p) := by
-          intro y₁ y₂ u p
-          cases h : fgRaw.port u p with
-          | inl i => rfl
-          | inr r =>
-            simp only [Sum.map_inr, Sum.elim_inr]
-            refine Fin.addCases (fun a => ?_) (fun b => ?_) r
-            · refine Fin.addCases (fun a₀ => ?_) (fun a₁ => ?_) a
-              · have hc : Fin.cast hassoc (Fin.castAdd term.arity (Fin.castAdd dRem a₀)) =
-                    Fin.castAdd (dRem + term.arity) a₀ := by ext; rfl
-                rw [hc, Fin.append_left, Fin.append_left, Fin.append_left]
-              · have hc : Fin.cast hassoc (Fin.castAdd term.arity (Fin.natAdd d0 a₁)) =
-                    Fin.natAdd d0 (Fin.castAdd term.arity a₁) := by ext; simp
-                rw [hc, Fin.append_right, Fin.append_left, Fin.append_left, Fin.append_right]
-            · have hc : Fin.cast hassoc (Fin.natAdd (d0 + dRem) b) =
-                  Fin.natAdd d0 (Fin.natAdd dRem b) := by ext; simp [Nat.add_assoc]
-              rw [hc, Fin.append_right, Fin.append_right, Fin.append_right]
-        have hstep_sum : ∀ y₁ : Fin dRem → Fin 2,
-            (∑ y₂ : Fin term.arity → Fin 2,
-              ∏ u : Fin fgNext.numTensors,
-                fgNext.tensor u (fun p => Sum.elim v (Fin.append d (eSplit (y₁, y₂)))
-                  (fgNext.port u p))) =
-            ((if d (selIdx ⟨j, hj⟩) = 1 then term.embed else (1 : Matrix _ _ ℂ)) *ᵥ
-              (fun w => ∏ u : Fin fgG.numTensors,
-                fgG.tensor u (fun p => Sum.elim w (Fin.append d y₁) (fgG.port u p)))) v := by
-          intro y₁
-          have hrew : ∀ y₂ : Fin term.arity → Fin 2,
-              (∏ u : Fin fgNext.numTensors,
-                fgNext.tensor u (fun p => Sum.elim v (Fin.append d (eSplit (y₁, y₂)))
-                  (fgNext.port u p))) =
-              ∏ u : Fin fgRaw.numTensors,
-                fgRaw.tensor u (fun p => Sum.elim v (Fin.append (Fin.append d y₁) y₂)
-                  (fgRaw.port u p)) := fun y₂ =>
-            Finset.prod_congr rfl fun u _ =>
-              congrArg (fgRaw.tensor u) (funext fun p => happ y₁ y₂ u p)
-          simp_rw [hrew]
-          have hslice := fgG.applyControlledGate_slice (Fin.castAdd dRem (selIdx ⟨j, hj⟩))
-            term (Fin.append d y₁) v
-          rwa [Fin.append_left] at hslice
-        simp_rw [hstep_sum]
-        rw [← Finset.sum_apply, ← Matrix.mulVec_sum]
-        have hsum_fn :
-            (∑ y₁ : Fin dRem → Fin 2,
-              fun w => ∏ u : Fin fgG.numTensors,
-                fgG.tensor u (fun p => Sum.elim w (Fin.append d y₁) (fgG.port u p))) =
-            (((List.finRange j).foldl
-                (fun acc r =>
-                  (if d (selIdx ⟨r.val, by omega⟩) = 1 then
-                    (B ⟨r.val, by omega⟩).embed else (1 : Matrix _ _ ℂ)) * acc)
-                (1 : Matrix _ _ ℂ)) *ᵥ
-              (fun w => ∏ u : Fin fgPre.numTensors,
-                fgPre.tensor u (fun p => Sum.elim w d (fgPre.port u p)))) := by
-          funext w
-          rw [Finset.sum_apply]
-          exact hevalG w d
-        rw [hsum_fn, Matrix.mulVec_mulVec]
-        have hfold_succ :
-            (List.finRange (j + 1)).foldl
-              (fun acc r =>
-                (if d (selIdx ⟨r.val, by omega⟩) = 1 then
-                  (B ⟨r.val, by omega⟩).embed else (1 : Matrix _ _ ℂ)) * acc)
-              (1 : Matrix _ _ ℂ) =
-            (if d (selIdx ⟨j, hj⟩) = 1 then term.embed else (1 : Matrix _ _ ℂ)) *
-              (List.finRange j).foldl
-                (fun acc r =>
-                  (if d (selIdx ⟨r.val, by omega⟩) = 1 then
-                    (B ⟨r.val, by omega⟩).embed else (1 : Matrix _ _ ℂ)) * acc)
-                (1 : Matrix _ _ ℂ) := by
-          rw [List.finRange_succ_last, List.foldl_append, List.foldl_cons, List.foldl_nil,
-            List.foldl_map]
-          rfl
-        rw [hfold_succ]
-  -- Step 3: Specialize `hgates` to `j = m` and sum over `(d_old, s, c)`.
-  rcases hgates m le_rfl with ⟨dRem, fgFinal, hdRem, hntF, hhcF, hevalF⟩
-  have hfg1_nt : fg1.numTensors = fg.numTensors + 2 := rfl
-  have hfg1_hc : fg1.hiddenCount = fg.hiddenCount + 16 := by
-    dsimp only [fg1, fg0]
-    rw [FactorGraph.addTensor_hiddenCount, FactorGraph.addTensor_hiddenCount,
-      FactorGraph.lift_hiddenCount, FactorGraph.lift_hiddenCount]
-    norm_num
-  refine ⟨d0 + dRem, fgFinal, ?_, ?_, ?_, ?_⟩
-  · dsimp only [d0]; nlinarith
-  · rw [hntF, hPre_nt, hfg1_nt]; omega
-  · calc
-      fgFinal.hiddenCount ≤ fgPre.hiddenCount + m * (8 * 4 ^ k) := hhcF
-      _ = fg.hiddenCount + 16 + 32 * m + m * (8 * 4 ^ k) := by rw [hPre_hc, hfg1_hc]
-      _ = fg.hiddenCount + m * (8 * 4 ^ k + 32) + 16 := by ring
-  · intro v
-    -- Split `Fin (d0 + dRem) → Fin 2` into `d : Fin d0 → Fin 2` and `y : Fin dRem → Fin 2`.
-    let eAll : (Fin d0 → Fin 2) × (Fin dRem → Fin 2) ≃ (Fin (d0 + dRem) → Fin 2) :=
-      { toFun := fun p => Fin.append p.1 p.2
-        invFun := fun z => (fun a => z (Fin.castAdd dRem a), fun b => z (Fin.natAdd d0 b))
-        left_inv := fun ⟨a, b⟩ => Prod.ext (funext fun x => by simp) (funext fun y => by simp)
-        right_inv := fun z => funext fun i =>
-          Fin.addCases (fun a => by simp) (fun b => by simp) i }
-    unfold FactorGraph.eval
-    rw [← Fintype.sum_equiv eAll _ _ (fun _ => rfl), Fintype.sum_prod_type]
-    simp only [eAll, Equiv.coe_fn_mk]
-    simp_rw [hevalF v]
-    -- Split `d : Fin d0 → Fin 2` into `(dOld, s, c)`.
-    let eD0 : ((Fin dLat → Fin 2) × (Fin m → Fin 2)) × (Fin (m + 1) → Fin 2) ≃
-        (Fin d0 → Fin 2) :=
-      { toFun := fun p => Fin.append (Fin.append p.1.1 p.1.2) p.2
-        invFun := fun d =>
-          ((fun r => d (Fin.castAdd (m + 1) (Fin.castAdd m r)),
-            fun r => d (selIdx r)),
-           fun j => d (cntIdx j))
-        left_inv := fun ⟨⟨dOld, s⟩, c⟩ => by
-          ext i <;> simp [selIdx, cntIdx]
-        right_inv := fun d => funext fun i =>
-          Fin.addCases
-            (fun a => Fin.addCases (fun a₀ => by simp) (fun a₁ => by simp [selIdx]) a)
-            (fun b => by simp [cntIdx]) i }
-    rw [← Fintype.sum_equiv eD0 _ _ (fun _ => rfl), Fintype.sum_prod_type, Fintype.sum_prod_type]
-    -- Expand `fgPre` product on `eD0 ((dOld, s), c)`:
-    have hPre_eval : ∀ (dOld : Fin dLat → Fin 2) (s : Fin m → Fin 2)
-        (c : Fin (m + 1) → Fin 2) (w : Fin n → Fin 2),
-        (∏ u : Fin fgPre.numTensors,
-          fgPre.tensor u (fun p => Sum.elim w (eD0 ((dOld, s), c)) (fgPre.port u p))) =
-        ((if c 0 = 0 then (1 : ℂ) else 0) *
-         (if c (Fin.last m) = 1 then (1 : ℂ) else 0) *
-         ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r, c r.succ]) *
-        (∏ u : Fin fg.numTensors, fg.tensor u (fun p => Sum.elim w dOld (fg.port u p))) := by
-      intro dOld s c w
-      rw [hPre_prod w (eD0 ((dOld, s), c))]
-      dsimp only [fg1]
-      rw [FactorGraph.addTensor_prod, FactorGraph.addTensor_prod]
-      have hcnt : ∀ j : Fin (m + 1), eD0 ((dOld, s), c) (cntIdx j) = c j := fun j => by
-        simp [eD0, cntIdx]
-      have hsel : ∀ r : Fin m, eD0 ((dOld, s), c) (selIdx r) = s r := fun r => by
-        simp [eD0, selIdx]
-      have hfg0 :
-          (∏ u : Fin fg0.numTensors,
-            fg0.tensor u (fun p => Sum.elim w (eD0 ((dOld, s), c)) (fg0.port u p))) =
-          ∏ u : Fin fg.numTensors, fg.tensor u (fun p => Sum.elim w dOld (fg.port u p)) := by
-        refine Finset.prod_congr rfl fun u _ => ?_
-        dsimp only [fg0, FactorGraph.lift]
-        congr 1; funext p
-        cases fg.port u p with
-        | inl i => rfl
-        | inr r => simp [eD0]
-      have hstep_prod :
-          (∏ r : Fin m, prefixStepTensor
-            ![eD0 ((dOld, s), c) (cntIdx ⟨r.val, by omega⟩),
-              eD0 ((dOld, s), c) (selIdx ⟨r.val, by omega⟩),
-              eD0 ((dOld, s), c) (cntIdx ⟨r.val + 1, by omega⟩)]) =
-          ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r, c r.succ] := by
-        refine Finset.prod_congr rfl fun r _ => ?_
-        rw [hcnt, hsel, hcnt]; rfl
-      rw [hfg0, hstep_prod]
-      simp only [Sum.elim_inr, hcnt]
-      ring
-    -- Helper: fold of controlled operators on a one-hot `s = Pi.single r₀ 1` equals `(B r₀).embed`.
-    have hfold_oneHot : ∀ (r₀ : Fin m),
-        (List.finRange m).foldl
-          (fun acc r =>
-            (if (Pi.single r₀ (1 : Fin 2) : Fin m → Fin 2) r = 1 then
-              (B r).embed else (1 : Matrix _ _ ℂ)) * acc)
-          (1 : Matrix _ _ ℂ) = (B r₀).embed := by
-      intro r₀
-      have haux : ∀ (j : ℕ) (hj : j ≤ m),
-          (List.finRange j).foldl
-            (fun acc r =>
-              (if (Pi.single r₀ (1 : Fin 2) : Fin m → Fin 2) ⟨r.val, by omega⟩ = 1 then
-                (B ⟨r.val, by omega⟩).embed else (1 : Matrix _ _ ℂ)) * acc)
-            (1 : Matrix _ _ ℂ) =
-          if r₀.val < j then (B r₀).embed else (1 : Matrix _ _ ℂ) := by
-        intro j
-        induction j with
-        | zero => intro _; simp
-        | succ j ih =>
-          intro hj
-          rw [List.finRange_succ_last, List.foldl_append, List.foldl_cons, List.foldl_nil,
-            List.foldl_map]
-          have hih := ih (Nat.le_of_succ_le hj)
-          have hstep_fold :
-              List.foldl
-                (fun x (y : Fin j) =>
-                  (if (Pi.single r₀ (1 : Fin 2) : Fin m → Fin 2) ⟨y.castSucc.val, by omega⟩ = 1
-                    then (B ⟨y.castSucc.val, by omega⟩).embed
-                    else (1 : Matrix _ _ ℂ)) * x)
-                (1 : Matrix _ _ ℂ) (List.finRange j) =
-              if r₀.val < j then (B r₀).embed else (1 : Matrix _ _ ℂ) := hih
-          change (if (Pi.single r₀ (1 : Fin 2) : Fin m → Fin 2) ⟨j, hj⟩ = 1 then
-              (B ⟨j, hj⟩).embed else (1 : Matrix _ _ ℂ)) * _ = _
-          rw [hstep_fold]
-          by_cases hlt : r₀.val < j
-          · have hne : (⟨j, hj⟩ : Fin m) ≠ r₀ := fun h => by
-              have := congrArg Fin.val h; dsimp at this; omega
-            have hlt' : r₀.val < j + 1 := by omega
-            simp [hne, hlt, hlt']
-          · by_cases heq : r₀.val = j
-            · have hfin : (⟨j, hj⟩ : Fin m) = r₀ := by ext; exact heq.symm
-              have hlt' : r₀.val < j + 1 := by omega
-              simp [hfin, hlt, hlt']
-            · have hne : (⟨j, hj⟩ : Fin m) ≠ r₀ := fun h => by
-                have := congrArg Fin.val h; dsimp at this; omega
-              have hlt' : ¬ r₀.val < j + 1 := by omega
-              simp [hne, hlt, hlt']
-      simpa [r₀.isLt] using haux m le_rfl
-    -- Pull `c` inside and collapse via `prefixCounter_sum_eq`.
-    have hsel_eq : ∀ (dOld : Fin dLat → Fin 2) (s : Fin m → Fin 2) (c : Fin (m + 1) → Fin 2)
-        (r : Fin m), eD0 ((dOld, s), c) (selIdx r) = s r := fun _ _ _ _ => by simp [eD0, selIdx]
-    have hstep1 :
-        (∑ dOld : Fin dLat → Fin 2, ∑ s : Fin m → Fin 2, ∑ c : Fin (m + 1) → Fin 2,
-          (((List.finRange m).foldl
-              (fun acc r =>
-                (if eD0 ((dOld, s), c) (selIdx ⟨r.val, r.isLt⟩) = 1 then
-                  (B ⟨r.val, r.isLt⟩).embed else (1 : Matrix _ _ ℂ)) * acc)
-              (1 : Matrix _ _ ℂ)) *ᵥ
-            (fun w => ∏ u : Fin fgPre.numTensors,
-              fgPre.tensor u (fun p => Sum.elim w (eD0 ((dOld, s), c)) (fgPre.port u p)))) v) =
-        ∑ dOld : Fin dLat → Fin 2, ∑ s : Fin m → Fin 2,
-          (if ∃ r₀ : Fin m, s = Pi.single r₀ 1 then (1 : ℂ) else 0) *
-          (((List.finRange m).foldl
-              (fun acc r =>
-                (if s r = 1 then (B r).embed else (1 : Matrix _ _ ℂ)) * acc)
-              (1 : Matrix _ _ ℂ)) *ᵥ
-            (fun w => ∏ u : Fin fg.numTensors,
-              fg.tensor u (fun p => Sum.elim w dOld (fg.port u p)))) v := by
-      refine Finset.sum_congr rfl fun dOld _ => Finset.sum_congr rfl fun s _ => ?_
-      have hc_pull : ∀ c : Fin (m + 1) → Fin 2,
-          (((List.finRange m).foldl
-              (fun acc r =>
-                (if eD0 ((dOld, s), c) (selIdx ⟨r.val, r.isLt⟩) = 1 then
-                  (B ⟨r.val, r.isLt⟩).embed else (1 : Matrix _ _ ℂ)) * acc)
-              (1 : Matrix _ _ ℂ)) *ᵥ
-            (fun w => ∏ u : Fin fgPre.numTensors,
-              fgPre.tensor u (fun p => Sum.elim w (eD0 ((dOld, s), c)) (fgPre.port u p)))) v =
-          ((if c 0 = 0 then (1 : ℂ) else 0) *
-           (if c (Fin.last m) = 1 then (1 : ℂ) else 0) *
-           ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r, c r.succ]) *
-          (((List.finRange m).foldl
-              (fun acc r =>
-                (if s r = 1 then (B r).embed else (1 : Matrix _ _ ℂ)) * acc)
-              (1 : Matrix _ _ ℂ)) *ᵥ
-            (fun w => ∏ u : Fin fg.numTensors,
-              fg.tensor u (fun p => Sum.elim w dOld (fg.port u p)))) v := by
-        intro c
-        have hfn : (fun w => ∏ u : Fin fgPre.numTensors,
-            fgPre.tensor u (fun p => Sum.elim w (eD0 ((dOld, s), c)) (fgPre.port u p))) =
-            ((if c 0 = 0 then (1 : ℂ) else 0) *
-             (if c (Fin.last m) = 1 then (1 : ℂ) else 0) *
-             ∏ r : Fin m, prefixStepTensor ![c r.castSucc, s r, c r.succ]) •
-            (fun w => ∏ u : Fin fg.numTensors,
-              fg.tensor u (fun p => Sum.elim w dOld (fg.port u p))) :=
-          funext fun w => hPre_eval dOld s c w
-        rw [hfn, Matrix.mulVec_smul, Pi.smul_apply, smul_eq_mul]
-        congr 2
-        refine congrArg (fun f => (List.finRange m).foldl f 1) ?_
-        funext acc r
-        rw [hsel_eq dOld s c r]
-      simp_rw [hc_pull, ← Finset.sum_mul, prefixCounter_sum_eq]
-    rw [hstep1]
-    -- Collapse `∑ s` over one-hot vectors `Pi.single r₀ 1` to `∑ r₀ : Fin m`!
-    have hs_collapse : ∀ dOld : Fin dLat → Fin 2,
-        (∑ s : Fin m → Fin 2,
-          (if ∃ r₀ : Fin m, s = Pi.single r₀ 1 then (1 : ℂ) else 0) *
-          (((List.finRange m).foldl
-              (fun acc r =>
-                (if s r = 1 then (B r).embed else (1 : Matrix _ _ ℂ)) * acc)
-              (1 : Matrix _ _ ℂ)) *ᵥ
-            (fun w => ∏ u : Fin fg.numTensors,
-              fg.tensor u (fun p => Sum.elim w dOld (fg.port u p)))) v) =
-        ∑ r₀ : Fin m,
-          ((B r₀).embed *ᵥ
-            (fun w => ∏ u : Fin fg.numTensors,
-              fg.tensor u (fun p => Sum.elim w dOld (fg.port u p)))) v := by
-      intro dOld
-      let S1 : Finset (Fin m → Fin 2) :=
-        Finset.univ.filter fun s => ∃ r₀ : Fin m, s = Pi.single r₀ 1
-      have hfilt :
-          (∑ s : Fin m → Fin 2,
-            (if ∃ r₀ : Fin m, s = Pi.single r₀ 1 then (1 : ℂ) else 0) *
-            (((List.finRange m).foldl
-                (fun acc r =>
-                  (if s r = 1 then (B r).embed else (1 : Matrix _ _ ℂ)) * acc)
-                (1 : Matrix _ _ ℂ)) *ᵥ
-              (fun w => ∏ u : Fin fg.numTensors,
-                fg.tensor u (fun p => Sum.elim w dOld (fg.port u p)))) v) =
-          ∑ s ∈ S1,
-            (((List.finRange m).foldl
-                (fun acc r =>
-                  (if s r = 1 then (B r).embed else (1 : Matrix _ _ ℂ)) * acc)
-                (1 : Matrix _ _ ℂ)) *ᵥ
-              (fun w => ∏ u : Fin fg.numTensors,
-                fg.tensor u (fun p => Sum.elim w dOld (fg.port u p)))) v := by
-        rw [Finset.sum_filter]
-        refine Finset.sum_congr rfl fun s _ => by split_ifs <;> simp
-      rw [hfilt]
-      refine (Finset.sum_bij (fun r₀ _ => (Pi.single r₀ (1 : Fin 2) : Fin m → Fin 2))
-        ?_ ?_ ?_ ?_).symm
-      · intro r₀ _
-        exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨r₀, rfl⟩⟩
-      · intro r₁ _ r₂ _ heq
-        by_contra hne
-        have h1 := congrFun heq r₁
-        simp [Pi.single_eq_same, Pi.single_eq_of_ne hne] at h1
-      · intro s hs
-        rcases (Finset.mem_filter.mp hs).2 with ⟨r₀, rfl⟩
-        exact ⟨r₀, Finset.mem_univ r₀, rfl⟩
-      · intro r₀ _
-        rw [hfold_oneHot r₀]
-    simp_rw [hs_collapse]
-    rw [Finset.sum_comm]
-    simp_rw [← Finset.sum_apply, ← Matrix.mulVec_sum]
-    have hfg_sum :
-        (∑ dOld : Fin dLat → Fin 2,
-          fun w => ∏ u : Fin fg.numTensors,
-            fg.tensor u (fun p => Sum.elim w dOld (fg.port u p))) = fg.eval := by
-      funext w
-      rw [Finset.sum_apply]
-      rfl
-    rw [hfg_sum, Matrix.sum_mulVec, Finset.sum_apply, Finset.sum_apply]
-    rfl
+  classical
+  suffices h : ∃ (D : ℕ) (g : FactorGraph n D) (i : Fin D),
+      D ≤ dLat + m * (k + 2) + 1 ∧ g.numTensors = fg.numTensors + 2 * m + 1 ∧
+      g.hiddenCount ≤ fg.hiddenCount + m * (8 * 4 ^ k + 32) + 8 ∧
+      g.evalAt i 0 = fg.eval ∧ g.evalAt i 1 = (∑ r : Fin m, (B r).embed) *ᵥ fg.eval by
+    obtain ⟨D, g, i, hD, hn, hh, -, h1⟩ := h
+    refine ⟨D, g.addTensor 1 (fun _ => Sum.inr i) (fun x => if x 0 = 1 then 1 else 0), hD, ?_, ?_,
+      fun v => ?_⟩
+    · change g.numTensors + 1 ≤ _
+      omega
+    · rw [FactorGraph.addTensor_hiddenCount]
+      omega
+    · rw [← h1]
+      refine Finset.sum_congr rfl fun d _ => ?_
+      rw [FactorGraph.addTensor_prod]
+      by_cases hd : d i = 1 <;> simp [hd]
+  induction m with
+  | zero =>
+    let g := (fg.lift (Sum.map id (Fin.castAdd 1))).addTensor 1
+      (fun _ => Sum.inr (Fin.natAdd dLat 0)) (fun x => if x 0 = 0 then 1 else 0)
+    have hg : ∀ c v, g.evalAt (Fin.natAdd dLat 0) c v = if c = 0 then fg.eval v else 0 := by
+      intro c v
+      rw [FactorGraph.evalAt, sum_append]
+      trans ∑ d, if c = 0 then ∏ u, fg.tensor u (fun p => Sum.elim v d (fg.port u p)) else 0
+      · refine Finset.sum_congr rfl fun d _ => ?_
+        simp only [g, FactorGraph.addTensor_prod, FactorGraph.lift_prod, Fin.append_right,
+          Sum.elim_inr]
+        rw [← (Equiv.funUnique (Fin 1) (Fin 2)).symm.sum_comp, Fin.sum_univ_two]
+        fin_cases c <;> simp
+      · split_ifs <;> simp [FactorGraph.eval]
+    refine ⟨dLat + 1, g, Fin.natAdd dLat 0, by omega, rfl, ?_, ?_, ?_⟩
+    · rw [FactorGraph.addTensor_hiddenCount, FactorGraph.lift_hiddenCount]
+      omega
+    · funext v; simp [hg]
+    · funext v; simp [hg]
+  | succ m ih =>
+    obtain ⟨D, g, i, hD, hn, hh, h0, h1⟩ := ih (fun r => B r.castSucc) fun r => hB _
+    obtain ⟨g', i', hn', hh', h0', h1'⟩ := g.exists_localSum_step i (B (Fin.last m))
+    have hk := hB (Fin.last m)
+    have h4 : 4 ^ (B (Fin.last m)).arity ≤ 4 ^ k := Nat.pow_le_pow_right (by norm_num) hk
+    refine ⟨_, g', i', ?_, by omega, ?_, by rw [h0', h0], ?_⟩
+    · rw [add_mul, one_mul]; omega
+    · rw [hh', add_mul, one_mul]; omega
+    · rw [h1', h1, h0, Fin.sum_univ_castSucc, Matrix.add_mulVec]
 
 /-- Iterating `applyLocalSum` `K` times on `|v*⟩` produces an exact
 two-hidden-layer DBM realizing `((∑ r, (B r).embed)^K |v*⟩)` with polynomial
@@ -1485,28 +960,10 @@ theorem gapped_localHamiltonian_groundState_dbm {n m k : ℕ} (hm : 0 < m)
   let b := hH.eigenvectorBasis
   have hunit : ‖b i₀‖ = 1 := b.orthonormal.1 i₀
   rcases exists_basis_overlap_ge (b i₀) hunit with ⟨vStar, hvStar⟩
-  let φ : EuclideanSpace ℂ (Fin n → Fin 2) :=
-    (EuclideanSpace.equiv _ ℂ).symm (Pi.single vStar (1 : ℂ))
-  have hφ_norm : ‖φ‖ = 1 := by
-    rw [EuclideanSpace.norm_eq]
-    have hsum : ∑ v : Fin n → Fin 2, ‖φ.ofLp v‖ ^ 2 = 1 := by
-      rw [Finset.sum_eq_single vStar]
-      · simp [φ]
-      · intro v _ hne
-        change ‖Pi.single (M := fun _ => ℂ) vStar (1 : ℂ) v‖ ^ 2 = 0
-        rw [Pi.single_eq_of_ne hne]; simp
-      · intro h; exact absurd (Finset.mem_univ vStar) h
-    rw [hsum, Real.sqrt_one]
-  have hinner_eq : inner ℂ (b i₀) φ = star ((b i₀).ofLp vStar) := by
-    rw [PiLp.inner_apply]
-    rw [Finset.sum_eq_single vStar]
-    · simp [φ]
-    · intro v _ hne
-      change inner ℂ ((b i₀).ofLp v) (Pi.single (M := fun _ => ℂ) vStar (1 : ℂ) v) = 0
-      rw [Pi.single_eq_of_ne hne]; simp
-    · intro h; exact absurd (Finset.mem_univ vStar) h
+  let φ : EuclideanSpace ℂ (Fin n → Fin 2) := EuclideanSpace.single vStar 1
+  have hφ_norm : ‖φ‖ = 1 := by simp [φ]
   have hγ_eq : ‖inner ℂ (b i₀) φ‖ = ‖(b i₀).ofLp vStar‖ := by
-    rw [hinner_eq, norm_star]
+    rw [EuclideanSpace.inner_single_right, one_mul, RCLike.norm_conj]
   have hsqrt_pos : 0 < Real.sqrt ((2 : ℝ) ^ n) := Real.sqrt_pos.mpr (by positivity)
   have hγ_ge : 1 / Real.sqrt ((2 : ℝ) ^ n) ≤ ‖inner ℂ (b i₀) φ‖ := by
     rwa [hγ_eq]

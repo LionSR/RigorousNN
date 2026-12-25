@@ -152,7 +152,7 @@ Let $\Psi_{\mathrm{RBM}}$ be a complex binary RBM on $n$ qubits with $m$ hidden 
 \end{theorem}
 \begin{proof}
 \leanok
-Partition the hidden units into three disjoint sets: those supported wholly inside $S$, those supported wholly inside $S^c$, and the boundary set $\mathcal{B}(S)$. By Lemma~\ref{lem:rbm-marginal}, the first two groups factor purely into functions of $v_S$ and $v_{S^c}$ respectively, while expanding the product over $j \in \mathcal{B}(S)$ back into a sum over the $2^{|\mathcal{B}(S)|}$ binary boundary configurations $h_{\mathcal{B}} \in \{0,1\}^{\mathcal{B}(S)}$ expresses $M_S$ as a sum of $2^{|\mathcal{B}(S)|}$ rank-$1$ outer products $\varphi_{h_{\mathcal{B}}}(v_S)\,\chi_{h_{\mathcal{B}}}(v_{S^c})$.
+By Lemma~\ref{lem:rbm-marginal}, $M_S$ is a product of an exponential of a linear function and one factor $1 + e^{\theta_j}$ for each hidden unit. The exponential is a function of $v_S$ times a function of $v_{S^c}$. The angle is $\theta_j = b_j + \alpha_j(v_S) + \beta_j(v_{S^c})$, so $1 + e^{\theta_j}$ is a sum of two such products. If $j \notin \mathcal{B}(S)$, then $\alpha_j = 0$ or $\beta_j = 0$, and it is one product. Expanding the product over $j$ expresses $M_S$ as a sum of $2^{|\mathcal{B}(S)|}$ matrices of rank at most $1$.
 \end{proof}
 
 \begin{theorem}[Exact RBM volume law and unconditional periodic-MPS separation]

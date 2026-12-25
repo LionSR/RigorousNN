@@ -584,6 +584,21 @@ lemma splitComplex_hasNonemptySumInputs {a b : ℕ} {c : ArithCircuit ℂ a b}
     rw [splitComplex, castCircuit_hasNonemptySumInputs]
     exact ⟨ih₁ hc.1, ih₂ hc.2⟩
 
+private lemma quadIdx_natAdd {a b : ℕ} (i : Fin b) (q : Fin 4) :
+    quadIdx (Fin.natAdd a i) q =
+      Fin.cast (Nat.mul_add 4 a b).symm (Fin.natAdd (4 * a) (quadIdx i q)) := by
+  ext; dsimp [quadIdx]; omega
+
+private lemma decodeComplex_append {a b : ℕ} (y : Fin (4 * a) → ℝ) (z : Fin (4 * b) → ℝ) :
+    decodeComplex (fun p => Fin.append y z (Fin.cast (Nat.mul_add 4 a b) p)) =
+      Fin.append (decodeComplex y) (decodeComplex z) := by
+  funext j
+  refine Fin.addCases (fun i => ?_) (fun i => ?_) j
+  · have h : ∀ q, Fin.cast (Nat.mul_add 4 a b) (quadIdx (Fin.castAdd b i) q) =
+        Fin.castAdd (4 * b) (quadIdx i q) := fun q => rfl
+    simp only [decodeComplex, h, Fin.append_left]
+  · simp only [decodeComplex, quadIdx_natAdd, Fin.cast_cast, Fin.cast_eq_self, Fin.append_right]
+
 /-- **Exact complex reconstruction.** For any `c : ArithCircuit ℂ a b` and any 4-component real
 input `x : Fin (4 * a) → ℝ`, decoding the output of `c.splitComplex` reproduces `c.eval` on the
 decoded input identically. -/
@@ -624,81 +639,24 @@ theorem splitComplex_eval {a b : ℕ} (c : ArithCircuit ℂ a b) (x : Fin (4 * a
     simp only [splitComplex, eval_seq]
     rw [ih₂, ih₁]
   | @par a b c d c₁ c₂ ih₁ ih₂ =>
-    let xL : Fin (4 * a) → ℝ :=
-      fun p => x (Fin.cast (Nat.mul_add 4 a c).symm (Fin.castAdd (4 * c) p))
-    let xR : Fin (4 * c) → ℝ :=
-      fun p => x (Fin.cast (Nat.mul_add 4 a c).symm (Fin.natAdd (4 * a) p))
-    have hxL : decodeComplex xL = fun i => decodeComplex x (Fin.castAdd c i) := by
-      funext i; apply Complex.ext <;> rfl
-    have hxR : decodeComplex xR = fun i => decodeComplex x (Fin.natAdd a i) := by
-      funext i
-      have hidx : ∀ q : Fin 4,
-          Fin.cast (Nat.mul_add 4 a c).symm (Fin.natAdd (4 * a) (quadIdx i q)) =
-            quadIdx (Fin.natAdd a i) q := by
-        intro q; ext; dsimp [quadIdx]; omega
-      simp only [decodeComplex, decodeQuad, xR, hidx]
-    funext j
-    rw [eval_par]
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
-    · rw [Fin.append_left]
-      have hcoord : (fun q => (par c₁ c₂).splitComplex.eval x (quadIdx (Fin.castAdd d i) q)) =
-          fun q => c₁.splitComplex.eval xL (quadIdx i q) := by
-        funext q
-        rw [splitComplex, castCircuit_eval, eval_par]
-        have hq : Fin.cast (Nat.mul_add 4 b d) (quadIdx (Fin.castAdd d i) q) =
-            Fin.castAdd (4 * d) (quadIdx i q) := by
-          ext; dsimp [quadIdx]
-        rw [hq, Fin.append_left]
-      change decodeQuad (fun q => (par c₁ c₂).splitComplex.eval x (quadIdx (Fin.castAdd d i) q)) =
-        _
-      rw [hcoord]
-      have h := congrFun (ih₁ xL) i
-      rwa [hxL] at h
-    · rw [Fin.append_right]
-      have hcoord : (fun q => (par c₁ c₂).splitComplex.eval x (quadIdx (Fin.natAdd b i) q)) =
-          fun q => c₂.splitComplex.eval xR (quadIdx i q) := by
-        funext q
-        rw [splitComplex, castCircuit_eval, eval_par]
-        have hq : Fin.cast (Nat.mul_add 4 b d) (quadIdx (Fin.natAdd b i) q) =
-            Fin.natAdd (4 * b) (quadIdx i q) := by
-          ext; dsimp [quadIdx]; omega
-        rw [hq, Fin.append_right]
-      change decodeQuad (fun q => (par c₁ c₂).splitComplex.eval x (quadIdx (Fin.natAdd b i) q)) = _
-      rw [hcoord]
-      have h := congrFun (ih₂ xR) i
-      rwa [hxR] at h
+    have h : (par c₁ c₂).splitComplex.eval x = fun p => Fin.append
+        (c₁.splitComplex.eval fun p => x (Fin.cast (Nat.mul_add 4 a c).symm (Fin.castAdd _ p)))
+        (c₂.splitComplex.eval fun p => x (Fin.cast (Nat.mul_add 4 a c).symm (Fin.natAdd _ p)))
+        (Fin.cast (Nat.mul_add 4 b d) p) := by
+      funext p
+      rw [splitComplex, castCircuit_eval, eval_par]
+    rw [h, decodeComplex_append, ih₁, ih₂, eval_par]
+    congr 2
+    funext i
+    simp only [decodeComplex, decodeQuad, quadIdx_natAdd]
   | @concat a b c c₁ c₂ ih₁ ih₂ =>
-    funext j
-    rw [eval_concat]
-    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
-    · rw [Fin.append_left]
-      have hcoord : (fun q => (concat c₁ c₂).splitComplex.eval x (quadIdx (Fin.castAdd c i) q)) =
-          fun q => c₁.splitComplex.eval x (quadIdx i q) := by
-        funext q
-        rw [splitComplex, castCircuit_eval, eval_concat]
-        have hq : Fin.cast (Nat.mul_add 4 b c) (quadIdx (Fin.castAdd c i) q) =
-            Fin.castAdd (4 * c) (quadIdx i q) := by
-          ext; dsimp [quadIdx]
-        rw [hq, Fin.append_left]
-        rfl
-      change decodeQuad (fun q => (concat c₁ c₂).splitComplex.eval x
-        (quadIdx (Fin.castAdd c i) q)) = _
-      rw [hcoord]
-      exact congrFun (ih₁ x) i
-    · rw [Fin.append_right]
-      have hcoord : (fun q => (concat c₁ c₂).splitComplex.eval x (quadIdx (Fin.natAdd b i) q)) =
-          fun q => c₂.splitComplex.eval x (quadIdx i q) := by
-        funext q
-        rw [splitComplex, castCircuit_eval, eval_concat]
-        have hq : Fin.cast (Nat.mul_add 4 b c) (quadIdx (Fin.natAdd b i) q) =
-            Fin.natAdd (4 * b) (quadIdx i q) := by
-          ext; dsimp [quadIdx]; omega
-        rw [hq, Fin.append_right]
-        rfl
-      change decodeQuad (fun q => (concat c₁ c₂).splitComplex.eval x
-        (quadIdx (Fin.natAdd b i) q)) = _
-      rw [hcoord]
-      exact congrFun (ih₂ x) i
+    have h : (concat c₁ c₂).splitComplex.eval x = fun p =>
+        Fin.append (c₁.splitComplex.eval x) (c₂.splitComplex.eval x)
+          (Fin.cast (Nat.mul_add 4 b c) p) := by
+      funext p
+      rw [splitComplex, castCircuit_eval, eval_concat]
+      rfl
+    rw [h, decodeComplex_append, ih₁, ih₂, eval_concat]
 
 private lemma wsum_split_row_card_le {a b : ℕ} (W : Fin b → Fin a → ℂ) (p_out : Fin (4 * b)) :
     (Finset.univ.filter fun p_in : Fin (4 * a) =>

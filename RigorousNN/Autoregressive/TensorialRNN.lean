@@ -85,6 +85,28 @@ private def snocEquiv (n : ℕ) : ((Fin n → Fin 2) × Fin 2) ≃ (Fin (n + 1) 
     · simp [Fin.snoc_last]
     · simp [Fin.snoc_castSucc, Fin.init]
 
+/-- The first `n` sites of an autoregressive state on `n + 1` sites. -/
+private def ARState.init {n : ℕ} (ar : ARState (n + 1)) : ARState n where
+  cond k := ar.cond k.castSucc
+  cond_norm_sq k := ar.cond_norm_sq k.castSucc
+
+private lemma ARState.eval_snoc {n : ℕ} (ar : ARState (n + 1)) (pref : Fin n → Fin 2)
+    (s : Fin 2) :
+    ar.eval (Fin.snoc pref s) = ar.init.eval pref * ar.cond (Fin.last n) pref s := by
+  unfold ARState.eval
+  rw [Fin.prod_univ_castSucc]
+  congr 1
+  · refine Finset.prod_congr rfl fun k _ => ?_
+    have hpref : ARState.prefixOf (Fin.snoc pref s) k.castSucc = ARState.prefixOf pref k := by
+      funext j
+      exact Fin.snoc_castSucc (α := fun _ => Fin 2) s pref ⟨j.1, lt_trans j.2 k.2⟩
+    rw [hpref, Fin.snoc_castSucc]
+    rfl
+  · have hpref : ARState.prefixOf (Fin.snoc pref s) (Fin.last n) = pref := by
+      funext j
+      exact Fin.snoc_castSucc (α := fun _ => Fin 2) s pref j
+    rw [hpref, Fin.snoc_last]
+
 /-- Every autoregressive quantum state is automatically unit-normalized in `ℓ²`. -/
 theorem ARState.norm_sq_eq_one {n : ℕ} (ar : ARState n) :
     (∑ v : Fin n → Fin 2, ‖ar.eval v‖ ^ 2) = 1 := by
@@ -98,112 +120,16 @@ theorem ARState.norm_sq_eq_one {n : ℕ} (ar : ARState n) :
     rw [huniq, Finset.sum_singleton]
     simp [ARState.eval]
   | succ n ih =>
-    let ar' : ARState n :=
-      { cond := fun k pref s => ar.cond k.castSucc pref s
-        cond_norm_sq := fun k pref => ar.cond_norm_sq k.castSucc pref }
-    have hfactor : ∀ (pref : Fin n → Fin 2) (s : Fin 2),
-        ar.eval (Fin.snoc pref s) = ar'.eval pref * ar.cond (Fin.last n) pref s := by
-      intro pref s
-      unfold ARState.eval
-      rw [Fin.prod_univ_castSucc]
-      congr 1
-      · refine Finset.prod_congr rfl fun k _ => ?_
-        have hpref : ARState.prefixOf (Fin.snoc pref s) k.castSucc = ARState.prefixOf pref k := by
-          funext j
-          exact Fin.snoc_castSucc (α := fun _ => Fin 2) s pref ⟨j.1, lt_trans j.2 k.2⟩
-        rw [hpref, Fin.snoc_castSucc]
-      · have hpref : ARState.prefixOf (Fin.snoc pref s) (Fin.last n) = pref := by
-          funext j
-          exact Fin.snoc_castSucc (α := fun _ => Fin 2) s pref j
-        rw [hpref, Fin.snoc_last]
     rw [← Fintype.sum_equiv (snocEquiv n)
       (fun p => ‖ar.eval (Fin.snoc p.1 p.2)‖ ^ 2) _ (fun _ => rfl)]
     rw [Fintype.sum_prod_type]
     have hinner : ∀ pref : Fin n → Fin 2,
-        (∑ s : Fin 2, ‖ar.eval (Fin.snoc pref s)‖ ^ 2) = ‖ar'.eval pref‖ ^ 2 := by
+        (∑ s : Fin 2, ‖ar.eval (Fin.snoc pref s)‖ ^ 2) = ‖ar.init.eval pref‖ ^ 2 := by
       intro pref
-      simp_rw [hfactor pref, norm_mul, mul_pow, ← Finset.mul_sum,
+      simp_rw [ar.eval_snoc pref, norm_mul, mul_pow, ← Finset.mul_sum,
         ar.cond_norm_sq (Fin.last n) pref, mul_one]
     simp_rw [hinner]
-    exact ih ar'
-
-/-- Marginal Born-rule probability of a length-`k` prefix under `ψ`. -/
-private noncomputable def prefixProb {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ)
-    (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2) : ℝ :=
-  ∑ v : Fin n → Fin 2,
-    if ∀ j : Fin k, v ⟨j.1, lt_of_lt_of_le j.2 hk⟩ = pref j then ‖ψ v‖ ^ 2 else 0
-
-private lemma prefixProb_nonneg {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ)
-    (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2) :
-    0 ≤ prefixProb ψ k hk pref :=
-  Finset.sum_nonneg fun _ _ => by split_ifs <;> positivity
-
-private lemma prefixProb_zero {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ)
-    (pref : Fin 0 → Fin 2) :
-    prefixProb ψ 0 (Nat.zero_le n) pref = ∑ v : Fin n → Fin 2, ‖ψ v‖ ^ 2 := by
-  unfold prefixProb
-  refine Finset.sum_congr rfl fun v _ => ?_
-  have h : ∀ j : Fin 0, v ⟨j.1, lt_of_lt_of_le j.2 (Nat.zero_le n)⟩ = pref j := fun j => j.elim0
-  simp [h]
-
-private lemma prefixProb_succ_sum {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ)
-    (k : ℕ) (hk : k + 1 ≤ n) (pref : Fin k → Fin 2) :
-    (∑ s : Fin 2, prefixProb ψ (k + 1) hk (Fin.snoc pref s)) =
-      prefixProb ψ k (Nat.le_of_succ_le hk) pref := by
-  unfold prefixProb
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun v _ => ?_
-  have hiff : ∀ s : Fin 2,
-      (∀ j : Fin (k + 1),
-        v ⟨j.1, lt_of_lt_of_le j.2 hk⟩ = Fin.snoc (α := fun _ => Fin 2) pref s j) ↔
-        (∀ j : Fin k, v ⟨j.1, lt_of_lt_of_le j.2 (Nat.le_of_succ_le hk)⟩ = pref j) ∧
-          v ⟨k, hk⟩ = s := by
-    intro s
-    constructor
-    · intro h
-      refine ⟨fun j => ?_, ?_⟩
-      · have hj := h j.castSucc
-        simpa [Fin.snoc_castSucc] using hj
-      · have hlast := h (Fin.last k)
-        simpa [Fin.snoc_last] using hlast
-    · rintro ⟨hp, hl⟩ j
-      refine Fin.lastCases ?_ (fun i => ?_) j
-      · simpa [Fin.snoc_last] using hl
-      · simpa [Fin.snoc_castSucc] using hp i
-  by_cases hp : ∀ j : Fin k, v ⟨j.1, lt_of_lt_of_le j.2 (Nat.le_of_succ_le hk)⟩ = pref j
-  · rw [ite_eq_left hp]
-    rw [Finset.sum_eq_single (v ⟨k, hk⟩)]
-    · rw [ite_eq_left ((hiff _).mpr ⟨hp, rfl⟩)]
-    · intro s _ hs
-      have hne : ¬ (∀ j : Fin (k + 1),
-          v ⟨j.1, lt_of_lt_of_le j.2 hk⟩ = Fin.snoc (α := fun _ => Fin 2) pref s j) := by
-        intro h
-        exact hs ((hiff s).mp h).2.symm
-      rw [ite_eq_right hne]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [ite_eq_right hp]
-    refine Finset.sum_eq_zero fun s _ => ?_
-    have hne : ¬ (∀ j : Fin (k + 1),
-        v ⟨j.1, lt_of_lt_of_le j.2 hk⟩ = Fin.snoc (α := fun _ => Fin 2) pref s j) := by
-      intro h
-      exact hp ((hiff s).mp h).1
-    rw [ite_eq_right hne]
-
-private lemma prefixProb_ge_eval {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ)
-    (k : ℕ) (hk : k ≤ n) (v : Fin n → Fin 2) :
-    ‖ψ v‖ ^ 2 ≤ prefixProb ψ k hk (fun j => v ⟨j.1, lt_of_lt_of_le j.2 hk⟩) := by
-  unfold prefixProb
-  let f : (Fin n → Fin 2) → ℝ := fun u =>
-    if ∀ j : Fin k, u ⟨j.1, lt_of_lt_of_le j.2 hk⟩ =
-        v ⟨j.1, lt_of_lt_of_le j.2 hk⟩ then ‖ψ u‖ ^ 2 else 0
-  have hfv : f v = ‖ψ v‖ ^ 2 := by simp [f]
-  rw [← hfv]
-  exact Finset.single_le_sum (f := f)
-    (fun u _ => by
-      dsimp only [f]
-      split_ifs
-      · exact sq_nonneg _
-      · exact le_rfl) (Finset.mem_univ v)
+    exact ih ar.init
 
 private lemma norm_ofReal_sqrt_sq {x : ℝ} (hx : 0 ≤ x) :
     ‖((Real.sqrt x : ℝ) : ℂ)‖ ^ 2 = x := by
@@ -214,6 +140,50 @@ private lemma sum_ite_fin2_unit :
   rw [Fin.sum_univ_two]
   norm_num
 
+/-- One site at a time: `ψ (p, s) = φ p * c p s`, where `φ p` is the norm of `ψ (p, ·)`. -/
+private lemma exists_ar_eval_eq : ∀ {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ)
+    (_ : (∑ v, ‖ψ v‖ ^ 2) = 1) (_ : n = 0 → ∀ v, ψ v = 1),
+    ∃ ar : ARState n, ∀ v, ar.eval v = ψ v
+  | 0, ψ, _, h₀ => ⟨⟨fun k => k.elim0, fun k => k.elim0⟩, fun v => by simp [ARState.eval, h₀ rfl v]⟩
+  | n + 1, ψ, hψ, _ => by
+    let N : (Fin n → Fin 2) → ℝ := fun p => ∑ s, ‖ψ (Fin.snoc p s)‖ ^ 2
+    have hN : ∀ p, 0 ≤ N p := fun p => Finset.sum_nonneg fun s _ => sq_nonneg _
+    have hN1 : ∑ p, N p = 1 := by
+      rw [← hψ, ← (snocEquiv n).sum_comp, Fintype.sum_prod_type]
+      rfl
+    obtain ⟨ar, har⟩ := exists_ar_eval_eq (fun p => ((√(N p) : ℝ) : ℂ))
+      (by simpa only [norm_ofReal_sqrt_sq (hN _)] using hN1) (by
+        rintro rfl v
+        rw [Fintype.sum_unique] at hN1
+        rw [(congrArg N (Subsingleton.elim v _)).trans hN1, Real.sqrt_one, Complex.ofReal_one])
+    let c : (Fin n → Fin 2) → Fin 2 → ℂ := fun p s =>
+      if N p = 0 then if s = 0 then 1 else 0 else ψ (Fin.snoc p s) / ((√(N p) : ℝ) : ℂ)
+    have hc : ∀ p, ∑ s, ‖c p s‖ ^ 2 = 1 := fun p => by
+      by_cases h : N p = 0
+      · simp only [c, h, ↓reduceIte]
+        exact sum_ite_fin2_unit
+      · simp only [c, h, ↓reduceIte, norm_div, div_pow, norm_ofReal_sqrt_sq (hN p),
+          ← Finset.sum_div]
+        exact div_self h
+    have hcN : ∀ p s, ((√(N p) : ℝ) : ℂ) * c p s = ψ (Fin.snoc p s) := fun p s => by
+      by_cases h : N p = 0
+      · have h0 := (Finset.sum_eq_zero_iff_of_nonneg fun s _ => sq_nonneg _).mp h s
+          (Finset.mem_univ s)
+        rw [h, Real.sqrt_zero, Complex.ofReal_zero, zero_mul,
+          norm_eq_zero.mp (pow_eq_zero_iff two_ne_zero |>.mp h0)]
+      · simp only [c, h, ↓reduceIte]
+        exact mul_div_cancel₀ _ (Complex.ofReal_ne_zero.mpr
+          (Real.sqrt_ne_zero'.mpr ((hN p).lt_of_ne' h)))
+    let ar₁ : ARState (n + 1) :=
+      { cond := Fin.lastCases c ar.cond
+        cond_norm_sq := Fin.lastCases (by simpa using hc) fun k => by
+          simpa using ar.cond_norm_sq k }
+    have h₁ : ar₁.init = ar := by
+      simp [ar₁, ARState.init]
+    refine ⟨ar₁, fun v => ?_⟩
+    rw [← Fin.snoc_init_self v, ARState.eval_snoc, h₁, har, ← hcN]
+    simp [ar₁]
+
 /-- **Exact universal autoregressive factorization**: every unit-normalized
 `n`-qubit quantum state with `n ≥ 1` is realized identically by an `ARState n`.
 (For `n = 0`, every `ARState 0` evaluates identically to `1`, so `0 < n` is
@@ -221,167 +191,8 @@ necessary for exact equality without a global phase; see
 `exists_exact_ar_representation_up_to_phase`.) -/
 theorem exists_exact_ar_representation {n : ℕ} (hn : 0 < n) (ψ : (Fin n → Fin 2) → ℂ)
     (hψ : (∑ v : Fin n → Fin 2, ‖ψ v‖ ^ 2) = 1) :
-    ∃ ar : ARState n, ∀ v : Fin n → Fin 2, ar.eval v = ψ v := by
-  let fullOf : ∀ (k : Fin n), ¬ k.1 + 1 < n → (Fin k → Fin 2) → Fin 2 → (Fin n → Fin 2) :=
-    fun k hk pref s i =>
-      Fin.snoc (α := fun _ => Fin 2) pref s ⟨i.1, by have := i.2; have := k.2; omega⟩
-  have hfull_prob : ∀ (k : Fin n) (hk : ¬ k.1 + 1 < n) (pref : Fin k → Fin 2) (s : Fin 2),
-      prefixProb ψ (k.1 + 1) k.2 (Fin.snoc pref s) = ‖ψ (fullOf k hk pref s)‖ ^ 2 := by
-    intro k hk pref s
-    unfold prefixProb
-    rw [Finset.sum_eq_single (fullOf k hk pref s)]
-    · have hcond : ∀ j : Fin (k.1 + 1),
-          fullOf k hk pref s ⟨j.1, lt_of_lt_of_le j.2 k.2⟩ =
-            Fin.snoc (α := fun _ => Fin 2) pref s j := by
-        intro j
-        rfl
-      rw [ite_eq_left hcond]
-    · intro u _ hne
-      have hnot : ¬ ∀ j : Fin (k.1 + 1),
-          u ⟨j.1, lt_of_lt_of_le j.2 k.2⟩ = Fin.snoc (α := fun _ => Fin 2) pref s j := by
-        intro h
-        apply hne
-        funext i
-        have hi := h ⟨i.1, by have := i.2; have := k.2; omega⟩
-        simpa [fullOf] using hi
-      rw [ite_eq_right hnot]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  let ar : ARState n :=
-    { cond := fun k pref s =>
-        let p := prefixProb ψ k.1 (Nat.le_of_lt k.2) pref
-        if hlt : k.1 + 1 < n then
-          if p = 0 then (if s = 0 then 1 else 0)
-          else ((Real.sqrt (prefixProb ψ (k.1 + 1) k.2 (Fin.snoc pref s) / p) : ℝ) : ℂ)
-        else
-          if p = 0 then (if s = 0 then 1 else 0)
-          else ψ (fullOf k hlt pref s) / ((Real.sqrt p : ℝ) : ℂ)
-      cond_norm_sq := fun k pref => by
-        dsimp only
-        set p := prefixProb ψ k.1 (Nat.le_of_lt k.2) pref
-        have hp_nn : 0 ≤ p := prefixProb_nonneg ψ k.1 (Nat.le_of_lt k.2) pref
-        by_cases hlt : k.1 + 1 < n
-        · simp only [hlt, ↓reduceDIte]
-          by_cases hp0 : p = 0
-          · simp only [hp0, ↓reduceIte]
-            exact sum_ite_fin2_unit
-          · simp only [hp0, ↓reduceIte]
-            have hterm : ∀ s : Fin 2,
-                ‖((Real.sqrt (prefixProb ψ (k.1 + 1) k.2 (Fin.snoc pref s) / p) : ℝ) : ℂ)‖ ^ 2 =
-                  prefixProb ψ (k.1 + 1) k.2 (Fin.snoc pref s) / p := fun s =>
-              norm_ofReal_sqrt_sq (div_nonneg (prefixProb_nonneg ψ _ _ _) hp_nn)
-            simp_rw [hterm, ← Finset.sum_div, prefixProb_succ_sum]
-            exact div_self hp0
-        · simp only [hlt, ↓reduceDIte]
-          by_cases hp0 : p = 0
-          · simp only [hp0, ↓reduceIte]
-            exact sum_ite_fin2_unit
-          · simp only [hp0, ↓reduceIte]
-            have hterm : ∀ s : Fin 2,
-                ‖ψ (fullOf k hlt pref s) / ((Real.sqrt p : ℝ) : ℂ)‖ ^ 2 =
-                  ‖ψ (fullOf k hlt pref s)‖ ^ 2 / p := by
-              intro s
-              rw [norm_div, div_pow, norm_ofReal_sqrt_sq hp_nn]
-            simp_rw [hterm, ← Finset.sum_div, ← hfull_prob k hlt pref, prefixProb_succ_sum]
-            exact div_self hp0 }
-  refine ⟨ar, fun v => ?_⟩
-  let prefOf : (m : ℕ) → m ≤ n → Fin m → Fin 2 :=
-    fun m hm j => v ⟨j.1, lt_of_lt_of_le j.2 hm⟩
-  have hpartial : ∀ (m : ℕ) (hm : m < n),
-      (∏ j : Fin m, ar.cond ⟨j.1, lt_trans j.2 hm⟩
-          (ARState.prefixOf v ⟨j.1, lt_trans j.2 hm⟩) (v ⟨j.1, lt_trans j.2 hm⟩)) =
-        ((Real.sqrt (prefixProb ψ m (Nat.le_of_lt hm) (prefOf m (Nat.le_of_lt hm))) : ℝ) : ℂ) := by
-    intro m
-    induction m with
-    | zero =>
-      intro hm
-      rw [Fin.prod_univ_zero, prefixProb_zero, hψ, Real.sqrt_one]
-      simp
-    | succ m ih =>
-      intro hm
-      have hm_lt : m < n := Nat.lt_of_succ_lt hm
-      rw [Fin.prod_univ_castSucc]
-      simp only [Fin.val_castSucc, Fin.val_last]
-      rw [ih hm_lt]
-      set pm := prefixProb ψ m (Nat.le_of_lt hm_lt) (prefOf m (Nat.le_of_lt hm_lt))
-      set pm1 := prefixProb ψ (m + 1) (Nat.le_of_lt hm) (prefOf (m + 1) (Nat.le_of_lt hm))
-      have hsnoc : Fin.snoc (prefOf m (Nat.le_of_lt hm_lt)) (v ⟨m, hm_lt⟩) =
-          prefOf (m + 1) (Nat.le_of_lt hm) := by
-        funext j
-        refine Fin.lastCases ?_ (fun i => ?_) j
-        · simp [Fin.snoc_last, prefOf]
-        · simp [Fin.snoc_castSucc, prefOf]
-      have hpref_eq : ARState.prefixOf v ⟨m, hm_lt⟩ = prefOf m (Nat.le_of_lt hm_lt) := rfl
-      have hlast : ar.cond ⟨m, hm_lt⟩ (ARState.prefixOf v ⟨m, hm_lt⟩) (v ⟨m, hm_lt⟩) =
-          if pm = 0 then (if v ⟨m, hm_lt⟩ = 0 then 1 else 0)
-          else ((Real.sqrt (pm1 / pm) : ℝ) : ℂ) := by
-        simp only [ar, hpref_eq, hsnoc, hm, ↓reduceDIte]
-        rfl
-      rw [hlast]
-      by_cases hpm0 : pm = 0
-      · have hpm1_le : pm1 ≤ pm := by
-          let g : Fin 2 → ℝ := fun s =>
-            prefixProb ψ (m + 1) (Nat.le_of_lt hm)
-              (Fin.snoc (prefOf m (Nat.le_of_lt hm_lt)) s)
-          have hsum : ∑ s : Fin 2, g s = pm :=
-            prefixProb_succ_sum ψ m (Nat.le_of_lt hm) (prefOf m (Nat.le_of_lt hm_lt))
-          rw [← hsum]
-          have hgv : g (v ⟨m, hm_lt⟩) = pm1 := by
-            dsimp only [g, pm1]
-            rw [hsnoc]
-          rw [← hgv]
-          exact Finset.single_le_sum (f := g)
-            (fun s _ => prefixProb_nonneg ψ _ _ _) (Finset.mem_univ (v ⟨m, hm_lt⟩))
-        have hpm1_0 : pm1 = 0 := le_antisymm (hpm1_le.trans hpm0.le) (prefixProb_nonneg ψ _ _ _)
-        simp [hpm0, hpm1_0]
-      · simp only [hpm0, ↓reduceIte]
-        have hpm_nn : 0 ≤ pm := prefixProb_nonneg ψ _ _ _
-        rw [← Complex.ofReal_mul, ← Real.sqrt_mul hpm_nn, mul_div_cancel₀ _ hpm0]
-  have hsplit : ar.eval v =
-      (∏ j : Fin (n - 1), ar.cond ⟨j.1, by omega⟩
-        (ARState.prefixOf v ⟨j.1, by omega⟩) (v ⟨j.1, by omega⟩)) *
-      ar.cond ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
-        (ARState.prefixOf v ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩)
-        (v ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩) := by
-    have hpred : n - 1 + 1 = n := Nat.sub_add_cancel hn
-    unfold ARState.eval
-    let e : Fin (n - 1 + 1) ≃ Fin n := finCongr hpred
-    rw [← Fintype.prod_equiv e (fun i => ar.cond (e i) (ARState.prefixOf v (e i)) (v (e i)))
-      _ (fun _ => rfl)]
-    rw [Fin.prod_univ_castSucc]
-    rfl
-  rw [hsplit, hpartial (n - 1) (Nat.sub_lt hn Nat.one_pos)]
-  set klast : Fin n := ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
-  have hnotlt : ¬ klast.1 + 1 < n := by simp [klast]; omega
-  set plast := prefixProb ψ (n - 1) (Nat.le_of_lt klast.2) (prefOf (n - 1) (Nat.le_of_lt klast.2))
-  have hfull_eq : fullOf klast hnotlt (ARState.prefixOf v klast) (v klast) = v := by
-    funext i
-    dsimp only [fullOf]
-    by_cases hi : i.1 < n - 1
-    · have hcast : (⟨i.1, by omega⟩ : Fin (n - 1 + 1)) = (⟨i.1, hi⟩ : Fin (n - 1)).castSucc := rfl
-      rw [hcast, Fin.snoc_castSucc]
-      rfl
-    · have hlast_eq : (⟨i.1, by omega⟩ : Fin (n - 1 + 1)) = Fin.last (n - 1) := by
-        ext; dsimp [Fin.last]; omega
-      rw [hlast_eq, Fin.snoc_last]
-      congr 1
-      ext; dsimp [klast]; omega
-  have hcond_last : ar.cond klast (ARState.prefixOf v klast) (v klast) =
-      if plast = 0 then (if v klast = 0 then 1 else 0)
-      else ψ v / ((Real.sqrt plast : ℝ) : ℂ) := by
-    change (if hlt : klast.1 + 1 < n then _ else _) = _
-    rw [dite_eq_right hnotlt, hfull_eq]
-    rfl
-  rw [hcond_last]
-  by_cases hp0 : plast = 0
-  · have hnorm_le : ‖ψ v‖ ^ 2 ≤ plast := prefixProb_ge_eval ψ (n - 1) (Nat.le_of_lt klast.2) v
-    have hnorm0 : ‖ψ v‖ ^ 2 = 0 := le_antisymm (hnorm_le.trans hp0.le) (sq_nonneg _)
-    have hψ0 : ψ v = 0 := norm_eq_zero.mp (sq_eq_zero_iff.mp hnorm0)
-    simp [hp0, hψ0]
-  · simp only [hp0, ↓reduceIte]
-    have hpos : 0 < plast := lt_of_le_of_ne (prefixProb_nonneg ψ _ _ _) (Ne.symm hp0)
-    have hsqrt_ne : ((Real.sqrt plast : ℝ) : ℂ) ≠ 0 :=
-      Complex.ofReal_ne_zero.mpr (ne_of_gt (Real.sqrt_pos.mpr hpos))
-    exact mul_div_cancel₀ (ψ v) hsqrt_ne
+    ∃ ar : ARState n, ∀ v : Fin n → Fin 2, ar.eval v = ψ v :=
+  exists_ar_eval_eq ψ hψ fun h => absurd h hn.ne'
 
 /-- Universal autoregressive factorization for all `n : ℕ` (including `n = 0`) up to
 a unit global phase `ζ`. -/
@@ -562,13 +373,13 @@ theorem periodicMPS_to_linearTensorialRNN (L D : ℕ) (T : MPSTensor 2 D) :
 noncomputable def vecNormSq {D : ℕ} (x : Fin D → ℂ) : ℝ :=
   ∑ α : Fin D, ‖x α‖ ^ 2
 
-private lemma vecNormSq_nonneg {D : ℕ} (x : Fin D → ℂ) : 0 ≤ vecNormSq x :=
+lemma vecNormSq_nonneg {D : ℕ} (x : Fin D → ℂ) : 0 ≤ vecNormSq x :=
   Finset.sum_nonneg fun _ _ => sq_nonneg _
 
-private lemma vecNormSq_zero {D : ℕ} : vecNormSq (0 : Fin D → ℂ) = 0 := by
+lemma vecNormSq_zero {D : ℕ} : vecNormSq (0 : Fin D → ℂ) = 0 := by
   simp [vecNormSq]
 
-private lemma vecNormSq_eq_zero_iff {D : ℕ} (x : Fin D → ℂ) : vecNormSq x = 0 ↔ x = 0 := by
+lemma vecNormSq_eq_zero_iff {D : ℕ} (x : Fin D → ℂ) : vecNormSq x = 0 ↔ x = 0 := by
   unfold vecNormSq
   rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)]
   constructor
@@ -723,24 +534,49 @@ noncomputable def ARTensorialRNN.hiddenState {n D : ℕ} (rnn : ARTensorialRNN n
       let nsq := vecNormSq raw
       if nsq = 0 then 0 else (((Real.sqrt nsq)⁻¹ : ℝ) : ℂ) • raw
 
+/-- A normalized vector is zero or has norm one. -/
+lemma vecNormSq_normalize {D : ℕ} (x : Fin D → ℂ) :
+    vecNormSq (if vecNormSq x = 0 then 0 else (((Real.sqrt (vecNormSq x))⁻¹ : ℝ) : ℂ) • x) = 0 ∨
+      vecNormSq (if vecNormSq x = 0 then 0
+        else (((Real.sqrt (vecNormSq x))⁻¹ : ℝ) : ℂ) • x) = 1 := by
+  by_cases h : vecNormSq x = 0
+  · simp [h, vecNormSq_zero]
+  · right
+    rw [ite_eq_right h, vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
+      Real.sq_sqrt (vecNormSq_nonneg x), inv_mul_cancel₀ h]
+
+/-- One step of the normalized recursion: if `P • h = p`, then the product of `P` and the norm of
+`h ᵥ* A`, times the normalization of `h ᵥ* A`, is `p ᵥ* A`. The value `e` at `h = 0` does not
+matter, because `P = 0` there. -/
+lemma smul_normalize_vecMul {a b : ℕ} {P : ℂ} {h p : Fin a → ℂ} (hP : P • h = p)
+    (h0 : vecNormSq h = 0 → P = 0) (A : Matrix (Fin a) (Fin b) ℂ) (e : ℂ) :
+    (P * if vecNormSq h = 0 then e else ((Real.sqrt (vecNormSq (h ᵥ* A)) : ℝ) : ℂ)) •
+        (if vecNormSq (h ᵥ* A) = 0 then 0
+          else (((Real.sqrt (vecNormSq (h ᵥ* A)))⁻¹ : ℝ) : ℂ) • (h ᵥ* A)) = p ᵥ* A ∧
+      (vecNormSq (if vecNormSq (h ᵥ* A) = 0 then 0
+          else (((Real.sqrt (vecNormSq (h ᵥ* A)))⁻¹ : ℝ) : ℂ) • (h ᵥ* A)) = 0 →
+        (P * if vecNormSq h = 0 then e else ((Real.sqrt (vecNormSq (h ᵥ* A)) : ℝ) : ℂ)) = 0) := by
+  subst hP
+  by_cases hh : vecNormSq h = 0
+  · simp [h0 hh]
+  by_cases hr : vecNormSq (h ᵥ* A) = 0
+  · simp [hh, Matrix.smul_vecMul, (vecNormSq_eq_zero_iff _).1 hr, vecNormSq_zero]
+  · have hs : ((Real.sqrt (vecNormSq (h ᵥ* A)) : ℝ) : ℂ) ≠ 0 := by
+      simpa [Real.sqrt_eq_zero (vecNormSq_nonneg _)] using hr
+    have hne : h ᵥ* A ≠ 0 := fun h => hr ((vecNormSq_eq_zero_iff _).2 h)
+    refine ⟨?_, fun h => absurd h ?_⟩
+    · rw [ite_eq_right hh, ite_eq_right hr, smul_smul, mul_assoc, Complex.ofReal_inv,
+        mul_inv_cancel₀ hs, mul_one, Matrix.smul_vecMul]
+    · rw [ite_eq_right hr, vecNormSq_eq_zero_iff, Complex.ofReal_inv]
+      exact smul_ne_zero (inv_ne_zero hs) hne
+
 lemma ARTensorialRNN.hiddenState_norm_sq_zero_or_one {n D : ℕ}
     (rnn : ARTensorialRNN n D) :
     ∀ (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2),
       vecNormSq (rnn.hiddenState k hk pref) = 0 ∨
         vecNormSq (rnn.hiddenState k hk pref) = 1
   | 0, _, _ => Or.inr rnn.h0_norm_sq
-  | k + 1, hk, pref => by
-    dsimp only [ARTensorialRNN.hiddenState]
-    set raw := rnn.hiddenState k (Nat.le_of_succ_le hk) (Fin.init pref) ᵥ*
-      rnn.W ⟨k, hk⟩ (pref (Fin.last k))
-    by_cases h0 : vecNormSq raw = 0
-    · left
-      simp [h0, vecNormSq_zero]
-    · right
-      simp only [h0, ↓reduceIte]
-      rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-        Real.sq_sqrt (vecNormSq_nonneg raw)]
-      exact inv_mul_cancel₀ h0
+  | _ + 1, _, _ => vecNormSq_normalize _
 
 /-- The exact autoregressive quantum state `ARState n` induced by an
 `ARTensorialRNN n D`. -/
@@ -835,56 +671,12 @@ theorem canonicalMPS_to_arTensorialRNN {n D : ℕ} (hn : 0 < n) (mps : OpenMPS n
       intro hm
       have hm_lt : m < n := Nat.lt_of_succ_lt hm
       rcases ih hm_lt with ⟨ih_vec, ih_zero⟩
-      set h_m := rnn.hiddenState m (Nat.le_of_lt hm_lt) (prefOf m (Nat.le_of_lt hm_lt))
-      set raw := h_m ᵥ* mps.tensors ⟨m, hm_lt⟩ (v ⟨m, hm_lt⟩)
-      have hinit : Fin.init (prefOf (m + 1) (Nat.le_of_lt hm)) =
-          prefOf m (Nat.le_of_lt hm_lt) := rfl
-      have hlast : prefOf (m + 1) (Nat.le_of_lt hm) (Fin.last m) = v ⟨m, hm_lt⟩ := rfl
-      have hstate_step :
-          rnn.hiddenState (m + 1) (Nat.le_of_lt hm) (prefOf (m + 1) (Nat.le_of_lt hm)) =
-            if vecNormSq raw = 0 then 0 else (((Real.sqrt (vecNormSq raw))⁻¹ : ℝ) : ℂ) • raw := by
-        dsimp only [ARTensorialRNN.hiddenState]
-        rw [hinit, hlast]
-      have hprod_step :
-          prefProd (m + 1) (Nat.le_of_lt hm) =
-            prefProd m (Nat.le_of_lt hm_lt) *
-              (if vecNormSq h_m = 0 then (if v ⟨m, hm_lt⟩ = 0 then 1 else 0)
-               else ((Real.sqrt (vecNormSq raw) : ℝ) : ℂ)) := by
-        dsimp only [prefProd]
-        rw [Fin.prod_univ_castSucc]
-        congr 1
-        simp only [ARTensorialRNN.toARState, Fin.val_last, hm, ↓reduceIte]
-        rfl
-      rw [hstate_step, hprod_step]
-      by_cases hh0 : vecNormSq h_m = 0
-      · have hhm : h_m = 0 := (vecNormSq_eq_zero_iff h_m).mp hh0
-        have hraw0 : raw = 0 := by simp [raw, hhm]
-        have hnsq0 : vecNormSq raw = 0 := by rw [hraw0, vecNormSq_zero]
-        have hp0 : prefProd m (Nat.le_of_lt hm_lt) = 0 := ih_zero hh0
-        have hpm0 : mps.prefixVec v m (Nat.le_of_lt hm_lt) = 0 := by
-          rw [← ih_vec, hp0, zero_smul]
-        refine ⟨?_, fun _ => by simp [hp0]⟩
-        simp [OpenMPS.prefixVec, hnsq0, hpm0]
-      · simp only [hh0, ↓reduceIte]
-        by_cases hraw0 : vecNormSq raw = 0
-        · have hraw_eq : raw = 0 := (vecNormSq_eq_zero_iff raw).mp hraw0
-          refine ⟨?_, fun _ => by simp [hraw0]⟩
-          simp only [hraw0, ↓reduceIte, smul_zero, OpenMPS.prefixVec]
-          rw [← ih_vec, Matrix.smul_vecMul]
-          change 0 = prefProd m (Nat.le_of_lt hm_lt) • raw
-          rw [hraw_eq, smul_zero]
-        · simp only [hraw0, ↓reduceIte]
-          have hpos : 0 < vecNormSq raw :=
-            lt_of_le_of_ne (vecNormSq_nonneg raw) (Ne.symm hraw0)
-          have hsqrt_ne : Real.sqrt (vecNormSq raw) ≠ 0 :=
-            ne_of_gt (Real.sqrt_pos.mpr hpos)
-          refine ⟨?_, fun hnorm0 => ?_⟩
-          · rw [smul_smul, mul_assoc, ← Complex.ofReal_mul, mul_inv_cancel₀ hsqrt_ne,
-              Complex.ofReal_one, mul_one, OpenMPS.prefixVec, ← ih_vec, Matrix.smul_vecMul]
-          · exfalso
-            rw [vecNormSq_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs, inv_pow,
-              Real.sq_sqrt (vecNormSq_nonneg raw), inv_mul_cancel₀ hraw0] at hnorm0
-            exact one_ne_zero hnorm0
+      have hprod_step : prefProd (m + 1) (Nat.le_of_lt hm) = prefProd m (Nat.le_of_lt hm_lt) *
+          rnn.toARState.cond ⟨m, hm_lt⟩ (ARState.prefixOf v ⟨m, hm_lt⟩) (v ⟨m, hm_lt⟩) :=
+        Fin.prod_univ_castSucc _
+      rw [hprod_step]
+      simp only [ARTensorialRNN.toARState, hm, ↓reduceIte]
+      exact smul_normalize_vecMul ih_vec ih_zero _ _
   have hsplit : rnn.eval v =
       prefProd (n - 1) (Nat.sub_le n 1) *
       rnn.toARState.cond ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
@@ -1151,95 +943,39 @@ def bipartitionMatrix2D {Lx Ly : ℕ} (cx : ℕ) (ψ : (Fin Lx × Fin Ly → Fin
     Matrix (↥(verticalCut2D Lx Ly cx) → Fin 2) (↥(verticalCut2D Lx Ly cx)ᶜ → Fin 2) ℂ :=
   fun vA vB => ψ (joinConfig2D (verticalCut2D Lx Ly cx) vA vB)
 
-private def hLeftSet (Lx cx : ℕ) : Finset (Fin (Lx + 1)) :=
-  Finset.univ.filter fun x => x.1 < cx
-
-private def hRightSet (Lx cx : ℕ) : Finset (Fin (Lx + 1)) :=
-  Finset.univ.filter fun x => cx < x.1
-
-private def vLeftSet (Lx cx : ℕ) : Finset (Fin Lx) :=
-  Finset.univ.filter fun x => x.1 < cx
-
-private def splitHorizBonds (Lx Ly D cx : ℕ) (hcx : cx ≤ Lx) :
-    ((Fin Ly → Fin D) ×
-      (↥(hLeftSet Lx cx) → Fin Ly → Fin D) ×
-      (↥(hRightSet Lx cx) → Fin Ly → Fin D)) ≃
-    (Fin (Lx + 1) → Fin Ly → Fin D) where
-  toFun p x y :=
-    if hlt : x.1 < cx then
-      p.2.1 ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ x, hlt⟩⟩ y
-    else if hgt : cx < x.1 then
-      p.2.2 ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ x, hgt⟩⟩ y
-    else
-      p.1 y
-  invFun h := (h ⟨cx, Nat.lt_succ_of_le hcx⟩, fun x => h x.1, fun x => h x.1)
-  left_inv p := by
-    rcases p with ⟨b, hL, hR⟩
-    refine Prod.ext ?_ (Prod.ext ?_ ?_)
-    · funext y
-      simp
-    · funext x y
-      have hx : x.1.1 < cx := (Finset.mem_filter.mp x.2).2
-      simp [hx]
-    · funext x y
-      have hx : cx < x.1.1 := (Finset.mem_filter.mp x.2).2
-      have hnot : ¬ x.1.1 < cx := by omega
-      simp [hnot, hx]
-  right_inv h := by
-    funext x y
-    by_cases hlt : x.1 < cx
-    · simp [hlt]
-    · by_cases hgt : cx < x.1
-      · simp [hlt, hgt]
-      · simp only [hlt, hgt, ↓reduceDIte]
-        have hx : x = ⟨cx, Nat.lt_succ_of_le hcx⟩ := by ext; dsimp; omega
-        rw [hx]
-
-private lemma splitHorizBonds_of_le {Lx Ly D cx : ℕ} (hcx : cx ≤ Lx)
-    (b : Fin Ly → Fin D)
-    (hL : ↥(hLeftSet Lx cx) → Fin Ly → Fin D)
-    (hR : ↥(hRightSet Lx cx) → Fin Ly → Fin D)
-    (x : Fin (Lx + 1)) (hx : x.1 ≤ cx) (y : Fin Ly) :
-    splitHorizBonds Lx Ly D cx hcx (b, hL, hR) x y =
-      if hlt : x.1 < cx then
-        hL ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ x, hlt⟩⟩ y
-      else b y := by
-  dsimp only [splitHorizBonds, Equiv.coe_fn_mk]
-  have hng : ¬ cx < x.1 := Nat.not_lt.mpr hx
-  by_cases hlt : x.1 < cx
-  · rw [dite_eq_left hlt, dite_eq_left hlt]
-  · rw [dite_eq_right hlt, dite_eq_right hng, dite_eq_right hlt]
-
-private lemma splitHorizBonds_of_ge {Lx Ly D cx : ℕ} (hcx : cx ≤ Lx)
-    (b : Fin Ly → Fin D)
-    (hL : ↥(hLeftSet Lx cx) → Fin Ly → Fin D)
-    (hR : ↥(hRightSet Lx cx) → Fin Ly → Fin D)
-    (x : Fin (Lx + 1)) (hx : cx ≤ x.1) (y : Fin Ly) :
-    splitHorizBonds Lx Ly D cx hcx (b, hL, hR) x y =
-      if hgt : cx < x.1 then
-        hR ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ x, hgt⟩⟩ y
-      else b y := by
-  dsimp only [splitHorizBonds, Equiv.coe_fn_mk]
-  have hnl : ¬ x.1 < cx := Nat.not_lt.mpr hx
-  rw [dite_eq_right hnl]
-
-private def splitVertBonds (Lx Ly D cx : ℕ) :
-    ((↥(vLeftSet Lx cx) → Fin (Ly + 1) → Fin D) ×
-      (↥(vLeftSet Lx cx)ᶜ → Fin (Ly + 1) → Fin D)) ≃
-    (Fin Lx → Fin (Ly + 1) → Fin D) where
-  toFun p x :=
-    if h : x ∈ vLeftSet Lx cx then p.1 ⟨x, h⟩ else p.2 ⟨x, Finset.mem_compl.mpr h⟩
-  invFun u := (fun x => u x.1, fun x => u x.1)
-  left_inv p := by
-    rcases p with ⟨uL, uR⟩
-    refine Prod.ext ?_ ?_
-    · funext x j; simp [x.2]
-    · funext x j
-      have hx : x.1 ∉ vLeftSet Lx cx := Finset.mem_compl.mp x.2
-      simp [hx]
-  right_inv u := by
-    funext x j
-    by_cases h : x ∈ vLeftSet Lx cx <;> simp [h]
+/-- A sum over configurations `e` of `f e * g e` factorizes on each fibre of a map `b` to the cut,
+if the part of `e` seen by `f` can be combined with the part of `e'` seen by `g`. Here `mix e e'`
+is the combined configuration. -/
+private lemma sum_mul_eq_sum_cut {E K : Type*} [Fintype E] [Fintype K] [DecidableEq K]
+    (b : E → K) (mix : E → E → E) {f g : E → ℂ}
+    (hb : ∀ e e', b e = b e' → b (mix e e') = b e)
+    (hmix : ∀ e e', b e = b e' → mix (mix e e') (mix e' e) = e)
+    (hf : ∀ e e', b e = b e' → f (mix e e') = f e)
+    (hg : ∀ e e', b e = b e' → g (mix e e') = g e') :
+    ∑ e, f e * g e =
+      ∑ k, ((Finset.univ.filter (b · = k)).card : ℂ)⁻¹ * (∑ e with b e = k, f e) *
+        ∑ e with b e = k, g e := by
+  rw [← Finset.sum_fiberwise Finset.univ b]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  set s := Finset.univ.filter (b · = k)
+  have hs : ∀ {p : E × E}, p ∈ s ×ˢ s → b p.1 = k ∧ b p.2 = k := fun hp => by
+    simpa [s] using hp
+  have key : (∑ e ∈ s, f e) * ∑ e ∈ s, g e = s.card * ∑ e ∈ s, f e * g e := by
+    rw [Finset.sum_mul_sum, ← Finset.sum_product']
+    calc ∑ p ∈ s ×ˢ s, f p.1 * g p.2 = ∑ p ∈ s ×ˢ s, f p.1 * g p.1 := by
+          refine Finset.sum_nbij' (fun p => (mix p.1 p.2, mix p.2 p.1))
+            (fun p => (mix p.1 p.2, mix p.2 p.1)) ?_ ?_ ?_ ?_ ?_ <;> intro p hp <;>
+            obtain ⟨h1, h2⟩ := hs hp <;> have h := h1.trans h2.symm
+          · simp [s, hb _ _ h, hb _ _ h.symm, h1, h2]
+          · simp [s, hb _ _ h, hb _ _ h.symm, h1, h2]
+          · exact Prod.ext (hmix _ _ h) (hmix _ _ h.symm)
+          · exact Prod.ext (hmix _ _ h) (hmix _ _ h.symm)
+          · exact (congrArg₂ _ (hf _ _ h) (hg _ _ h)).symm
+      _ = _ := by rw [Finset.sum_product, Finset.mul_sum]; simp
+  rw [mul_assoc, key]
+  rcases s.eq_empty_or_nonempty with h | h
+  · simp [h]
+  · rw [inv_mul_cancel_left₀ (Nat.cast_ne_zero.mpr h.card_ne_zero)]
 
 /-- **Exact 2D area-law entanglement upper bound for 2D Tensorial RNNs**:
 across any vertical cut at column `cx ≤ Lx`, the Schmidt rank of
@@ -1249,193 +985,75 @@ theorem tensorialRNN2D_areaLaw_schmidtRank_le {Lx Ly D : ℕ}
     (net : TensorialRNN2D Lx Ly D) (cx : ℕ) (hcx : cx ≤ Lx) :
     (bipartitionMatrix2D cx net.eval).rank ≤ D ^ Ly := by
   let S := verticalCut2D Lx Ly cx
-  let eH := splitHorizBonds Lx Ly D cx hcx
-  let eV := splitVertBonds Lx Ly D cx
-  let getHL : (Fin Ly → Fin D) → (↥(hLeftSet Lx cx) → Fin Ly → Fin D) →
-      (x : Fin (Lx + 1)) → x.1 ≤ cx → Fin Ly → Fin D :=
-    fun b hL x _ y =>
-      if hlt : x.1 < cx then hL ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ x, hlt⟩⟩ y
-      else b y
-  let getHR : (Fin Ly → Fin D) → (↥(hRightSet Lx cx) → Fin Ly → Fin D) →
-      (x : Fin (Lx + 1)) → cx ≤ x.1 → Fin Ly → Fin D :=
-    fun b hR x _ y =>
-      if hgt : cx < x.1 then hR ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ x, hgt⟩⟩ y
-      else b y
-  let FL : (Fin Ly → Fin D) → (↥(hLeftSet Lx cx) → Fin Ly → Fin D) →
-      (↥(vLeftSet Lx cx) → Fin (Ly + 1) → Fin D) → (↥S → Fin 2) → ℂ :=
-    fun b hL uL vA =>
-      (∏ y : Fin Ly, net.initH y (getHL b hL 0 (Nat.zero_le cx) y)) *
-      (∏ x : ↥(vLeftSet Lx cx),
-        net.initV x.1 (uL x 0) * net.outV x.1 (uL x (Fin.last Ly))) *
-      ∏ p : ↥S,
-        have hp : p.1.1.1 < cx := (Finset.mem_filter.mp p.2).2
-        have hxv : p.1.1 ∈ vLeftSet Lx cx := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hp⟩
-        net.T p.1.1 p.1.2 (vA p)
-          (getHL b hL p.1.1.castSucc (Nat.le_of_lt hp) p.1.2)
-          (uL ⟨p.1.1, hxv⟩ p.1.2.castSucc)
-          (getHL b hL p.1.1.succ hp p.1.2)
-          (uL ⟨p.1.1, hxv⟩ p.1.2.succ)
-  let FR : (Fin Ly → Fin D) → (↥(hRightSet Lx cx) → Fin Ly → Fin D) →
-      (↥(vLeftSet Lx cx)ᶜ → Fin (Ly + 1) → Fin D) → (↥Sᶜ → Fin 2) → ℂ :=
-    fun b hR uR vB =>
-      (∏ y : Fin Ly, net.outH y (getHR b hR (Fin.last Lx) hcx y)) *
-      (∏ x : ↥(vLeftSet Lx cx)ᶜ,
-        net.initV x.1 (uR x 0) * net.outV x.1 (uR x (Fin.last Ly))) *
-      ∏ p : ↥Sᶜ,
-        have hp : cx ≤ p.1.1.1 := by
-          have hnm := Finset.mem_compl.mp p.2
-          simp only [S, verticalCut2D, Finset.mem_filter, Finset.mem_univ, true_and] at hnm
-          omega
-        have hxv : p.1.1 ∈ (vLeftSet Lx cx)ᶜ :=
-          Finset.mem_compl.mpr (by simp [vLeftSet]; omega)
-        net.T p.1.1 p.1.2 (vB p)
-          (getHR b hR p.1.1.castSucc hp p.1.2)
-          (uR ⟨p.1.1, hxv⟩ p.1.2.castSucc)
-          (getHR b hR p.1.1.succ (by simp; omega) p.1.2)
-          (uR ⟨p.1.1, hxv⟩ p.1.2.succ)
-  let φ : (Fin Ly → Fin D) → (↥S → Fin 2) → ℂ := fun b vA =>
-    ∑ hL : ↥(hLeftSet Lx cx) → Fin Ly → Fin D,
-      ∑ uL : ↥(vLeftSet Lx cx) → Fin (Ly + 1) → Fin D, FL b hL uL vA
-  let χ : (Fin Ly → Fin D) → (↥Sᶜ → Fin 2) → ℂ := fun b vB =>
-    ∑ hR : ↥(hRightSet Lx cx) → Fin Ly → Fin D,
-      ∑ uR : ↥(vLeftSet Lx cx)ᶜ → Fin (Ly + 1) → Fin D, FR b hR uR vB
-  have hfact : ∀ vA vB,
-      bipartitionMatrix2D cx net.eval vA vB = ∑ b : Fin Ly → Fin D, φ b vA * χ b vB := by
+  let E := (Fin (Lx + 1) → Fin Ly → Fin D) × (Fin Lx → Fin (Ly + 1) → Fin D)
+  let c : Fin (Lx + 1) := ⟨cx, Nat.lt_succ_of_le hcx⟩
+  let W : E → Fin Lx → ℂ := fun e x => net.initV x (e.2 x 0) * net.outV x (e.2 x (Fin.last Ly))
+  let T : E → Fin 2 → Fin Lx × Fin Ly → ℂ := fun e s p =>
+    net.T p.1 p.2 s (e.1 p.1.castSucc p.2) (e.2 p.1 p.2.castSucc) (e.1 p.1.succ p.2)
+      (e.2 p.1 p.2.succ)
+  let f : (↥S → Fin 2) → E → ℂ := fun vA e =>
+    (∏ y, net.initH y (e.1 0 y)) * (∏ x with x.1 < cx, W e x) * ∏ p : ↥S, T e (vA p) p
+  let g : (↥Sᶜ → Fin 2) → E → ℂ := fun vB e =>
+    (∏ y, net.outH y (e.1 (Fin.last Lx) y)) * (∏ x with ¬ x.1 < cx, W e x) *
+      ∏ p : ↥Sᶜ, T e (vB p) p
+  -- the bonds of `e` to the left of the cut and those of `e'` to the right
+  let mix : E → E → E := fun e e' =>
+    (fun x => if x ≤ c then e.1 x else e'.1 x, fun x => if x.1 < cx then e.2 x else e'.2 x)
+  have hL : ∀ e e' x, x ≤ c → (mix e e').1 x = e.1 x := fun e e' x hx => ite_eq_left hx
+  have hR : ∀ e e' x, e.1 c = e'.1 c → c ≤ x → (mix e e').1 x = e'.1 x := fun e e' x h hx => by
+    rcases hx.eq_or_lt with rfl | hx
+    · exact (hL e e' c le_rfl).trans h
+    · exact ite_eq_right hx.not_ge
+  have hL' : ∀ e e' x, x.1 < cx → (mix e e').2 x = e.2 x := fun e e' x hx => ite_eq_left hx
+  have hR' : ∀ e e' x, ¬ x.1 < cx → (mix e e').2 x = e'.2 x := fun e e' x hx => ite_eq_right hx
+  have hS : ∀ p : Fin Lx × Fin Ly, p ∈ S ↔ p.1.1 < cx := fun p => by simp [S, verticalCut2D]
+  have hfact : ∀ vA vB, bipartitionMatrix2D cx net.eval vA vB = ∑ e, f vA e * g vB e := by
     intro vA vB
-    change net.eval (joinConfig2D S vA vB) = _
-    unfold TensorialRNN2D.eval
-    rw [← Fintype.sum_equiv eH
-      (fun p => ∑ u : Fin Lx → Fin (Ly + 1) → Fin D,
-        (∏ y : Fin Ly, net.initH y (eH p 0 y) * net.outH y (eH p (Fin.last Lx) y)) *
-        (∏ x : Fin Lx, net.initV x (u x 0) * net.outV x (u x (Fin.last Ly))) *
-        ∏ q : Fin Lx × Fin Ly,
-          net.T q.1 q.2 (joinConfig2D S vA vB q) (eH p q.1.castSucc q.2) (u q.1 q.2.castSucc)
-            (eH p q.1.succ q.2) (u q.1 q.2.succ))
-      _ (fun _ => rfl)]
-    simp_rw [Fintype.sum_prod_type]
-    refine Finset.sum_congr rfl fun b _ => ?_
-    have hinner : ∀ hL hR,
-        (∑ u : Fin Lx → Fin (Ly + 1) → Fin D,
-          (∏ y : Fin Ly,
-            net.initH y (eH (b, hL, hR) 0 y) * net.outH y (eH (b, hL, hR) (Fin.last Lx) y)) *
-          (∏ x : Fin Lx, net.initV x (u x 0) * net.outV x (u x (Fin.last Ly))) *
-          ∏ q : Fin Lx × Fin Ly,
-            net.T q.1 q.2 (joinConfig2D S vA vB q)
-              (eH (b, hL, hR) q.1.castSucc q.2) (u q.1 q.2.castSucc)
-              (eH (b, hL, hR) q.1.succ q.2) (u q.1 q.2.succ)) =
-        (∑ uL : ↥(vLeftSet Lx cx) → Fin (Ly + 1) → Fin D, FL b hL uL vA) *
-        (∑ uR : ↥(vLeftSet Lx cx)ᶜ → Fin (Ly + 1) → Fin D, FR b hR uR vB) := by
-      intro hL hR
-      rw [← Fintype.sum_equiv eV
-        (fun uv =>
-          (∏ y : Fin Ly,
-            net.initH y (eH (b, hL, hR) 0 y) * net.outH y (eH (b, hL, hR) (Fin.last Lx) y)) *
-          (∏ x : Fin Lx, net.initV x (eV uv x 0) * net.outV x (eV uv x (Fin.last Ly))) *
-          ∏ q : Fin Lx × Fin Ly,
-            net.T q.1 q.2 (joinConfig2D S vA vB q)
-              (eH (b, hL, hR) q.1.castSucc q.2) (eV uv q.1 q.2.castSucc)
-              (eH (b, hL, hR) q.1.succ q.2) (eV uv q.1 q.2.succ))
-        _ (fun _ => rfl)]
-      rw [Fintype.sum_prod_type]
-      have hterm : ∀ uL uR,
-          (∏ y : Fin Ly,
-            net.initH y (eH (b, hL, hR) 0 y) * net.outH y (eH (b, hL, hR) (Fin.last Lx) y)) *
-          (∏ x : Fin Lx,
-            net.initV x (eV (uL, uR) x 0) * net.outV x (eV (uL, uR) x (Fin.last Ly))) *
-          (∏ q : Fin Lx × Fin Ly,
-            net.T q.1 q.2 (joinConfig2D S vA vB q)
-              (eH (b, hL, hR) q.1.castSucc q.2) (eV (uL, uR) q.1 q.2.castSucc)
-              (eH (b, hL, hR) q.1.succ q.2) (eV (uL, uR) q.1 q.2.succ)) =
-          FL b hL uL vA * FR b hR uR vB := by
-        intro uL uR
-        have hH : (∏ y : Fin Ly,
-            net.initH y (eH (b, hL, hR) 0 y) * net.outH y (eH (b, hL, hR) (Fin.last Lx) y)) =
-            (∏ y : Fin Ly, net.initH y (getHL b hL 0 (Nat.zero_le cx) y)) *
-            (∏ y : Fin Ly, net.outH y (getHR b hR (Fin.last Lx) hcx y)) := by
-          rw [Finset.prod_mul_distrib]
-          refine congrArg₂ (· * ·) ?_ ?_
-          · refine Finset.prod_congr rfl fun y _ => ?_
-            exact congrArg (net.initH y) (splitHorizBonds_of_le hcx b hL hR 0 (Nat.zero_le cx) y)
-          · refine Finset.prod_congr rfl fun y _ => ?_
-            exact congrArg (net.outH y) (splitHorizBonds_of_ge hcx b hL hR (Fin.last Lx) hcx y)
-        have hV : (∏ x : Fin Lx,
-            net.initV x (eV (uL, uR) x 0) * net.outV x (eV (uL, uR) x (Fin.last Ly))) =
-            (∏ x : ↥(vLeftSet Lx cx),
-              net.initV x.1 (uL x 0) * net.outV x.1 (uL x (Fin.last Ly))) *
-            (∏ x : ↥(vLeftSet Lx cx)ᶜ,
-              net.initV x.1 (uR x 0) * net.outV x.1 (uR x (Fin.last Ly))) := by
-          rw [← Finset.prod_mul_prod_compl (vLeftSet Lx cx),
-            ← Finset.prod_coe_sort (vLeftSet Lx cx), ← Finset.prod_coe_sort (vLeftSet Lx cx)ᶜ]
-          congr 1
-          · refine Finset.prod_congr rfl fun x _ => by simp [eV, splitVertBonds, x.2]
-          · refine Finset.prod_congr rfl fun x _ => ?_
-            have hx : x.1 ∉ vLeftSet Lx cx := Finset.mem_compl.mp x.2
-            simp [eV, splitVertBonds, hx]
-        have hT : (∏ q : Fin Lx × Fin Ly,
-            net.T q.1 q.2 (joinConfig2D S vA vB q)
-              (eH (b, hL, hR) q.1.castSucc q.2) (eV (uL, uR) q.1 q.2.castSucc)
-              (eH (b, hL, hR) q.1.succ q.2) (eV (uL, uR) q.1 q.2.succ)) =
-            (∏ p : ↥S,
-              have hp : p.1.1.1 < cx := (Finset.mem_filter.mp p.2).2
-              have hxv : p.1.1 ∈ vLeftSet Lx cx := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hp⟩
-              net.T p.1.1 p.1.2 (vA p)
-                (getHL b hL p.1.1.castSucc (Nat.le_of_lt hp) p.1.2)
-                (uL ⟨p.1.1, hxv⟩ p.1.2.castSucc)
-                (getHL b hL p.1.1.succ hp p.1.2)
-                (uL ⟨p.1.1, hxv⟩ p.1.2.succ)) *
-            (∏ p : ↥Sᶜ,
-              have hp : cx ≤ p.1.1.1 := by
-                have hnm := Finset.mem_compl.mp p.2
-                simp only [S, verticalCut2D, Finset.mem_filter, Finset.mem_univ, true_and] at hnm
-                omega
-              have hxv : p.1.1 ∈ (vLeftSet Lx cx)ᶜ :=
-                Finset.mem_compl.mpr (by simp [vLeftSet]; omega)
-              net.T p.1.1 p.1.2 (vB p)
-                (getHR b hR p.1.1.castSucc hp p.1.2)
-                (uR ⟨p.1.1, hxv⟩ p.1.2.castSucc)
-                (getHR b hR p.1.1.succ (by simp; omega) p.1.2)
-                (uR ⟨p.1.1, hxv⟩ p.1.2.succ)) := by
-          rw [← Finset.prod_mul_prod_compl S, ← Finset.prod_coe_sort S, ← Finset.prod_coe_sort Sᶜ]
-          congr 1
+    rw [bipartitionMatrix2D, TensorialRNN2D.eval, ← Fintype.sum_prod_type']
+    refine Finset.sum_congr rfl fun e _ => ?_
+    have h1 := Finset.prod_filter_mul_prod_filter_not Finset.univ (fun x : Fin Lx => x.1 < cx) (W e)
+    have h2 : ∏ p, T e (joinConfig2D S vA vB p) p =
+        (∏ p : ↥S, T e (vA p) p) * ∏ p : ↥Sᶜ, T e (vB p) p := by
+      rw [← Finset.prod_mul_prod_compl S, ← Finset.prod_coe_sort S, ← Finset.prod_coe_sort Sᶜ]
+      congr 1 <;> refine Finset.prod_congr rfl fun p _ => ?_
+      · simp [joinConfig2D, p.2]
+      · simp [joinConfig2D, Finset.mem_compl.mp p.2]
+    refine (congrArg₂ (· * ·) (congrArg₂ (· * ·) Finset.prod_mul_distrib h1.symm) h2).trans ?_
+    simp only [f, g]
+    ring
+  have hrank := RigorousNN.RBM.matrix_rank_le_of_sum_mul (κ := Fin Ly → Fin D)
+    (bipartitionMatrix2D cx net.eval) _ _ fun vA vB => (hfact vA vB).trans <|
+      sum_mul_eq_sum_cut (fun e : E => e.1 c) mix (fun e e' _ => hL e e' c le_rfl)
+        (fun e e' h => by
+          refine Prod.ext (funext fun x => ?_) (funext fun x => ?_)
+          · by_cases hx : x ≤ c
+            · rw [hL _ _ x hx, hL _ _ x hx]
+            · have hx := (not_le.mp hx).le
+              rw [hR _ _ x ?_ hx, hR _ _ x h.symm hx]
+              rw [hL _ _ c le_rfl, hL _ _ c le_rfl, h]
+          · by_cases hx : x.1 < cx
+            · rw [hL' _ _ x hx, hL' _ _ x hx]
+            · rw [hR' _ _ x hx, hR' _ _ x hx])
+        (fun e e' h => by
+          refine congrArg₂ (· * ·) (congrArg₂ (· * ·) ?_ ?_) ?_
+          · rw [hL _ _ 0 (Fin.zero_le _)]
+          · refine Finset.prod_congr rfl fun x hx => ?_
+            simp only [W, hL' _ _ x (Finset.mem_filter.mp hx).2]
           · refine Finset.prod_congr rfl fun p _ => ?_
-            have hp : p.1.1.1 < cx := (Finset.mem_filter.mp p.2).2
-            have hxv : p.1.1 ∈ vLeftSet Lx cx := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hp⟩
-            have h1 : eH (b, hL, hR) p.1.1.castSucc p.1.2 =
-                getHL b hL p.1.1.castSucc (Nat.le_of_lt hp) p.1.2 :=
-              splitHorizBonds_of_le hcx b hL hR p.1.1.castSucc (Nat.le_of_lt hp) p.1.2
-            have h2 : eH (b, hL, hR) p.1.1.succ p.1.2 =
-                getHL b hL p.1.1.succ hp p.1.2 :=
-              splitHorizBonds_of_le hcx b hL hR p.1.1.succ hp p.1.2
-            have h3 : joinConfig2D S vA vB p.1 = vA p := by simp [joinConfig2D, p.2]
-            have h4 : eV (uL, uR) p.1.1 = uL ⟨p.1.1, hxv⟩ := by simp [eV, splitVertBonds, hxv]
-            rw [h1, h2, h3, h4]
+            have hp := (hS p).mp p.2
+            simp only [T, hL' _ _ p.1.1 hp, hL e e' p.1.1.castSucc (Fin.le_def.mpr hp.le),
+              hL e e' p.1.1.succ (Fin.le_def.mpr hp)])
+        (fun e e' h => by
+          refine congrArg₂ (· * ·) (congrArg₂ (· * ·) ?_ ?_) ?_
+          · rw [hR _ _ (Fin.last Lx) h (Fin.le_last _)]
+          · refine Finset.prod_congr rfl fun x hx => ?_
+            simp only [W, hR' _ _ x (Finset.mem_filter.mp hx).2]
           · refine Finset.prod_congr rfl fun p _ => ?_
-            have hnm : p.1 ∉ S := Finset.mem_compl.mp p.2
-            have hp : cx ≤ p.1.1.1 := by
-              simp only [S, verticalCut2D, Finset.mem_filter, Finset.mem_univ, true_and] at hnm
-              omega
-            have hnxv : p.1.1 ∉ vLeftSet Lx cx := by simp [vLeftSet]; omega
-            have h1 : eH (b, hL, hR) p.1.1.castSucc p.1.2 =
-                getHR b hR p.1.1.castSucc hp p.1.2 :=
-              splitHorizBonds_of_ge hcx b hL hR p.1.1.castSucc hp p.1.2
-            have h2 : eH (b, hL, hR) p.1.1.succ p.1.2 =
-                getHR b hR p.1.1.succ (by simp; omega) p.1.2 :=
-              splitHorizBonds_of_ge hcx b hL hR p.1.1.succ (by simp; omega) p.1.2
-            have h3 : joinConfig2D S vA vB p.1 = vB p := by simp [joinConfig2D, hnm]
-            have h4 : eV (uL, uR) p.1.1 = uR ⟨p.1.1, Finset.mem_compl.mpr hnxv⟩ := by
-              simp [eV, splitVertBonds, hnxv]
-            rw [h1, h2, h3, h4]
-        rw [hH, hV, hT]
-        dsimp only [FL, FR]
-        ring
-      simp_rw [hterm, ← Finset.mul_sum, ← Finset.sum_mul]
-    simp_rw [hinner, ← Finset.mul_sum, ← Finset.sum_mul]
-    rfl
-  have hrank := RigorousNN.RBM.matrix_rank_le_of_sum_mul
-    (bipartitionMatrix2D cx net.eval) φ χ hfact
-  have hcard : Fintype.card (Fin Ly → Fin D) = D ^ Ly := by
-    simp [Fintype.card_fin]
-  simpa [hcard] using hrank
+            have hp := (hS p).not.mp (Finset.mem_compl.mp p.2)
+            have hp' : cx ≤ p.1.1.1 := not_lt.mp hp
+            simp only [T, hR' _ _ p.1.1 hp, hR e e' p.1.1.castSucc h (Fin.le_def.mpr hp'),
+              hR e e' p.1.1.succ h (Fin.le_def.mpr (hp'.trans (Nat.le_succ _)))])
+  simpa [Fintype.card_fin] using hrank
 
 /-- Explicit `D = 2` 2D Tensorial RNN on a `2L × L` lattice consisting of `L`
 decoupled horizontal copy (GHZ) wires, achieving maximal 2D area-law Schmidt
