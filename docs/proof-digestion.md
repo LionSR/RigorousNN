@@ -148,8 +148,15 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   the current weight and $h$ the mass to be added, a unit with $e^\theta = h/g$ on the edge and
   $e^\theta \approx 0$ elsewhere turns $g$ into $g(1 + e^\theta) \approx g + h$. The visible biases
   give the first edge. Working with unnormalized weights avoids the bookkeeping of the source,
-  which rescales the other probabilities in each step. The theorem of Montúfar and Ay on deep
-  belief networks is not formalized.
+  which rescales the other probabilities in each step.
+- **Deep belief networks (Montúfar & Ay 2011, Theorem 2)** (`dbn_uat`, `RBM/DeepBelief.lean`):
+  for $n = 2^b/2 + b$, networks with $2^n / (2(n-b))$ hidden layers of width $n$ approximate every
+  distribution on $\{0,1\}^n$. *Proof mechanism: mass moves along $2^b$ paths in the cube, one step
+  in each layer.* A sigmoid unit can flip its entry with arbitrary probabilities on one edge of the
+  cube in another direction and copy it elsewhere. The paths are the translates of one Gray code on
+  $\{0,1\}^H$ by the elements of $H = (\mathbb{Z}/2)^{b-1}$, which replace the cyclic shifts of the
+  source. Continuity of the layer map replaces the error estimate for each layer. With $M$ hidden
+  layers there are $M - 1$ steps, so each path has exactly $M$ members.
 - **Complex wavefunctions (`complex_rbm_quantum_uat`)**: one hidden unit for each point $u$ of the
   support, with angle $b_u - \alpha\,d(u,v)$ for the Hamming distance $d$. As $\alpha \to \infty$
   its factor tends to $1 + e^{b_u}$ at $u$ and to $1$ elsewhere. The equation
@@ -305,6 +312,29 @@ bridge layers or wrapper architectures.
   interval before each of them. The patterns minus their chords vanish at both ends, and a gate
   $\operatorname{ReLU}(a + 2\varphi - 1) - \operatorname{ReLU}(2\varphi - 1)$ with $|a| \le 1$ replaces the wrong values
   by $0$ at the cost of a small error.
+- **Lower bounds from sign patterns (Yarotsky 2017 Theorems 4 and 5, `RigorousNN/FNN/NetworkLowerBound.lean`)**:
+  *Proof mechanism: with prescribed active units a network is a polynomial in its weights.* So the
+  number of subsets of $m$ points that an architecture with $W$ weights can cut out is at most a
+  number of sign patterns of polynomials in $W$ variables.
+  - *Sign patterns* (`SignPatterns.lean`): $s$ polynomials of degree $\le d$ in $n$ variables have
+    at most $(sd + 2)^n$ patterns. Each region contains a critical point of
+    $F^2 (1 + |x|^2)^{-k} e^{a \cdot x}$ with $F = \prod_j f_j$, and for almost every $a$ these are
+    nondegenerate zeros of a polynomial system. A system $p$ of degree $D$ has at most $D^n$
+    nondegenerate zeros $z$, because the products $p^\alpha q_z$, with $q_z$ dual to the zeros, are
+    linearly independent. No connected components and no complex zeros are needed.
+  - *VC dimension* (`NetworkVC.lean`): all sets of active units at once give $m \le 12 W^2$, and
+    counting layer by layer gives $m = O(WL \log(WL))$.
+  - *Smooth functions shatter a grid*: sums of bumps of height $\sim M^{-n}$ at $M^d$ grid points lie
+    in the unit ball, so accuracy $\varepsilon \sim M^{-n}$ needs a VC dimension of $M^d$.
+  - *One hard function*: a series $\sum_k a_k g_k$ of such sums. Thresholds may differ from point to
+    point, so the partial sum only shifts the thresholds, and $g_k$ is a set of grid points that no
+    small network can cut out with the shifted thresholds.
+- **Continuous choice of parameters (Yarotsky 2017 Theorem 3, `RigorousNN/FNN/ContinuousWidths.lean`)**:
+  a continuous map from $[-1,1]^N$ to $\mathbb{R}^W$, $W < N$, is equal at two points of distance
+  $\ge \tfrac12$. Otherwise a smooth partition of unity gives a smooth approximate inverse
+  $h : \mathbb{R}^W \to \mathbb{R}^N$ with range of measure zero, while Brouwer's theorem, applied to
+  $x \mapsto x - h(P(x)) + p$, puts every small $p$ in the range. Brouwer's theorem replaces the
+  Borsuk--Ulam theorem of the original proof.
 - **Deep ReLU super-convergence via bit extraction (Yarotsky 2018, `RigorousNN/FNN/SuperConvergence.lean`)**:
   - Extend $L$-Lipschitz $f$ on $[0, 1]$ by clamping to $\mathbb{R}$, encode values
     on $N$ coarse intervals $\times$ $N$ fine steps ($h = 1/N^2$) by greedy
@@ -433,7 +463,8 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
     representations end-to-end:
     1. Native depth-$L$, width $\le L + 4D$ ReLU MLPs (`openMPS_exact_relu`);
     2. 1D linear tensorial RNNs of hidden dimension $D$ (`openMPSLinearRNNEquiv`);
-    3. Exact normalized autoregressive tensorial RNNs (`RightCanonicalMPS.toARState`);
+    3. Exact normalized autoregressive tensorial RNNs (`RightCanonicalMPS.toARState`; for any MPS,
+       without a canonical form, `TensorRNN.exists_tensorRNN_of_openMPS`);
     4. Two-hidden-layer DBMs with $m_1 \le 32 L D^2$ and the tight path-graph
        count $m_2 \le (L - 1)\lceil \log_2 D\rceil + L$ via `openMPS_to_dbm`
        (contracting `leftVec` into site $0$ and `rightVec` into site $L - 1$);
@@ -441,10 +472,10 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
        MPS contractions of `arXiv:2103.10293`: right-canonicalization ensures
        every tensor entry has modulus $\le 1$, quantitative pigeonhole
        (`exists_mem_Ioo_dist_ge_of_finset`) gives an explicit margin
-       $f_{\min} = \delta / (8 \cdot 4^L)$ while preserving entrywise modulus $\le 1$,
+       $f_{\min} = \delta / (8 d^{2L})$ while preserving entrywise modulus $\le 1$,
        and structural induction on `mpsParCircuit` and `mpsSeqCircuit`
        (`mpsParCircuit_splitComplex_le`, `mpsSeqCircuit_splitComplex_le`) bounds
-       all split outputs by $B \le (16(D + 1))^{L + 1}$, eliminating all
+       all split outputs by $B \le (8d(D + 1))^{L + 1}$, eliminating all
        unquantified parameters. The bisection readout sees only
        $\log\log(B/f_{\min})$, so the depth is $O(\log^2(L/\varepsilon))$ in the
        parallel case, with neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.

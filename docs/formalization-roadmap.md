@@ -40,6 +40,13 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights. For
      Lipschitz functions on $[0,1]$ an architecture that depends on the function needs four
      hidden layers and $O(1/(\varepsilon\log(1/\varepsilon)))$ weights (`FNN.AdaptiveNetwork`).
+   - Lower bounds for the same class (`FNN.NetworkLowerBound`), from the VC dimension of ReLU
+     networks (`FNN.NetworkVC`) and the number of sign patterns of polynomials
+     (`FNN.SignPatterns`): $c\,\varepsilon^{-d/(2n)}$ weights for one architecture,
+     $c\,\varepsilon^{-d/n}\log^{-p-1}(1/\varepsilon)$ weights at depth $O(\log^p(1/\varepsilon))$,
+     and one function that needs more than $\varepsilon^{-\gamma}$ units, $\gamma < d/(4n)$, for
+     arbitrarily small $\varepsilon$. If the parameters depend continuously on the function,
+     any approximation needs $c\,\varepsilon^{-d/n}$ of them (`FNN.ContinuousWidths`).
    - Hornik's $L^p$ theorem for bounded activations and finite measures on $\mathbb{R}^d$,
      with the counterexample for almost everywhere constant activations (`FNN.HornikLp`).
    - Barron's theorem for every sigmoidal function, every probability measure on a ball,
@@ -65,6 +72,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      approximated arbitrarily closely in $\ell^1$ and in KL divergence by a
      real RBM with $2^{n-1} - 1$ hidden units, and with $k - 1$ if $k$ pairs of
      configurations that differ in one entry cover the support.
+   - Universal approximation by deep belief networks with $2^n / (2(n-b))$ hidden layers
+     of width $n = 2^b/2 + b$ (Montúfar & Ay 2011, `RBM.DeepBelief`).
    - Complex RBM universal approximation with at most $2^n$ hidden units, and exact
      representation of every $\psi : \{0,1\}^n \to \mathbb{C}$ (`RBM.Entanglement`):
      $2(2^n - n - 1)$ hidden units when $\psi$ has no zeros, by Walsh--Hadamard
@@ -161,9 +170,12 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      with a program semantics it takes `Θ(N² d² / M)` accesses and `O(N² d)`
      operations, no exact algorithm does better for all sizes `M` of the fast
      memory, and standard attention takes `Θ(N d + N²)` accesses for `d² ≤ M`
-     (`FlashAttentionIO`, `ExternalMemory`, `StandardAttentionIO`, `MatmulIO`).
+     (`FlashAttentionIO`, `ExternalMemory`, `BlockMatrixIO`, `StandardAttentionIO`,
+     `MatmulIO`).
      With a block mask that keeps the fraction `σ` of the pairs of blocks it takes
-     `Θ(N d + σ N² d² / M)` accesses. The backward pass is not formalized.
+     `Θ(N d + σ N² d² / M)` accesses. The backward passes compute the gradient of
+     attention, with a scale, a mask and dropout, with the same orders of accesses
+     (`AttentionGradient`, `FlashAttentionBackward`).
    - Convolution (`causalConv1D`, `circularConv1D`), max and average pooling, batch
      normalization, recurrent cells, `ℓ∞` Lipschitz constants, and the gradients of the
      cross-entropy and squared losses. `Layer.numEdges` counts the connections of a
@@ -210,8 +222,9 @@ The six chapters on universal approximation and Boltzmann machines and the bridg
 are complete as described above. The parts of the cited papers that are not formalized are
 recorded in the [paper-gap notes](paper-gaps/); the main ones are
 
-- Yarotsky 2017 (`arXiv:1610.01145`), Theorems 3–5: the
-  lower bound by continuous nonlinear widths, and the two lower bounds that rest on the VC dimension;
-- Dao et al. 2022 (`arXiv:2205.14135`): block-sparse attention and the backward pass;
+- Sharir et al. 2022 (`arXiv:2103.10293`), the depth `O(log N)` of Corollary 3;
+- Wu et al. 2023 (`arXiv:2206.12363`): the simulation of a 2D MPS-RNN by a 1D MPS-RNN when the
+  memories are normalized;
+- Dao et al. 2022 (`arXiv:2205.14135`): the forward pass with dropout (Algorithm 2);
 - the operation list of Hoffmann et al. 2022 (`arXiv:2203.15556`), and any model that predicts
   the utilization of a cluster.

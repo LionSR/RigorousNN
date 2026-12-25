@@ -38,11 +38,11 @@ states* (`arXiv:2103.10293`, Phys. Rev. B 106, 205136), natively over `RigorousN
    (`mpsSeqCircuit`, `mps_sequential_softplus_nqs`, `mpsParCircuit`,
    `mps_parallel_log_depth_softplus_nqs`): exact arithmetic circuits for open-boundary MPS
    contraction compiled into pure `Layer.IsSoftplus` networks, giving:
-   - Sequential contraction: depth `O(N log χ + log²(log(B / fMin) / ε))` and
-     `O(N χ² + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))` neurons and edges;
+   - Sequential contraction: depth `O(N log (d + χ) + log²(log(B / fMin) / ε))` and
+     `O(N d χ² + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))` neurons and edges;
    - Parallel binary-tree contraction: **logarithmic depth**
-     `O(log N · log χ + log²(log(B / fMin) / ε))` and
-     `O(N χ³ + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))` neurons and edges.
+     `O(log N · log (d + χ) + log²(log(B / fMin) / ε))` and
+     `O(N (d + χ) χ² + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))` neurons and edges.
 4. **Corollary 4 — Strict expressive separation** (`volumeLawReLULogAmp`,
    `softplus_nqs_volumeLaw_beats_mps`): a depth-`1`, `L`-neuron native `Layer.IsSoftplus` NQS
    approximates `volumeLawRBM L` to arbitrary fidelity `≥ 1 - ε ^ 2`, whereas no periodic MPS
@@ -173,7 +173,8 @@ theorem logPolarReadoutNet_numEdges_le {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB
 
 /-- **Pure softplus log-polar readout.** For any `0 < fMin ≤ B` and `0 < ε ≤ 1`, there exists a
 pure `Layer.IsSoftplus` network `readout : Layer 4 2` with the exact depth and neuron count of
-`logPolarReadoutNet fMin B (ε / 2)`, and at most three times its edges, that approximates `Complex.log (signedLogComplex o)` within
+`logPolarReadoutNet fMin B (ε / 2)`, and at most three times its edges, that approximates
+`Complex.log (signedLogComplex o)` within
 `ε` whenever `fMin ≤ |(signedLogComplex o).re|, |(signedLogComplex o).im|` and `exp (o i) ≤ B`. -/
 theorem exists_softplus_logPolarReadoutNet {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fMin ≤ B)
     (hε : 0 < ε) (hε1 : ε ≤ 1) :
@@ -663,27 +664,39 @@ theorem complexAC_to_softplus_nqs_fidelity {α : Type*} [Fintype α] [Nonempty �
     (ArithCircuit.castCircuit ha hb c).numGates = c.numGates := by
   subst ha; subst hb; rfl
 
-/-- One-hot qubit indicator encoding of `v : Fin N → Fin 2` into `Fin (N * 2) → ℂ`:
+/-- One-hot indicator encoding of `v : Fin N → Fin d` into `Fin (N * d) → ℂ`:
 wire `finProdFinEquiv (k, s)` receives `1` if `v k = s` and `0` otherwise. -/
-def mpsOneHot {N : ℕ} (v : Fin N → Fin 2) : Fin (N * 2) → ℂ :=
+def mpsOneHot {N d : ℕ} (v : Fin N → Fin d) : Fin (N * d) → ℂ :=
   fun idx => if v (finProdFinEquiv.symm idx).1 = (finProdFinEquiv.symm idx).2 then 1 else 0
+
+/-- The value of `mpsOneHot v` on the wire of site `i` and spin `s`. -/
+private lemma mpsOneHot_of_val {N d : ℕ} (v : Fin N → Fin d) {p : Fin (N * d)} {i : Fin N}
+    {s : Fin d} (h : (p : ℕ) = s + d * i) : mpsOneHot v p = if v i = s then 1 else 0 := by
+  rw [show p = finProdFinEquiv (i, s) from Fin.ext h]
+  simp [mpsOneHot]
+
+private lemma mpsOneHot_cast {m n d : ℕ} (h : m = n) (v : Fin n → Fin d) :
+    (fun p : Fin (m * d) => mpsOneHot v (Fin.cast (congrArg (· * d) h) p)) =
+      mpsOneHot fun i : Fin m => v (Fin.cast h i) := by
+  subst h
+  rfl
 
 /-- Flatten a `χ × χ` complex matrix into `Fin (χ * χ) → ℂ` via `finProdFinEquiv`. -/
 def matFlat {χ : ℕ} (M : Matrix (Fin χ) (Fin χ) ℂ) : Fin (χ * χ) → ℂ :=
   fun p => M (finProdFinEquiv.symm p).1 (finProdFinEquiv.symm p).2
 
 /-- Ordered matrix chain product `A 0 (v 0) * A 1 (v 1) * ⋯ * A (m - 1) (v (m - 1))`. -/
-def matChainProd {m χ : ℕ} (A : Fin m → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ)
-    (v : Fin m → Fin 2) : Matrix (Fin χ) (Fin χ) ℂ :=
+def matChainProd {m χ d : ℕ} (A : Fin m → Fin d → Matrix (Fin χ) (Fin χ) ℂ)
+    (v : Fin m → Fin d) : Matrix (Fin χ) (Fin χ) ℂ :=
   (List.ofFn fun k : Fin m => A k (v k)).prod
 
-private lemma matChainProd_zero {χ : ℕ} (A : Fin 0 → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ)
-    (v : Fin 0 → Fin 2) :
+private lemma matChainProd_zero {χ d : ℕ} (A : Fin 0 → Fin d → Matrix (Fin χ) (Fin χ) ℂ)
+    (v : Fin 0 → Fin d) :
     matChainProd A v = 1 := by
   simp [matChainProd]
 
-private lemma matChainProd_one {χ : ℕ} (A : Fin 1 → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ)
-    (v : Fin 1 → Fin 2) :
+private lemma matChainProd_one {χ d : ℕ} (A : Fin 1 → Fin d → Matrix (Fin χ) (Fin χ) ℂ)
+    (v : Fin 1 → Fin d) :
     matChainProd A v = A 0 (v 0) := by
   simp [matChainProd]
 
@@ -702,8 +715,8 @@ private lemma ofFn_add_split {α : Type*} {l r : ℕ} (f : Fin (l + r) → α) :
     simp only [Fin.val_natAdd]
     omega
 
-private lemma matChainProd_succ {m χ : ℕ}
-    (A : Fin (m + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin (m + 1) → Fin 2) :
+private lemma matChainProd_succ {m χ d : ℕ}
+    (A : Fin (m + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin (m + 1) → Fin d) :
     matChainProd A v =
       matChainProd (fun i : Fin m => A i.castSucc) (fun i : Fin m => v i.castSucc) *
         A (Fin.last m) (v (Fin.last m)) := by
@@ -713,22 +726,22 @@ private lemma matChainProd_succ {m χ : ℕ}
   simp [hlast]
   rfl
 
-private lemma matChainProd_cast {m n χ : ℕ} (h : m = n)
-    (A : Fin n → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin n → Fin 2) :
+private lemma matChainProd_cast {m n χ d : ℕ} (h : m = n)
+    (A : Fin n → Fin d → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin n → Fin d) :
     matChainProd (fun i : Fin m => A (Fin.cast h i)) (fun i : Fin m => v (Fin.cast h i)) =
       matChainProd A v := by
   subst h; rfl
 
-private lemma matChainProd_split {l r χ : ℕ}
-    (A : Fin (l + r) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin (l + r) → Fin 2) :
+private lemma matChainProd_split {l r χ d : ℕ}
+    (A : Fin (l + r) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin (l + r) → Fin d) :
     matChainProd A v =
       matChainProd (fun i : Fin l => A (Fin.castAdd r i)) (fun i : Fin l => v (Fin.castAdd r i)) *
       matChainProd (fun j : Fin r => A (Fin.natAdd l j)) (fun j : Fin r => v (Fin.natAdd l j)) := by
   unfold matChainProd
   rw [ofFn_add_split (l := l) (r := r) (fun k : Fin (l + r) => A k (v k)), List.prod_append]
 
-private lemma openMPS_prefixVec_eq_matChainProd {N χ : ℕ} (mps : OpenMPS N χ)
-    (v : Fin N → Fin 2) :
+private lemma openMPS_prefixVec_eq_matChainProd {N χ d : ℕ} (mps : OpenMPS N χ d)
+    (v : Fin N → Fin d) :
     ∀ (k : ℕ) (hk : k ≤ N),
       mps.prefixVec v k hk =
         mps.leftVec ᵥ*
@@ -742,7 +755,7 @@ private lemma openMPS_prefixVec_eq_matChainProd {N χ : ℕ} (mps : OpenMPS N χ
         matChainProd_succ, Matrix.vecMul_vecMul]
       rfl
 
-private lemma openMPS_eval_eq_matChainProd {N χ : ℕ} (mps : OpenMPS N χ) (v : Fin N → Fin 2) :
+private lemma openMPS_eval_eq_matChainProd {N χ d : ℕ} (mps : OpenMPS N χ d) (v : Fin N → Fin d) :
     mps.eval v = dotProduct (mps.leftVec ᵥ* matChainProd mps.tensors v) mps.rightVec := by
   unfold OpenMPS.eval
   rw [openMPS_prefixVec_eq_matChainProd mps v N le_rfl]
@@ -870,51 +883,52 @@ private lemma pairProdLayer_hasNonemptySumInputs (n : ℕ) :
     rw [pairProdLayer, ArithCircuit.castCircuit_hasNonemptySumInputs]
     exact ⟨ih, trivial⟩
 
-/-- Site-tensor lookup circuit `ArithCircuit ℂ 2 (χ * χ)` mapping the one-hot indicator of spin
-`s : Fin 2` to the flattened transfer matrix `matFlat (A s)`. -/
-def siteMatCircuit {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
-    ArithCircuit ℂ 2 (χ * χ) :=
+/-- Site-tensor lookup circuit `ArithCircuit ℂ d (χ * χ)` mapping the one-hot indicator of spin
+`s : Fin d` to the flattened transfer matrix `matFlat (A s)`. -/
+def siteMatCircuit {χ d : ℕ} (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
+    ArithCircuit ℂ d (χ * χ) :=
   .wsum fun idx s => A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2
 
-lemma siteMatCircuit_eval {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) (s : Fin 2) :
+lemma siteMatCircuit_eval {χ d : ℕ} (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) (s : Fin d) :
     (siteMatCircuit A).eval (fun t => if s = t then 1 else 0) = matFlat (A s) := by
   funext idx
   simp [siteMatCircuit, matFlat]
 
-lemma siteMatCircuit_depth {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+lemma siteMatCircuit_depth {χ d : ℕ} (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (siteMatCircuit A).depth = 1 := rfl
 
-lemma siteMatCircuit_numEdges_le {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
-    (siteMatCircuit A).numEdges ≤ 2 * χ ^ 2 := by
+lemma siteMatCircuit_numEdges_le {χ d : ℕ} (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
+    (siteMatCircuit A).numEdges ≤ d * χ ^ 2 := by
   classical
-  change ∑ idx : Fin (χ * χ), (Finset.univ.filter fun s : Fin 2 =>
-      A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2 ≠ 0).card ≤ 2 * χ ^ 2
-  calc ∑ idx : Fin (χ * χ), (Finset.univ.filter fun s : Fin 2 =>
+  change ∑ idx : Fin (χ * χ), (Finset.univ.filter fun s : Fin d =>
+      A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2 ≠ 0).card ≤ d * χ ^ 2
+  calc ∑ idx : Fin (χ * χ), (Finset.univ.filter fun s : Fin d =>
           A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2 ≠ 0).card
-      ≤ ∑ _idx : Fin (χ * χ), 2 :=
+      ≤ ∑ _idx : Fin (χ * χ), d :=
         Finset.sum_le_sum fun _ _ => (Finset.card_le_univ _).trans (by simp)
-    _ = 2 * χ ^ 2 := by simp [sq, mul_comm]
+    _ = d * χ ^ 2 := by simp [sq, mul_comm]
 
-lemma siteMatCircuit_maxFanIn_le {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
-    (siteMatCircuit A).maxFanIn ≤ 2 := by
+lemma siteMatCircuit_maxFanIn_le {χ d : ℕ} (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
+    (siteMatCircuit A).maxFanIn ≤ max 2 d := by
   classical
   change max 1 (Finset.univ.sup fun idx : Fin (χ * χ) =>
-    (Finset.univ.filter fun s : Fin 2 =>
-      A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2 ≠ 0).card) ≤ 2
+    (Finset.univ.filter fun s : Fin d =>
+      A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2 ≠ 0).card) ≤ max 2 d
   refine max_le (by omega) (Finset.sup_le fun _ _ => ?_)
   exact (Finset.card_le_univ _).trans (by simp)
 
-lemma siteMatCircuit_numSumRows {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+lemma siteMatCircuit_numSumRows {χ d : ℕ} (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (siteMatCircuit A).numSumRows = χ ^ 2 := by
   change χ * χ = χ ^ 2
   ring
 
-lemma siteMatCircuit_numGates {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+lemma siteMatCircuit_numGates {χ d : ℕ} (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (siteMatCircuit A).numGates = 1 := rfl
 
-lemma siteMatCircuit_hasNonemptySumInputs {χ : ℕ} (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+lemma siteMatCircuit_hasNonemptySumInputs {χ d : ℕ} (hd : 1 ≤ d)
+    (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (siteMatCircuit A).HasNonemptySumInputs :=
-  Or.inr (by omega)
+  Or.inr hd
 
 /-- Vector-matrix multiplication circuit `ArithCircuit ℂ (χ + χ * χ) χ` mapping
 `Fin.append u (matFlat M)` to `u ᵥ* M` in depth `≤ 3`, `5 * χ ^ 2` edges, and fan-in
@@ -1144,52 +1158,20 @@ lemma matMatMulCircuit_hasNonemptySumInputs (χ : ℕ) :
 /-! ### Sequential MPS Contraction Circuit -/
 
 /-- Recursive sequential left-to-right MPS prefix contraction over `k + 1` sites. -/
-def mpsSeqPrefixCircuit {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
-      ArithCircuit ℂ ((k + 1) * 2) χ
+def mpsSeqPrefixCircuit {χ d : ℕ} (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
+      ArithCircuit ℂ ((k + 1) * d) χ
   | 0, A =>
       .wsum fun j p => (leftVec ᵥ* A 0 (finProdFinEquiv.symm p).2) j
   | k + 1, A =>
-      ArithCircuit.castCircuit (by omega : (k + 1) * 2 + 2 = (k + 2) * 2) rfl
+      ArithCircuit.castCircuit (Nat.succ_mul (k + 1) d).symm rfl
         (.seq
           (.par (mpsSeqPrefixCircuit leftVec fun i : Fin (k + 1) => A i.castSucc)
             (siteMatCircuit (A (Fin.last (k + 1)))))
           (vecMatMulCircuit χ))
 
-private lemma mpsOneHot_split_left {l r : ℕ} (v : Fin (l + r) → Fin 2)
-    (h : l * 2 + r * 2 = (l + r) * 2) (p : Fin (l * 2)) :
-    mpsOneHot v (Fin.cast h (Fin.castAdd (r * 2) p)) =
-      mpsOneHot (fun i : Fin l => v (Fin.castAdd r i)) p := by
-  unfold mpsOneHot
-  have h1 : (finProdFinEquiv.symm (Fin.cast h (Fin.castAdd (r * 2) p))).1 =
-      Fin.castAdd r (finProdFinEquiv.symm p).1 := by
-    ext
-    simp [finProdFinEquiv]
-  have h2 : (finProdFinEquiv.symm (Fin.cast h (Fin.castAdd (r * 2) p))).2 =
-      (finProdFinEquiv.symm p).2 := by
-    ext
-    simp [finProdFinEquiv]
-  rw [h1, h2]
-
-private lemma mpsOneHot_split_right {l r : ℕ} (v : Fin (l + r) → Fin 2)
-    (h : l * 2 + r * 2 = (l + r) * 2) (p : Fin (r * 2)) :
-    mpsOneHot v (Fin.cast h (Fin.natAdd (l * 2) p)) =
-      mpsOneHot (fun j : Fin r => v (Fin.natAdd l j)) p := by
-  unfold mpsOneHot
-  have h1 : (finProdFinEquiv.symm (Fin.cast h (Fin.natAdd (l * 2) p))).1 =
-      Fin.natAdd l (finProdFinEquiv.symm p).1 := by
-    ext
-    simp only [finProdFinEquiv, Equiv.coe_fn_symm_mk, Fin.divNat, Fin.val_cast, Fin.val_natAdd]
-    omega
-  have h2 : (finProdFinEquiv.symm (Fin.cast h (Fin.natAdd (l * 2) p))).2 =
-      (finProdFinEquiv.symm p).2 := by
-    ext
-    simp only [finProdFinEquiv, Equiv.coe_fn_symm_mk, Fin.modNat, Fin.val_cast, Fin.val_natAdd]
-    omega
-  rw [h1, h2]
-
-private lemma mpsSeqPrefixCircuit_eval {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) → (v : Fin (k + 1) → Fin 2) →
+private lemma mpsSeqPrefixCircuit_eval {χ d : ℕ} (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) → (v : Fin (k + 1) → Fin d) →
       (mpsSeqPrefixCircuit leftVec A).eval (mpsOneHot v) = leftVec ᵥ* matChainProd A v
   | 0, A, v => by
       funext j
@@ -1199,34 +1181,25 @@ private lemma mpsSeqPrefixCircuit_eval {χ : ℕ} (leftVec : Fin χ → ℂ) :
       simp only [Equiv.symm_apply_apply]
       simp
   | k + 1, A, v => by
-      have h2 : (k + 1) * 2 + 2 = (k + 2) * 2 := by omega
-      have hL : (fun p : Fin ((k + 1) * 2) => mpsOneHot v (Fin.cast h2 (Fin.castAdd 2 p))) =
+      have h2 : (k + 1) * d + d = (k + 2) * d := (Nat.succ_mul (k + 1) d).symm
+      have hL : (fun p : Fin ((k + 1) * d) => mpsOneHot v (Fin.cast h2 (Fin.castAdd d p))) =
           mpsOneHot (fun i : Fin (k + 1) => v i.castSucc) := by
         funext p
-        exact mpsOneHot_split_left (l := k + 1) (r := 1) v h2 p
-      have hR : (fun s : Fin 2 => mpsOneHot v (Fin.cast h2 (Fin.natAdd ((k + 1) * 2) s))) =
-          fun s : Fin 2 => if v (Fin.last (k + 1)) = s then 1 else 0 := by
+        obtain ⟨⟨i, s⟩, rfl⟩ := finProdFinEquiv.surjective p
+        rw [mpsOneHot_of_val v (i := i.castSucc) (s := s) rfl, mpsOneHot_of_val _ rfl]
+      have hR : (fun s : Fin d => mpsOneHot v (Fin.cast h2 (Fin.natAdd ((k + 1) * d) s))) =
+          fun s : Fin d => if v (Fin.last (k + 1)) = s then 1 else 0 := by
         funext s
-        unfold mpsOneHot
-        have h1 : (finProdFinEquiv.symm (Fin.cast h2 (Fin.natAdd ((k + 1) * 2) s))).1 =
-            Fin.last (k + 1) := by
-          ext
-          simp only [finProdFinEquiv, Equiv.coe_fn_symm_mk, Fin.divNat, Fin.val_cast,
-            Fin.val_natAdd, Fin.val_last]
-          omega
-        have h2s : (finProdFinEquiv.symm (Fin.cast h2 (Fin.natAdd ((k + 1) * 2) s))).2 = s := by
-          ext
-          simp only [finProdFinEquiv, Equiv.coe_fn_symm_mk, Fin.modNat, Fin.val_cast,
-            Fin.val_natAdd]
-          omega
-        rw [h1, h2s]
+        refine mpsOneHot_of_val v ?_
+        simp only [Fin.val_cast, Fin.val_natAdd, Fin.val_last]
+        ring
       have hstep : (mpsSeqPrefixCircuit leftVec A).eval (mpsOneHot v) =
           (vecMatMulCircuit χ).eval
             (Fin.append
               ((mpsSeqPrefixCircuit leftVec fun i : Fin (k + 1) => A i.castSucc).eval
                 (mpsOneHot fun i : Fin (k + 1) => v i.castSucc))
               ((siteMatCircuit (A (Fin.last (k + 1)))).eval
-                fun s : Fin 2 => if v (Fin.last (k + 1)) = s then 1 else 0)) := by
+                fun s : Fin d => if v (Fin.last (k + 1)) = s then 1 else 0)) := by
         funext j
         rw [mpsSeqPrefixCircuit, ArithCircuit.castCircuit_eval, ArithCircuit.eval_seq,
           ArithCircuit.eval_par, Fin.cast_refl, id_eq, hL, hR]
@@ -1235,8 +1208,8 @@ private lemma mpsSeqPrefixCircuit_eval {χ : ℕ} (leftVec : Fin χ → ℂ) :
           (fun i : Fin (k + 1) => v i.castSucc),
         siteMatCircuit_eval, vecMatMulCircuit_eval, Matrix.vecMul_vecMul, ← matChainProd_succ]
 
-private lemma mpsSeqPrefixCircuit_depth_le {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+private lemma mpsSeqPrefixCircuit_depth_le {χ d : ℕ} (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
       (mpsSeqPrefixCircuit leftVec A).depth ≤ 3 * k + 1
   | 0, _ => le_rfl
   | k + 1, A => by
@@ -1247,45 +1220,45 @@ private lemma mpsSeqPrefixCircuit_depth_le {χ : ℕ} (leftVec : Fin χ → ℂ)
       rw [siteMatCircuit_depth]
       omega
 
-private lemma mpsSeqPrefixCircuit_numEdges_le {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
-      (mpsSeqPrefixCircuit leftVec A).numEdges ≤ 7 * k * χ ^ 2 + 2 * χ
+private lemma mpsSeqPrefixCircuit_numEdges_le {χ d : ℕ} (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
+      (mpsSeqPrefixCircuit leftVec A).numEdges ≤ (d + 5) * k * χ ^ 2 + d * χ
   | 0, A => by
       classical
-      change ∑ j : Fin χ, (Finset.univ.filter fun p : Fin (1 * 2) =>
-          (leftVec ᵥ* A 0 (finProdFinEquiv.symm p).2) j ≠ 0).card ≤ 7 * 0 * χ ^ 2 + 2 * χ
-      calc ∑ j : Fin χ, (Finset.univ.filter fun p : Fin (1 * 2) =>
+      change ∑ j : Fin χ, (Finset.univ.filter fun p : Fin (1 * d) =>
+          (leftVec ᵥ* A 0 (finProdFinEquiv.symm p).2) j ≠ 0).card ≤ (d + 5) * 0 * χ ^ 2 + d * χ
+      calc ∑ j : Fin χ, (Finset.univ.filter fun p : Fin (1 * d) =>
               (leftVec ᵥ* A 0 (finProdFinEquiv.symm p).2) j ≠ 0).card
-          ≤ ∑ _j : Fin χ, 2 :=
+          ≤ ∑ _j : Fin χ, d :=
             Finset.sum_le_sum fun _ _ => (Finset.card_le_univ _).trans (by simp)
-        _ = 7 * 0 * χ ^ 2 + 2 * χ := by simp [mul_comm]
+        _ = (d + 5) * 0 * χ ^ 2 + d * χ := by simp [mul_comm]
   | k + 1, A => by
       rw [mpsSeqPrefixCircuit, ArithCircuit.castCircuit_numEdges]
       have ih := mpsSeqPrefixCircuit_numEdges_le leftVec (fun i : Fin (k + 1) => A i.castSucc)
       have hs := siteMatCircuit_numEdges_le (A (Fin.last (k + 1)))
       have hv := vecMatMulCircuit_numEdges χ
       change ((mpsSeqPrefixCircuit leftVec _).numEdges + (siteMatCircuit _).numEdges) +
-        (vecMatMulCircuit χ).numEdges ≤ 7 * (k + 1) * χ ^ 2 + 2 * χ
+        (vecMatMulCircuit χ).numEdges ≤ (d + 5) * (k + 1) * χ ^ 2 + d * χ
       nlinarith
 
-private lemma mpsSeqPrefixCircuit_maxFanIn_le {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
-      (mpsSeqPrefixCircuit leftVec A).maxFanIn ≤ max 2 χ
+private lemma mpsSeqPrefixCircuit_maxFanIn_le {χ d : ℕ} (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
+      (mpsSeqPrefixCircuit leftVec A).maxFanIn ≤ max 2 (max d χ)
   | 0, A => by
       classical
       change max 1 (Finset.univ.sup fun j : Fin χ =>
-        (Finset.univ.filter fun p : Fin (1 * 2) =>
-          (leftVec ᵥ* A 0 (finProdFinEquiv.symm p).2) j ≠ 0).card) ≤ max 2 χ
-      refine max_le (le_trans (by omega) (le_max_left 2 χ)) (Finset.sup_le fun _ _ => ?_)
-      exact ((Finset.card_le_univ _).trans (by simp)).trans (le_max_left 2 χ)
+        (Finset.univ.filter fun p : Fin (1 * d) =>
+          (leftVec ᵥ* A 0 (finProdFinEquiv.symm p).2) j ≠ 0).card) ≤ max 2 (max d χ)
+      refine max_le (by omega) (Finset.sup_le fun _ _ => ?_)
+      exact (Finset.card_le_univ _).trans (by simp)
   | k + 1, A => by
       rw [mpsSeqPrefixCircuit, ArithCircuit.castCircuit_maxFanIn]
       refine max_le (max_le (mpsSeqPrefixCircuit_maxFanIn_le leftVec _)
-        ((siteMatCircuit_maxFanIn_le _).trans (le_max_left 2 χ)))
-        (vecMatMulCircuit_maxFanIn_le χ)
+        ((siteMatCircuit_maxFanIn_le _).trans (by omega)))
+        ((vecMatMulCircuit_maxFanIn_le χ).trans (by omega))
 
-private lemma mpsSeqPrefixCircuit_numSumRows {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+private lemma mpsSeqPrefixCircuit_numSumRows {χ d : ℕ} (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
       (mpsSeqPrefixCircuit leftVec A).numSumRows = 3 * k * χ ^ 2 + (k + 1) * χ
   | 0, _ => by simp [mpsSeqPrefixCircuit, ArithCircuit.numSumRows]
   | k + 1, A => by
@@ -1296,8 +1269,8 @@ private lemma mpsSeqPrefixCircuit_numSumRows {χ : ℕ} (leftVec : Fin χ → �
         vecMatMulCircuit_numSumRows]
       ring
 
-private lemma mpsSeqPrefixCircuit_numGates {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+private lemma mpsSeqPrefixCircuit_numGates {χ d : ℕ} (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
       (mpsSeqPrefixCircuit leftVec A).numGates = k * (χ ^ 2 + 3) + 1
   | 0, _ => by simp [mpsSeqPrefixCircuit, ArithCircuit.numGates]
   | k + 1, A => by
@@ -1307,14 +1280,15 @@ private lemma mpsSeqPrefixCircuit_numGates {χ : ℕ} (leftVec : Fin χ → ℂ)
       rw [mpsSeqPrefixCircuit_numGates leftVec, siteMatCircuit_numGates, vecMatMulCircuit_numGates]
       ring
 
-private lemma mpsSeqPrefixCircuit_hasNonemptySumInputs {χ : ℕ} (leftVec : Fin χ → ℂ) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+private lemma mpsSeqPrefixCircuit_hasNonemptySumInputs {χ d : ℕ} (hd : 1 ≤ d)
+    (leftVec : Fin χ → ℂ) :
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
       (mpsSeqPrefixCircuit leftVec A).HasNonemptySumInputs
   | 0, _ => Or.inr (by omega)
   | k + 1, _ => by
       rw [mpsSeqPrefixCircuit, ArithCircuit.castCircuit_hasNonemptySumInputs]
-      exact ⟨⟨mpsSeqPrefixCircuit_hasNonemptySumInputs leftVec _,
-        siteMatCircuit_hasNonemptySumInputs _⟩, vecMatMulCircuit_hasNonemptySumInputs χ⟩
+      exact ⟨⟨mpsSeqPrefixCircuit_hasNonemptySumInputs hd leftVec _,
+        siteMatCircuit_hasNonemptySumInputs hd _⟩, vecMatMulCircuit_hasNonemptySumInputs χ⟩
 
 /-- Right-boundary inner-product layer `u ↦ dotProduct u rightVec`. -/
 def rightContractCircuit {χ : ℕ} (rightVec : Fin χ → ℂ) : ArithCircuit ℂ χ 1 :=
@@ -1340,33 +1314,24 @@ private lemma rightContractCircuit_maxFanIn_le {χ : ℕ} (rightVec : Fin χ →
   refine max_le (le_trans (by omega) (le_max_left 2 χ)) (Finset.sup_le fun _ _ => ?_)
   exact ((Finset.card_le_univ _).trans (by simp)).trans (le_max_right 2 χ)
 
-/-- **Sequential MPS contraction arithmetic circuit** for an open-boundary MPS on `N ≥ 1`
-qubits of bond dimension `χ ≥ 1`: evaluates `mps.eval v` identically on `mpsOneHot v`, with
-depth `≤ 3 * N`, at most `7 * N * χ ^ 2` edges, and fan-in `≤ max 2 χ`. -/
-def mpsSeqCircuit {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) : ArithCircuit ℂ (N * 2) 1 :=
-  have hpred : (N - 1 + 1) * 2 = N * 2 := by omega
+/-- **Sequential MPS contraction arithmetic circuit** for an open-boundary MPS on `N ≥ 1` sites of
+local dimension `d` and bond dimension `χ ≥ 1`: evaluates `mps.eval v` identically on
+`mpsOneHot v`, with depth `≤ 3 * N`, at most `(d + 5) * N * χ ^ 2` edges, and fan-in
+`≤ max 2 (max d χ)`. -/
+def mpsSeqCircuit {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) : ArithCircuit ℂ (N * d) 1 :=
+  have hpred : (N - 1 + 1) * d = N * d := congrArg (· * d) (Nat.sub_add_cancel hN)
   .seq
     (ArithCircuit.castCircuit hpred rfl
       (mpsSeqPrefixCircuit mps.leftVec fun i : Fin (N - 1 + 1) =>
         mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i)))
     (rightContractCircuit mps.rightVec)
 
-theorem mpsSeqCircuit_eval {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) (v : Fin N → Fin 2) :
+theorem mpsSeqCircuit_eval {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) (v : Fin N → Fin d) :
     (mpsSeqCircuit hN mps).eval (mpsOneHot v) 0 = mps.eval v := by
-  have hpred : (N - 1 + 1) * 2 = N * 2 := by omega
-  let v' : Fin (N - 1 + 1) → Fin 2 := fun i => v (Fin.cast (Nat.sub_add_cancel hN) i)
-  have hhot : (fun p : Fin ((N - 1 + 1) * 2) => mpsOneHot v (Fin.cast hpred p)) =
-      mpsOneHot v' := by
-    funext p
-    unfold mpsOneHot v'
-    have h1 : (finProdFinEquiv.symm (Fin.cast hpred p)).1 =
-        Fin.cast (Nat.sub_add_cancel hN) (finProdFinEquiv.symm p).1 := by
-      ext
-      simp [finProdFinEquiv]
-    have h2 : (finProdFinEquiv.symm (Fin.cast hpred p)).2 = (finProdFinEquiv.symm p).2 := by
-      ext
-      simp [finProdFinEquiv]
-    rw [h1, h2]
+  have hpred : (N - 1 + 1) * d = N * d := congrArg (· * d) (Nat.sub_add_cancel hN)
+  let v' : Fin (N - 1 + 1) → Fin d := fun i => v (Fin.cast (Nat.sub_add_cancel hN) i)
+  have hhot : (fun p : Fin ((N - 1 + 1) * d) => mpsOneHot v (Fin.cast hpred p)) =
+      mpsOneHot v' := mpsOneHot_cast (Nat.sub_add_cancel hN) v
   have hprod :
       matChainProd (fun i : Fin (N - 1 + 1) => mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))
         v' = matChainProd mps.tensors v :=
@@ -1382,14 +1347,14 @@ theorem mpsSeqCircuit_eval {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) (v :
   rw [mpsSeqCircuit, ArithCircuit.eval_seq, hstep, rightContractCircuit_eval,
     openMPS_eval_eq_matChainProd]
 
-lemma mpsSeqCircuit_hasNonemptySumInputs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
-    (mps : OpenMPS N χ) :
+lemma mpsSeqCircuit_hasNonemptySumInputs {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d) :
     (mpsSeqCircuit hN mps).HasNonemptySumInputs := by
   refine ⟨?_, Or.inr hχ⟩
   rw [ArithCircuit.castCircuit_hasNonemptySumInputs]
-  exact mpsSeqPrefixCircuit_hasNonemptySumInputs _ _
+  exact mpsSeqPrefixCircuit_hasNonemptySumInputs hd _ _
 
-lemma mpsSeqCircuit_depth_le {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) :
+lemma mpsSeqCircuit_depth_le {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) :
     (mpsSeqCircuit hN mps).depth ≤ 3 * N := by
   change (ArithCircuit.castCircuit _ rfl _).depth + 1 ≤ 3 * N
   rw [ArithCircuit.castCircuit_depth]
@@ -1397,8 +1362,8 @@ lemma mpsSeqCircuit_depth_le {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) :
     (fun i : Fin (N - 1 + 1) => mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))
   omega
 
-lemma mpsSeqCircuit_numEdges_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ) :
-    (mpsSeqCircuit hN mps).numEdges ≤ 7 * N * χ ^ 2 := by
+lemma mpsSeqCircuit_numEdges_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ d) :
+    (mpsSeqCircuit hN mps).numEdges ≤ (d + 5) * N * χ ^ 2 := by
   change (ArithCircuit.castCircuit _ rfl _).numEdges + (rightContractCircuit _).numEdges ≤ _
   rw [ArithCircuit.castCircuit_numEdges]
   have h1 := mpsSeqPrefixCircuit_numEdges_le mps.leftVec
@@ -1409,15 +1374,18 @@ lemma mpsSeqCircuit_numEdges_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mp
     have : N - 1 + 1 = N := Nat.sub_add_cancel hN
     calc (N - 1) * χ ^ 2 + χ ^ 2 = (N - 1 + 1) * χ ^ 2 := by ring
       _ = N * χ ^ 2 := by rw [this]
-  nlinarith
+  have h3 : d * χ ≤ d * χ ^ 2 := Nat.mul_le_mul_left d hχ2
+  calc _ ≤ (d + 5) * (N - 1) * χ ^ 2 + d * χ + χ := add_le_add h1 h2
+    _ ≤ (d + 5) * ((N - 1) * χ ^ 2 + χ ^ 2) := by nlinarith
+    _ = (d + 5) * N * χ ^ 2 := by rw [hNsub]; ring
 
-lemma mpsSeqCircuit_maxFanIn_le {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) :
-    (mpsSeqCircuit hN mps).maxFanIn ≤ max 2 χ := by
-  refine max_le ?_ (rightContractCircuit_maxFanIn_le mps.rightVec)
+lemma mpsSeqCircuit_maxFanIn_le {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) :
+    (mpsSeqCircuit hN mps).maxFanIn ≤ max 2 (max d χ) := by
+  refine max_le ?_ ((rightContractCircuit_maxFanIn_le mps.rightVec).trans (by omega))
   rw [ArithCircuit.castCircuit_maxFanIn]
   exact mpsSeqPrefixCircuit_maxFanIn_le _ _
 
-lemma mpsSeqCircuit_numSumRows_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ) :
+lemma mpsSeqCircuit_numSumRows_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ d) :
     (mpsSeqCircuit hN mps).numSumRows ≤ 4 * N * χ ^ 2 + 1 := by
   change (ArithCircuit.castCircuit _ rfl _).numSumRows + 1 ≤ _
   rw [ArithCircuit.castCircuit_numSumRows, mpsSeqPrefixCircuit_numSumRows]
@@ -1427,7 +1395,7 @@ lemma mpsSeqCircuit_numSumRows_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (
   have hle : N - 1 ≤ N := Nat.sub_le N 1
   nlinarith
 
-lemma mpsSeqCircuit_numGates_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ) :
+lemma mpsSeqCircuit_numGates_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ d) :
     (mpsSeqCircuit hN mps).numGates ≤ 4 * N * χ ^ 2 := by
   change (ArithCircuit.castCircuit _ rfl _).numGates + 1 ≤ _
   rw [castCircuit_numGates, mpsSeqPrefixCircuit_numGates]
@@ -1438,32 +1406,32 @@ lemma mpsSeqCircuit_numGates_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mp
   exact hNsub
 
 /-- **Corollary 2 (Part 1 — Sequential MPS contraction).**
-Every open-boundary MPS on `N ≥ 1` qubits of bond dimension `χ ≥ 1` whose real and imaginary
-parts are bounded away from `0` by `fMin` is approximated in log-space within `ε` (and fidelity
-`≥ 1 - ε ^ 2`) by a pure `Layer.IsSoftplus` network of depth
-`O(N log χ + log²(log(B / fMin) / ε))` and
-`O(N χ² + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))`
+Every open-boundary MPS on `N ≥ 1` sites of local dimension `d ≥ 1` and bond dimension `χ ≥ 1`
+whose real and imaginary parts are bounded away from `0` by `fMin` is approximated in log-space
+within `ε` (and fidelity `≥ 1 - ε ^ 2`) by a pure `Layer.IsSoftplus` network of depth
+`O(N log (d + χ) + log²(log(B / fMin) / ε))` and
+`O(N d χ² + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))`
 neurons and edges. -/
-theorem mps_sequential_softplus_nqs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ)
-    {fMin ε : ℝ} (hfMin : 0 < fMin) (hε : 0 < ε) (hε1 : ε ≤ 1)
-    (hgap : ∀ v : Fin N → Fin 2, fMin ≤ |(mps.eval v).re| ∧ fMin ≤ |(mps.eval v).im|) :
+theorem mps_sequential_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d) {fMin ε : ℝ} (hfMin : 0 < fMin) (hε : 0 < ε) (hε1 : ε ≤ 1)
+    (hgap : ∀ v : Fin N → Fin d, fMin ≤ |(mps.eval v).re| ∧ fMin ≤ |(mps.eval v).im|) :
     let B := open Classical in
       splitComplexOutBound (mpsSeqCircuit hN mps) fMin (Finset.univ.image mpsOneHot)
     let Q := 24 * (1 + Real.log ((B + 1) / fMin)) / ε
     let L := Real.log (12 * Q) / Real.log 2 + 1
-    ∃ (η : ℝ) (net : Layer (4 * (N * 2)) 2),
+    ∃ (η : ℝ) (net : Layer (4 * (N * d)) 2),
       0 < η ∧
       net.IsSoftplus ∧
       (net.depth : ℝ) ≤
-        ((9 * N * Nat.clog 2 (4 * max 2 χ) : ℕ) : ℝ) +
+        ((9 * N * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) +
           (10 * L ^ 2 + 6 * L + 5) ∧
       (net.numNeurons : ℝ) ≤
-        ((852 * N * χ ^ 2 : ℕ) : ℝ) +
+        ((N * (116 * d + 620) * χ ^ 2 : ℕ) : ℝ) +
           (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
       (net.numEdges : ℝ) ≤
-        ((5112 * N * χ ^ 2 : ℕ) : ℝ) +
+        ((N * (696 * d + 3720) * χ ^ 2 : ℕ) : ℝ) +
           (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
-      (∀ v : Fin N → Fin 2,
+      (∀ v : Fin N → Fin d,
         let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (mps.eval v)‖ ≤ ε) ∧
       1 - ε ^ 2 ≤
@@ -1471,43 +1439,46 @@ theorem mps_sequential_softplus_nqs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
           let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
           Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))) := by
   classical
+  have : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
   let c := mpsSeqCircuit hN mps
   have hev : (fun v => c.eval (mpsOneHot v) 0) = mps.eval :=
     funext fun v => mpsSeqCircuit_eval hN mps v
-  have hgapC : ∀ v : Fin N → Fin 2,
+  have hgapC : ∀ v : Fin N → Fin d,
       fMin ≤ |(c.eval (mpsOneHot v) 0).re| ∧ fMin ≤ |(c.eval (mpsOneHot v) 0).im| := fun v => by
     rw [mpsSeqCircuit_eval]
     exact hgap v
   obtain ⟨η, net, hη, hsp, hdepth, hneurons, hedges, herr, hfid⟩ :=
     complexAC_to_softplus_nqs_fidelity mpsOneHot c
-      (mpsSeqCircuit_hasNonemptySumInputs hN hχ mps) hfMin hε hε1 hgapC
+      (mpsSeqCircuit_hasNonemptySumInputs hN hχ hd mps) hfMin hε hε1 hgapC
   have hcd : c.depth ≤ 3 * N := mpsSeqCircuit_depth_le hN mps
-  have hcf : c.maxFanIn ≤ max 2 χ := mpsSeqCircuit_maxFanIn_le hN mps
-  have hce : c.numEdges ≤ 7 * N * χ ^ 2 := mpsSeqCircuit_numEdges_le hN hχ mps
+  have hcf : c.maxFanIn ≤ max 2 (max d χ) := mpsSeqCircuit_maxFanIn_le hN mps
+  have hce : c.numEdges ≤ (d + 5) * N * χ ^ 2 := mpsSeqCircuit_numEdges_le hN hχ mps
   have hcr : c.numSumRows ≤ 4 * N * χ ^ 2 + 1 := mpsSeqCircuit_numSumRows_le hN hχ mps
   have hcg : c.numGates ≤ 4 * N * χ ^ 2 := mpsSeqCircuit_numGates_le hN hχ mps
   have hdepth_nat :
       3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) ≤
-        9 * N * Nat.clog 2 (4 * max 2 χ) := by
+        9 * N * Nat.clog 2 (4 * max 2 (max d χ)) := by
     have h1 : 3 * c.depth ≤ 9 * N := by omega
-    have h3 : Nat.clog 2 (4 * c.maxFanIn) ≤ Nat.clog 2 (4 * max 2 χ) :=
+    have h3 : Nat.clog 2 (4 * c.maxFanIn) ≤ Nat.clog 2 (4 * max 2 (max d χ)) :=
       Nat.clog_mono_right 2 (Nat.mul_le_mul_left 4 hcf)
     exact Nat.mul_le_mul h1 h3
   have hneurons_nat :
-      116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates ≤ 852 * N * χ ^ 2 := by
+      116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates ≤ N * (116 * d + 620) * χ ^ 2 := by
     have h1 : 1 ≤ N * χ ^ 2 := Nat.mul_pos hN (Nat.pow_pos hχ)
-    nlinarith
+    calc _ ≤ 116 * ((d + 5) * N * χ ^ 2) + 4 * (4 * N * χ ^ 2 + 1) + 5 * (4 * N * χ ^ 2) := by
+          gcongr
+      _ ≤ N * (116 * d + 620) * χ ^ 2 := by linarith
   refine ⟨η, net, hη, hsp, ?_, ?_, ?_, ?_, ?_⟩
   · have hcast : ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) ≤
-        ((9 * N * Nat.clog 2 (4 * max 2 χ) : ℕ) : ℝ) :=
+        ((9 * N * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) :=
       Nat.cast_le.mpr hdepth_nat
     linarith
   · have hcast : ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) ≤
-        ((852 * N * χ ^ 2 : ℕ) : ℝ) :=
+        ((N * (116 * d + 620) * χ ^ 2 : ℕ) : ℝ) :=
       Nat.cast_le.mpr hneurons_nat
     linarith
   · have hcast : ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) ≤
-        ((5112 * N * χ ^ 2 : ℕ) : ℝ) :=
+        ((N * (696 * d + 3720) * χ ^ 2 : ℕ) : ℝ) :=
       Nat.cast_le.mpr (by linarith [hneurons_nat])
     linarith
   · intro v
@@ -1517,41 +1488,42 @@ theorem mps_sequential_softplus_nqs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
 
 /-! ### Parallel Binary-Tree MPS Contraction Circuit -/
 
-/-- Balanced binary-tree matrix-chain contraction circuit `ArithCircuit ℂ ((k + 1) * 2) (χ * χ)`
+/-- Balanced binary-tree matrix-chain contraction circuit `ArithCircuit ℂ ((k + 1) * d) (χ * χ)`
 multiplying `k + 1` site matrices in logarithmic depth `≤ 3 * Nat.clog 2 (k + 1) + 1`. -/
-def matChainParCircuit {χ : ℕ} :
-    (k : ℕ) → (Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
-      ArithCircuit ℂ ((k + 1) * 2) (χ * χ)
+def matChainParCircuit {χ d : ℕ} :
+    (k : ℕ) → (Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
+      ArithCircuit ℂ ((k + 1) * d) (χ * χ)
   | 0, A =>
-      ArithCircuit.castCircuit (by omega : 2 = (0 + 1) * 2) rfl (siteMatCircuit (A 0))
+      ArithCircuit.castCircuit (by simp : d = (0 + 1) * d) rfl (siteMatCircuit (A 0))
   | m + 1, A =>
       let l := (m + 2) / 2 - 1
       let r := (m + 2) - (m + 2) / 2 - 1
       have hlr : (l + 1) + (r + 1) = m + 2 := by omega
-      let AL : Fin (l + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      let AL : Fin (l + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun i => A (Fin.cast hlr (Fin.castAdd (r + 1) i))
-      let AR : Fin (r + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      let AR : Fin (r + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun j => A (Fin.cast hlr (Fin.natAdd (l + 1) j))
-      ArithCircuit.castCircuit (by omega : (l + 1) * 2 + (r + 1) * 2 = (m + 2) * 2) rfl
+      ArithCircuit.castCircuit
+        (by rw [← Nat.add_mul, hlr] : (l + 1) * d + (r + 1) * d = (m + 2) * d) rfl
         (.seq (.par (matChainParCircuit l AL) (matChainParCircuit r AR)) (matMatMulCircuit χ))
 termination_by k => k
 decreasing_by all_goals omega
 
-private lemma matChainParCircuit_hasNonemptySumInputs {χ : ℕ} (k : ℕ)
-    (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+private lemma matChainParCircuit_hasNonemptySumInputs {χ d : ℕ} (hd : 1 ≤ d) (k : ℕ)
+    (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (matChainParCircuit k A).HasNonemptySumInputs := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
     cases k with
     | zero =>
       rw [matChainParCircuit, ArithCircuit.castCircuit_hasNonemptySumInputs]
-      exact siteMatCircuit_hasNonemptySumInputs _
+      exact siteMatCircuit_hasNonemptySumInputs hd _
     | succ m =>
       rw [matChainParCircuit, ArithCircuit.castCircuit_hasNonemptySumInputs]
       exact ⟨⟨ih _ (by omega) _, ih _ (by omega) _⟩, matMatMulCircuit_hasNonemptySumInputs χ⟩
 
-private lemma matChainParCircuit_depth_le {χ : ℕ} (k : ℕ)
-    (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+private lemma matChainParCircuit_depth_le {χ d : ℕ} (k : ℕ)
+    (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (matChainParCircuit k A).depth ≤ 3 * Nat.clog 2 (k + 1) + 1 := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
@@ -1563,27 +1535,27 @@ private lemma matChainParCircuit_depth_le {χ : ℕ} (k : ℕ)
       rw [matChainParCircuit, ArithCircuit.castCircuit_depth]
       set l := (m + 2) / 2 - 1
       set r := (m + 2) - (m + 2) / 2 - 1
-      set d := Nat.clog 2 (m + 2)
-      have hd : Nat.clog 2 (l + 1) < d ∧ Nat.clog 2 (r + 1) < d := clog_halves_lt m
-      have hl_clog : Nat.clog 2 (l + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.1
-      have hr_clog : Nat.clog 2 (r + 1) ≤ d - 1 := Nat.le_sub_one_of_lt hd.2
+      set e := Nat.clog 2 (m + 2)
+      have hd : Nat.clog 2 (l + 1) < e ∧ Nat.clog 2 (r + 1) < e := clog_halves_lt m
+      have hl_clog : Nat.clog 2 (l + 1) ≤ e - 1 := Nat.le_sub_one_of_lt hd.1
+      have hr_clog : Nat.clog 2 (r + 1) ≤ e - 1 := Nat.le_sub_one_of_lt hd.2
       have hlr : (l + 1) + (r + 1) = m + 2 := by omega
-      let AL : Fin (l + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      let AL : Fin (l + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun i => A (Fin.cast hlr (Fin.castAdd (r + 1) i))
-      let AR : Fin (r + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      let AR : Fin (r + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun j => A (Fin.cast hlr (Fin.natAdd (l + 1) j))
-      have h1 : (matChainParCircuit l AL).depth ≤ 3 * (d - 1) + 1 :=
+      have h1 : (matChainParCircuit l AL).depth ≤ 3 * (e - 1) + 1 :=
         (ih l (by omega) AL).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 3 hl_clog) 1)
-      have h2 : (matChainParCircuit r AR).depth ≤ 3 * (d - 1) + 1 :=
+      have h2 : (matChainParCircuit r AR).depth ≤ 3 * (e - 1) + 1 :=
         (ih r (by omega) AR).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 3 hr_clog) 1)
       have h3 := matMatMulCircuit_depth_le χ
       change max (matChainParCircuit l AL).depth (matChainParCircuit r AR).depth +
-        (matMatMulCircuit χ).depth ≤ 3 * d + 1
+        (matMatMulCircuit χ).depth ≤ 3 * e + 1
       omega
 
-private lemma matChainParCircuit_numEdges_le {χ : ℕ} (k : ℕ)
-    (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
-    (matChainParCircuit k A).numEdges ≤ (k + 1) * (2 * χ ^ 2) + k * (5 * χ ^ 3) := by
+private lemma matChainParCircuit_numEdges_le {χ d : ℕ} (k : ℕ)
+    (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
+    (matChainParCircuit k A).numEdges ≤ (k + 1) * (d * χ ^ 2) + k * (5 * χ ^ 3) := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
     cases k with
@@ -1603,24 +1575,27 @@ private lemma matChainParCircuit_numEdges_le {χ : ℕ} (k : ℕ)
       have hlr' : l + r + 1 = m + 1 := by omega
       change ((matChainParCircuit l _).numEdges + (matChainParCircuit r _).numEdges) +
         (matMatMulCircuit χ).numEdges ≤ _
-      nlinarith
+      calc _ ≤ ((l + 1) * (d * χ ^ 2) + l * (5 * χ ^ 3)) +
+            ((r + 1) * (d * χ ^ 2) + r * (5 * χ ^ 3)) + 5 * χ ^ 3 := by rw [h3]; gcongr
+        _ = ((l + 1) + (r + 1)) * (d * χ ^ 2) + (l + r + 1) * (5 * χ ^ 3) := by ring
+        _ = _ := by rw [hlr, hlr']
 
-private lemma matChainParCircuit_maxFanIn_le {χ : ℕ} (k : ℕ)
-    (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
-    (matChainParCircuit k A).maxFanIn ≤ max 2 χ := by
+private lemma matChainParCircuit_maxFanIn_le {χ d : ℕ} (k : ℕ)
+    (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
+    (matChainParCircuit k A).maxFanIn ≤ max 2 (max d χ) := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
     cases k with
     | zero =>
       rw [matChainParCircuit, ArithCircuit.castCircuit_maxFanIn]
-      exact (siteMatCircuit_maxFanIn_le _).trans (le_max_left 2 χ)
+      exact (siteMatCircuit_maxFanIn_le _).trans (by omega)
     | succ m =>
       rw [matChainParCircuit, ArithCircuit.castCircuit_maxFanIn]
       exact max_le (max_le (ih _ (by omega) _) (ih _ (by omega) _))
-        (matMatMulCircuit_maxFanIn_le χ)
+        ((matMatMulCircuit_maxFanIn_le χ).trans (by omega))
 
-private lemma matChainParCircuit_numSumRows {χ : ℕ} (k : ℕ)
-    (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+private lemma matChainParCircuit_numSumRows {χ d : ℕ} (k : ℕ)
+    (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (matChainParCircuit k A).numSumRows = 2 * k * χ ^ 3 + (2 * k + 1) * χ ^ 2 := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
@@ -1643,8 +1618,8 @@ private lemma matChainParCircuit_numSumRows {χ : ℕ} (k : ℕ)
       rw [h1, h2, h3]
       nlinarith
 
-private lemma matChainParCircuit_numGates {χ : ℕ} (k : ℕ)
-    (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) :
+private lemma matChainParCircuit_numGates {χ d : ℕ} (k : ℕ)
+    (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) :
     (matChainParCircuit k A).numGates = k * χ ^ 3 + 3 * k + 1 := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
@@ -1667,29 +1642,17 @@ private lemma matChainParCircuit_numGates {χ : ℕ} (k : ℕ)
       rw [h1, h2, h3]
       nlinarith
 
-private lemma matChainParCircuit_eval {χ : ℕ} (k : ℕ)
-    (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin (k + 1) → Fin 2) :
+private lemma matChainParCircuit_eval {χ d : ℕ} (k : ℕ)
+    (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) (v : Fin (k + 1) → Fin d) :
     (matChainParCircuit k A).eval (mpsOneHot v) = matFlat (matChainProd A v) := by
   induction k using Nat.strong_induction_on with
   | h k ih =>
     cases k with
     | zero =>
       rw [matChainParCircuit, matChainProd_one]
-      have hhot : (fun s : Fin 2 =>
-          mpsOneHot v (Fin.cast (by omega : 2 = (0 + 1) * 2) s)) =
-          fun s : Fin 2 => if v 0 = s then 1 else 0 := by
-        funext s
-        unfold mpsOneHot
-        have h1 : (finProdFinEquiv.symm (Fin.cast (by omega : 2 = (0 + 1) * 2) s)).1 = 0 := by
-          ext
-          have hlt := (finProdFinEquiv.symm (Fin.cast (by omega : 2 = (0 + 1) * 2) s)).1.isLt
-          simp only [Fin.val_zero]
-          omega
-        have h2 : (finProdFinEquiv.symm (Fin.cast (by omega : 2 = (0 + 1) * 2) s)).2 = s := by
-          ext
-          simp only [finProdFinEquiv, Equiv.coe_fn_symm_mk, Fin.modNat, Fin.val_cast]
-          exact Nat.mod_eq_of_lt s.isLt
-        rw [h1, h2]
+      have hhot : (fun s : Fin d => mpsOneHot v (Fin.cast (by simp : d = (0 + 1) * d) s)) =
+          fun s : Fin d => if v 0 = s then 1 else 0 :=
+        funext fun s => mpsOneHot_of_val v (by simp)
       funext idx
       rw [ArithCircuit.castCircuit_eval, hhot, siteMatCircuit_eval, Fin.cast_refl, id_eq]
     | succ m =>
@@ -1697,44 +1660,30 @@ private lemma matChainParCircuit_eval {χ : ℕ} (k : ℕ)
       set l := (m + 2) / 2 - 1
       set r := (m + 2) - (m + 2) / 2 - 1
       have hlr : (l + 1) + (r + 1) = m + 2 := by omega
-      have h2 : (l + 1) * 2 + (r + 1) * 2 = (m + 2) * 2 := by omega
-      let AL : Fin (l + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      have h2 : (l + 1) * d + (r + 1) * d = (m + 2) * d := by rw [← Nat.add_mul, hlr]
+      let AL : Fin (l + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun i => A (Fin.cast hlr (Fin.castAdd (r + 1) i))
-      let AR : Fin (r + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      let AR : Fin (r + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun j => A (Fin.cast hlr (Fin.natAdd (l + 1) j))
-      let vL : Fin (l + 1) → Fin 2 := fun i => v (Fin.cast hlr (Fin.castAdd (r + 1) i))
-      let vR : Fin (r + 1) → Fin 2 := fun j => v (Fin.cast hlr (Fin.natAdd (l + 1) j))
-      let vC : Fin ((l + 1) + (r + 1)) → Fin 2 := fun i => v (Fin.cast hlr i)
-      let AC : Fin ((l + 1) + (r + 1)) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      let vL : Fin (l + 1) → Fin d := fun i => v (Fin.cast hlr (Fin.castAdd (r + 1) i))
+      let vR : Fin (r + 1) → Fin d := fun j => v (Fin.cast hlr (Fin.natAdd (l + 1) j))
+      let vC : Fin ((l + 1) + (r + 1)) → Fin d := fun i => v (Fin.cast hlr i)
+      let AC : Fin ((l + 1) + (r + 1)) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun i => A (Fin.cast hlr i)
-      have hhotL : (fun p : Fin ((l + 1) * 2) =>
-          mpsOneHot v (Fin.cast h2 (Fin.castAdd ((r + 1) * 2) p))) = mpsOneHot vL := by
+      have hhotL : (fun p : Fin ((l + 1) * d) =>
+          mpsOneHot v (Fin.cast h2 (Fin.castAdd ((r + 1) * d) p))) = mpsOneHot vL := by
         funext p
-        unfold mpsOneHot vL
-        have h1 : (finProdFinEquiv.symm (Fin.cast h2 (Fin.castAdd ((r + 1) * 2) p))).1 =
-            Fin.cast hlr (Fin.castAdd (r + 1) (finProdFinEquiv.symm p).1) := by
-          ext; simp [finProdFinEquiv]
-        have h2p : (finProdFinEquiv.symm (Fin.cast h2 (Fin.castAdd ((r + 1) * 2) p))).2 =
-            (finProdFinEquiv.symm p).2 := by
-          ext; simp [finProdFinEquiv]
-        rw [h1, h2p]
-      have hhotR : (fun p : Fin ((r + 1) * 2) =>
-          mpsOneHot v (Fin.cast h2 (Fin.natAdd ((l + 1) * 2) p))) = mpsOneHot vR := by
+        obtain ⟨⟨i, s⟩, rfl⟩ := finProdFinEquiv.surjective p
+        rw [mpsOneHot_of_val v (i := Fin.cast hlr (Fin.castAdd (r + 1) i)) (s := s) rfl,
+          mpsOneHot_of_val vL rfl]
+      have hhotR : (fun p : Fin ((r + 1) * d) =>
+          mpsOneHot v (Fin.cast h2 (Fin.natAdd ((l + 1) * d) p))) = mpsOneHot vR := by
         funext p
-        unfold mpsOneHot vR
-        have h1 : (finProdFinEquiv.symm (Fin.cast h2 (Fin.natAdd ((l + 1) * 2) p))).1 =
-            Fin.cast hlr (Fin.natAdd (l + 1) (finProdFinEquiv.symm p).1) := by
-          ext
-          simp only [finProdFinEquiv, Equiv.coe_fn_symm_mk, Fin.divNat, Fin.val_cast,
-            Fin.val_natAdd]
-          omega
-        have h2p : (finProdFinEquiv.symm (Fin.cast h2 (Fin.natAdd ((l + 1) * 2) p))).2 =
-            (finProdFinEquiv.symm p).2 := by
-          ext
-          simp only [finProdFinEquiv, Equiv.coe_fn_symm_mk, Fin.modNat, Fin.val_cast,
-            Fin.val_natAdd]
-          omega
-        rw [h1, h2p]
+        obtain ⟨⟨j, s⟩, rfl⟩ := finProdFinEquiv.surjective p
+        rw [mpsOneHot_of_val v (i := Fin.cast hlr (Fin.natAdd (l + 1) j)) (s := s),
+          mpsOneHot_of_val vR rfl]
+        simp only [finProdFinEquiv_apply_val, Fin.val_cast, Fin.val_natAdd]
+        ring
       have hstep :
           (ArithCircuit.castCircuit h2 rfl
             (.seq (.par (matChainParCircuit l AL) (matChainParCircuit r AR))
@@ -1805,11 +1754,11 @@ private lemma leftContractCircuit_maxFanIn_le {χ : ℕ} (leftVec : Fin χ → �
   exact (leftContractCircuit_row_card_le leftVec j).trans (le_max_right 2 χ)
 
 /-- **Parallel binary-tree MPS contraction arithmetic circuit** for an open-boundary MPS on
-`N ≥ 1` qubits of bond dimension `χ ≥ 1`: evaluates `mps.eval v` identically on `mpsOneHot v`,
-with **logarithmic depth** `≤ 3 * Nat.clog 2 N + 3`, at most `7 * N * χ ^ 3` edges, and fan-in
-`≤ max 2 χ`. -/
-def mpsParCircuit {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) : ArithCircuit ℂ (N * 2) 1 :=
-  have hpred : (N - 1 + 1) * 2 = N * 2 := by omega
+`N ≥ 1` sites of local dimension `d` and bond dimension `χ ≥ 1`: evaluates `mps.eval v`
+identically on `mpsOneHot v`, with **logarithmic depth** `≤ 3 * Nat.clog 2 N + 3`, at most
+`N * (d + 5 * χ) * χ ^ 2` edges, and fan-in `≤ max 2 (max d χ)`. -/
+def mpsParCircuit {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) : ArithCircuit ℂ (N * d) 1 :=
+  have hpred : (N - 1 + 1) * d = N * d := congrArg (· * d) (Nat.sub_add_cancel hN)
   .seq
     (.seq
       (ArithCircuit.castCircuit hpred rfl
@@ -1818,20 +1767,12 @@ def mpsParCircuit {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) : ArithCircui
       (leftContractCircuit mps.leftVec))
     (rightContractCircuit mps.rightVec)
 
-theorem mpsParCircuit_eval {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) (v : Fin N → Fin 2) :
+theorem mpsParCircuit_eval {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) (v : Fin N → Fin d) :
     (mpsParCircuit hN mps).eval (mpsOneHot v) 0 = mps.eval v := by
-  have hpred : (N - 1 + 1) * 2 = N * 2 := by omega
-  let v' : Fin (N - 1 + 1) → Fin 2 := fun i => v (Fin.cast (Nat.sub_add_cancel hN) i)
-  have hhot : (fun p : Fin ((N - 1 + 1) * 2) => mpsOneHot v (Fin.cast hpred p)) =
-      mpsOneHot v' := by
-    funext p
-    unfold mpsOneHot v'
-    have h1 : (finProdFinEquiv.symm (Fin.cast hpred p)).1 =
-        Fin.cast (Nat.sub_add_cancel hN) (finProdFinEquiv.symm p).1 := by
-      ext; simp [finProdFinEquiv]
-    have h2 : (finProdFinEquiv.symm (Fin.cast hpred p)).2 = (finProdFinEquiv.symm p).2 := by
-      ext; simp [finProdFinEquiv]
-    rw [h1, h2]
+  have hpred : (N - 1 + 1) * d = N * d := congrArg (· * d) (Nat.sub_add_cancel hN)
+  let v' : Fin (N - 1 + 1) → Fin d := fun i => v (Fin.cast (Nat.sub_add_cancel hN) i)
+  have hhot : (fun p : Fin ((N - 1 + 1) * d) => mpsOneHot v (Fin.cast hpred p)) =
+      mpsOneHot v' := mpsOneHot_cast (Nat.sub_add_cancel hN) v
   have hprod :
       matChainProd (fun i : Fin (N - 1 + 1) => mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))
         v' = matChainProd mps.tensors v :=
@@ -1847,14 +1788,14 @@ theorem mpsParCircuit_eval {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) (v :
   rw [mpsParCircuit, ArithCircuit.eval_seq, ArithCircuit.eval_seq, hstep,
     leftContractCircuit_eval, rightContractCircuit_eval, openMPS_eval_eq_matChainProd]
 
-lemma mpsParCircuit_hasNonemptySumInputs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
-    (mps : OpenMPS N χ) :
+lemma mpsParCircuit_hasNonemptySumInputs {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d) :
     (mpsParCircuit hN mps).HasNonemptySumInputs := by
   refine ⟨⟨?_, Or.inr (Nat.mul_pos hχ hχ)⟩, Or.inr hχ⟩
   rw [ArithCircuit.castCircuit_hasNonemptySumInputs]
-  exact matChainParCircuit_hasNonemptySumInputs _ _
+  exact matChainParCircuit_hasNonemptySumInputs hd _ _
 
-lemma mpsParCircuit_depth_le {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) :
+lemma mpsParCircuit_depth_le {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) :
     (mpsParCircuit hN mps).depth ≤ 3 * Nat.clog 2 N + 3 := by
   change ((ArithCircuit.castCircuit _ rfl _).depth + 1) + 1 ≤ _
   rw [ArithCircuit.castCircuit_depth]
@@ -1864,8 +1805,8 @@ lemma mpsParCircuit_depth_le {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) :
     congrArg (Nat.clog 2) (Nat.sub_add_cancel hN)
   omega
 
-lemma mpsParCircuit_numEdges_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ) :
-    (mpsParCircuit hN mps).numEdges ≤ 7 * N * χ ^ 3 := by
+lemma mpsParCircuit_numEdges_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ d) :
+    (mpsParCircuit hN mps).numEdges ≤ N * (d + 5 * χ) * χ ^ 2 := by
   change ((ArithCircuit.castCircuit _ rfl _).numEdges + (leftContractCircuit _).numEdges) +
     (rightContractCircuit _).numEdges ≤ _
   rw [ArithCircuit.castCircuit_numEdges]
@@ -1878,20 +1819,23 @@ lemma mpsParCircuit_numEdges_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mp
       _ ≤ χ ^ 3 := Nat.pow_le_pow_right hχ (by omega)
   have hχ23 : χ ^ 2 ≤ χ ^ 3 := Nat.pow_le_pow_right hχ (by omega)
   have hNsub : N - 1 + 1 = N := Nat.sub_add_cancel hN
-  have hmul : (N - 1 + 1) * (2 * χ ^ 2) = N * (2 * χ ^ 2) := by rw [hNsub]
+  have hmul : (N - 1 + 1) * (d * χ ^ 2) = N * (d * χ ^ 2) := by rw [hNsub]
   have hN3 : (N - 1) * χ ^ 3 + χ ^ 3 = N * χ ^ 3 := by
     calc (N - 1) * χ ^ 3 + χ ^ 3 = (N - 1 + 1) * χ ^ 3 := by ring
       _ = N * χ ^ 3 := by rw [hNsub]
-  nlinarith
+  calc _ ≤ ((N - 1 + 1) * (d * χ ^ 2) + (N - 1) * (5 * χ ^ 3)) + χ ^ 2 + χ :=
+        add_le_add (add_le_add h1 h2) h3
+    _ ≤ N * (d * χ ^ 2) + 5 * ((N - 1) * χ ^ 3 + χ ^ 3) := by rw [hmul]; linarith
+    _ = N * (d + 5 * χ) * χ ^ 2 := by rw [hN3]; ring
 
-lemma mpsParCircuit_maxFanIn_le {N χ : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ) :
-    (mpsParCircuit hN mps).maxFanIn ≤ max 2 χ := by
-  refine max_le (max_le ?_ (leftContractCircuit_maxFanIn_le mps.leftVec))
-    (rightContractCircuit_maxFanIn_le mps.rightVec)
+lemma mpsParCircuit_maxFanIn_le {N χ d : ℕ} (hN : 1 ≤ N) (mps : OpenMPS N χ d) :
+    (mpsParCircuit hN mps).maxFanIn ≤ max 2 (max d χ) := by
+  refine max_le (max_le ?_ ((leftContractCircuit_maxFanIn_le mps.leftVec).trans (by omega)))
+    ((rightContractCircuit_maxFanIn_le mps.rightVec).trans (by omega))
   rw [ArithCircuit.castCircuit_maxFanIn]
   exact matChainParCircuit_maxFanIn_le _ _
 
-lemma mpsParCircuit_numSumRows_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ) :
+lemma mpsParCircuit_numSumRows_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ d) :
     (mpsParCircuit hN mps).numSumRows ≤ 4 * N * χ ^ 3 + 1 := by
   change ((ArithCircuit.castCircuit _ rfl _).numSumRows + χ) + 1 ≤ _
   rw [ArithCircuit.castCircuit_numSumRows, matChainParCircuit_numSumRows]
@@ -1902,7 +1846,7 @@ lemma mpsParCircuit_numSumRows_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (
   have hNsub : N - 1 + 1 = N := Nat.sub_add_cancel hN
   nlinarith
 
-lemma mpsParCircuit_numGates_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ) :
+lemma mpsParCircuit_numGates_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ d) :
     (mpsParCircuit hN mps).numGates ≤ 4 * N * χ ^ 3 := by
   change ((ArithCircuit.castCircuit _ rfl _).numGates + 1) + 1 ≤ _
   rw [castCircuit_numGates, matChainParCircuit_numGates]
@@ -1911,31 +1855,31 @@ lemma mpsParCircuit_numGates_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mp
   nlinarith
 
 /-- **Corollary 2 (Part 2 — Logarithmic-depth parallel MPS contraction).**
-Every open-boundary MPS on `N ≥ 1` qubits of bond dimension `χ ≥ 1` whose real and imaginary
-parts are bounded away from `0` by `fMin` is approximated in log-space within `ε` (and fidelity
-`≥ 1 - ε ^ 2`) by a pure `Layer.IsSoftplus` network of **logarithmic depth**
-`O(log N · log χ + log²(log(B / fMin) / ε))` and
-`O(N χ³ + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))` neurons and edges. -/
-theorem mps_parallel_log_depth_softplus_nqs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
-    (mps : OpenMPS N χ) {fMin ε : ℝ} (hfMin : 0 < fMin) (hε : 0 < ε) (hε1 : ε ≤ 1)
-    (hgap : ∀ v : Fin N → Fin 2, fMin ≤ |(mps.eval v).re| ∧ fMin ≤ |(mps.eval v).im|) :
+Every open-boundary MPS on `N ≥ 1` sites of local dimension `d ≥ 1` and bond dimension `χ ≥ 1`
+whose real and imaginary parts are bounded away from `0` by `fMin` is approximated in log-space
+within `ε` (and fidelity `≥ 1 - ε ^ 2`) by a pure `Layer.IsSoftplus` network of **logarithmic
+depth** `O(log N · log (d + χ) + log²(log(B / fMin) / ε))` and
+`O(N (d + χ) χ² + log²(log(B / fMin) / ε) + log(1 / ε) √(1 / ε))` neurons and edges. -/
+theorem mps_parallel_log_depth_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d) {fMin ε : ℝ} (hfMin : 0 < fMin) (hε : 0 < ε) (hε1 : ε ≤ 1)
+    (hgap : ∀ v : Fin N → Fin d, fMin ≤ |(mps.eval v).re| ∧ fMin ≤ |(mps.eval v).im|) :
     let B := open Classical in
       splitComplexOutBound (mpsParCircuit hN mps) fMin (Finset.univ.image mpsOneHot)
     let Q := 24 * (1 + Real.log ((B + 1) / fMin)) / ε
     let L := Real.log (12 * Q) / Real.log 2 + 1
-    ∃ (η : ℝ) (net : Layer (4 * (N * 2)) 2),
+    ∃ (η : ℝ) (net : Layer (4 * (N * d)) 2),
       0 < η ∧
       net.IsSoftplus ∧
       (net.depth : ℝ) ≤
-        ((9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 χ) : ℕ) : ℝ) +
+        ((9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) +
           (10 * L ^ 2 + 6 * L + 5) ∧
       (net.numNeurons : ℝ) ≤
-        ((852 * N * χ ^ 3 : ℕ) : ℝ) +
+        ((N * (116 * d + 620 * χ) * χ ^ 2 : ℕ) : ℝ) +
           (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
       (net.numEdges : ℝ) ≤
-        ((5112 * N * χ ^ 3 : ℕ) : ℝ) +
+        ((N * (696 * d + 3720 * χ) * χ ^ 2 : ℕ) : ℝ) +
           (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
-      (∀ v : Fin N → Fin 2,
+      (∀ v : Fin N → Fin d,
         let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (mps.eval v)‖ ≤ ε) ∧
       1 - ε ^ 2 ≤
@@ -1943,43 +1887,46 @@ theorem mps_parallel_log_depth_softplus_nqs {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1
           let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
           Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))) := by
   classical
+  have : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
   let c := mpsParCircuit hN mps
   have hev : (fun v => c.eval (mpsOneHot v) 0) = mps.eval :=
     funext fun v => mpsParCircuit_eval hN mps v
-  have hgapC : ∀ v : Fin N → Fin 2,
+  have hgapC : ∀ v : Fin N → Fin d,
       fMin ≤ |(c.eval (mpsOneHot v) 0).re| ∧ fMin ≤ |(c.eval (mpsOneHot v) 0).im| := fun v => by
     rw [mpsParCircuit_eval]
     exact hgap v
   obtain ⟨η, net, hη, hsp, hdepth, hneurons, hedges, herr, hfid⟩ :=
     complexAC_to_softplus_nqs_fidelity mpsOneHot c
-      (mpsParCircuit_hasNonemptySumInputs hN hχ mps) hfMin hε hε1 hgapC
+      (mpsParCircuit_hasNonemptySumInputs hN hχ hd mps) hfMin hε hε1 hgapC
   have hcd : c.depth ≤ 3 * Nat.clog 2 N + 3 := mpsParCircuit_depth_le hN mps
-  have hcf : c.maxFanIn ≤ max 2 χ := mpsParCircuit_maxFanIn_le hN mps
-  have hce : c.numEdges ≤ 7 * N * χ ^ 3 := mpsParCircuit_numEdges_le hN hχ mps
+  have hcf : c.maxFanIn ≤ max 2 (max d χ) := mpsParCircuit_maxFanIn_le hN mps
+  have hce : c.numEdges ≤ N * (d + 5 * χ) * χ ^ 2 := mpsParCircuit_numEdges_le hN hχ mps
   have hcr : c.numSumRows ≤ 4 * N * χ ^ 3 + 1 := mpsParCircuit_numSumRows_le hN hχ mps
   have hcg : c.numGates ≤ 4 * N * χ ^ 3 := mpsParCircuit_numGates_le hN hχ mps
   have hdepth_nat :
       3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) ≤
-        9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 χ) := by
+        9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 (max d χ)) := by
     have h1 : 3 * c.depth ≤ 9 * (Nat.clog 2 N + 1) := by omega
-    have h3 : Nat.clog 2 (4 * c.maxFanIn) ≤ Nat.clog 2 (4 * max 2 χ) :=
+    have h3 : Nat.clog 2 (4 * c.maxFanIn) ≤ Nat.clog 2 (4 * max 2 (max d χ)) :=
       Nat.clog_mono_right 2 (Nat.mul_le_mul_left 4 hcf)
     exact Nat.mul_le_mul h1 h3
   have hneurons_nat :
-      116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates ≤ 852 * N * χ ^ 3 := by
+      116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates ≤ N * (116 * d + 620 * χ) * χ ^ 2 := by
     have h1 : 1 ≤ N * χ ^ 3 := Nat.mul_pos hN (Nat.pow_pos hχ)
-    nlinarith
+    calc _ ≤ 116 * (N * (d + 5 * χ) * χ ^ 2) + 4 * (4 * N * χ ^ 3 + 1) + 5 * (4 * N * χ ^ 3) := by
+          gcongr
+      _ ≤ N * (116 * d + 620 * χ) * χ ^ 2 := by linarith
   refine ⟨η, net, hη, hsp, ?_, ?_, ?_, ?_, ?_⟩
   · have hcast : ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) ≤
-        ((9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 χ) : ℕ) : ℝ) :=
+        ((9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) :=
       Nat.cast_le.mpr hdepth_nat
     linarith
   · have hcast : ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) ≤
-        ((852 * N * χ ^ 3 : ℕ) : ℝ) :=
+        ((N * (116 * d + 620 * χ) * χ ^ 2 : ℕ) : ℝ) :=
       Nat.cast_le.mpr hneurons_nat
     linarith
   · have hcast : ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) ≤
-        ((5112 * N * χ ^ 3 : ℕ) : ℝ) :=
+        ((N * (696 * d + 3720 * χ) * χ ^ 2 : ℕ) : ℝ) :=
       Nat.cast_le.mpr (by linarith [hneurons_nat])
     linarith
   · intro v
@@ -2269,36 +2216,37 @@ private lemma splitComplex_matMatMulCircuit_eval_le {χ : ℕ}
     hz (by positivity) hK p
   exact hres.trans_eq (by ring)
 
-private lemma splitComplex_siteMatCircuit_eval_le {χ : ℕ}
-    (A : Fin 2 → Matrix (Fin χ) (Fin χ) ℂ)
+private lemma splitComplex_siteMatCircuit_eval_le {χ d : ℕ}
+    (A : Fin d → Matrix (Fin χ) (Fin χ) ℂ)
     (hA : ∀ s i j, ‖A s i j‖ ≤ 1)
-    {x : Fin (4 * 2) → ℝ} (hx0 : ∀ p, 0 ≤ x p) (hx1 : ∀ p, x p ≤ 1)
+    {x : Fin (4 * d) → ℝ} (hx0 : ∀ p, 0 ≤ x p) (hx1 : ∀ p, x p ≤ 1)
     (p : Fin (4 * (χ * χ))) :
-    (siteMatCircuit A).splitComplex.eval x p ≤ 4 := by
+    (siteMatCircuit A).splitComplex.eval x p ≤ 2 * (d : ℝ) := by
   have hR : ∀ idx : Fin (χ * χ),
-      (∑ s : Fin 2, ‖A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2‖) ≤ 2 :=
+      (∑ s : Fin d, ‖A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2‖) ≤ (d : ℝ) :=
     fun idx => by
-      calc ∑ s : Fin 2, ‖A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2‖
-          ≤ ∑ _s : Fin 2, (1 : ℝ) := Finset.sum_le_sum fun s _ => hA s _ _
-        _ = 2 := by simp
+      calc ∑ s : Fin d, ‖A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2‖
+          ≤ ∑ _s : Fin d, (1 : ℝ) := Finset.sum_le_sum fun s _ => hA s _ _
+        _ = (d : ℝ) := by simp
   have h := splitComplex_wsum_eval_le
     (fun idx s => A s (finProdFinEquiv.symm idx).1 (finProdFinEquiv.symm idx).2)
     hx0 hx1 zero_le_one hR p
-  exact h.trans_eq (by norm_num)
+  exact h.trans_eq (mul_one _)
 
-private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ)
+private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ d : ℕ} (hχ : 1 ≤ χ) (hd : 1 ≤ d)
     (leftVec : Fin χ → ℂ) (hL : ∀ i, ‖leftVec i‖ ≤ 1) :
-    {k : ℕ} → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+    {k : ℕ} → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
       (∀ t s i j, ‖A t s i j‖ ≤ 1) →
-      {x : Fin (4 * ((k + 1) * 2)) → ℝ} →
+      {x : Fin (4 * ((k + 1) * d)) → ℝ} →
       (∀ p, 0 ≤ x p) → (∀ p, x p ≤ 1) →
       ∀ p : Fin (4 * χ),
-        (mpsSeqPrefixCircuit leftVec A).splitComplex.eval x p ≤ (16 * (χ : ℝ)) ^ (k + 1)
+        (mpsSeqPrefixCircuit leftVec A).splitComplex.eval x p ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ (k + 1)
   | 0, A, hA, x, hx0, hx1, p => by
       have hR : ∀ j : Fin χ,
-          (∑ q : Fin (1 * 2), ‖(leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j‖) ≤ 2 * (χ : ℝ) := by
+          (∑ q : Fin (1 * d), ‖(leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j‖) ≤
+            (d : ℝ) * (χ : ℝ) := by
         intro j
-        have hent : ∀ s : Fin 2, ‖(leftVec ᵥ* A 0 s) j‖ ≤ (χ : ℝ) := fun s => by
+        have hent : ∀ s : Fin d, ‖(leftVec ᵥ* A 0 s) j‖ ≤ (χ : ℝ) := fun s => by
           rw [Matrix.vecMul, dotProduct]
           calc ‖∑ i : Fin χ, leftVec i * A 0 s i j‖
               ≤ ∑ i : Fin χ, ‖leftVec i * A 0 s i j‖ := norm_sum_le _ _
@@ -2307,21 +2255,21 @@ private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ �
                 rw [norm_mul]
                 nlinarith [norm_nonneg (leftVec i), norm_nonneg (A 0 s i j), hL i, hA 0 s i j]
             _ = (χ : ℝ) := by simp
-        calc ∑ q : Fin (1 * 2), ‖(leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j‖
-            ≤ ∑ _q : Fin (1 * 2), (χ : ℝ) := Finset.sum_le_sum fun q _ => hent _
-          _ = 2 * (χ : ℝ) := by simp [mul_comm]
+        calc ∑ q : Fin (1 * d), ‖(leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j‖
+            ≤ ∑ _q : Fin (1 * d), (χ : ℝ) := Finset.sum_le_sum fun q _ => hent _
+          _ = (d : ℝ) * (χ : ℝ) := by simp
       have h := splitComplex_wsum_eval_le
         (fun j q => (leftVec ᵥ* A 0 (finProdFinEquiv.symm q).2) j)
         hx0 hx1 zero_le_one hR p
       have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
       rw [pow_one]
-      exact h.trans (by linarith)
+      exact h.trans (by nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) d) hχ0])
   | k + 1, A, hA, x, hx0, hx1, p => by
       rw [mpsSeqPrefixCircuit, splitComplex_castCircuit_eval]
       simp only [ArithCircuit.splitComplex, ArithCircuit.eval_seq]
-      set x' : Fin (4 * ((k + 1) * 2 + 2)) → ℝ :=
-        fun q => x (Fin.cast (congrArg (4 * ·) (by omega : (k + 1) * 2 + 2 = (k + 2) * 2)) q)
-      set y := (ArithCircuit.castCircuit (Nat.mul_add 4 ((k + 1) * 2) 2).symm
+      set x' : Fin (4 * ((k + 1) * d + d)) → ℝ :=
+        fun q => x (Fin.cast (congrArg (4 * ·) (Nat.succ_mul (k + 1) d).symm) q)
+      set y := (ArithCircuit.castCircuit (Nat.mul_add 4 ((k + 1) * d) d).symm
         (Nat.mul_add 4 χ (χ * χ)).symm
         (ArithCircuit.par
           (mpsSeqPrefixCircuit leftVec fun i : Fin (k + 1) => A i.castSucc).splitComplex
@@ -2332,7 +2280,7 @@ private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ �
               exact ⟨ArithCircuit.splitComplex_isNonneg _, ArithCircuit.splitComplex_isNonneg _⟩)
           (fun _ => hx0 _)
       have hyL : ∀ (i : Fin χ) (r : Fin 4),
-          y (quadIdx (Fin.castAdd (χ * χ) i) r) ≤ (16 * (χ : ℝ)) ^ (k + 1) := fun i r => by
+          y (quadIdx (Fin.castAdd (χ * χ) i) r) ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ (k + 1) := fun i r => by
         dsimp only [y]
         rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
         have hidx : Fin.cast (Nat.mul_add 4 χ (χ * χ)).symm.symm
@@ -2340,11 +2288,11 @@ private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ �
             Fin.castAdd (4 * (χ * χ)) (quadIdx i r) := by
           ext; dsimp [quadIdx]
         rw [hidx, Fin.append_left]
-        exact splitComplex_mpsSeqPrefixCircuit_eval_le hχ leftVec hL
+        exact splitComplex_mpsSeqPrefixCircuit_eval_le hχ hd leftVec hL
           (fun t => A t.castSucc) (fun t s i' j' => hA t.castSucc s i' j')
           (fun _ => hx0 _) (fun _ => hx1 _) _
       have hyR : ∀ (idx : Fin (χ * χ)) (s : Fin 4),
-          y (quadIdx (Fin.natAdd χ idx) s) ≤ 4 := fun idx s => by
+          y (quadIdx (Fin.natAdd χ idx) s) ≤ 2 * (d : ℝ) := fun idx s => by
         dsimp only [y]
         rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
         have hidx : Fin.cast (Nat.mul_add 4 χ (χ * χ)).symm.symm
@@ -2355,20 +2303,21 @@ private lemma splitComplex_mpsSeqPrefixCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ �
         exact splitComplex_siteMatCircuit_eval_le (A (Fin.last (k + 1)))
           (fun s' i' j' => hA (Fin.last (k + 1)) s' i' j')
           (fun _ => hx0 _) (fun _ => hx1 _) _
-      have hres := splitComplex_vecMatMulCircuit_eval_le hy0 (by positivity) (by norm_num)
+      have hres := splitComplex_vecMatMulCircuit_eval_le hy0 (by positivity) (by positivity)
         hyL hyR (Fin.cast (congrArg (4 * ·) (rfl : χ = χ)).symm p)
       calc (vecMatMulCircuit χ).splitComplex.eval y
               (Fin.cast (congrArg (4 * ·) (rfl : χ = χ)).symm p)
-          ≤ 4 * (χ : ℝ) * (16 * (χ : ℝ)) ^ (k + 1) * 4 := hres
-        _ = (16 * (χ : ℝ)) ^ (k + 2) := by rw [pow_succ]; ring
+          ≤ 4 * (χ : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ (k + 1) * (2 * (d : ℝ)) := hres
+        _ = (8 * (d : ℝ) * (χ : ℝ)) ^ (k + 2) := by rw [pow_succ]; ring
 
-private lemma splitComplex_matChainParCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ) :
-    (k : ℕ) → (A : Fin (k + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ) →
+private lemma splitComplex_matChainParCircuit_eval_le {χ d : ℕ} (hχ : 1 ≤ χ) (hd : 1 ≤ d) :
+    (k : ℕ) → (A : Fin (k + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ) →
       (∀ t s i j, ‖A t s i j‖ ≤ 1) →
-      {x : Fin (4 * ((k + 1) * 2)) → ℝ} →
+      {x : Fin (4 * ((k + 1) * d)) → ℝ} →
       (∀ p, 0 ≤ x p) → (∀ p, x p ≤ 1) →
       ∀ p : Fin (4 * (χ * χ)),
-        (matChainParCircuit k A).splitComplex.eval x p ≤ 4 * (16 * (χ : ℝ)) ^ k := by
+        (matChainParCircuit k A).splitComplex.eval x p ≤
+          2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ k := by
   intro k
   induction k using Nat.strong_induction_on with
   | h k ih =>
@@ -2386,14 +2335,14 @@ private lemma splitComplex_matChainParCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ
       set r := (m + 2) - (m + 2) / 2 - 1
       have hlr : (l + 1) + (r + 1) = m + 2 := by omega
       have hlr' : l + r + 1 = m + 1 := by omega
-      set AL : Fin (l + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      set AL : Fin (l + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun i => A (Fin.cast hlr (Fin.castAdd (r + 1) i))
-      set AR : Fin (r + 1) → Fin 2 → Matrix (Fin χ) (Fin χ) ℂ :=
+      set AR : Fin (r + 1) → Fin d → Matrix (Fin χ) (Fin χ) ℂ :=
         fun j => A (Fin.cast hlr (Fin.natAdd (l + 1) j))
-      set x' : Fin (4 * ((l + 1) * 2 + (r + 1) * 2)) → ℝ :=
-        fun q => x (Fin.cast (congrArg (4 * ·) (by omega :
-          (l + 1) * 2 + (r + 1) * 2 = (m + 2) * 2)) q)
-      set y := (ArithCircuit.castCircuit (Nat.mul_add 4 ((l + 1) * 2) ((r + 1) * 2)).symm
+      set x' : Fin (4 * ((l + 1) * d + (r + 1) * d)) → ℝ :=
+        fun q => x (Fin.cast (congrArg (4 * ·) (by rw [← Nat.add_mul, hlr] :
+          (l + 1) * d + (r + 1) * d = (m + 2) * d)) q)
+      set y := (ArithCircuit.castCircuit (Nat.mul_add 4 ((l + 1) * d) ((r + 1) * d)).symm
         (Nat.mul_add 4 (χ * χ) (χ * χ)).symm
         (ArithCircuit.par (matChainParCircuit l AL).splitComplex
           (matChainParCircuit r AR).splitComplex)).eval x'
@@ -2403,7 +2352,8 @@ private lemma splitComplex_matChainParCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ
               exact ⟨ArithCircuit.splitComplex_isNonneg _, ArithCircuit.splitComplex_isNonneg _⟩)
           (fun _ => hx0 _)
       have hyL : ∀ (idx : Fin (χ * χ)) (q : Fin 4),
-          y (quadIdx (Fin.castAdd (χ * χ) idx) q) ≤ 4 * (16 * (χ : ℝ)) ^ l := fun idx q => by
+          y (quadIdx (Fin.castAdd (χ * χ) idx) q) ≤
+            2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ l := fun idx q => by
         dsimp only [y]
         rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
         have hidx : Fin.cast (Nat.mul_add 4 (χ * χ) (χ * χ)).symm.symm
@@ -2413,7 +2363,8 @@ private lemma splitComplex_matChainParCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ
         rw [hidx, Fin.append_left]
         exact ih l (by omega) AL (fun t s i j => hA _ s i j) (fun _ => hx0 _) (fun _ => hx1 _) _
       have hyR : ∀ (idx : Fin (χ * χ)) (q : Fin 4),
-          y (quadIdx (Fin.natAdd (χ * χ) idx) q) ≤ 4 * (16 * (χ : ℝ)) ^ r := fun idx q => by
+          y (quadIdx (Fin.natAdd (χ * χ) idx) q) ≤
+            2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ r := fun idx q => by
         dsimp only [y]
         rw [ArithCircuit.castCircuit_eval, ArithCircuit.eval_par]
         have hidx : Fin.cast (Nat.mul_add 4 (χ * χ) (χ * χ)).symm.symm
@@ -2426,10 +2377,11 @@ private lemma splitComplex_matChainParCircuit_eval_le {χ : ℕ} (hχ : 1 ≤ χ
         hyL hyR (Fin.cast (congrArg (4 * ·) (rfl : χ * χ = χ * χ)).symm p)
       calc (matMatMulCircuit χ).splitComplex.eval y
               (Fin.cast (congrArg (4 * ·) (rfl : χ * χ = χ * χ)).symm p)
-          ≤ 4 * (χ : ℝ) * (4 * (16 * (χ : ℝ)) ^ l) * (4 * (16 * (χ : ℝ)) ^ r) := hres
-        _ = 4 * ((16 * (χ : ℝ)) ^ (l + r + 1)) := by
+          ≤ 4 * (χ : ℝ) * (2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ l) *
+              (2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ r) := hres
+        _ = 2 * (d : ℝ) * ((8 * (d : ℝ) * (χ : ℝ)) ^ (l + r + 1)) := by
             rw [pow_succ, pow_add]; ring
-        _ = 4 * (16 * (χ : ℝ)) ^ (m + 1) := by rw [hlr']
+        _ = 2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ (m + 1) := by rw [hlr']
 
 private lemma splitComplex_leftContractCircuit_eval_le {χ : ℕ}
     (leftVec : Fin χ → ℂ) (hL : ∀ i, ‖leftVec i‖ ≤ 1)
@@ -2464,7 +2416,7 @@ private lemma splitComplex_rightContractCircuit_eval_le {χ : ℕ}
       _ = (χ : ℝ) := by simp
   exact splitComplex_wsum_eval_le _ hx0 hxM hM hrow p
 
-private lemma encodeComplex_mpsOneHot_le_one {N : ℕ} (v : Fin N → Fin 2) (p : Fin (4 * (N * 2))) :
+private lemma encodeComplex_mpsOneHot_le_one {N d : ℕ} (v : Fin N → Fin d) (p : Fin (4 * (N * d))) :
     encodeComplex (mpsOneHot v) p ≤ 1 := by
   unfold encodeComplex mpsOneHot
   split_ifs
@@ -2472,25 +2424,26 @@ private lemma encodeComplex_mpsOneHot_le_one {N : ℕ} (v : Fin N → Fin 2) (p 
   · rw [complexQuad_zero]; exact zero_le_one
 
 /-- Explicit split-circuit bound for `mpsSeqCircuit` when every MPS entry has modulus `≤ 1`. -/
-theorem mpsSeqCircuit_splitComplex_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ)
+theorem mpsSeqCircuit_splitComplex_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d)
     (hL : ∀ i : Fin χ, ‖mps.leftVec i‖ ≤ 1)
-    (hT : ∀ (k : Fin N) (s : Fin 2) (i j : Fin χ), ‖mps.tensors k s i j‖ ≤ 1)
+    (hT : ∀ (k : Fin N) (s : Fin d) (i j : Fin χ), ‖mps.tensors k s i j‖ ≤ 1)
     (hR : ∀ j : Fin χ, ‖mps.rightVec j‖ ≤ 1)
-    (v : Fin N → Fin 2) (r : Fin 4) :
+    (v : Fin N → Fin d) (r : Fin 4) :
     (mpsSeqCircuit hN mps).splitComplex.eval (encodeComplex (mpsOneHot v)) (quadIdx 0 r) ≤
-      (16 * (χ : ℝ)) ^ (N + 1) := by
+      (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1) := by
   simp only [mpsSeqCircuit, ArithCircuit.splitComplex, ArithCircuit.eval_seq]
-  set mid := (ArithCircuit.castCircuit (by omega : (N - 1 + 1) * 2 = N * 2) rfl
+  set mid := (ArithCircuit.castCircuit (congrArg (· * d) (Nat.sub_add_cancel hN)) rfl
     (mpsSeqPrefixCircuit mps.leftVec fun i : Fin (N - 1 + 1) =>
       mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))).splitComplex.eval
     (encodeComplex (mpsOneHot v))
   have hmid0 : ∀ p, 0 ≤ mid p :=
     ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _)
       (encodeComplex_nonneg _)
-  have hmid_le : ∀ p, mid p ≤ (16 * (χ : ℝ)) ^ N := fun p => by
+  have hmid_le : ∀ p, mid p ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ N := fun p => by
     dsimp only [mid]
     rw [splitComplex_castCircuit_eval]
-    refine (splitComplex_mpsSeqPrefixCircuit_eval_le hχ mps.leftVec hL
+    refine (splitComplex_mpsSeqPrefixCircuit_eval_le hχ hd mps.leftVec hL
       (fun i : Fin (N - 1 + 1) => mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))
       (fun t s i j => hT _ s i j)
       (fun _ => encodeComplex_nonneg _ _)
@@ -2498,89 +2451,90 @@ theorem mpsSeqCircuit_splitComplex_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ �
     rw [Nat.sub_add_cancel hN]
   have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hmid0 hmid_le
     (by positivity) (quadIdx 0 r)
-  have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
-  have hpow0 : (0 : ℝ) ≤ (16 * (χ : ℝ)) ^ N := by positivity
+  have hd1 : (1 : ℝ) ≤ (d : ℝ) := by exact_mod_cast hd
+  have hpow0 : (0 : ℝ) ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ N := by positivity
   calc (rightContractCircuit mps.rightVec).splitComplex.eval mid (quadIdx 0 r)
-      ≤ 2 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := hres
-    _ ≤ 16 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := by nlinarith
-    _ = (16 * (χ : ℝ)) ^ (N + 1) := by rw [pow_succ']
+      ≤ 2 * (χ : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ N := hres
+    _ ≤ 8 * (d : ℝ) * (χ : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ N := by gcongr; linarith
+    _ = (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1) := by rw [pow_succ']
 
 /-- Explicit split-circuit bound for `mpsParCircuit` when every MPS entry has modulus `≤ 1`. -/
-theorem mpsParCircuit_splitComplex_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (mps : OpenMPS N χ)
+theorem mpsParCircuit_splitComplex_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d)
     (hL : ∀ i : Fin χ, ‖mps.leftVec i‖ ≤ 1)
-    (hT : ∀ (k : Fin N) (s : Fin 2) (i j : Fin χ), ‖mps.tensors k s i j‖ ≤ 1)
+    (hT : ∀ (k : Fin N) (s : Fin d) (i j : Fin χ), ‖mps.tensors k s i j‖ ≤ 1)
     (hR : ∀ j : Fin χ, ‖mps.rightVec j‖ ≤ 1)
-    (v : Fin N → Fin 2) (r : Fin 4) :
+    (v : Fin N → Fin d) (r : Fin 4) :
     (mpsParCircuit hN mps).splitComplex.eval (encodeComplex (mpsOneHot v)) (quadIdx 0 r) ≤
-      (16 * (χ : ℝ)) ^ (N + 1) := by
+      (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1) := by
   simp only [mpsParCircuit, ArithCircuit.splitComplex, ArithCircuit.eval_seq]
-  set mat := (ArithCircuit.castCircuit (by omega : (N - 1 + 1) * 2 = N * 2) rfl
+  set mat := (ArithCircuit.castCircuit (congrArg (· * d) (Nat.sub_add_cancel hN)) rfl
     (matChainParCircuit (N - 1) fun i : Fin (N - 1 + 1) =>
       mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))).splitComplex.eval
     (encodeComplex (mpsOneHot v))
   have hmat0 : ∀ p, 0 ≤ mat p :=
     ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _)
       (encodeComplex_nonneg _)
-  have hmat_le : ∀ p, mat p ≤ 4 * (16 * (χ : ℝ)) ^ (N - 1) := fun p => by
+  have hmat_le : ∀ p, mat p ≤ 2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1) := fun p => by
     dsimp only [mat]
     rw [splitComplex_castCircuit_eval]
-    exact splitComplex_matChainParCircuit_eval_le hχ (N - 1)
+    exact splitComplex_matChainParCircuit_eval_le hχ hd (N - 1)
       (fun i : Fin (N - 1 + 1) => mps.tensors (Fin.cast (Nat.sub_add_cancel hN) i))
       (fun t s i j => hT _ s i j)
       (fun _ => encodeComplex_nonneg _ _) (fun _ => encodeComplex_mpsOneHot_le_one v _) _
   set vec := (leftContractCircuit mps.leftVec).splitComplex.eval mat
   have hvec0 : ∀ p, 0 ≤ vec p :=
     ArithCircuit.eval_nonneg_of_isNonneg (ArithCircuit.splitComplex_isNonneg _) hmat0
-  have hvec_le : ∀ p, vec p ≤ (16 * (χ : ℝ)) ^ N := fun p => by
+  have hvec_le : ∀ p, vec p ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ N := fun p => by
     have h1 := splitComplex_leftContractCircuit_eval_le mps.leftVec hL hmat0 hmat_le
       (by positivity) p
-    have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
-    have hpow0 : (0 : ℝ) ≤ (16 * (χ : ℝ)) ^ (N - 1) := by positivity
-    calc vec p ≤ 2 * (χ : ℝ) * (4 * (16 * (χ : ℝ)) ^ (N - 1)) := h1
-      _ ≤ 16 * (χ : ℝ) * (16 * (χ : ℝ)) ^ (N - 1) := by nlinarith
-      _ = (16 * (χ : ℝ)) ^ (N - 1 + 1) := by rw [pow_succ']
-      _ = (16 * (χ : ℝ)) ^ N := by rw [Nat.sub_add_cancel hN]
+    calc vec p ≤ 2 * (χ : ℝ) * (2 * (d : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1)) := h1
+      _ ≤ 8 * (d : ℝ) * (χ : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1) := by
+          have : 0 ≤ (d : ℝ) * χ * (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1) := by positivity
+          linarith
+      _ = (8 * (d : ℝ) * (χ : ℝ)) ^ (N - 1 + 1) := by rw [pow_succ']
+      _ = (8 * (d : ℝ) * (χ : ℝ)) ^ N := by rw [Nat.sub_add_cancel hN]
   have hres := splitComplex_rightContractCircuit_eval_le mps.rightVec hR hvec0 hvec_le
     (by positivity) (quadIdx 0 r)
-  have hχ0 : (0 : ℝ) ≤ (χ : ℝ) := Nat.cast_nonneg χ
-  have hpow0 : (0 : ℝ) ≤ (16 * (χ : ℝ)) ^ N := by positivity
+  have hd1 : (1 : ℝ) ≤ (d : ℝ) := by exact_mod_cast hd
+  have hpow0 : (0 : ℝ) ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ N := by positivity
   calc (rightContractCircuit mps.rightVec).splitComplex.eval vec (quadIdx 0 r)
-      ≤ 2 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := hres
-    _ ≤ 16 * (χ : ℝ) * (16 * (χ : ℝ)) ^ N := by nlinarith
-    _ = (16 * (χ : ℝ)) ^ (N + 1) := by rw [pow_succ']
+      ≤ 2 * (χ : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ N := hres
+    _ ≤ 8 * (d : ℝ) * (χ : ℝ) * (8 * (d : ℝ) * (χ : ℝ)) ^ N := by gcongr; linarith
+    _ = (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1) := by rw [pow_succ']
 
-/-- `splitComplexOutBound` for `mpsSeqCircuit` is explicitly bounded by `(16 * χ) ^ (N + 1)`
-whenever every MPS entry has modulus `≤ 1` and `fMin ≤ (16 * χ) ^ (N + 1)`. -/
-theorem splitComplexOutBound_mpsSeqCircuit_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
-    (mps : OpenMPS N χ) (hL : ∀ i, ‖mps.leftVec i‖ ≤ 1)
+/-- `splitComplexOutBound` for `mpsSeqCircuit` is explicitly bounded by `(8 * d * χ) ^ (N + 1)`
+whenever every MPS entry has modulus `≤ 1` and `fMin ≤ (8 * d * χ) ^ (N + 1)`. -/
+theorem splitComplexOutBound_mpsSeqCircuit_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d) (hL : ∀ i, ‖mps.leftVec i‖ ≤ 1)
     (hT : ∀ k s i j, ‖mps.tensors k s i j‖ ≤ 1) (hR : ∀ j, ‖mps.rightVec j‖ ≤ 1)
-    {fMin : ℝ} (hfMin : fMin ≤ (16 * (χ : ℝ)) ^ (N + 1)) :
+    {fMin : ℝ} (hfMin : fMin ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1)) :
     (open Classical in
       splitComplexOutBound (mpsSeqCircuit hN mps) fMin (Finset.univ.image mpsOneHot)) ≤
-      (16 * (χ : ℝ)) ^ (N + 1) := by
+      (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1) := by
   classical
   unfold splitComplexOutBound
   split_ifs with hne
   · refine max_le hfMin (Finset.sup'_le _ _ fun z hz => ?_)
     obtain ⟨v, _, rfl⟩ := Finset.mem_image.mp hz
-    exact Finset.sup'_le _ _ fun r _ => mpsSeqCircuit_splitComplex_le hN hχ mps hL hT hR v r
+    exact Finset.sup'_le _ _ fun r _ => mpsSeqCircuit_splitComplex_le hN hχ hd mps hL hT hR v r
   · exact hfMin
 
-/-- `splitComplexOutBound` for `mpsParCircuit` is explicitly bounded by `(16 * χ) ^ (N + 1)`
-whenever every MPS entry has modulus `≤ 1` and `fMin ≤ (16 * χ) ^ (N + 1)`. -/
-theorem splitComplexOutBound_mpsParCircuit_le {N χ : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ)
-    (mps : OpenMPS N χ) (hL : ∀ i, ‖mps.leftVec i‖ ≤ 1)
+/-- `splitComplexOutBound` for `mpsParCircuit` is explicitly bounded by `(8 * d * χ) ^ (N + 1)`
+whenever every MPS entry has modulus `≤ 1` and `fMin ≤ (8 * d * χ) ^ (N + 1)`. -/
+theorem splitComplexOutBound_mpsParCircuit_le {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ χ) (hd : 1 ≤ d)
+    (mps : OpenMPS N χ d) (hL : ∀ i, ‖mps.leftVec i‖ ≤ 1)
     (hT : ∀ k s i j, ‖mps.tensors k s i j‖ ≤ 1) (hR : ∀ j, ‖mps.rightVec j‖ ≤ 1)
-    {fMin : ℝ} (hfMin : fMin ≤ (16 * (χ : ℝ)) ^ (N + 1)) :
+    {fMin : ℝ} (hfMin : fMin ≤ (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1)) :
     (open Classical in
       splitComplexOutBound (mpsParCircuit hN mps) fMin (Finset.univ.image mpsOneHot)) ≤
-      (16 * (χ : ℝ)) ^ (N + 1) := by
+      (8 * (d : ℝ) * (χ : ℝ)) ^ (N + 1) := by
   classical
   unfold splitComplexOutBound
   split_ifs with hne
   · refine max_le hfMin (Finset.sup'_le _ _ fun z hz => ?_)
     obtain ⟨v, _, rfl⟩ := Finset.mem_image.mp hz
-    exact Finset.sup'_le _ _ fun r _ => mpsParCircuit_splitComplex_le hN hχ mps hL hT hR v r
+    exact Finset.sup'_le _ _ fun r _ => mpsParCircuit_splitComplex_le hN hχ hd mps hL hT hR v r
   · exact hfMin
 
 end SplitBounds

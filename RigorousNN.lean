@@ -7,7 +7,10 @@ import RigorousNN.NN.FlashAttention
 import RigorousNN.NN.AttentionCost
 import RigorousNN.NN.ExternalMemory
 import RigorousNN.NN.FlashAttentionIO
+import RigorousNN.NN.BlockMatrixIO
 import RigorousNN.NN.StandardAttentionIO
+import RigorousNN.NN.AttentionGradient
+import RigorousNN.NN.FlashAttentionBackward
 import RigorousNN.NN.MatmulIO
 import RigorousNN.NN.Lipschitz
 import RigorousNN.NN.Loss
@@ -37,6 +40,10 @@ import RigorousNN.FNN.MinWidthUAT
 import RigorousNN.FNN.YarotskySobolev
 import RigorousNN.FNN.SobolevTaylor
 import RigorousNN.FNN.DepthLowerBoundC2
+import RigorousNN.FNN.SignPatterns
+import RigorousNN.FNN.NetworkVC
+import RigorousNN.FNN.NetworkLowerBound
+import RigorousNN.FNN.ContinuousWidths
 import RigorousNN.FNN.AdaptiveNetwork
 import RigorousNN.FNN.FourierBarron
 import RigorousNN.FNN.BarronTheorem
@@ -45,6 +52,7 @@ import RigorousNN.FNN.HornikLp
 import RigorousNN.FNN.SuperConvergence
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
+import RigorousNN.RBM.DeepBelief
 import RigorousNN.RBM.Entanglement
 import RigorousNN.Stabilizer.Gadgets
 import RigorousNN.Stabilizer.NormalForm
@@ -68,6 +76,9 @@ import RigorousNN.ConstructiveDBM.TFI
 import RigorousNN.ConstructiveDBM.Heisenberg
 import RigorousNN.ConstructiveDBM.Strang
 import RigorousNN.Autoregressive.TensorialRNN
+import RigorousNN.Autoregressive.TensorRNN
+import RigorousNN.Autoregressive.OpenMPSTensorRNN
+import RigorousNN.Autoregressive.TensorRNNAreaLaw
 import RigorousNN.Autoregressive.CanonicalMPS
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead
@@ -78,6 +89,7 @@ import RigorousNN.NTC.ComplexSplit
 import RigorousNN.NTC.SoftplusInverse
 import RigorousNN.NTC.LogPolarReadout
 import RigorousNN.NTC.TensorContraction
+import RigorousNN.NTC.PEPSSeparation
 import RigorousNN.NTC.ChainGroundState
 import RigorousNN.NTC.StripGroundState
 

@@ -6,7 +6,7 @@
 
 \input{command}
 
-\title{Yarotsky (2017): Square and Product Networks, Sobolev Functions, and the $C^2$ Lower Bound}
+\title{Yarotsky (2017): Square and Product Networks, Sobolev Functions, and Lower Bounds}
 \author{}
 \date{\today}
 
@@ -29,6 +29,10 @@ Theorem~2 states that for $f \in F_{1,1}$, a function on $[0,1]$ that is bounded
 
 Theorem~6 states that for $f \in C^2([0,1]^d)$ not affine on the cube and for fixed $L$, a depth-$L$ $\operatorname{ReLU}$ network approximating $f$ with error $\varepsilon \in (0,1)$ has at least $c\,\varepsilon^{-1/(2(L-2))}$ weights and computation units, with $c = c(f, L) > 0$. The source counts the input and the output as layers, so $L - 2$ is the number of hidden layers.
 
+Theorem~3 is quoted from DeVore, Howard, and Micchelli~\cite{DeVoreHowardMicchelli1989}. Let $\eta$ be any map from $\mathbb{R}^W$ to $C([0,1]^d)$ and let $\mathcal{M} : F_{n,d} \to \mathbb{R}^W$ be continuous with $\|f - \eta(\mathcal{M}(f))\|_\infty \le \varepsilon$ for all $f \in F_{n,d}$. Then $W \ge c\,\varepsilon^{-d/n}$.
+
+Theorem~4 concerns one architecture that expresses every function of $F_{n,d}$ with error $\varepsilon$. Part~(a) states that it has at least $c\,\varepsilon^{-d/(2n)}$ weights for $\varepsilon \in (0,1)$. Part~(b) states that it has at least $c_2\,\varepsilon^{-d/n} \ln^{-2p-1}(1/\varepsilon)$ weights if its depth is at most $c_1 \ln^p(1/\varepsilon)$ and $\varepsilon \in (0,\tfrac12)$. Theorem~5 states that there is a function $f \in W^{n,\infty}([0,1]^d)$ for which the least number of hidden units of a network that approximates $f$ with error $\varepsilon$ is not $o(\varepsilon^{-d/(9n)})$ as $\varepsilon \to 0$.
+
 \section{The formal results}
 
 \paragraph{Square and product.} The formal development\footnote{Formal declarations: \leanid{RigorousNN.FNN.yarotskySum_sub_sq}, \leanid{RigorousNN.FNN.relu_square_approx}, \leanid{RigorousNN.NN.Layer.square_error_lower_bound}, and \leanid{RigorousNN.FNN.relu_square_depth_separation} in \doclink{RigorousNN/FNN/DeepSquare}; \leanid{RigorousNN.FNN.relu_product_approx} and \leanid{RigorousNN.FNN.signedProductNet_error} in \doclink{RigorousNN/FNN/DeepProduct}; \leanid{RigorousNN.FNN.relu_pow_two_pow_approx} in \doclink{RigorousNN/FNN/DeepPower}.} proves the exact remainder formula
@@ -45,6 +49,12 @@ From it, a $\operatorname{ReLU}$ network with $k + 1$ hidden layers of width $3$
 
 \paragraph{Theorem~6.} The lower bound\footnote{\leanid{RigorousNN.FNN.c2_depth_lower_bound} in \doclink{RigorousNN/FNN/DepthLowerBoundC2}; the network model is \leanid{RigorousNN.FNN.ReLUNetwork}.} is proved for every $C^2$ function on the cube that is not affine there, and for the networks of the source: hidden units in layers, connections from any layer to any later one, and an affine output unit. With $H \ge 1$ hidden layers there are at least $c\,\varepsilon^{-1/(2H)}$ computation units, and at least as many weights, counted as in the source by one weight for each connection and one for each unit.
 
+\paragraph{Theorem~3.} The theorem\footnote{\leanid{RigorousNN.FNN.continuous_width_lower_bound} in \doclink{RigorousNN/FNN/ContinuousWidths}, from \leanid{RigorousNN.FNN.exists_far_of_continuousOn} there.} is proved for all $d$, all $n \ge 1$, $W \ge 1$ and $\varepsilon > 0$. The map $\mathcal{M}$ is continuous in the norm of $W^{n,\infty}$, the strongest of the usual topologies, so the hypothesis is the weakest one. The values of $\eta$ may be any functions. The constant depends on $d$ and $n$; the source fixes both, but then says that $c$ depends only on $n$, and this uniformity in $d$ is not proved here.
+
+\paragraph{Theorem~4.} Both parts\footnote{\leanid{RigorousNN.FNN.yarotsky_vc_lower_bound}, \leanid{RigorousNN.FNN.yarotsky_vc_lower_bound_of_depth}, and \leanid{RigorousNN.FNN.vc_lower_bound_of_depth} in \doclink{RigorousNN/FNN/NetworkLowerBound}, from \leanid{RigorousNN.FNN.ReLUArchitecture.Shatters.card_le} and \leanid{RigorousNN.FNN.ReLUArchitecture.Shatters.card_le_of_depth} in \doclink{RigorousNN/FNN/NetworkVC}.} are proved for all $d$ and all $n \ge 1$ and for the networks of Theorem~6, with the error in the norm of $L^\infty$. In part~(b) the exponent $-2p-1$ of the logarithm is improved to $-p-1$. The two bounds for the Vapnik--Chervonenkis dimension that the source quotes are proved as well: at most $12 W^2$ for $W$ weights, and at most $2V(2\lceil \log_2 V \rceil + 4)$ with $V = W(L+1)$ for $L$ hidden layers.
+
+\paragraph{Theorem~5.} The theorem\footnote{\leanid{RigorousNN.FNN.yarotsky_hard_function} and \leanid{RigorousNN.FNN.exists_hard_function} in \doclink{RigorousNN/FNN/NetworkLowerBound}.} is proved for all $d, n \ge 1$: there are arbitrarily small $\varepsilon$ for which more than $\varepsilon^{-d/(9n)}$ hidden units are needed. The function is $C^n$ and lies in $F_{n,d}$, and $d/(9n)$ can be replaced by any number less than $d/(4n)$.
+
 \section{Comparison}
 
 The source quotes the description of $W^{n,\infty}([0,1]^d)$ as the $C^{n-1}$ functions with Lipschitz derivatives of order $n - 1$ and applies Taylor's formula to them. The formal proof obtains the Taylor polynomials directly from the weak derivatives. Near a point of the open cube the convolutions of the weak derivatives with a bump function are the derivatives of the convolution of $f$, with the same bound. Their Taylor polynomials have bounded coefficients and uniformly bounded remainders, and both pass to the limit.
@@ -53,18 +63,15 @@ For Theorem~2 the source interpolates $f$ on $T$ intervals, approximates the rem
 
 For Theorem~6 the source bounds the number of affine pieces by $(2U)^{L-2}$, where $U$ is the number of units; the formal bound is $U^{L-2}$. The rest of the argument is the same: on a segment where $f$ or $-f$ is uniformly convex, one long affine piece already forces the error.
 
-\section{Other theorems of the source}
+For Theorem~3 the usual proof applies the Borsuk--Ulam theorem to the coefficients of a sum of $M^d$ bumps. The formal proof uses Brouwer's fixed point theorem instead. If a continuous map from the cube of coefficients to a space of smaller dimension took equal values only at close points, it would have a smooth approximate inverse, whose range has measure zero; Brouwer's theorem shows that this range contains a neighborhood of $0$.
 
-The following results of~\cite{Yarotsky2017} are not formalized, and no formal statement refers to them.
-\begin{itemize}
-  \item Theorem~3, quoted there from DeVore, Howard, and Micchelli: a lower bound of order $\varepsilon^{-d/n}$ for the number of weights when these depend continuously on $f$. Its proof uses the Borsuk--Ulam theorem.
-  \item Theorem~4: lower bounds for one architecture serving $F_{n,d}$, from upper bounds on the Vapnik--Chervonenkis dimension of $\operatorname{ReLU}$ networks. These rest on Warren's bound for the number of sign patterns of a family of polynomials.
-  \item Theorem~5: a lower bound for a single function with architecture depending on $\varepsilon$. Its proof uses Theorem~4.
-\end{itemize}
+For Theorem~4 the source quotes the bounds for the Vapnik--Chervonenkis dimension from the book of Anthony and Bartlett. They rest on a bound for the number of sign patterns of a family of polynomials.\footnote{\leanid{RigorousNN.FNN.card_sign_patterns_le} in \doclink{RigorousNN/FNN/SignPatterns}.} The formal proof of that bound counts nondegenerate critical points, one in each region, and bounds their number by linear algebra; connected components are not used.
+
+For Theorem~5 the source assumes the contrary and combines networks for a partial sum with a network for the whole series. In the formal proof the values of the partial sum are absorbed into the thresholds, which may differ from point to point. All networks with at most $m$ hidden units are cases of one architecture with $m$ layers of one unit and $O(m^2)$ weights, where the source uses $m$ layers of $m$ units and $O(m^4)$ weights. This gives the better exponent.
 
 \section{Conclusion}
 
-Propositions~2 and~3 and Theorems~1, 2, and~6 of~\cite{Yarotsky2017} are proved with the hypotheses of the source.
+Propositions~2 and~3 and Theorems~1--6 of~\cite{Yarotsky2017} are proved with the hypotheses of the source. The constant of Theorem~3 depends on $d$ as well as on $n$.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

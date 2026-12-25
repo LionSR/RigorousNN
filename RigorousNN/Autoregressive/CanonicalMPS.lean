@@ -36,11 +36,11 @@ namespace Autoregressive
 
 /-! ### Part 1: Variable-Bond Right-Canonical Open MPS -/
 
-/-- Variable-bond right-canonical open-boundary MPS on `n` qubits with bond dimensions
-bounded by `D`, singleton endpoints (`bondDim 0 = 1`, `bondDim (Fin.last n) = 1`),
-unit-norm left boundary vector, and right-isometric transfer tensors
+/-- Variable-bond right-canonical open-boundary MPS on `n` sites of local dimension `d` (by default
+qubits) with bond dimensions bounded by `D`, singleton endpoints (`bondDim 0 = 1`,
+`bondDim (Fin.last n) = 1`), unit-norm left boundary vector, and right-isometric transfer tensors
 `∑_s A_k^s (A_k^s)ᴴ = I` at every site `k : Fin n`. -/
-structure RightCanonicalMPS (n D : ℕ) where
+structure RightCanonicalMPS (n D : ℕ) (d : ℕ := 2) where
   /-- Active virtual bond dimension at each cut `0, 1, ..., n`. -/
   bondDim : Fin (n + 1) → ℕ
   /-- Every virtual bond dimension is at most `D`. -/
@@ -54,37 +54,37 @@ structure RightCanonicalMPS (n D : ℕ) where
   /-- Unit norm of the left boundary vector. -/
   leftVec_norm_sq : vecNormSq leftVec = 1
   /-- Site- and spin-dependent rectangular transfer matrices. -/
-  tensors : (k : Fin n) → Fin 2 →
+  tensors : (k : Fin n) → Fin d →
     Matrix (Fin (bondDim k.castSucc)) (Fin (bondDim k.succ)) ℂ
   /-- Exact right-isometry condition at every site `k : Fin n`. -/
-  right_iso : ∀ k : Fin n, ∑ s : Fin 2, tensors k s * (tensors k s)ᴴ = 1
+  right_iso : ∀ k : Fin n, ∑ s : Fin d, tensors k s * (tensors k s)ᴴ = 1
 
 namespace RightCanonicalMPS
 
 /-- Helper index `0` in `Fin (rc.bondDim (Fin.last n))`. -/
-def lastIdx {n D : ℕ} (rc : RightCanonicalMPS n D) : Fin (rc.bondDim (Fin.last n)) :=
+def lastIdx {n D d : ℕ} (rc : RightCanonicalMPS n D d) : Fin (rc.bondDim (Fin.last n)) :=
   ⟨0, by rw [rc.bondDim_last]; omega⟩
 
 /-- Left-contracted prefix vector of a `RightCanonicalMPS` along `v`. -/
-def prefixVec {n D : ℕ} (rc : RightCanonicalMPS n D) (v : Fin n → Fin 2) :
+def prefixVec {n D d : ℕ} (rc : RightCanonicalMPS n D d) (v : Fin n → Fin d) :
     (k : ℕ) → (hk : k ≤ n) → (Fin (rc.bondDim ⟨k, Nat.lt_succ_of_le hk⟩) → ℂ)
   | 0, _ => rc.leftVec
   | k + 1, hk =>
       rc.prefixVec v k (Nat.le_of_succ_le hk) ᵥ* rc.tensors ⟨k, hk⟩ (v ⟨k, hk⟩)
 
 /-- Amplitude evaluation of a `RightCanonicalMPS` on computational basis state `v`. -/
-def eval {n D : ℕ} (rc : RightCanonicalMPS n D) (v : Fin n → Fin 2) : ℂ :=
+def eval {n D d : ℕ} (rc : RightCanonicalMPS n D d) (v : Fin n → Fin d) : ℂ :=
   rc.prefixVec v n le_rfl rc.lastIdx
 
 /-- Every entry of a right-isometric transfer matrix has modulus at most `1`. -/
-lemma entry_norm_le_one {n D : ℕ} (rc : RightCanonicalMPS n D)
-    (k : Fin n) (s : Fin 2)
+lemma entry_norm_le_one {n D d : ℕ} (rc : RightCanonicalMPS n D d)
+    (k : Fin n) (s : Fin d)
     (α : Fin (rc.bondDim k.castSucc)) (β : Fin (rc.bondDim k.succ)) :
     ‖rc.tensors k s α β‖ ≤ 1 := by
-  have hdiag : (∑ s' : Fin 2, (rc.tensors k s' * (rc.tensors k s')ᴴ) α α) = 1 := by
+  have hdiag : (∑ s' : Fin d, (rc.tensors k s' * (rc.tensors k s')ᴴ) α α) = 1 := by
     have h1 := congrArg (fun M : Matrix _ _ ℂ => M α α) (rc.right_iso k)
     simpa only [Matrix.sum_apply, Matrix.one_apply_eq] using h1
-  have hre : (∑ s' : Fin 2,
+  have hre : (∑ s' : Fin d,
       ∑ β' : Fin (rc.bondDim k.succ), ‖rc.tensors k s' α β'‖ ^ 2) = 1 := by
     apply Complex.ofReal_injective
     rw [Complex.ofReal_one, ← hdiag]
@@ -101,7 +101,7 @@ lemma entry_norm_le_one {n D : ℕ} (rc : RightCanonicalMPS n D)
       Finset.single_le_sum (f := fun β' => ‖rc.tensors k s α β'‖ ^ 2)
         (fun _ _ => sq_nonneg _) (Finset.mem_univ β)
     have h2 : (∑ β' : Fin (rc.bondDim k.succ), ‖rc.tensors k s α β'‖ ^ 2) ≤
-        ∑ s' : Fin 2, ∑ β' : Fin (rc.bondDim k.succ), ‖rc.tensors k s' α β'‖ ^ 2 :=
+        ∑ s' : Fin d, ∑ β' : Fin (rc.bondDim k.succ), ‖rc.tensors k s' α β'‖ ^ 2 :=
       Finset.single_le_sum
         (f := fun s' => ∑ β' : Fin (rc.bondDim k.succ), ‖rc.tensors k s' α β'‖ ^ 2)
         (fun _ _ => Finset.sum_nonneg fun _ _ => sq_nonneg _) (Finset.mem_univ s)
@@ -109,7 +109,7 @@ lemma entry_norm_le_one {n D : ℕ} (rc : RightCanonicalMPS n D)
   nlinarith [norm_nonneg (rc.tensors k s α β)]
 
 /-- Every entry of the unit-norm left boundary vector has modulus at most `1`. -/
-lemma leftVec_norm_le_one {n D : ℕ} (rc : RightCanonicalMPS n D) (α : Fin (rc.bondDim 0)) :
+lemma leftVec_norm_le_one {n D d : ℕ} (rc : RightCanonicalMPS n D d) (α : Fin (rc.bondDim 0)) :
     ‖rc.leftVec α‖ ≤ 1 := by
   have hsq : ‖rc.leftVec α‖ ^ 2 ≤ 1 := by
     have h1 : ‖rc.leftVec α‖ ^ 2 ≤ vecNormSq rc.leftVec :=
@@ -334,7 +334,7 @@ theorem toARState_eval {n D : ℕ} (hn : 1 ≤ n) (rc : RightCanonicalMPS n D)
 /-! ### Part 3: Zero-Padded `OpenMPS` with Entrywise Norm `≤ 1` -/
 
 /-- Zero-pad a `RightCanonicalMPS n D` into a uniform `OpenMPS n D`. -/
-def toOpenMPS {n D : ℕ} (rc : RightCanonicalMPS n D) : OpenMPS n D where
+def toOpenMPS {n D d : ℕ} (rc : RightCanonicalMPS n D d) : OpenMPS n D d where
   leftVec i :=
     if h : i.val < rc.bondDim 0 then rc.leftVec ⟨i.val, h⟩ else 0
   tensors k s i j :=
@@ -345,8 +345,8 @@ def toOpenMPS {n D : ℕ} (rc : RightCanonicalMPS n D) : OpenMPS n D where
     else 0
   rightVec j := if j.val = 0 then 1 else 0
 
-private lemma toOpenMPS_prefixVec {n D : ℕ} (rc : RightCanonicalMPS n D)
-    (v : Fin n → Fin 2) :
+private lemma toOpenMPS_prefixVec {n D d : ℕ} (rc : RightCanonicalMPS n D d)
+    (v : Fin n → Fin d) :
     ∀ (k : ℕ) (hk : k ≤ n) (i : Fin D),
       rc.toOpenMPS.prefixVec v k hk i =
         if h : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hk⟩ then
@@ -395,8 +395,8 @@ private lemma toOpenMPS_prefixVec {n D : ℕ} (rc : RightCanonicalMPS n D)
       · simp only [hi, ↓reduceDIte, zero_mul]
 
 /-- The zero-padded `OpenMPS n D` reproduces `rc.eval v` identically on all `2^n` bit strings. -/
-theorem toOpenMPS_eval {n D : ℕ} (rc : RightCanonicalMPS n D)
-    (v : Fin n → Fin 2) :
+theorem toOpenMPS_eval {n D d : ℕ} (rc : RightCanonicalMPS n D d)
+    (v : Fin n → Fin d) :
     rc.toOpenMPS.eval v = rc.eval v := by
   have hD : 1 ≤ D := rc.bondDim_last ▸ rc.bondDim_le (Fin.last n)
   rw [OpenMPS.eval, dotProduct]
@@ -413,9 +413,9 @@ theorem toOpenMPS_eval {n D : ℕ} (rc : RightCanonicalMPS n D)
   · intro hmem; exact absurd (Finset.mem_univ _) hmem
 
 /-- Every boundary and transfer-matrix entry of `rc.toOpenMPS` has modulus at most `1`. -/
-theorem toOpenMPS_entry_norm_le_one {n D : ℕ} (rc : RightCanonicalMPS n D) :
+theorem toOpenMPS_entry_norm_le_one {n D d : ℕ} (rc : RightCanonicalMPS n D d) :
     (∀ i : Fin D, ‖rc.toOpenMPS.leftVec i‖ ≤ 1) ∧
-    (∀ (k : Fin n) (s : Fin 2) (i j : Fin D), ‖rc.toOpenMPS.tensors k s i j‖ ≤ 1) ∧
+    (∀ (k : Fin n) (s : Fin d) (i j : Fin D), ‖rc.toOpenMPS.tensors k s i j‖ ≤ 1) ∧
     (∀ j : Fin D, ‖rc.toOpenMPS.rightVec j‖ ≤ 1) := by
   refine ⟨?_, ?_, ?_⟩
   · intro i
@@ -442,28 +442,28 @@ end RightCanonicalMPS
 section Canonicalization
 
 /-- Join a length-`k` prefix and a length-`(n - k)` suffix into a length-`n` bit string. -/
-private def joinBits {n k : ℕ} (hk : k ≤ n) (p : Fin k → Fin 2) (t : Fin (n - k) → Fin 2) :
-    Fin n → Fin 2 :=
+private def joinBits {n k d : ℕ} (hk : k ≤ n) (p : Fin k → Fin d) (t : Fin (n - k) → Fin d) :
+    Fin n → Fin d :=
   fun i => if h : i.val < k then p ⟨i.val, h⟩ else t ⟨i.val - k, by omega⟩
 
-/-- Suffix slice of a wavefunction `Φ` conditioned on prefix `p : Fin k → Fin 2`. -/
-private noncomputable def suffixVec {n : ℕ} (Φ : (Fin n → Fin 2) → ℂ)
-    (k : ℕ) (hk : k ≤ n) (p : Fin k → Fin 2) :
-    EuclideanSpace ℂ (Fin (n - k) → Fin 2) :=
+/-- Suffix slice of a wavefunction `Φ` conditioned on prefix `p : Fin k → Fin d`. -/
+private noncomputable def suffixVec {n d : ℕ} (Φ : (Fin n → Fin d) → ℂ)
+    (k : ℕ) (hk : k ≤ n) (p : Fin k → Fin d) :
+    EuclideanSpace ℂ (Fin (n - k) → Fin d) :=
   (EuclideanSpace.equiv _ ℂ).symm (fun t => Φ (joinBits hk p t))
 
 /-- One-bit slicing linear map `SuffixSpace n k →ₗ[ℂ] SuffixSpace n (k + 1)` fixing the first
-suffix bit to `s : Fin 2`. -/
-private noncomputable def sliceBit {n k : ℕ} (hk : k < n) (s : Fin 2) :
-    EuclideanSpace ℂ (Fin (n - k) → Fin 2) →ₗ[ℂ]
-      EuclideanSpace ℂ (Fin (n - (k + 1)) → Fin 2) where
+suffix bit to `s : Fin d`. -/
+private noncomputable def sliceBit {n k d : ℕ} (hk : k < n) (s : Fin d) :
+    EuclideanSpace ℂ (Fin (n - k) → Fin d) →ₗ[ℂ]
+      EuclideanSpace ℂ (Fin (n - (k + 1)) → Fin d) where
   toFun x := (EuclideanSpace.equiv _ ℂ).symm fun t =>
     x (fun r => if hr : r.val = 0 then s else t ⟨r.val - 1, by omega⟩)
   map_add' x y := by ext t; rfl
   map_smul' c x := by ext t; rfl
 
-private lemma sliceBit_suffixVec {n : ℕ} (Φ : (Fin n → Fin 2) → ℂ) {k : ℕ} (hk : k < n)
-    (p : Fin k → Fin 2) (s : Fin 2) :
+private lemma sliceBit_suffixVec {n d : ℕ} (Φ : (Fin n → Fin d) → ℂ) {k : ℕ} (hk : k < n)
+    (p : Fin k → Fin d) (s : Fin d) :
     sliceBit hk s (suffixVec Φ k (Nat.le_of_lt hk) p) =
       suffixVec Φ (k + 1) hk (Fin.snoc p s) := by
   ext t
@@ -494,9 +494,9 @@ private lemma sliceBit_suffixVec {n : ℕ} (Φ : (Fin n → Fin 2) → ℂ) {k :
       rw [dite_eq_right hne0]
       congr 1
 
-/-- Bijection splitting `Fin (n - k) → Fin 2` into its head bit and tail suffix. -/
-private def suffixSplitEquiv {n k : ℕ} (hk : k < n) :
-    (Fin (n - k) → Fin 2) ≃ Fin 2 × (Fin (n - (k + 1)) → Fin 2) where
+/-- Bijection splitting `Fin (n - k) → Fin d` into its head bit and tail suffix. -/
+private def suffixSplitEquiv {n k d : ℕ} (hk : k < n) :
+    (Fin (n - k) → Fin d) ≃ Fin d × (Fin (n - (k + 1)) → Fin d) where
   toFun t := (t ⟨0, by omega⟩, fun r => t ⟨r.val + 1, by omega⟩)
   invFun p r := if h : r.val = 0 then p.1 else p.2 ⟨r.val - 1, by omega⟩
   left_inv t := by
@@ -511,9 +511,9 @@ private def suffixSplitEquiv {n k : ℕ} (hk : k < n) :
     · simp
     · simp
 
-private lemma sum_inner_sliceBit {n k : ℕ} (hk : k < n)
-    (x y : EuclideanSpace ℂ (Fin (n - k) → Fin 2)) :
-    (∑ s : Fin 2, @inner ℂ _ _ (sliceBit hk s x) (sliceBit hk s y)) =
+private lemma sum_inner_sliceBit {n k d : ℕ} (hk : k < n)
+    (x y : EuclideanSpace ℂ (Fin (n - k) → Fin d)) :
+    (∑ s : Fin d, @inner ℂ _ _ (sliceBit hk s x) (sliceBit hk s y)) =
       @inner ℂ _ _ x y := by
   simp only [EuclideanSpace.inner_eq_star_dotProduct, dotProduct]
   rw [← Fintype.sum_prod_type']
@@ -521,8 +521,8 @@ private lemma sum_inner_sliceBit {n k : ℕ} (hk : k < n)
   rfl
 
 /-- Right-contracted suffix vector of an `OpenMPS n D` from virtual index `α` at cut `k`. -/
-private def openMPSRightVec {n D : ℕ} (mps : OpenMPS n D) :
-    (k : ℕ) → (hk : k ≤ n) → Fin D → (Fin (n - k) → Fin 2) → ℂ
+private def openMPSRightVec {n D d : ℕ} (mps : OpenMPS n D d) :
+    (k : ℕ) → (hk : k ≤ n) → Fin D → (Fin (n - k) → Fin d) → ℂ
   | k, hk, α, t =>
       if h : k < n then
         ∑ β : Fin D,
@@ -531,8 +531,8 @@ private def openMPSRightVec {n D : ℕ} (mps : OpenMPS n D) :
       else mps.rightVec α
 termination_by k => n - k
 
-private lemma openMPS_eval_split {n D : ℕ} (mps : OpenMPS n D)
-    (v : Fin n → Fin 2) :
+private lemma openMPS_eval_split {n D d : ℕ} (mps : OpenMPS n D d)
+    (v : Fin n → Fin d) :
     ∀ (k : ℕ) (hk : k ≤ n),
       mps.eval v =
         ∑ α : Fin D,
@@ -578,8 +578,8 @@ private lemma openMPS_eval_split {n D : ℕ} (mps : OpenMPS n D)
       funext r; congr 1; ext; dsimp; omega
     rw [h0, htail, mul_assoc]
 
-private lemma openMPS_prefixVec_joinBits {n D : ℕ} (mps : OpenMPS n D)
-    {k : ℕ} (hk : k ≤ n) (p : Fin k → Fin 2) (t₁ t₂ : Fin (n - k) → Fin 2) :
+private lemma openMPS_prefixVec_joinBits {n D d : ℕ} (mps : OpenMPS n D d)
+    {k : ℕ} (hk : k ≤ n) (p : Fin k → Fin d) (t₁ t₂ : Fin (n - k) → Fin d) :
     ∀ (j : ℕ) (hj : j ≤ k),
       mps.prefixVec (joinBits hk p t₁) j (hj.trans hk) =
         mps.prefixVec (joinBits hk p t₂) j (hj.trans hk)
@@ -596,21 +596,22 @@ private lemma openMPS_prefixVec_joinBits {n D : ℕ} (mps : OpenMPS n D)
 /-- **Exact Right-Canonicalization of Unit-Normalized Open MPS**:
 every `OpenMPS n D` with unit Euclidean norm (`∑ v, ‖mps.eval v‖^2 = 1`) admits an exact
 variable-bond `RightCanonicalMPS n D` reproducing all `2^n` amplitudes identically. -/
-theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
-    (hnorm : (∑ v : Fin n → Fin 2, ‖mps.eval v‖ ^ 2) = 1) :
-    ∃ rc : RightCanonicalMPS n D, ∀ v : Fin n → Fin 2, rc.eval v = mps.eval v := by
+theorem exists_rightCanonical_of_openMPS {n D d : ℕ} (mps : OpenMPS n D d)
+    (hnorm : (∑ v : Fin n → Fin d, ‖mps.eval v‖ ^ 2) = 1) :
+    ∃ rc : RightCanonicalMPS n D d, ∀ v : Fin n → Fin d, rc.eval v = mps.eval v := by
   classical
-  let V : (k : Fin (n + 1)) → Submodule ℂ (EuclideanSpace ℂ (Fin (n - k.1) → Fin 2)) :=
+  obtain ⟨v₀, -, -⟩ := Finset.exists_ne_zero_of_sum_ne_zero (hnorm.trans_ne one_ne_zero)
+  let V : (k : Fin (n + 1)) → Submodule ℂ (EuclideanSpace ℂ (Fin (n - k.1) → Fin d)) :=
     fun k => Submodule.span ℂ (Set.range (suffixVec mps.eval k.1 (Nat.le_of_lt_succ k.2)))
   have hfin_le : ∀ k : Fin (n + 1), Module.finrank ℂ (V k) ≤ D := by
     intro k
-    let Rvec : Fin D → EuclideanSpace ℂ (Fin (n - k.1) → Fin 2) :=
+    let Rvec : Fin D → EuclideanSpace ℂ (Fin (n - k.1) → Fin d) :=
       fun α => (EuclideanSpace.equiv _ ℂ).symm
         (openMPSRightVec mps k.1 (Nat.le_of_lt_succ k.2) α)
     have hsub : V k ≤ Submodule.span ℂ (Set.range Rvec) := by
       rw [Submodule.span_le]
       rintro _ ⟨p, rfl⟩
-      let t0 : Fin (n - k.1) → Fin 2 := fun _ => 0
+      let t0 : Fin (n - k.1) → Fin d := fun r => v₀ ⟨r, by omega⟩
       have hcomb : suffixVec mps.eval k.1 (Nat.le_of_lt_succ k.2) p =
           ∑ α : Fin D, mps.prefixVec (joinBits (Nat.le_of_lt_succ k.2) p t0)
               k.1 (Nat.le_of_lt_succ k.2) α • Rvec α := by
@@ -642,7 +643,7 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
       rw [hcomb]
       exact Submodule.sum_mem _ fun α _ =>
         Submodule.smul_mem _ _ (Submodule.subset_span ⟨α, rfl⟩)
-    let φ : (Fin D → ℂ) →ₗ[ℂ] EuclideanSpace ℂ (Fin (n - k.1) → Fin 2) :=
+    let φ : (Fin D → ℂ) →ₗ[ℂ] EuclideanSpace ℂ (Fin (n - k.1) → Fin d) :=
       Fintype.linearCombination ℂ Rvec
     have hsub_range : V k ≤ LinearMap.range φ := by
       rw [Fintype.range_linearCombination]
@@ -652,12 +653,12 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
       _ ≤ Module.finrank ℂ (Fin D → ℂ) := LinearMap.finrank_range_le φ
       _ = D := by simp
   -- Global state vector in `SuffixSpace n 0`
-  let Φ0 : EuclideanSpace ℂ (Fin (n - 0) → Fin 2) :=
+  let Φ0 : EuclideanSpace ℂ (Fin (n - 0) → Fin d) :=
     suffixVec mps.eval 0 (Nat.zero_le n) Fin.elim0
   have hΦ0_norm : ‖Φ0‖ ^ 2 = 1 := by
     rw [EuclideanSpace.norm_sq_eq]
-    have hEq : (∑ t : Fin (n - 0) → Fin 2, ‖Φ0 t‖ ^ 2) =
-        ∑ v : Fin n → Fin 2, ‖mps.eval v‖ ^ 2 := by
+    have hEq : (∑ t : Fin (n - 0) → Fin d, ‖Φ0 t‖ ^ 2) =
+        ∑ v : Fin n → Fin d, ‖mps.eval v‖ ^ 2 := by
       refine Fintype.sum_equiv
         (Equiv.arrowCongr (finCongr (Nat.sub_zero n)) (Equiv.refl _))
         _ _ fun t => ?_
@@ -679,18 +680,18 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
     change Module.finrank ℂ
       (Submodule.span ℂ (Set.range (suffixVec mps.eval 0 (Nat.zero_le n)))) = 1
     rw [hrange, finrank_span_singleton hΦ0_ne]
-  let emptyT : Fin (n - n) → Fin 2 := fun i => Fin.elim0 (Fin.cast (Nat.sub_self n) i)
+  let emptyT : Fin (n - n) → Fin d := fun i => Fin.elim0 (Fin.cast (Nat.sub_self n) i)
   have hdimLast : Module.finrank ℂ (V (Fin.last n)) = 1 := by
-    have htop_dim : Module.finrank ℂ (EuclideanSpace ℂ (Fin (n - n) → Fin 2)) = 1 := by
+    have htop_dim : Module.finrank ℂ (EuclideanSpace ℂ (Fin (n - n) → Fin d)) = 1 := by
       rw [finrank_euclideanSpace, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin,
         Nat.sub_self, pow_zero]
     have hle1 : Module.finrank ℂ (V (Fin.last n)) ≤ 1 :=
       (Submodule.finrank_le (V (Fin.last n))).trans_eq htop_dim
     have hne_bot : V (Fin.last n) ≠ ⊥ := by
-      have hex : ∃ v : Fin n → Fin 2, mps.eval v ≠ 0 := by
+      have hex : ∃ v : Fin n → Fin d, mps.eval v ≠ 0 := by
         by_contra hall
         push Not at hall
-        have h0 : (∑ v : Fin n → Fin 2, ‖mps.eval v‖ ^ 2) = 0 :=
+        have h0 : (∑ v : Fin n → Fin d, ‖mps.eval v‖ ^ 2) = 0 :=
           Finset.sum_eq_zero fun v _ => by simp [hall v]
         linarith
       obtain ⟨v, hv⟩ := hex
@@ -710,7 +711,7 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
   let b : (k : Fin (n + 1)) → OrthonormalBasis (Fin (Module.finrank ℂ (V k))) ℂ (V k) :=
     fun k => stdOrthonormalBasis ℂ (V k)
   -- Closure of suffix subspaces under `sliceBit`
-  have hslice_mem : ∀ (k : Fin n) (s : Fin 2) (x : V k.castSucc),
+  have hslice_mem : ∀ (k : Fin n) (s : Fin d) (x : V k.castSucc),
       sliceBit k.isLt s x.1 ∈ V k.succ := by
     intro k s x
     refine Submodule.span_induction (p := fun y _ => sliceBit k.isLt s y ∈ V k.succ)
@@ -729,7 +730,7 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
     have hbnorm : ‖(b (Fin.last n) last0).1‖ = 1 :=
       (b (Fin.last n)).orthonormal.1 last0
     have hsq : ‖uPhase‖ ^ 2 = 1 := by
-      have h1 : (∑ t : Fin (n - n) → Fin 2, ‖(b (Fin.last n) last0).1 t‖ ^ 2) = 1 := by
+      have h1 : (∑ t : Fin (n - n) → Fin d, ‖(b (Fin.last n) last0).1 t‖ ^ 2) = 1 := by
         have := (EuclideanSpace.norm_sq_eq (b (Fin.last n) last0).1).symm
         rw [hbnorm, one_pow] at this
         exact this
@@ -743,7 +744,7 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
   let Φ0V : V 0 := ⟨Φ0, Submodule.subset_span ⟨Fin.elim0, rfl⟩⟩
   let leftV : Fin (Module.finrank ℂ (V 0)) → ℂ :=
     fun α => uPhase * @inner ℂ _ _ (b 0 α).1 Φ0
-  let tens : (k : Fin n) → Fin 2 →
+  let tens : (k : Fin n) → Fin d →
       Matrix (Fin (Module.finrank ℂ (V k.castSucc))) (Fin (Module.finrank ℂ (V k.succ))) ℂ :=
     fun k s α β =>
       @inner ℂ _ _ (b k.succ β).1 (sliceBit k.isLt s (b k.castSucc α).1)
@@ -764,11 +765,11 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
     rw [hparseval]
     exact hΦ0_norm
   -- Verify `right_iso` at every site `k : Fin n`
-  have hright_iso : ∀ k : Fin n, ∑ s : Fin 2, tens k s * (tens k s)ᴴ = 1 := by
+  have hright_iso : ∀ k : Fin n, ∑ s : Fin d, tens k s * (tens k s)ᴴ = 1 := by
     intro k
     ext α γ
     rw [Matrix.sum_apply, Matrix.one_apply]
-    have hmul : ∀ s : Fin 2,
+    have hmul : ∀ s : Fin d,
         (tens k s * (tens k s)ᴴ) α γ =
           @inner ℂ _ _ (sliceBit k.isLt s (b k.castSucc γ).1)
             (sliceBit k.isLt s (b k.castSucc α).1) := by
@@ -794,7 +795,7 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
       rw [inner_self_eq_norm_sq_to_K, hortho.1 α]; simp
     · simp only [hαγ, ↓reduceIte]
       exact hortho.2 (Ne.symm hαγ)
-  let rc : RightCanonicalMPS n D :=
+  let rc : RightCanonicalMPS n D d :=
     { bondDim := fun k => Module.finrank ℂ (V k)
       bondDim_le := hfin_le
       bondDim_zero := hdim0
@@ -804,7 +805,7 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
       tensors := tens
       right_iso := hright_iso }
   -- Prove exact reconstruction at every cut `k ≤ n`
-  have hrecon : ∀ (k : ℕ) (hk : k ≤ n) (v : Fin n → Fin 2),
+  have hrecon : ∀ (k : ℕ) (hk : k ≤ n) (v : Fin n → Fin d),
       (∑ α : Fin (rc.bondDim ⟨k, Nat.lt_succ_of_le hk⟩),
           rc.prefixVec v k hk α • (b ⟨k, Nat.lt_succ_of_le hk⟩ α).1) =
         uPhase • suffixVec mps.eval k hk
@@ -868,7 +869,7 @@ theorem exists_rightCanonical_of_openMPS {n D : ℕ} (mps : OpenMPS n D)
   have hev : (∑ α : Fin (rc.bondDim (Fin.last n)),
       rc.prefixVec v n le_rfl α • (b (Fin.last n) α).1) emptyT =
         (uPhase • suffixVec mps.eval n le_rfl (fun r : Fin n => v ⟨r.1, r.2⟩)) emptyT :=
-    congrArg (fun x : EuclideanSpace ℂ (Fin (n - n) → Fin 2) => x emptyT) hn_eq
+    congrArg (fun x : EuclideanSpace ℂ (Fin (n - n) → Fin d) => x emptyT) hn_eq
   have hsum_apply :
       (∑ α : Fin (rc.bondDim (Fin.last n)),
           rc.prefixVec v n le_rfl α • (b (Fin.last n) α).1) emptyT =

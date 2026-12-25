@@ -1,0 +1,57 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{The Networks of Wu, Rossi, Vicentini, and Carleo (2023)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{scope-restriction}{open}
+
+\section{The cited results}
+
+In~\cite{Wu2023} a memory $h_t \in \mathbb{C}^\chi$ is attached to each site of a lattice, in the snake ordering. It is a function of the memories $h_{\mathrm x}$ of the previous site in the row and $h_{\mathrm y}$ of the site above:
+\begin{align}
+  \tilde h_t(\sigma) &= T_{t,\sigma}(h_{\mathrm x}, h_{\mathrm y}) + M^{\mathrm x}_{t,\sigma} h_{\mathrm x} + M^{\mathrm y}_{t,\sigma} h_{\mathrm y} + v_{t,\sigma}, &
+  h_t &= \tilde h_t(\sigma_t) \Bigl/ \Bigl(\sum_{\sigma} \|\tilde h_t(\sigma)\|^2\Bigr)^{1/2}.
+\end{align}
+The conditional probability of $\sigma$ is proportional to $\sum_s \eta_{t,s} |\tilde h_t(\sigma)_s|^2$, and each step contributes a phase. The network is a tensor-RNN. It is a 2D MPS-RNN if $T = 0$, and a 1D MPS-RNN if there is only one row. The source states the following.
+\begin{enumerate}
+  \item Every MPS of bond dimension $\chi$ is a 1D MPS-RNN of bond dimension $\chi$.
+  \item MPS $\subsetneq$ 1D MPS-RNN $\subsetneq$ 2D MPS-RNN $\subsetneq$ tensor-RNN, with the same $\chi$.
+  \item A 2D MPS-RNN of bond dimension $\chi$ with rows of length $L$ is a 1D MPS-RNN of bond dimension $L\chi$.
+  \item For even $L$ a tensor-RNN with $\chi = 2$ has a state on the $L \times L$ lattice with entanglement entropy $L \log 2$ for every region that consists of the first sites of the snake ordering and ends between the first and the last row.
+\end{enumerate}
+
+\section{The formal theorems}
+
+Statement~1 is proved for every nonzero MPS with open boundary, with the memories normalized or not.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_of_openMPS} in \doclink{RigorousNN/Autoregressive/OpenMPSTensorRNN}.} The wave function of the network is the MPS divided by its norm. The vector $v$ of the first site is used for the left boundary of the MPS; the source has the boundary $(1, \dots, 1)$.
+
+The inclusions in statement~2 are proved.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_snake_of_oneRow} in \doclink{RigorousNN/Autoregressive/TensorRNN}. A 2D MPS-RNN is a tensor-RNN by definition.} The first one is strict for $\chi = 1$ on two spins.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS} in \doclink{RigorousNN/Autoregressive/OpenMPSTensorRNN}.} The source gives no proof that the other two are strict, and this is not formalized.
+
+Statement~3 is proved for the update without normalization, $h_t = \tilde h_t(\sigma_t)$, with all other parameters.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.toOneRow_amplitude} in \doclink{RigorousNN/Autoregressive/TensorRNN}.}
+
+Statement~4 is proved for every $L \ge 2$, with normalization, and for the reduced density matrices of the first $k$ sites, $L \le k \le L(L-1)$.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.tensorRNN_areaLaw} in \doclink{RigorousNN/Autoregressive/TensorRNNAreaLaw}.}
+
+\section{Statement 3 and normalization}
+
+The proof in the source collects the memories of the last $L$ sites in one vector $h' \in \mathbb{C}^{L\chi}$ and writes the update of $h'$ as a linear map. The transfer matrix is printed with the block $M^{\mathrm x}$ in the row of the previous column and the column of the current one; the two indices must be exchanged. Also the vector $v$ has to be added to the block of the current column.
+
+This argument does not apply to normalized memories. The memories of different columns are then divided by different numbers, which depend on the previous spins, while the 1D network divides all of $h'$ by one number. The combination $M^{\mathrm x} h_{\mathrm x} + M^{\mathrm y} h_{\mathrm y}$ of the normalized memories is not a multiple of a fixed linear map of $h'$. The source remarks that the normalization does not affect the conditional probabilities. This holds in one row if $v = 0$, because then the memory is only multiplied by a positive number. It is not known here whether statement~3 holds for normalized memories.
+
+The source concludes from statement~3 that the entanglement entropy of a 2D MPS-RNN grows at most logarithmically in $L$. The bond dimension of a 1D MPS-RNN does not bound the Schmidt rank of its wave function when the weights $\eta$ are free parameters: the example above with $\chi = 1$ has Schmidt rank $2$. The conclusion is therefore not proved here in either form.
+
+\section{Conclusion}
+
+The representation of matrix product states and the area law are proved as in~\cite{Wu2023}. The simulation of a 2D MPS-RNN by a 1D MPS-RNN is proved without normalization of the memories. The case of normalized memories, the strictness of the last two inclusions, and the bound for the entropy of 2D MPS-RNNs remain open here.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

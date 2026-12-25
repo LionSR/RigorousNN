@@ -623,6 +623,70 @@ Let $f \in C^2([0, 1]^d)$ be a function that is not affine on the cube, and let 
 If all second derivatives $\partial_v^2 f$ vanished in the open cube, polarization would make the second derivative zero and $f$ affine. So there is a segment on which $g = \pm f$ satisfies $g(p) + g(q) - 2 g(\tfrac{p+q}{2}) \ge \kappa (q - p)^2$ with $\kappa > 0$. On this segment a network with $N$ hidden units is affine on at most $(N + 1)^L$ intervals, one of which has length $\ell \ge 2r / (N + 1)^L$, where $2r$ is the length of the segment. The second difference of an affine function is zero, so $\kappa \ell^2 \le 4 \varepsilon$, as for $x^2$ in Theorem~\ref{thm:square-separation}. Hence $(N + 1)^{2L} \ge \kappa r^2 / \varepsilon$. Every computation unit has a bias, so there are at least as many weights as units.
 \end{proof}
 
+\begin{theorem}[Sign patterns of polynomials]
+\label{thm:sign-patterns}
+\lean{RigorousNN.FNN.card_nondegenerate_zeros_le, RigorousNN.FNN.exists_critical, RigorousNN.FNN.ae_critSystem_nondegenerate, RigorousNN.FNN.card_strict_sign_patterns_le, RigorousNN.FNN.card_sign_patterns_le}
+\leanok
+\begin{enumerate}
+\item Let $p_1, \dots, p_n$ be real polynomials of degree at most $D \ge 1$ in $n$ variables. They have at most $D^n$ common real zeros at which the Jacobian matrix of $p$ is invertible.
+\item Let $f_1, \dots, f_s$ be real polynomials of degree at most $d$ in $n$ variables. The vector of truth values of the conditions $f_j(x) > 0$ takes at most $(s d + 2)^n$ values.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) Let $Z$ be a finite set of such zeros, and choose polynomials $q_z$ with $q_z(z') = \delta_{z z'}$ on $Z$. The products $p^\alpha q_z$ are linearly independent: in a vanishing combination consider the smallest $|\alpha| = k$ that occurs, with a zero $z$. Dividing the value at $z + t v$ by $t^k$ and letting $t \to 0$ shows that $\sum_{|\alpha| = k} c_{\alpha, z} (J v)^\alpha = 0$ for all $v$, where $J$ is the Jacobian matrix at $z$. Since $J$ is invertible, all $c_{\alpha, z}$ vanish. Let $S(K)$ be the number of monomials of degree at most $K$. The products with $|\alpha| \le K$ have degree at most $K D + r$, so $|Z| \, S(K) \le S(K D + r) \le D^n S(K + r)$. The second inequality is division with remainder of the exponents by $D$. If $|Z| > D^n$, then $S$ would grow exponentially, but $S(K) \le (K + 1)^n$.
+
+(2) Replacing $f_j$ by $f_j - \eta$ with a small $\eta > 0$, we may assume that the $f_j$ do not vanish at the finitely many points considered. Let $F = \prod_j f_j$, $Q = 1 + |x|^2$, and $k = \deg F + 1$. The function $F^2 Q^{-k}$ tends to $0$ at infinity and vanishes on the boundary of the region of each strict sign pattern. So for small $a$ the function $F^2 Q^{-k} e^{a \cdot x}$ has a critical point in each region. The critical points with $F \ne 0$ are zeros of the system $2 Q\, \partial_i F - 2 k x_i F + a_i F Q = 0$ of degree at most $\deg F + 2$. This system says that $a = g(x)$ for a rational map $g$, and its Jacobian matrix is a nonzero multiple of that of $g$. By Sard's lemma all these zeros are nondegenerate for almost every $a$, and (1) applies.
+\end{proof}
+
+\begin{theorem}[VC dimension of $\ReLU$ networks]
+\label{thm:relu-vc}
+\lean{RigorousNN.FNN.ReLUArchitecture, RigorousNN.FNN.ReLUArchitecture.Shatters, RigorousNN.FNN.ReLUArchitecture.value_eq_relu, RigorousNN.FNN.ReLUArchitecture.Shatters.card_le, RigorousNN.FNN.ReLUArchitecture.Shatters.card_le_of_depth}
+\leanok
+\uses{def:semialgebraic-network, thm:sign-patterns}
+Consider a $\ReLU$ network with a fixed architecture, with connections allowed between any two layers, and with $W$ variable weights. Suppose that there are points $x_1, \dots, x_m$ and thresholds $\theta_1, \dots, \theta_m$ such that for every $S \subseteq \{1, \dots, m\}$ there are weights $w$ with $\eta(x_j, w) > \theta_j$ exactly for $j \in S$. Then $m \le 12 W^2$. If there are $L$ hidden layers, then also $m \le 2 V (2 \lceil \log_2 V \rceil + 4)$ with $V = W (L + 1)$~\cite{GoldbergJerrum1995,BartlettMaiorovMeir1998}.
+\end{theorem}
+\begin{proof}
+\leanok
+If the set of active units is prescribed, the input of every unit and the output are polynomials in the weights, of degree at most the number of layers up to this unit. For the first bound take these polynomials for all $m$ points and all $2^N$ sets of active units, where $N + 1 \le W$. Their signs determine the active units, layer by layer, and then the set $S$. By Theorem~\ref{thm:sign-patterns} the number $2^m$ of sets is at most $(m\, 2^N (N + 1)^2 + 2)^W$, which gives $m \le 12 W^2$. For the second bound count the activation patterns of one layer after the other. If the patterns of the previous layers are fixed, the inputs of the next layer are $m N$ polynomials at most. So $2^m \le (m (N + 1)(L + 1) + 2)^{W (L + 1)}$.
+\end{proof}
+
+\begin{theorem}[Lower bounds for Sobolev functions]
+\label{thm:yarotsky-lower}
+\lean{RigorousNN.FNN.ReLUArchitecture.Expresses, RigorousNN.FNN.mem_sobolevBall_of_contDiff, RigorousNN.FNN.exists_gridBasis, RigorousNN.FNN.exists_gridFun, RigorousNN.FNN.exists_shatters, RigorousNN.FNN.yarotsky_vc_lower_bound, RigorousNN.FNN.vc_lower_bound_of_depth, RigorousNN.FNN.yarotsky_vc_lower_bound_of_depth, RigorousNN.FNN.exists_fullArchitecture_eval, RigorousNN.FNN.exists_hard_function, RigorousNN.FNN.yarotsky_hard_function}
+\leanok
+\uses{thm:relu-vc}
+Let $F_{n,d}$ be the unit ball of $W^{n,\infty}([0,1]^d)$ with $n \ge 1$.
+\begin{enumerate}
+\item There is $c > 0$ such that for every $\varepsilon \in (0,1)$ a $\ReLU$ architecture that expresses every function of $F_{n,d}$ with error $\varepsilon$ has at least $c\, \varepsilon^{-d/(2n)}$ weights~\cite[Theorem~4(a)]{Yarotsky2017}.
+\item Let $p \ge 0$ and $c_1 > 0$. There is $c_2 > 0$ such that for every $\varepsilon \in (0, \tfrac12)$ such an architecture of depth at most $c_1 \ln^p(1/\varepsilon)$ has at least $c_2\, \varepsilon^{-d/n} \ln^{-p-1}(1/\varepsilon)$ weights. In particular this holds with the exponent $-2p - 1$ of~\cite[Theorem~4(b)]{Yarotsky2017}.
+\item Let $0 \le \gamma < d/(4n)$. There is a function $f \in F_{n,d}$ such that for arbitrarily small $\varepsilon$ every $\ReLU$ network that approximates $f$ with error $\varepsilon$ has more than $\varepsilon^{-\gamma}$ hidden units. In particular, for $d \ge 1$, this number is not $o(\varepsilon^{-d/(9n)})$ for some $f \in F_{n,d}$~\cite[Theorem~5]{Yarotsky2017}.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+There is a constant $K$ such that for every $M \ge 1$ and every set $S$ of points of the grid $\{(k + \tfrac12)/M\}^d$ there is a smooth function with derivatives up to order $n$ bounded by $1$ that is $1/(K M^n)$ on $S$ and $0$ on the rest of the grid: add scaled bump functions with disjoint supports. An architecture that expresses $F_{n,d}$ with error $\varepsilon < 1/(2 K M^n)$ therefore shatters the $M^d$ grid points. With $M$ of order $\varepsilon^{-1/n}$, Theorem~\ref{thm:relu-vc} gives (1), and also (2), since $\ln V$ is at most a multiple of $\ln(1/\varepsilon)$ unless $W \ge \varepsilon^{-d/n}$.
+
+(3) All networks with at most $m$ hidden units are cases of one architecture with $m$ layers of one unit and at most $(m + d + 1)^2$ weights. So if $12 (m + d + 1)^4 < M^d$, then for every function $P$ and every $a > 0$ there is a function $g$ of the above kind such that no network with at most $m$ hidden units is closer than $a/(2 K M^n)$ to $P + a g$ on the grid; otherwise this architecture would shatter the grid with the thresholds $P(x_j) + a/(2 K M^n)$. Choose $a_0 = \tfrac12$, a grid $M_k$ depending on $a_k$, $\varepsilon_k = a_k/(8 K M_k^n)$, and $a_{k+1} = \varepsilon_k/2$, such that the condition holds for $m_k = \lfloor \varepsilon_k^{-\gamma} \rfloor$. This is possible because $4 n \gamma < d$. Choose $g_k$ for the partial sum $P = \sum_{i<k} a_i g_i$. The function $f = \sum_k a_k g_k$ differs from the partial sum up to $k$ by at most $\varepsilon_k$, so networks with at most $m_k$ hidden units have an error of at least $3 \varepsilon_k$.
+\end{proof}
+
+\begin{theorem}[Continuous nonlinear widths]
+\label{thm:continuous-widths}
+\lean{RigorousNN.FNN.exists_far_of_continuousOn, RigorousNN.FNN.SobolevContinuous, RigorousNN.FNN.continuous_width_lower_bound, RigorousNN.FNN.continuous_weights_lower_bound}
+\leanok
+\uses{thm:yarotsky-lower}
+\begin{enumerate}
+\item Let $W < N$ and let $P : [-1,1]^N \to \R^W$ be continuous. There are $x$ and $y$ with $P(x) = P(y)$ and $\|x - y\|_\infty \ge \tfrac12$.
+\item Let $n \ge 1$. There is $c = c(n,d) > 0$ with the following property. Let $\eta$ be any map from $\R^W$, $W \ge 1$, to functions on the cube, and let $P : F_{n,d} \to \R^W$ be continuous in the norm of $W^{n,\infty}$. If $\|f - \eta(P(f))\|_\infty \le \varepsilon$ for all $f \in F_{n,d}$, then $W \ge c\, \varepsilon^{-d/n}$~\cite{DeVoreHowardMicchelli1989}, \cite[Theorem~3]{Yarotsky2017}. In particular a $\ReLU$ architecture whose weights depend continuously on $f$ needs $c\, \varepsilon^{-d/n}$ weights.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) Otherwise, by compactness, there is $\delta > 0$ such that $|P(x) - P(y)| < \delta$ implies $\|x - y\| < \tfrac12$. A smooth partition of unity gives a smooth $h : \R^W \to \R^N$ with $\|h(P(x)) - x\| \le \tfrac12$ on the cube. The range of $h$ has measure zero, because $W < N$, and so misses a point $p$ with $\|p\| < \tfrac12$. By Brouwer's theorem the map $x \mapsto x - h(P(x)) + p$ of the cube into itself has a fixed point, and there $h(P(x)) = p$.
+
+(2) Apply (1) to the coefficients $y \in [-1,1]^{M^d}$ of the sums of bumps in Theorem~\ref{thm:yarotsky-lower}. If $W < M^d$, two of these sums have the same parameters and differ by at least $1/(2 K M^n)$ at a grid point. So $2 \varepsilon \ge 1/(2 K M^n)$.
+\end{proof}
+
 \begin{theorem}[Deep $\ReLU$ super-convergence via bit extraction]
 \label{thm:super-convergence}
 \lean{RigorousNN.FNN.greedyVal, RigorousNN.FNN.greedyVal_error, RigorousNN.FNN.extractBit_eq, RigorousNN.FNN.shiftedBitExtractNet, RigorousNN.FNN.shiftedBitExtractNet_error, RigorousNN.FNN.median3Net, RigorousNN.FNN.median3Net_eval, RigorousNN.FNN.median3_error, RigorousNN.FNN.relu_deep_lipschitz_superconvergence, RigorousNN.FNN.deep_superconvergence_beats_shallow}
