@@ -254,26 +254,12 @@ theorem gapped_strip_polynomial_softplus_nqs_parallel
       1 ≤ D ∧ 0 < η ∧
       (D : ℝ) ≤ stripBondBound R w L J Δ d ∧
       net.IsSoftplus ∧
-      (let K := softplusMPSLogScale (L * w) D d (1 / (L : ℝ))
-       (net.depth : ℝ) ≤
-         ((9 * (Nat.clog 2 (L * w) + 1) * Nat.clog 2 (4 * max 2 (max d (D + 1))) : ℕ) : ℝ) +
-           (10 * K ^ 2 + 6 * K + 5) ∧
-       (net.numNeurons : ℝ) ≤
-         ((L * w * (116 * d + 620 * (D + 1)) * (D + 1) ^ 2 : ℕ) : ℝ) +
-           (360 * K ^ 2 + 84 * K +
-             2 * (Real.log (384 * (L : ℝ)) / Real.sqrt (1 / (96 * (L : ℝ)))) + 24) ∧
-       (net.numEdges : ℝ) ≤
-         ((L * w * (696 * d + 3720 * (D + 1)) * (D + 1) ^ 2 : ℕ) : ℝ) +
-           (5400 * K ^ 2 + 2580 * K +
-             24 * (Real.log (384 * (L : ℝ)) / Real.sqrt (1 / (96 * (L : ℝ)))) + 732)) ∧
-      (let ψ : (Fin (L * w) → Fin d) → ℂ := fun v =>
-         let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-         Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
-       stateVec ψ ≠ 0 ∧
-       (∃ θ : ℝ,
-         ‖((‖stateVec ψ‖⁻¹ : ℝ) : ℂ) • stateVec ψ -
-             Complex.exp ((θ : ℂ) * Complex.I) • stripSnakeState d Ω‖ ≤ 2 / (L : ℝ)) ∧
-       1 - (2 / (L : ℝ)) ^ 2 ≤ fidelity (fun v => stripSnakeState d Ω v) ψ) := by
+      SizeBound net (9 * (Nat.clog 2 (L * w) + 1) * Nat.clog 2 (4 * max 2 (max d (D + 1))))
+        (L * w * (116 * d + 620 * (D + 1)) * (D + 1) ^ 2)
+        (L * w * (696 * d + 3720 * (D + 1)) * (D + 1) ^ 2)
+        (softplusMPSLogScale (L * w) D d (1 / (L : ℝ))) (1 / (4 * (L : ℝ))) ∧
+      NearUpToPhase (logState net η) (stripSnakeState d Ω) (2 / (L : ℝ)) ∧
+      1 - (2 / (L : ℝ)) ^ 2 ≤ fidelity (fun v => stripSnakeState d Ω v) (logState net η) := by
   have hN : 1 ≤ L * w := Nat.mul_le_mul hL hw
   have hΩs : ‖stripSnakeState d Ω‖ = 1 := (norm_stripSnakeState Ω).trans hΩ
   have hLpos : (0 : ℝ) < (L : ℝ) := by exact_mod_cast (by omega : 0 < L)
@@ -282,15 +268,12 @@ theorem gapped_strip_polynomial_softplus_nqs_parallel
     rw [div_le_one hLpos]; exact_mod_cast hL
   obtain ⟨D, mps, hD1, hDle, hnorm, herr, _⟩ :=
     gapped_strip_polynomial_openMPS hL hw hd hJ hΔ h hh hhJ hΩ hgap hspan
-  obtain ⟨η, net, hη, hsp, hdepth, hneur, hedge, hψ_ne, θ, hcomp⟩ :=
+  obtain ⟨η, net, hη, hsp, hsize, hnear⟩ :=
     unitOpenMPS_softplus_nqs_parallel hN hd mps hnorm hδ hδ1
-  have h384 : (384 : ℝ) / (1 / (L : ℝ)) = 384 * (L : ℝ) := by field_simp [hLpos.ne']
-  have h96 : (1 / (L : ℝ)) / 96 = 1 / (96 * (L : ℝ)) := by field_simp [hLpos.ne']
-  rw [h384, h96] at hneur hedge
-  have hdist := (normalized_dist_le_add hcomp herr).trans_eq
-    (by ring : 1 / (L : ℝ) + 1 / (L : ℝ) = 2 / (L : ℝ))
-  exact ⟨D, η, net, hD1, hη, hDle, hsp, ⟨hdepth, hneur, hedge⟩, hψ_ne, ⟨θ, hdist⟩,
-    fidelity_ge_one_sub_sq_of_normalized_dist_le hΩs hψ_ne hdist⟩
+  have hΩ_near := hnear.trans herr
+  rw [show 1 / (L : ℝ) + 1 / L = 2 / L by ring] at hΩ_near
+  rw [show 1 / (L : ℝ) / 4 = 1 / (4 * L) by ring] at hsize
+  exact ⟨D, η, net, hD1, hη, hDle, hsp, hsize, hΩ_near, hΩ_near.fidelity_ge hΩs⟩
 
 /-- **End-to-End Quasi-1D Strip Gapped Ground State $\to$ Sequential Softplus NQS**:
 analogous explicit-polynomial compilation using the sequential MPS contraction
@@ -307,26 +290,12 @@ theorem gapped_strip_polynomial_softplus_nqs_sequential
       1 ≤ D ∧ 0 < η ∧
       (D : ℝ) ≤ stripBondBound R w L J Δ d ∧
       net.IsSoftplus ∧
-      (let K := softplusMPSLogScale (L * w) D d (1 / (L : ℝ))
-       (net.depth : ℝ) ≤
-         ((9 * (L * w) * Nat.clog 2 (4 * max 2 (max d (D + 1))) : ℕ) : ℝ) +
-           (10 * K ^ 2 + 6 * K + 5) ∧
-       (net.numNeurons : ℝ) ≤
-         ((L * w * (116 * d + 620) * (D + 1) ^ 2 : ℕ) : ℝ) +
-           (360 * K ^ 2 + 84 * K +
-             2 * (Real.log (384 * (L : ℝ)) / Real.sqrt (1 / (96 * (L : ℝ)))) + 24) ∧
-       (net.numEdges : ℝ) ≤
-         ((L * w * (696 * d + 3720) * (D + 1) ^ 2 : ℕ) : ℝ) +
-           (5400 * K ^ 2 + 2580 * K +
-             24 * (Real.log (384 * (L : ℝ)) / Real.sqrt (1 / (96 * (L : ℝ)))) + 732)) ∧
-      (let ψ : (Fin (L * w) → Fin d) → ℂ := fun v =>
-         let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-         Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
-       stateVec ψ ≠ 0 ∧
-       (∃ θ : ℝ,
-         ‖((‖stateVec ψ‖⁻¹ : ℝ) : ℂ) • stateVec ψ -
-             Complex.exp ((θ : ℂ) * Complex.I) • stripSnakeState d Ω‖ ≤ 2 / (L : ℝ)) ∧
-       1 - (2 / (L : ℝ)) ^ 2 ≤ fidelity (fun v => stripSnakeState d Ω v) ψ) := by
+      SizeBound net (9 * (L * w) * Nat.clog 2 (4 * max 2 (max d (D + 1))))
+        (L * w * (116 * d + 620) * (D + 1) ^ 2)
+        (L * w * (696 * d + 3720) * (D + 1) ^ 2)
+        (softplusMPSLogScale (L * w) D d (1 / (L : ℝ))) (1 / (4 * (L : ℝ))) ∧
+      NearUpToPhase (logState net η) (stripSnakeState d Ω) (2 / (L : ℝ)) ∧
+      1 - (2 / (L : ℝ)) ^ 2 ≤ fidelity (fun v => stripSnakeState d Ω v) (logState net η) := by
   have hN : 1 ≤ L * w := Nat.mul_le_mul hL hw
   have hΩs : ‖stripSnakeState d Ω‖ = 1 := (norm_stripSnakeState Ω).trans hΩ
   have hLpos : (0 : ℝ) < (L : ℝ) := by exact_mod_cast (by omega : 0 < L)
@@ -335,15 +304,12 @@ theorem gapped_strip_polynomial_softplus_nqs_sequential
     rw [div_le_one hLpos]; exact_mod_cast hL
   obtain ⟨D, mps, hD1, hDle, hnorm, herr, _⟩ :=
     gapped_strip_polynomial_openMPS hL hw hd hJ hΔ h hh hhJ hΩ hgap hspan
-  obtain ⟨η, net, hη, hsp, hdepth, hneur, hedge, hψ_ne, θ, hcomp⟩ :=
+  obtain ⟨η, net, hη, hsp, hsize, hnear⟩ :=
     unitOpenMPS_softplus_nqs_sequential hN hd mps hnorm hδ hδ1
-  have h384 : (384 : ℝ) / (1 / (L : ℝ)) = 384 * (L : ℝ) := by field_simp [hLpos.ne']
-  have h96 : (1 / (L : ℝ)) / 96 = 1 / (96 * (L : ℝ)) := by field_simp [hLpos.ne']
-  rw [h384, h96] at hneur hedge
-  have hdist := (normalized_dist_le_add hcomp herr).trans_eq
-    (by ring : 1 / (L : ℝ) + 1 / (L : ℝ) = 2 / (L : ℝ))
-  exact ⟨D, η, net, hD1, hη, hDle, hsp, ⟨hdepth, hneur, hedge⟩, hψ_ne, ⟨θ, hdist⟩,
-    fidelity_ge_one_sub_sq_of_normalized_dist_le hΩs hψ_ne hdist⟩
+  have hΩ_near := hnear.trans herr
+  rw [show 1 / (L : ℝ) + 1 / L = 2 / L by ring] at hΩ_near
+  rw [show 1 / (L : ℝ) / 4 = 1 / (4 * L) by ring] at hsize
+  exact ⟨D, η, net, hD1, hη, hDle, hsp, hsize, hΩ_near, hΩ_near.fidelity_ge hΩs⟩
 
 end NTC
 end RigorousNN
