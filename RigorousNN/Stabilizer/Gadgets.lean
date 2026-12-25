@@ -103,100 +103,26 @@ noncomputable def hadamardWeight (x h : Fin 2) : ℂ :=
 theorem hadamardWeight_sum (x₁ x₂ : Fin 2) :
     (∑ h : Fin 2, Complex.exp (hadamardWeight x₁ h + hadamardWeight x₂ h)) =
       QuantumCircuit.Qubit.hadamard x₁ x₂ := by
-  rw [Fin.sum_univ_two, QuantumCircuit.Qubit.hadamard_apply]
-  have hinv : Complex.invSqrtTwo = ((Real.sqrt 2 : ℂ))⁻¹ := by
+  -- The sum is `cos (π / 4 - (x₁ + x₂) π / 2)`.
+  have hcos : Complex.cos (Real.pi / 4) = Complex.invSqrtTwo := by
+    rw [show (Real.pi : ℂ) / 4 = ((Real.pi / 4 : ℝ) : ℂ) by push_cast; ring,
+      ← Complex.ofReal_cos, Real.cos_pi_div_four, Real.sqrt_div_self]
     simp [Complex.invSqrtTwo, Complex.invSqrt]
-  have hlog2 : Complex.exp (-Complex.log 2) = (2 : ℂ)⁻¹ := by
-    rw [Complex.exp_neg, Complex.exp_log (by norm_num : (2 : ℂ) ≠ 0)]
-  have hcos_pi4 : Complex.exp (Real.pi * Complex.I / 4) + Complex.exp (-(Real.pi * Complex.I / 4)) =
-      (Real.sqrt 2 : ℂ) := by
-    have h1 : Complex.exp (Real.pi * Complex.I / 4) =
-        Complex.cos (Real.pi / 4) + Complex.sin (Real.pi / 4) * Complex.I := by
-      have : Real.pi * Complex.I / 4 = (Real.pi / 4 : ℂ) * Complex.I := by ring
-      rw [this, Complex.exp_mul_I]
-    have h2 : Complex.exp (-(Real.pi * Complex.I / 4)) =
-        Complex.cos (Real.pi / 4) - Complex.sin (Real.pi / 4) * Complex.I := by
-      have : -(Real.pi * Complex.I / 4) = (-(Real.pi / 4 : ℂ)) * Complex.I := by ring
-      rw [this, Complex.exp_mul_I, Complex.cos_neg, Complex.sin_neg]
-      ring
-    rw [h1, h2]
-    have hcos : Complex.cos (Real.pi / 4) = (Real.sqrt 2 : ℂ) / 2 := by
-      rw [show (Real.pi : ℂ) / 4 = ((Real.pi / 4 : ℝ) : ℂ) by push_cast; ring,
-        ← Complex.ofReal_cos, Real.cos_pi_div_four]
-      push_cast; ring
-    rw [hcos]
+  have key : ∀ θ a b : ℂ, a = -Complex.log 2 + θ * Complex.I → b = -Complex.log 2 + -θ * Complex.I →
+      Complex.exp a + Complex.exp b = Complex.cos θ := fun θ a b ha hb => by
+    rw [ha, hb, Complex.exp_add, Complex.exp_add, Complex.exp_neg, Complex.exp_log two_ne_zero,
+      Complex.cos]
     ring
-  have hsq2 : (Real.sqrt 2 : ℂ) * (Real.sqrt 2 : ℂ) = 2 := by
-    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
-    norm_num
-  have hsqrt_div : (2 : ℂ)⁻¹ * (Real.sqrt 2 : ℂ) = ((Real.sqrt 2 : ℂ))⁻¹ := by
-    have hne : (Real.sqrt 2 : ℂ) ≠ 0 :=
-      Complex.ofReal_ne_zero.mpr (ne_of_gt (Real.sqrt_pos.mpr (by norm_num)))
-    apply mul_left_cancel₀ hne
-    calc
-      (Real.sqrt 2 : ℂ) * ((2 : ℂ)⁻¹ * (Real.sqrt 2 : ℂ))
-          = (2 : ℂ)⁻¹ * ((Real.sqrt 2 : ℂ) * (Real.sqrt 2 : ℂ)) := by ring
-      _ = (2 : ℂ)⁻¹ * 2 := by rw [hsq2]
-      _ = 1 := by norm_num
-      _ = (Real.sqrt 2 : ℂ) * ((Real.sqrt 2 : ℂ))⁻¹ := (mul_inv_cancel₀ hne).symm
-  rw [hinv]
-  fin_cases x₁ <;> fin_cases x₂ <;> simp only [Fin.mk_zero, Fin.mk_one]
-  · -- (0, 0): exp(iπ/4 - log 2) + exp(-iπ/4 - log 2) = 1/√2
-    have ha : hadamardWeight 0 0 + hadamardWeight 0 0 =
-        -Complex.log 2 + Real.pi * Complex.I / 4 := by
-      simp [hadamardWeight]; ring
-    have hb : hadamardWeight 0 1 + hadamardWeight 0 1 =
-        -Complex.log 2 + -(Real.pi * Complex.I / 4) := by
-      simp [hadamardWeight]; ring
-    rw [ha, hb, Complex.exp_add, Complex.exp_add, ← mul_add, hlog2, hcos_pi4, hsqrt_div]
-    norm_num
-  · -- (0, 1): exp(-iπ/4 - log 2) + exp(iπ/4 - log 2) = 1/√2
-    have ha : hadamardWeight 0 0 + hadamardWeight 1 0 =
-        -Complex.log 2 + -(Real.pi * Complex.I / 4) := by
-      simp [hadamardWeight]; ring
-    have hb : hadamardWeight 0 1 + hadamardWeight 1 1 =
-        -Complex.log 2 + Real.pi * Complex.I / 4 := by
-      simp [hadamardWeight]; ring
-    rw [ha, hb, Complex.exp_add, Complex.exp_add, ← mul_add, add_comm, hlog2, hcos_pi4, hsqrt_div]
-    norm_num
-  · -- (1, 0): same as (0, 1)
-    have ha : hadamardWeight 1 0 + hadamardWeight 0 0 =
-        -Complex.log 2 + -(Real.pi * Complex.I / 4) := by
-      simp [hadamardWeight]; ring
-    have hb : hadamardWeight 1 1 + hadamardWeight 0 1 =
-        -Complex.log 2 + Real.pi * Complex.I / 4 := by
-      simp [hadamardWeight]; ring
-    rw [ha, hb, Complex.exp_add, Complex.exp_add, ← mul_add, add_comm, hlog2, hcos_pi4, hsqrt_div]
-    norm_num
-  · -- (1, 1): exp(-3iπ/4 - log 2) + exp(3iπ/4 - log 2) = -1/√2
-    have ha : hadamardWeight 1 0 + hadamardWeight 1 0 =
-        -Complex.log 2 + (Real.pi * Complex.I / 4 - Real.pi * Complex.I) := by
-      simp [hadamardWeight]; ring
-    have hb : hadamardWeight 1 1 + hadamardWeight 1 1 =
-        -Complex.log 2 + (-(Real.pi * Complex.I / 4) + Real.pi * Complex.I) := by
-      simp [hadamardWeight]; ring
-    have hexp_neg_pi : Complex.exp (-Real.pi * Complex.I) = -1 := by
-      rw [show (-Real.pi * Complex.I : ℂ) = -(Real.pi * Complex.I) by ring,
-        Complex.exp_neg, Complex.exp_pi_mul_I]
-      norm_num
-    rw [ha, hb, Complex.exp_add, Complex.exp_add, ← mul_add, hlog2]
-    have h1 : Complex.exp (Real.pi * Complex.I / 4 - Real.pi * Complex.I) =
-        -Complex.exp (Real.pi * Complex.I / 4) := by
-      rw [sub_eq_add_neg, Complex.exp_add,
-        show -(Real.pi * Complex.I) = -Real.pi * Complex.I by ring, hexp_neg_pi]
-      ring
-    have h2 : Complex.exp (-(Real.pi * Complex.I / 4) + Real.pi * Complex.I) =
-        -Complex.exp (-(Real.pi * Complex.I / 4)) := by
-      rw [Complex.exp_add, Complex.exp_pi_mul_I]
-      ring
-    rw [h1, h2]
-    calc
-      (2 : ℂ)⁻¹ * (-Complex.exp (Real.pi * Complex.I / 4) +
-            -Complex.exp (-(Real.pi * Complex.I / 4)))
-          = -((2 : ℂ)⁻¹ * (Complex.exp (Real.pi * Complex.I / 4) +
-              Complex.exp (-(Real.pi * Complex.I / 4)))) := by ring
-      _ = -((Real.sqrt 2 : ℂ))⁻¹ := by rw [hcos_pi4, hsqrt_div]
-      _ = ((Real.sqrt 2 : ℂ))⁻¹ * (-1) ^ (1 * 1) := by norm_num
+  rw [Fin.sum_univ_two, QuantumCircuit.Qubit.hadamard_apply, ← hcos]
+  fin_cases x₁ <;> fin_cases x₂
+  · exact (key (Real.pi / 4) _ _ (by simp [hadamardWeight]; ring)
+      (by simp [hadamardWeight]; ring)).trans (by simp)
+  · exact (key (-(Real.pi / 4)) _ _ (by simp [hadamardWeight]; ring)
+      (by simp [hadamardWeight]; ring)).trans (by simp)
+  · exact (key (-(Real.pi / 4)) _ _ (by simp [hadamardWeight]; ring)
+      (by simp [hadamardWeight]; ring)).trans (by simp)
+  · exact (key (Real.pi / 4 - Real.pi) _ _ (by simp [hadamardWeight]; ring)
+      (by simp [hadamardWeight]; ring)).trans (by simp [Complex.cos_sub_pi])
 
 /-- A single-hidden-unit binary RBM realizing the two-qubit controlled-`Z` phase
 `(-1)^(v_a * v_b)` exactly on `{0, 1}^n` (works even when `a = b`, where it

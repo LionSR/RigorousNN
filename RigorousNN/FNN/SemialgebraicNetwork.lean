@@ -65,8 +65,8 @@ theorem isSemialgebraicGate_relu {ι : Type*} [Fintype ι] (a : ι → ℝ) (b :
   simp only [Finset.univ_unique, Finset.sum_singleton, Finset.prod_empty, one_mul,
     Finset.prod_singleton, map_add, map_sum, map_mul, MvPolynomial.eval_C, MvPolynomial.eval_X]
   split_ifs with h
-  · rw [relu_of_nonneg h, mul_one]
-  · rw [relu_of_nonpos (not_le.mp h).le, mul_zero]
+  · rw [NN.relu_of_nonneg h, mul_one]
+  · rw [NN.relu_of_nonpos (not_le.mp h).le, mul_zero]
 
 /-- A semi-algebraic gate applied to affine functions of the variables is semi-algebraic with
 the same parameters. In particular, fixing some of the arguments of a gate (the parameters of

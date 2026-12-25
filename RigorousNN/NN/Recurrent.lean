@@ -44,11 +44,6 @@ namespace NN
 lemma sigmoid_mem_Ioo (t : ℝ) : 0 < Real.sigmoid t ∧ Real.sigmoid t < 1 :=
   ⟨Real.sigmoid_pos t, Real.sigmoid_lt_one t⟩
 
-lemma abs_tanh_lt_one (t : ℝ) : |Real.tanh t| < 1 := by
-  rw [tanh_eq_sigmoid, abs_lt]
-  have ⟨h0, h1⟩ := sigmoid_mem_Ioo (2 * t)
-  constructor <;> linarith
-
 /-! ## Generic scan and bidirectional combinators -/
 
 /-- Carried state after processing the first `k` tokens of `xs`. -/
@@ -153,15 +148,6 @@ def affinePre (Wx : Fin h → Fin d → ℝ) (Wh : Fin h → Fin h → ℝ) (b :
     (prev : Fin h → ℝ) (x : Fin d → ℝ) (j : Fin h) : ℝ :=
   (∑ i : Fin d, Wx j i * x i) + (∑ k : Fin h, Wh j k * prev k) + b j
 
-lemma continuous_affinePre (Wx : Fin h → Fin d → ℝ) (Wh : Fin h → Fin h → ℝ) (b : Fin h → ℝ)
-    (j : Fin h) :
-    Continuous (fun p : (Fin h → ℝ) × (Fin d → ℝ) => affinePre Wx Wh b p.1 p.2 j) := by
-  unfold affinePre
-  refine ((continuous_finsetSum _ fun i _ =>
-      continuous_const.mul ((continuous_apply i).comp continuous_snd)).add
-    (continuous_finsetSum _ fun k _ =>
-      continuous_const.mul ((continuous_apply k).comp continuous_fst))).add continuous_const
-
 /-- Exact parameter count of a recurrent cell. -/
 def numParams : RecurrentCell d h → ℕ
   | .rnn _ _ _ => h * d + h * h + h
@@ -173,12 +159,6 @@ def State : RecurrentCell d h → Type
   | .rnn _ _ _ => Fin h → ℝ
   | .gru _ _ _ _ _ _ _ _ _ => Fin h → ℝ
   | .lstm _ _ _ _ _ _ _ _ _ _ _ _ => (Fin h → ℝ) × (Fin h → ℝ)
-
-/-- Zero initial carry state for any recurrent cell. -/
-def zeroState : (cell : RecurrentCell d h) → cell.State
-  | .rnn _ _ _ => fun _ => (0 : ℝ)
-  | .gru _ _ _ _ _ _ _ _ _ => fun _ => (0 : ℝ)
-  | .lstm _ _ _ _ _ _ _ _ _ _ _ _ => (fun _ => (0 : ℝ), fun _ => (0 : ℝ))
 
 /-- Single-step state transition and hidden-state readout of a recurrent cell. -/
 noncomputable def step : (cell : RecurrentCell d h) →
@@ -219,13 +199,13 @@ theorem unroll_causal (cell : RecurrentCell d h) (init : cell.State) {T : ℕ}
 theorem abs_rnn_step_lt_one (Wih : Fin h → Fin d → ℝ) (Whh : Fin h → Fin h → ℝ)
     (b prev : Fin h → ℝ) (x : Fin d → ℝ) (j : Fin h) :
     |((RecurrentCell.rnn Wih Whh b).step prev x).2 j| < 1 :=
-  abs_tanh_lt_one _
+  Real.abs_tanh_lt_one _
 
 /-- Every output of an unrolled Elman RNN stays strictly in `(-1, 1)`. -/
 theorem abs_rnn_unroll_lt_one (Wih : Fin h → Fin d → ℝ) (Whh : Fin h → Fin h → ℝ)
     (b h₀ : Fin h → ℝ) {T : ℕ} (X : Fin T → Fin d → ℝ) (t : Fin T) (j : Fin h) :
     |((RecurrentCell.rnn Wih Whh b).unroll h₀ X).2 t j| < 1 :=
-  abs_tanh_lt_one _
+  Real.abs_tanh_lt_one _
 
 /-- A GRU step preserves the unit-cube invariant `|h_j| ≤ 1` via convex gate interpolation. -/
 theorem abs_gru_step_le_one
@@ -239,7 +219,7 @@ theorem abs_gru_step_le_one
   set n := Real.tanh (affinePre WnX WnH bn
     (fun k => Real.sigmoid (affinePre WrX WrH br prev x k) * prev k) x j)
   have ⟨hz0, hz1⟩ := sigmoid_mem_Ioo (affinePre WzX WzH bz prev x j)
-  have hn : |n| ≤ 1 := (abs_tanh_lt_one _).le
+  have hn : |n| ≤ 1 := (Real.abs_tanh_lt_one _).le
   have hp : |prev j| ≤ 1 := hprev j
   calc |(1 - z) * n + z * prev j|
       ≤ |(1 - z) * n| + |z * prev j| := abs_add_le _ _
@@ -280,7 +260,7 @@ theorem abs_lstm_hidden_lt_one
     Real.sigmoid (affinePre WiX WiH bi prevH x j) *
       Real.tanh (affinePre WgX WgH bg prevH x j)
   have ⟨ho0, ho1⟩ := sigmoid_mem_Ioo (affinePre WoX WoH bo prevH x j)
-  have ht : |Real.tanh c'| < 1 := abs_tanh_lt_one c'
+  have ht : |Real.tanh c'| < 1 := Real.abs_tanh_lt_one c'
   rw [abs_mul, abs_of_pos ho0]
   nlinarith [abs_nonneg (Real.tanh c')]
 
@@ -297,7 +277,7 @@ theorem abs_lstm_cell_step_le
   simp only [step]
   have ⟨hi0, hi1⟩ := sigmoid_mem_Ioo (affinePre WiX WiH bi prevH x j)
   have ⟨hf0, hf1⟩ := sigmoid_mem_Ioo (affinePre WfX WfH bf prevH x j)
-  have hg : |Real.tanh (affinePre WgX WgH bg prevH x j)| < 1 := abs_tanh_lt_one _
+  have hg : |Real.tanh (affinePre WgX WgH bg prevH x j)| < 1 := Real.abs_tanh_lt_one _
   calc |Real.sigmoid (affinePre WfX WfH bf prevH x j) * prevC j +
           Real.sigmoid (affinePre WiX WiH bi prevH x j) *
             Real.tanh (affinePre WgX WgH bg prevH x j)|

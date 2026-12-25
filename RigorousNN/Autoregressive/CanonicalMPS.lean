@@ -12,8 +12,9 @@ import RigorousNN.Autoregressive.TensorialRNN
 Every unit-normalized open-boundary Matrix Product State (`OpenMPS n D`) admits an exact
 variable-bond right-canonical representation (`RightCanonicalMPS n D`) whose active bond
 dimensions satisfy `d_0 = 1`, `d_k ≤ D`, `d_n = 1` and whose site transfer matrices satisfy
-the exact right-isometry condition `∑_s A_k^s (A_k^s)ᴴ = I_{d_k}` at *every* site `k : Fin n`
-(including the final site, removing the `D ≤ 2` obstruction of fixed-size `ARTensorialRNN`).
+the exact right-isometry condition `∑_s A_k^s (A_k^s)ᴴ = I_{d_k}` at *every* site `k : Fin n`.
+The bond dimension has to vary: since `d_n = 1`, the sum at the last site has rank at most `d`, so
+a fixed bond dimension `D` before it forces `D ≤ d`.
 
 ## Main definitions and results
 

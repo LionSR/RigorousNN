@@ -60,12 +60,6 @@ noncomputable def CliffordCircuit.eval {n : ℕ} : CliffordCircuit n → (Fin n 
   | [] => plusState n
   | g :: rest => g.apply (CliffordCircuit.eval rest)
 
-private lemma norm_invSqrtTwo_sq : ‖Complex.invSqrtTwo‖ ^ 2 = (1 / 2 : ℝ) := by
-  simpa [Complex.invSqrtTwo] using Complex.norm_invSqrt_sq (by norm_num : (0 : ℝ) ≤ 2)
-
-private lemma invSqrtTwo_ne_zero : Complex.invSqrtTwo ≠ 0 :=
-  Complex.invSqrt_ne_zero (by norm_num : (0 : ℝ) < 2)
-
 /-- Each elementary Clifford gate preserves the `ℓ^2`-norm squared of a state vector. -/
 lemma CliffordGate.norm_sq_preserve {n : ℕ} (gate : CliffordGate n) (ψ : (Fin n → Fin 2) → ℂ) :
     (∑ v : Fin n → Fin 2, ‖gate.apply ψ v‖ ^ 2) = ∑ v : Fin n → Fin 2, ‖ψ v‖ ^ 2 := by
@@ -128,7 +122,7 @@ lemma CliffordGate.norm_sq_preserve {n : ℕ} (gate : CliffordGate n) (ψ : (Fin
       ring
     change ‖CliffordGate.apply (.H q) ψ v0‖ ^ 2 + ‖CliffordGate.apply (.H q) ψ v1‖ ^ 2 =
       ‖ψ v0‖ ^ 2 + ‖ψ v1‖ ^ 2
-    rw [ha0, ha1, norm_mul, norm_mul, mul_pow, mul_pow, norm_invSqrtTwo_sq, ← mul_add]
+    rw [ha0, ha1, norm_mul, norm_mul, mul_pow, mul_pow, Complex.norm_invSqrtTwo_sq, ← mul_add]
     have hpar : ‖ψ v0 + ψ v1‖ ^ 2 + ‖ψ v0 - ψ v1‖ ^ 2 = 2 * (‖ψ v0‖ ^ 2 + ‖ψ v1‖ ^ 2) := by
       have h := parallelogram_law_with_norm ℝ (ψ v0) (ψ v1)
       nlinarith
@@ -141,7 +135,7 @@ lemma CliffordCircuit.norm_sq_eq_one {n : ℕ} (C : CliffordCircuit n) :
   | nil =>
     simp only [CliffordCircuit.eval, plusState, norm_pow]
     have hpow : (‖Complex.invSqrtTwo‖ ^ n) ^ 2 = (1 / 2 : ℝ) ^ n := by
-      rw [← pow_mul, mul_comm, pow_mul, norm_invSqrtTwo_sq]
+      rw [← pow_mul, mul_comm, pow_mul, Complex.norm_invSqrtTwo_sq, one_div]
     simp_rw [hpow]
     simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
       nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat]
@@ -216,7 +210,7 @@ lemma CliffordGate.apply_gaussSum {n m : ℕ} (gate : CliffordGate n)
       · simpa [σ, joinBits] using IsAffineForm.coord (Fin.natAdd n j.castSucc)
     obtain ⟨g', h0, hg'⟩ := ((IsQuadraticPhase.mul_bit 1 (Fin.castAdd (m + 1) q)
       (Fin.natAdd n (Fin.last m))).add (g.isQuadraticPhase.comp hσ)).exists_gaussSum
-        (mul_ne_zero invSqrtTwo_ne_zero g.scale_ne_zero) []
+        (mul_ne_zero Complex.invSqrtTwo_ne_zero g.scale_ne_zero) []
     refine ⟨m + 1, g', h0, fun v => ?_⟩
     have hH : ∀ a b : Fin 2,
         (-1 : ℂ) ^ ((a : ℕ) * (b : ℕ)) = powI (twoMul 1 * bit4 a * bit4 b) := by
@@ -241,7 +235,7 @@ lemma CliffordCircuit.toGaussSum {n : ℕ} (C : CliffordCircuit n) :
   | nil =>
     let g0 : BinaryGaussSum n 0 :=
       { scale := Complex.invSqrtTwo ^ n
-        scale_ne_zero := pow_ne_zero n invSqrtTwo_ne_zero
+        scale_ne_zero := pow_ne_zero n Complex.invSqrtTwo_ne_zero
         lin := 0
         quad := 0
         constraints := [] }

@@ -151,15 +151,26 @@ end VectorAndComplexUAT
 
 section HornikLpUAT
 
-private lemma rpow_inv_le_add_one {M p : ℝ} (hM : 0 ≤ M) (hp : 1 ≤ p) :
-    M ^ (1 / p) ≤ M + 1 := by
-  have hp0 : 0 < p := lt_of_lt_of_le zero_lt_one hp
-  have hinv_nonneg : 0 ≤ 1 / p := div_nonneg zero_le_one (le_of_lt hp0)
-  have hinv_le : 1 / p ≤ 1 := div_le_one_of_le₀ hp (le_of_lt hp0)
-  calc
-    M ^ (1 / p) ≤ (M + 1) ^ (1 / p) := Real.rpow_le_rpow hM (by linarith) hinv_nonneg
-    _ ≤ (M + 1) ^ (1 : ℝ) := Real.rpow_le_rpow_of_exponent_le (by linarith) hinv_le
-    _ = M + 1 := Real.rpow_one _
+/-- Uniform approximation on `K` gives approximation in every `L^p` norm of a finite measure. -/
+private lemma exists_eLpNorm_sub_lt {d : ℕ} {σ : ℝ → ℝ} (hσ : Continuous σ)
+    (hnp : ¬ ∃ q : Polynomial ℝ, ∀ t : ℝ, σ t = q.eval t)
+    {K : Set (Fin d → ℝ)} (hK : IsCompact K) {μ : Measure (Fin d → ℝ)}
+    [IsFiniteMeasure (μ.restrict K)] (p : ℝ≥0∞) {f : (Fin d → ℝ) → ℝ} (hf : ContinuousOn f K)
+    {ε : ℝ} (hε : 0 < ε) :
+    ∃ u ∈ fnnSpace d σ, Continuous u ∧
+      eLpNorm (fun x => f x - u x) p (μ.restrict K) < ENNReal.ofReal ε := by
+  have h : Filter.Tendsto (fun δ : ℝ => μ.restrict K Set.univ ^ p.toReal⁻¹ * ENNReal.ofReal δ)
+      (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
+    simpa using ENNReal.Tendsto.const_mul (a := μ.restrict K Set.univ ^ p.toReal⁻¹)
+      ((ENNReal.continuous_ofReal.tendsto' 0 0 ENNReal.ofReal_zero).mono_left nhdsWithin_le_nhds)
+      (.inr (ENNReal.rpow_ne_top_of_nonneg (by positivity) (measure_ne_top _ _)))
+  obtain ⟨δ, hδ, hδ0⟩ := ((h.eventually_lt_const (ENNReal.ofReal_pos.mpr hε)).and
+    self_mem_nhdsWithin).exists
+  obtain ⟨u, hu, hbd⟩ := llps_uat_anyDim hσ hnp hK f hf hδ0
+  have hcont := continuous_of_mem_fnnSpace hσ hu
+  exact ⟨u, hu, hcont, (eLpNorm_le_of_ae_bound
+    ((hf.sub hcont.continuousOn).aestronglyMeasurable hK.measurableSet)
+    ((ae_restrict_mem hK.measurableSet).mono fun x hx => (hbd x hx).le)).trans_lt hδ⟩
 
 /-- **Hornik (1991) `L^p` UAT for continuous targets**: for any continuous
 non-polynomial activation `σ`, compact `K ⊂ ℝ^d`, Borel measure `μ` with `μ K < ⊤`,
@@ -174,82 +185,19 @@ theorem hornik_lp_uat_continuous {d : ℕ} {σ : ℝ → ℝ} (hσ : Continuous 
     ∃ u ∈ fnnSpace d σ,
       (∫⁻ x in K, (ENNReal.ofReal |f x - u x|) ^ p ∂μ) ^ (1 / p) < ENNReal.ofReal ε ∧
       (∫ x in K, |f x - u x| ^ p ∂μ) ^ (1 / p) < ε := by
-  have hp0 : 0 < p := lt_of_lt_of_le zero_lt_one hp
-  have hinv_pos : 0 < 1 / p := div_pos zero_lt_one hp0
-  set M : ℝ := (μ K).toReal
-  have hM_nonneg : 0 ≤ M := ENNReal.toReal_nonneg
-  have hM_eq : μ K = ENNReal.ofReal M := (ENNReal.ofReal_toReal (ne_of_lt hμK)).symm
-  set δ : ℝ := ε / (2 * (M + 1))
-  have hδ_pos : 0 < δ := div_pos hε (by positivity)
-  rcases llps_uat_anyDim hσ hnp hK f hf hδ_pos with ⟨u, hu, hbd⟩
-  have hu_cont : Continuous u := continuous_of_mem_fnnSpace hσ hu
-  have hM_prod : M ^ (1 / p) * δ ≤ ε / 2 := by
-    have hpow := rpow_inv_le_add_one hM_nonneg hp
-    have hmul : M ^ (1 / p) * δ ≤ (M + 1) * δ :=
-      mul_le_mul_of_nonneg_right hpow (le_of_lt hδ_pos)
-    have hsimp : (M + 1) * δ = ε / 2 := by
-      dsimp [δ]
-      field_simp [show (M + 1 : ℝ) ≠ 0 by linarith]
-    linarith
+  have hfin : IsFiniteMeasure (μ.restrict K) := ⟨by simpa using hμK⟩
+  have hp0 : 0 < p := zero_lt_one.trans_le hp
+  have hp0' : ENNReal.ofReal p ≠ 0 := by simpa using hp0
+  obtain ⟨u, hu, hcont, h⟩ := exists_eLpNorm_sub_lt hσ hnp hK (μ := μ) (ENNReal.ofReal p) hf hε
+  have hmem : MemLp (fun x => f x - u x) (ENNReal.ofReal p) (μ.restrict K) :=
+    h.trans ENNReal.ofReal_lt_top
   refine ⟨u, hu, ?_, ?_⟩
-  · have hlint_le : (∫⁻ x in K, (ENNReal.ofReal |f x - u x|) ^ p ∂μ) ≤
-        (ENNReal.ofReal δ) ^ p * μ K := by
-      calc
-        (∫⁻ x in K, (ENNReal.ofReal |f x - u x|) ^ p ∂μ)
-            ≤ ∫⁻ _ in K, (ENNReal.ofReal δ) ^ p ∂μ := by
-              refine lintegral_mono_ae ?_
-              filter_upwards [ae_restrict_mem hK.measurableSet] with x hx
-              exact ENNReal.rpow_le_rpow
-                (ENNReal.ofReal_le_ofReal (le_of_lt (hbd x hx))) (le_of_lt hp0)
-        _ = (ENNReal.ofReal δ) ^ p * μ K := setLIntegral_const K _
-    have hrpow_le :
-        (∫⁻ x in K, (ENNReal.ofReal |f x - u x|) ^ p ∂μ) ^ (1 / p) ≤
-        ENNReal.ofReal (M ^ (1 / p) * δ) := by
-      calc
-        (∫⁻ x in K, (ENNReal.ofReal |f x - u x|) ^ p ∂μ) ^ (1 / p)
-            ≤ ((ENNReal.ofReal δ) ^ p * μ K) ^ (1 / p) :=
-              ENNReal.rpow_le_rpow hlint_le (le_of_lt hinv_pos)
-        _ = ((ENNReal.ofReal δ) ^ p) ^ (1 / p) * (μ K) ^ (1 / p) :=
-              ENNReal.mul_rpow_of_nonneg _ _ (le_of_lt hinv_pos)
-        _ = ENNReal.ofReal δ * (μ K) ^ (1 / p) := by
-              rw [← ENNReal.rpow_mul, mul_one_div_cancel (ne_of_gt hp0), ENNReal.rpow_one]
-        _ = ENNReal.ofReal δ * ENNReal.ofReal (M ^ (1 / p)) := by
-              rw [hM_eq, ENNReal.ofReal_rpow_of_nonneg hM_nonneg (le_of_lt hinv_pos)]
-        _ = ENNReal.ofReal (M ^ (1 / p) * δ) := by
-              rw [mul_comm, ← ENNReal.ofReal_mul (Real.rpow_nonneg hM_nonneg _)]
-    calc
-      (∫⁻ x in K, (ENNReal.ofReal |f x - u x|) ^ p ∂μ) ^ (1 / p)
-          ≤ ENNReal.ofReal (M ^ (1 / p) * δ) := hrpow_le
-      _ ≤ ENNReal.ofReal (ε / 2) := ENNReal.ofReal_le_ofReal hM_prod
-      _ < ENNReal.ofReal ε := (ENNReal.ofReal_lt_ofReal_iff hε).mpr (half_lt_self hε)
-  · have hfin : IsFiniteMeasure (μ.restrict K) := ⟨by simp [hμK]⟩
-    have hcont_pow : ContinuousOn (fun x => |f x - u x| ^ p) K :=
-      ((hf.sub hu_cont.continuousOn).abs).rpow_const fun _ _ => Or.inr (le_of_lt hp0)
-    have hint_pow : Integrable (fun x => |f x - u x| ^ p) (μ.restrict K) := by
-      refine (integrable_const (δ ^ p)).mono'
-        (hcont_pow.aestronglyMeasurable hK.measurableSet) ?_
-      filter_upwards [ae_restrict_mem hK.measurableSet] with x hx
-      rw [Real.norm_eq_abs, abs_of_nonneg (Real.rpow_nonneg (abs_nonneg _) p)]
-      exact Real.rpow_le_rpow (abs_nonneg _) (le_of_lt (hbd x hx)) (le_of_lt hp0)
-    have hint_nonneg : 0 ≤ ∫ x in K, |f x - u x| ^ p ∂μ :=
-      setIntegral_nonneg hK.measurableSet fun x _ => Real.rpow_nonneg (abs_nonneg _) p
-    have hint_le : (∫ x in K, |f x - u x| ^ p ∂μ) ≤ M * δ ^ p := by
-      have hle : (∫ x in K, |f x - u x| ^ p ∂μ) ≤ ∫ _ in K, δ ^ p ∂μ := by
-        refine integral_mono_ae hint_pow (integrable_const (δ ^ p)) ?_
-        filter_upwards [ae_restrict_mem hK.measurableSet] with x hx
-        exact Real.rpow_le_rpow (abs_nonneg _) (le_of_lt (hbd x hx)) (le_of_lt hp0)
-      simpa [setIntegral_const, Measure.real, smul_eq_mul, M] using hle
-    calc
-      (∫ x in K, |f x - u x| ^ p ∂μ) ^ (1 / p)
-          ≤ (M * δ ^ p) ^ (1 / p) :=
-            Real.rpow_le_rpow hint_nonneg hint_le (le_of_lt hinv_pos)
-      _ = M ^ (1 / p) * (δ ^ p) ^ (1 / p) :=
-            Real.mul_rpow hM_nonneg (Real.rpow_nonneg (le_of_lt hδ_pos) p)
-      _ = M ^ (1 / p) * δ := by
-            rw [← Real.rpow_mul (le_of_lt hδ_pos), mul_one_div_cancel (ne_of_gt hp0),
-              Real.rpow_one]
-      _ ≤ ε / 2 := hM_prod
-      _ < ε := half_lt_self hε
+  · simpa only [eLpNorm_eq_lintegral_rpow_enorm_toReal hp0' ENNReal.ofReal_ne_top
+        hmem.aestronglyMeasurable,
+      ENNReal.toReal_ofReal hp0.le, Real.enorm_eq_ofReal_abs] using h
+  · rw [hmem.eLpNorm_eq_integral_rpow_norm hp0' ENNReal.ofReal_ne_top,
+      ENNReal.ofReal_lt_ofReal_iff hε, ENNReal.toReal_ofReal hp0.le] at h
+    simpa only [Real.norm_eq_abs, one_div] using h
 
 /-- **`L^p` approximation on compact sets** (compare `hornik_lp_uat_of_bounded`): for any
 continuous non-polynomial activation `σ`, compact `K ⊂ ℝ^d`, Borel measure `μ` with
@@ -265,90 +213,28 @@ theorem hornik_lp_uat {d : ℕ} {σ : ℝ → ℝ} (hσ : Continuous σ)
     ∃ u ∈ fnnSpace d σ, ∃ hu : MemLp u p (μ.restrict K),
       ‖f - hu.toLp u‖ < ε ∧
       eLpNorm (fun x => f x - u x) p (μ.restrict K) < ENNReal.ofReal ε := by
-  let ν : Measure (Fin d → ℝ) := μ.restrict K
-  have hν_fin : IsFiniteMeasure ν := inferInstance
-  have hμK_lt : μ K < ⊤ := by
-    have h := measure_lt_top ν Set.univ
-    simpa [ν] using h
-  have hf_mem : MemLp (f : (Fin d → ℝ) → ℝ) p ν := Lp.memLp f
-  have hhalf_ne : ENNReal.ofReal (ε / 2) ≠ 0 := by
-    simp [ENNReal.ofReal_eq_zero, not_le.mpr (half_pos hε)]
-  rcases hf_mem.exists_boundedContinuous_eLpNorm_sub_le hp_top hhalf_ne with
-    ⟨g, hfg, hg_mem⟩
-  have hpReal_ge : 1 ≤ p.toReal := by
-    have h := ENNReal.toReal_mono hp_top hp1
-    simpa using h
-  have hpReal_pos : 0 < p.toReal := lt_of_lt_of_le zero_lt_one hpReal_ge
-  have hinv_pos : 0 < 1 / p.toReal := div_pos zero_lt_one hpReal_pos
-  set M : ℝ := (μ K).toReal
-  have hM_nonneg : 0 ≤ M := ENNReal.toReal_nonneg
-  set δ : ℝ := ε / (4 * (M + 1))
-  have hδ_pos : 0 < δ := div_pos hε (by positivity)
-  rcases llps_uat_anyDim hσ hnp hK (g : (Fin d → ℝ) → ℝ) g.continuous.continuousOn hδ_pos with
-    ⟨u, hu, hbd⟩
-  have hu_cont : Continuous u := continuous_of_mem_fnnSpace hσ hu
-  rcases hK.exists_bound_of_continuousOn hu_cont.continuousOn with ⟨Cu, hCu⟩
-  have hu_mem : MemLp u p ν := by
-    refine MemLp.of_bound hu_cont.aestronglyMeasurable Cu ?_
-    filter_upwards [ae_restrict_mem hK.measurableSet] with x hx
-    exact hCu x hx
-  have hgu_eLp : eLpNorm (fun x => (g : (Fin d → ℝ) → ℝ) x - u x) p ν ≤
-      ENNReal.ofReal (ε / 4) := by
-    have hle := eLpNorm_le_of_ae_bound (p := p) (μ := ν)
-      (g.continuous.sub hu_cont).aestronglyMeasurable (C := δ) (by
-        filter_upwards [ae_restrict_mem hK.measurableSet] with x hx
-        rw [Real.norm_eq_abs]
-        exact le_of_lt (hbd x hx))
-    have hν_univ : ν Set.univ = ENNReal.ofReal M := by
-      simp [ν, M, ENNReal.ofReal_toReal (ne_of_lt hμK_lt)]
-    have hM_prod : M ^ (1 / p.toReal) * δ ≤ ε / 4 := by
-      have hpow := rpow_inv_le_add_one hM_nonneg hpReal_ge
-      have hmul : M ^ (1 / p.toReal) * δ ≤ (M + 1) * δ :=
-        mul_le_mul_of_nonneg_right hpow (le_of_lt hδ_pos)
-      have hsimp : (M + 1) * δ = ε / 4 := by
-        dsimp [δ]
-        field_simp [show (M + 1 : ℝ) ≠ 0 by linarith]
-      linarith
-    calc
-      eLpNorm (fun x => (g : (Fin d → ℝ) → ℝ) x - u x) p ν
-          ≤ ν Set.univ ^ (1 / p.toReal) * ENNReal.ofReal δ := by
-            simpa [Pi.sub_def, one_div] using hle
-      _ = ENNReal.ofReal (M ^ (1 / p.toReal)) * ENNReal.ofReal δ := by
-            rw [hν_univ, ENNReal.ofReal_rpow_of_nonneg hM_nonneg (le_of_lt hinv_pos)]
-      _ = ENNReal.ofReal (M ^ (1 / p.toReal) * δ) := by
-            rw [← ENNReal.ofReal_mul (Real.rpow_nonneg hM_nonneg _)]
-      _ ≤ ENNReal.ofReal (ε / 4) := ENNReal.ofReal_le_ofReal hM_prod
-  have hfu_eLp : eLpNorm (fun x => f x - u x) p ν < ENNReal.ofReal ε := by
-    have hsplit : (fun x => f x - u x) =
-        ((f : (Fin d → ℝ) → ℝ) - (g : (Fin d → ℝ) → ℝ)) +
-        (fun x => (g : (Fin d → ℝ) → ℝ) x - u x) := by
-      ext x
-      simp only [Pi.add_apply, Pi.sub_apply]
-      ring
-    have htri : eLpNorm (fun x => f x - u x) p ν ≤
-        eLpNorm ((f : (Fin d → ℝ) → ℝ) - (g : (Fin d → ℝ) → ℝ)) p ν +
-        eLpNorm (fun x => (g : (Fin d → ℝ) → ℝ) x - u x) p ν := by
-      rw [hsplit]
-      exact eLpNorm_add_le hp1
-    have hsum_le : eLpNorm (fun x => f x - u x) p ν ≤ ENNReal.ofReal (3 * ε / 4) := by
-      calc
-        eLpNorm (fun x => f x - u x) p ν
-            ≤ ENNReal.ofReal (ε / 2) + ENNReal.ofReal (ε / 4) := add_le_add hfg hgu_eLp
-              |>.trans' htri
-        _ = ENNReal.ofReal (ε / 2 + ε / 4) :=
-              (ENNReal.ofReal_add (le_of_lt (half_pos hε)) (by positivity)).symm
-        _ = ENNReal.ofReal (3 * ε / 4) := by ring_nf
-    exact lt_of_le_of_lt hsum_le
-      ((ENNReal.ofReal_lt_ofReal_iff hε).mpr (by linarith))
-  refine ⟨u, hu, hu_mem, ?_, hfu_eLp⟩
-  rw [Lp.norm_def]
-  have hae : (⇑(f - hu_mem.toLp u) : (Fin d → ℝ) → ℝ) =ᵐ[ν] fun x => f x - u x := by
-    filter_upwards [Lp.coeFn_sub f (hu_mem.toLp u), hu_mem.coeFn_toLp] with x hx1 hx2
-    simp only [Pi.sub_apply] at hx1
-    rw [hx1, hx2]
-  rw [eLpNorm_congr_ae hae]
-  have hlt := ENNReal.toReal_strict_mono ENNReal.ofReal_ne_top hfu_eLp
-  rwa [ENNReal.toReal_ofReal (le_of_lt hε)] at hlt
+  obtain ⟨g, hfg, hg⟩ := (Lp.memLp f).exists_boundedContinuous_eLpNorm_sub_le hp_top
+    (ENNReal.ofReal_pos.mpr (half_pos hε)).ne'
+  obtain ⟨u, hu, hcont, h⟩ := exists_eLpNorm_sub_lt hσ hnp hK (μ := μ) p
+    g.continuous.continuousOn (half_pos hε)
+  have hgu : MemLp (fun x => g x - u x) p (μ.restrict K) :=
+    h.trans ENNReal.ofReal_lt_top
+  have hu' : MemLp u p (μ.restrict K) := by
+    simpa only [Pi.sub_def, sub_sub_cancel] using hg.sub hgu
+  have hfu : eLpNorm (⇑f - u) p (μ.restrict K) < ENNReal.ofReal ε := by
+    calc eLpNorm (⇑f - u) p (μ.restrict K)
+        = eLpNorm ((⇑f - ⇑g) + fun x => g x - u x) p (μ.restrict K) := by
+          congr 1; ext x; simp
+      _ ≤ _ := eLpNorm_add_le hp1
+      _ < ENNReal.ofReal (ε / 2) + ENNReal.ofReal (ε / 2) :=
+          ENNReal.add_lt_add_of_le_of_lt (ne_top_of_le_ne_top ENNReal.ofReal_ne_top hfg) hfg h
+      _ = ENNReal.ofReal ε := by
+          rw [← ENNReal.ofReal_add (half_pos hε).le (half_pos hε).le, add_halves]
+  refine ⟨u, hu, hu', ?_, hfu⟩
+  have e : f - hu'.toLp u = ((Lp.memLp f).sub hu').toLp _ := by
+    rw [MemLp.toLp_sub (Lp.memLp f), Lp.toLp_coeFn]
+  rw [e, Lp.norm_toLp]
+  exact ENNReal.toReal_lt_of_lt_ofReal hfu
 
 end HornikLpUAT
 
@@ -717,15 +603,9 @@ theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ
       refine Finset.sum_congr rfl fun k _ => ?_
       change (Real.sqrt (μ k) * g k) ^ 2 = μ k * (g k) ^ 2
       rw [mul_pow, Real.sq_sqrt (hμ_nonneg k)]
-    let sgn : Fin N → ℝ := fun j => if 0 ≤ c j then 1 else -1
-    have hsgn_mul : ∀ j : Fin N, sgn j * |c j| = c j := by
-      intro j
-      by_cases h : 0 ≤ c j
-      · simp [sgn, h, abs_of_nonneg h]
-      · simp [sgn, h, abs_of_neg (lt_of_not_ge h)]
-    have hsgn_abs : ∀ j : Fin N, |sgn j| = 1 := by
-      intro j
-      by_cases h : 0 ≤ c j <;> simp [sgn, h]
+    let sgn : Fin N → ℝ := fun j => SignType.sign (c j)
+    have hsgn : ∀ j, sgn j ^ 2 ≤ 1 := fun j => by
+      rcases lt_trichotomy (c j) 0 with h | h | h <;> simp [sgn, h]
     let p : Fin N → ℝ := fun j => |c j| / C
     have hp_nonneg : ∀ j : Fin N, 0 ≤ p j :=
       fun j => div_nonneg (abs_nonneg _) (le_of_lt hC_pos)
@@ -734,20 +614,16 @@ theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ
       rw [← Finset.sum_div, div_self (ne_of_gt hC_pos)]
     let G : Fin N → EuclideanSpace ℝ (Fin K) := fun j =>
       Φ (fun k => (sgn j * C) * σ ((∑ i : Fin d, w j i * pts k i) + b j))
-    have hG_bd : ∀ j : Fin N, ‖G j‖ ≤ M * C := by
-      intro j
-      have hsq : ‖G j‖ ^ 2 ≤ (M * C) ^ 2 := by
-        rw [hΦ_norm_sq]
-        calc
-          ∑ k : Fin K, μ k * ((sgn j * C) * σ ((∑ i : Fin d, w j i * pts k i) + b j)) ^ 2
-              = C ^ 2 * ∑ k : Fin K, μ k * σ ((∑ i : Fin d, w j i * pts k i) + b j) ^ 2 := by
-                rw [Finset.mul_sum (a := C ^ 2)]
-                refine Finset.sum_congr rfl fun k _ => ?_
-                rw [mul_pow, mul_pow, ← sq_abs (sgn j), hsgn_abs j]
-                ring
-          _ ≤ C ^ 2 * M ^ 2 := mul_le_mul_of_nonneg_left (hM j) (sq_nonneg C)
-          _ = (M * C) ^ 2 := by ring
-      exact (sq_le_sq₀ (norm_nonneg (G j)) (mul_nonneg hM_nonneg hC_nonneg)).mp hsq
+    have hG_bd : ∀ j : Fin N, ‖G j‖ ≤ M * C := fun j => by
+      refine le_of_sq_le_sq ?_ (mul_nonneg hM_nonneg hC_nonneg)
+      calc ‖G j‖ ^ 2
+          = sgn j ^ 2 * (C ^ 2 * ∑ k, μ k * σ ((∑ i : Fin d, w j i * pts k i) + b j) ^ 2) := by
+            simp only [G, hΦ_norm_sq, Finset.mul_sum (a := C ^ 2), Finset.mul_sum (a := sgn j ^ 2)]
+            exact Finset.sum_congr rfl fun k _ => by ring
+        _ ≤ 1 * (C ^ 2 * M ^ 2) := mul_le_mul (hsgn j)
+            (mul_le_mul_of_nonneg_left (hM j) (sq_nonneg C)) (mul_nonneg (sq_nonneg C)
+              (Finset.sum_nonneg fun k _ => mul_nonneg (hμ_nonneg k) (sq_nonneg _))) zero_le_one
+        _ = (M * C) ^ 2 := by ring
     have hf_eq : ∑ j : Fin N, p j • G j = Φ (fun k => f (pts k)) := by
       ext k
       simp only [Φ, G, p, f, WithLp.ofLp_sum, WithLp.ofLp_smul, Finset.sum_apply, Pi.smul_apply,
@@ -755,16 +631,9 @@ theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ
       rw [Finset.mul_sum]
       refine Finset.sum_congr rfl fun j _ => ?_
       have hcoeff : (|c j| / C) * (sgn j * C) = c j := by
-        calc
-          (|c j| / C) * (sgn j * C) = sgn j * |c j| * (C / C) := by ring
-          _ = c j := by rw [hsgn_mul j, div_self (ne_of_gt hC_pos), mul_one]
-      calc
-        (|c j| / C) * (Real.sqrt (μ k) * ((sgn j * C) *
-            σ ((∑ i : Fin d, w j i * pts k i) + b j)))
-            = Real.sqrt (μ k) * (((|c j| / C) * (sgn j * C)) *
-                σ ((∑ i : Fin d, w j i * pts k i) + b j)) := by ring
-        _ = Real.sqrt (μ k) * (c j * σ ((∑ i : Fin d, w j i * pts k i) + b j)) := by
-              rw [hcoeff]
+        rw [div_mul_eq_mul_div, ← mul_assoc, mul_div_cancel_right₀ _ hC0, mul_comm]
+        exact sign_mul_abs (c j)
+      linear_combination Real.sqrt (μ k) * σ ((∑ i : Fin d, w j i * pts k i) + b j) * hcoeff
     rcases maurey_empirical_bound hm G hG_bd p hp_nonneg hp_sum
       with ⟨idx, hvar, _⟩
     rw [hf_eq] at hvar
@@ -820,18 +689,6 @@ end BarronMaurey
 
 section ReLUQuantitativeAndDeep
 
-private lemma relu_eq_self_of_nonneg {t : ℝ} (ht : 0 ≤ t) : relu t = t :=
-  max_eq_left ht
-
-private lemma relu_eq_zero_of_nonpos {t : ℝ} (ht : t ≤ 0) : relu t = 0 :=
-  max_eq_right ht
-
-private lemma relu_sub_relu_neg (t : ℝ) : relu t - relu (-t) = t := by
-  rcases le_total 0 t with ht | ht
-  · rw [relu_eq_self_of_nonneg ht, relu_eq_zero_of_nonpos (by linarith), sub_zero]
-  · rw [relu_eq_zero_of_nonpos ht, relu_eq_self_of_nonneg (by linarith)]
-    ring
-
 /-- **Constructive Quantitative 1D ReLU Rate**: piecewise-linear interpolation on `N + 1`
 uniform knots yields an explicit width-`(N + 2)` single-hidden-layer ReLU network on
 `[a, b]` whose uniform error is bounded by the modulus of continuity `ω` at mesh size
@@ -886,13 +743,13 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
       rw [Fin.sum_univ_eq_sum_range fun k => c k * relu (x - knot k),
         ← Finset.sum_subset (Finset.range_subset_range.2 (by omega : j + 1 ≤ N + 1))]
       · refine Finset.sum_congr rfl fun k hk => ?_
-        rw [relu_eq_self_of_nonneg (sub_nonneg.2
+        rw [relu_of_nonneg (sub_nonneg.2
           ((hmono (Nat.lt_succ_iff.1 (Finset.mem_range.1 hk))).trans hjx))]
       · intro k _ hk
-        rw [relu_eq_zero_of_nonpos (sub_nonpos.2
+        rw [relu_of_nonpos (sub_nonpos.2
           (hxj.trans (hmono (by simpa using hk)))), mul_zero]
     rw [Layer.shallowScalar_eval, Fin.sum_univ_succ, ← htele j x, ← hsum]
-    simp [W, B, C, relu_eq_self_of_nonneg zero_le_one, sub_eq_add_neg]
+    simp [W, B, C, relu_of_nonneg zero_le_one, sub_eq_add_neg]
   rw [heval]
   -- On the interval between two knots the network is a convex combination of the two values.
   have h1 := abs_le.1 (hmod x hx _ (hknot j hj.le)

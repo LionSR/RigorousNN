@@ -3,6 +3,7 @@ Copyright (c) 2026 RigorousNN contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
+import RigorousNN.Autoregressive.SoftmaxPerturbation
 import RigorousNN.Autoregressive.SparseAddressHead
 
 /-!
@@ -103,12 +104,6 @@ theorem subsetPolynomial_features_centered {m k : ℕ} (S : Finset (Fin m))
   change _ = P.eval x - P.eval 0
   linarith only [he]
 
-private theorem softmaxAverage_row_shift {ι : Type*} [Fintype ι] (s v : ι → ℝ) (c : ℝ) :
-    softmaxAverage (fun j => s j + c) v = softmaxAverage s v := by
-  unfold softmaxAverage
-  simp only [Real.exp_add, mul_right_comm _ (Real.exp c), ← Finset.sum_mul]
-  exact mul_div_mul_right _ _ (Real.exp_ne_zero c)
-
 /-- Removing the constant polynomial coordinate shifts every logit in the
 row by the same amount. The normalized output is unchanged, even if the
 selected set is empty or omits the beginning-of-sequence token. -/
@@ -130,7 +125,7 @@ theorem centeredSubsetHead_eval_eq {n : ℕ} (k : ℕ)
     rw [← mul_sum, subsetPolynomial_features_centered _ hsize]
     simp [s, c, sparseSubsetScore, subsetPolynomial_eval]
     ring
-  rw [← softmaxAverage_row_shift (sparseSubsetScore (S i) g) _ c]
+  rw [← Streaming.softmaxAverage_shift (sparseSubsetScore (S i) g) _ c]
   change _ = softmaxAverage s _
   simp only [SoftmaxHeadTable.eval_eq, softmaxAverage, hb, Fin.sum_univ_succ, ht,
     addressedBit_zero, addressedBit_succ, Fin.val_zero, Nat.cast_zero, mul_zero, zero_add]

@@ -151,18 +151,6 @@ theorem isOpenMPS_to_openMPS {n D d : ℕ} {ψ : (Fin n → Fin d) → ℂ}
 
 /-! ### Part 2: Exact Open-Boundary MPS to Two-Hidden-Layer DBM -/
 
-private lemma pow_clog_two_le_two_mul {D : ℕ} (hD : 1 ≤ D) :
-    2 ^ Nat.clog 2 D ≤ 2 * D := by
-  rcases h : Nat.clog 2 D with _ | k
-  · simp; omega
-  · have hlt : 2 ^ k < D := by
-      by_contra hge
-      push Not at hge
-      have hle : Nat.clog 2 D ≤ k :=
-        (Nat.clog_le_iff_le_pow (by norm_num : 1 < 2)).mpr hge
-      omega
-    rw [pow_succ]; omega
-
 /-- Contracting `leftVec` into site `0` and `rightVec` into site `m + 1` leaves only the `m + 1`
 internal virtual bonds of an open-boundary MPS on `m + 2` qubits. -/
 private lemma openMPS_eval_eq_sum_internal {m D : ℕ} (mps : OpenMPS (m + 2) D)
@@ -307,7 +295,7 @@ theorem openMPS_to_dbm {n D : ℕ} (hn : 1 ≤ n) (hD : 1 ≤ D) (mps : OpenMPS 
         simp only [c, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
         rw [pow_succ, pow_add]; ring
       rw [hH]
-      have h2k : 2 ^ k ≤ 2 * D := pow_clog_two_le_two_mul hD
+      have h2k : 2 ^ k ≤ 2 * D := RigorousNN.DBM.pow_clog_two_le_two_mul hD
       have hsq : (2 ^ k) ^ 2 ≤ 4 * D ^ 2 := by
         calc (2 ^ k) ^ 2 ≤ (2 * D) ^ 2 := Nat.pow_le_pow_left h2k 2
           _ = 4 * D ^ 2 := by ring

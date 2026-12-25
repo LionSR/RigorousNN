@@ -85,11 +85,6 @@ lemma eval_polarize {m : ℕ} (x y : Fin m → ℝ) :
     ite_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, add_zero]
   ring
 
-lemma map_halves {a b : ℕ} (f : ℝ → ℝ) (x : Fin a → ℝ) (y : Fin b → ℝ) :
-    (fun j => f (Fin.append x y j)) = Fin.append (fun i => f (x i)) (fun j => f (y j)) := by
-  ext i
-  refine Fin.addCases (fun _ => ?_) (fun _ => ?_) i <;> simp
-
 end OuterProduct
 
 open OuterProduct
@@ -118,7 +113,7 @@ theorem exists_relu_outer_product (p q N : ℕ) (hN : 1 ≤ N) :
   · simp [F, K, IndexedMLP.hiddenUnits_comp, IndexedMLP.hiddenUnits, scalarBank]
     ring
   · simp only [F, IndexedMLP.eval_comp, IndexedMLP.eval_affine, eval_pairForms, eval_scalarBank]
-    rw [map_halves (fun a => (NN.Layer.shallowScalar relu w b c).eval (fun _ => a) 0),
+    rw [map_append (fun a => (NN.Layer.shallowScalar relu w b c).eval (fun _ => a) 0),
       eval_polarize]
     simp only [Equiv.symm_apply_apply]
     have hi := abs_le.mp (hx i)

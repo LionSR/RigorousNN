@@ -41,16 +41,6 @@ namespace FNN
 open RigorousNN.NN
 open scoped RigorousNN.NN.Layer
 
-/-! ## ReLU sign lemmas -/
-
-/-- `relu t = t` for `t ≥ 0`. -/
-lemma relu_of_nonneg {t : ℝ} (ht : 0 ≤ t) : relu t = t :=
-  max_eq_left ht
-
-/-- `relu t = 0` for `t ≤ 0`. -/
-lemma relu_of_nonpos {t : ℝ} (ht : t ≤ 0) : relu t = 0 :=
-  max_eq_right ht
-
 /-! ## Continuous piecewise-affine functions -/
 
 /-- `f : ℝ → ℝ` is *continuous piecewise affine with breakpoints in `S`*: on every closed
@@ -176,46 +166,22 @@ theorem IsCPWA.relu_comp {f : ℝ → ℝ} {S : Finset ℝ} (hf : IsCPWA f S) :
         · exact Finset.mem_union_right _ (Finset.mem_insert_self _ _)
     obtain ⟨⟨c, d⟩, hfx, hζ⟩ := key
     dsimp only at hfx hζ
-    by_cases hc : c = 0
-    · refine ⟨0, relu d, fun x hax hxb => ?_⟩
-      change relu (f x) = 0 * x + relu d
-      rw [hfx x hax hxb, hc]
-      simp
-    · have hz0 : c * (-d / c) = -d := by
-        rw [← mul_div_assoc, mul_div_cancel_left₀ _ hc]
-      rcases lt_or_gt_of_ne hc with hneg | hpos
-      · rcases hζ with hz | hz
-        · -- `c < 0` and the zero is left of `a`: `f ≤ 0` on `[a, b]`.
-          refine ⟨0, 0, fun x hax hxb => ?_⟩
-          change relu (f x) = 0 * x + 0
-          have hle : c * x + d ≤ 0 := by
-            have h := mul_nonneg (neg_nonneg.mpr hneg.le) (sub_nonneg.mpr (hz.trans hax))
-            nlinarith [h, hz0]
-          rw [hfx x hax hxb, relu_of_nonpos hle]
-          ring
-        · -- `c < 0` and the zero is right of `b`: `f ≥ 0` on `[a, b]`.
-          refine ⟨c, d, fun x hax hxb => ?_⟩
-          change relu (f x) = c * x + d
-          have hge : 0 ≤ c * x + d := by
-            have h := mul_nonneg (neg_nonneg.mpr hneg.le) (sub_nonneg.mpr (hxb.trans hz))
-            nlinarith [h, hz0]
-          rw [hfx x hax hxb, relu_of_nonneg hge]
-      · rcases hζ with hz | hz
-        · -- `c > 0` and the zero is left of `a`: `f ≥ 0` on `[a, b]`.
-          refine ⟨c, d, fun x hax hxb => ?_⟩
-          change relu (f x) = c * x + d
-          have hge : 0 ≤ c * x + d := by
-            have h := mul_nonneg hpos.le (sub_nonneg.mpr (hz.trans hax))
-            nlinarith [h, hz0]
-          rw [hfx x hax hxb, relu_of_nonneg hge]
-        · -- `c > 0` and the zero is right of `b`: `f ≤ 0` on `[a, b]`.
-          refine ⟨0, 0, fun x hax hxb => ?_⟩
-          change relu (f x) = 0 * x + 0
-          have hle : c * x + d ≤ 0 := by
-            have h := mul_nonneg hpos.le (sub_nonneg.mpr (hxb.trans hz))
-            nlinarith [h, hz0]
-          rw [hfx x hax hxb, relu_of_nonpos hle]
-          ring
+    -- So `f` does not change its sign on `[a, b]`.
+    have hsign : (∀ x, a ≤ x → x ≤ b → 0 ≤ c * x + d) ∨ ∀ x, a ≤ x → x ≤ b → c * x + d ≤ 0 := by
+      rcases eq_or_ne c 0 with rfl | hc
+      · simpa using (le_total 0 d).imp (fun h _ _ _ => h) fun h _ _ _ => h
+      · have hz : ∀ x, c * x + d = c * (x - -d / c) := fun x => by field_simp; ring
+        simp only [hz]
+        rcases le_total 0 c with h | h <;> rcases hζ with h' | h'
+        · exact .inl fun x hx _ => mul_nonneg h (by linarith)
+        · exact .inr fun x _ hx => mul_nonpos_of_nonneg_of_nonpos h (by linarith)
+        · exact .inr fun x hx _ => mul_nonpos_of_nonpos_of_nonneg h (by linarith)
+        · exact .inl fun x _ hx => mul_nonneg_of_nonpos_of_nonpos h (by linarith)
+    rcases hsign with h | h
+    · exact ⟨c, d, fun x hax hxb => by
+        simp only [hfx x hax hxb, relu_of_nonneg (h x hax hxb)]⟩
+    · exact ⟨0, 0, fun x hax hxb => by
+        simp only [hfx x hax hxb, relu_of_nonpos (h x hax hxb), zero_mul, add_zero]⟩
 
 /-! ## Linear-region bound for arbitrary ReLU architectures -/
 

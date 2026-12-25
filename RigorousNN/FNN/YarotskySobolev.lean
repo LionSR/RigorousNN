@@ -342,11 +342,6 @@ lemma partUnity_nonneg (d N : ℕ) (m : Fin d → Fin (N + 1)) (x : Fin d → �
     0 ≤ partUnity d N m x :=
   Finset.prod_nonneg fun _ _ => hat1D_nonneg _
 
-/-- Every partition-of-unity function is at most `1`. -/
-lemma partUnity_le_one (d N : ℕ) (m : Fin d → Fin (N + 1)) (x : Fin d → ℝ) :
-    partUnity d N m x ≤ 1 :=
-  Finset.prod_le_one₀ (fun _ _ => hat1D_nonneg _) (fun _ _ => hat1D_le_one _)
-
 /-- The tensor-product hat functions sum identically to `1` on `[0, 1]^d`. -/
 theorem partUnity_sum_eq_one (d N : ℕ) (hN : 1 ≤ N) {x : Fin d → ℝ}
     (hx : ∀ i, 0 ≤ x i ∧ x i ≤ 1) :
@@ -563,54 +558,13 @@ theorem hasTaylorOrder_two_of_c1_lip_oneDim {M : ℝ} (hM : 0 ≤ M)
       simp only [h, ← hx_eq]
       ring
     rw [hh_x]
-    rcases lt_trichotomy (a 0) (x 0) with hlt | heq | hgt
-    · have hsub : Set.Icc (a 0) (x 0) ⊆ Set.Icc (0 : ℝ) 1 :=
-        Set.Icc_subset_Icc ha0.1 hx0.2
-      have hcont : ContinuousOn h (Set.Icc (a 0) (x 0)) := fun t ht =>
-        (hh_deriv t (hsub ht)).continuousAt.continuousWithinAt
-      obtain ⟨ξ, hξ, hslope⟩ := exists_hasDerivAt_eq_slope h (fun t => f' t - f' (a 0)) hlt hcont
-        (fun t ht => hh_deriv t (hsub (Set.Ioo_subset_Icc_self ht)))
-      rw [hh_a, sub_zero] at hslope
-      have hval : h (x 0) = (f' ξ - f' (a 0)) * (x 0 - a 0) := by
-        have hne : x 0 - a 0 ≠ 0 := sub_ne_zero.mpr hlt.ne'
-        field_simp [hne] at hslope
-        linarith
-      have hξ_mem : ξ ∈ Set.Icc (0 : ℝ) 1 := hsub (Set.Ioo_subset_Icc_self hξ)
-      rw [hval, abs_mul]
-      have hξ_dist : |ξ - a 0| ≤ |x 0 - a 0| := by
-        rw [abs_of_pos (sub_pos.mpr hξ.1), abs_of_pos (sub_pos.mpr hlt)]
-        linarith [hξ.2]
-      calc |f' ξ - f' (a 0)| * |x 0 - a 0|
-          ≤ (M * |ξ - a 0|) * |x 0 - a 0| :=
-            mul_le_mul_of_nonneg_right (hlip ξ hξ_mem (a 0) ha0) (abs_nonneg _)
-        _ ≤ (M * |x 0 - a 0|) * |x 0 - a 0| :=
-            mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hξ_dist hM) (abs_nonneg _)
-        _ = M * |x 0 - a 0| ^ 2 := by ring
-    · rw [← heq, hh_a, sub_self, abs_zero]
-      positivity
-    · have hsub : Set.Icc (x 0) (a 0) ⊆ Set.Icc (0 : ℝ) 1 :=
-        Set.Icc_subset_Icc hx0.1 ha0.2
-      have hcont : ContinuousOn h (Set.Icc (x 0) (a 0)) := fun t ht =>
-        (hh_deriv t (hsub ht)).continuousAt.continuousWithinAt
-      obtain ⟨ξ, hξ, hslope⟩ := exists_hasDerivAt_eq_slope h (fun t => f' t - f' (a 0)) hgt hcont
-        (fun t ht => hh_deriv t (hsub (Set.Ioo_subset_Icc_self ht)))
-      rw [hh_a, zero_sub] at hslope
-      have hval : h (x 0) = -((f' ξ - f' (a 0)) * (a 0 - x 0)) := by
-        have hne : a 0 - x 0 ≠ 0 := sub_ne_zero.mpr hgt.ne'
-        field_simp [hne] at hslope
-        linarith
-      have hξ_mem : ξ ∈ Set.Icc (0 : ℝ) 1 := hsub (Set.Ioo_subset_Icc_self hξ)
-      rw [hval, abs_neg, abs_mul]
-      have hξ_dist : |ξ - a 0| ≤ |x 0 - a 0| := by
-        rw [abs_of_neg (sub_neg.mpr hξ.2), abs_of_neg (sub_neg.mpr hgt)]
-        linarith [hξ.1]
-      rw [abs_sub_comm (a 0) (x 0)]
-      calc |f' ξ - f' (a 0)| * |x 0 - a 0|
-          ≤ (M * |ξ - a 0|) * |x 0 - a 0| :=
-            mul_le_mul_of_nonneg_right (hlip ξ hξ_mem (a 0) ha0) (abs_nonneg _)
-        _ ≤ (M * |x 0 - a 0|) * |x 0 - a 0| :=
-            mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hξ_dist hM) (abs_nonneg _)
-        _ = M * |x 0 - a 0| ^ 2 := by ring
+    have hsub : Set.uIcc (a 0) (x 0) ⊆ Set.Icc (0 : ℝ) 1 := Set.uIcc_subset_Icc ha0 hx0
+    have h := (convex_uIcc (a 0) (x 0)).norm_image_sub_le_of_norm_hasDerivWithin_le
+      (C := M * |x 0 - a 0|) (fun t ht => (hh_deriv t (hsub ht)).hasDerivWithinAt)
+      (fun t ht => (hlip t (hsub ht) (a 0) ha0).trans
+        (mul_le_mul_of_nonneg_left (Set.abs_sub_left_of_mem_uIcc ht) hM))
+      Set.left_mem_uIcc Set.right_mem_uIcc
+    rwa [hh_a, sub_zero, Real.norm_eq_abs, Real.norm_eq_abs, mul_assoc, ← sq] at h
 
 /-- The layer `x ↦ (l₀ x, …, l_{n-1} x)` running `n` scalar layers side by side. -/
 noncomputable def stackLayers {d : ℕ} : (n : ℕ) → (Fin n → Layer d 1) → Layer d n
@@ -912,10 +866,6 @@ theorem yarotsky_sobolev_approx_explicit {d s : ℕ} {M : ℝ} (hM : 0 < M)
     let f1 : ℝ :=
       ∑ m : Fin d → Fin (N + 1),
         partUnity d N m x * (∑ α ∈ multiIndices d s, c m α * monomial α (gridPt N m) x)
-    have htri : |f x - out| ≤
-        |f x - f1| + |f1 - out| := by
-      have := abs_add_le (f x - f1) (f1 - out)
-      simpa [sub_add_sub_cancel] using this
     have hpart1 : |f x - f1| ≤ M / (N : ℝ) ^ s := by
       have hpu := partUnity_sum_eq_one d N hN hx
       have hdiff : f x - f1 =
@@ -972,16 +922,11 @@ theorem yarotsky_sobolev_approx_explicit {d s : ℕ} {M : ℝ} (hM : 0 < M)
             rw [Finset.sum_const, nsmul_eq_mul]
         _ ≤ ((N + 1 : ℝ) ^ d * (s : ℝ) ^ d) *
               (M * (2 * ((d : ℝ) + (s : ℝ)) * (1 / 4 : ℝ) ^ k)) := by
-            have hcard : (pairs.card : ℝ) ≤ (N + 1 : ℝ) ^ d * (s : ℝ) ^ d := by
-              have hc : pairs.card ≤ (N + 1) ^ d * s ^ d := by
-                simp only [pairs, Finset.card_product, Finset.card_univ, Fintype.card_pi_const,
-                  Fintype.card_fin]
-                exact Nat.mul_le_mul_left _ (multiIndices_card_le d s)
-              exact_mod_cast hc
-            exact mul_le_mul_of_nonneg_right hcard (by positivity)
+            refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+            exact_mod_cast hcard
         _ = ((N + 1 : ℝ) ^ d * (s : ℝ) ^ d * M * (2 * ((d : ℝ) + (s : ℝ)))) *
               (1 / 4 : ℝ) ^ k := by ring
-    linarith
+    exact (abs_sub_le _ f1 _).trans (add_le_add hpart1 hpart2)
 
 /-- The choice of the grid resolution `N` and of the product precision `k` for accuracy `ε`: both
 error terms of `yarotsky_sobolev_approx_explicit` are at most `ε / 2`, while `(N + 1) ^ d` is of

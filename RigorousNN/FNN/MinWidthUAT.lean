@@ -120,12 +120,6 @@ private lemma mmOutParams_eval {d : ℕ} (wOut : Fin d → ℝ) (bOut sign : ℝ
   simp only [Fin.val_castSucc, Fin.val_last, Fin.is_lt, ↓reduceDIte, Fin.eta, lt_self_iff_false]
   ring
 
-private lemma add_relu_sub_eq_max (g L : ℝ) : L + relu (g - L) = max g L := by
-  rcases le_total g L with h | h
-  · rw [relu_of_nonpos (sub_nonpos.mpr h), max_eq_right h, add_zero]
-  · rw [relu_of_nonneg (sub_nonneg.mpr h), max_eq_left h]
-    ring
-
 private lemma sub_relu_sub_eq_min (g L : ℝ) : L - relu (L - g) = min g L := by
   rcases le_total g L with h | h
   · rw [relu_of_nonneg (sub_nonneg.mpr h), min_eq_left h]
@@ -335,29 +329,11 @@ theorem maxMinString_approx_lipschitz {d : ℕ} {K : Set (Fin d → ℝ)} (hK : 
     exact (((h (fun δ => L' * δ) (by fun_prop) (by simp)).and
       ((h (fun δ => S * R * δ) (by fun_prop) (by simp)).and
         (h (fun δ => S * δ ^ 2 / 2) (by fun_prop) (by simp)))).and self_mem_nhdsWithin).exists
-  -- Extract a finite `δ`-net of `K` and sort centers by nondecreasing Euclidean norm.
-  let U : K → Set (Fin d → ℝ) := fun p => {x | eucNorm (x - p.1) < δ}
-  have hU_open : ∀ p : K, IsOpen (U p) := fun p =>
-    isOpen_lt (continuous_eucNorm.comp (continuous_id.sub continuous_const)) continuous_const
-  have hU_cover : K ⊆ ⋃ p : K, U p := fun x hx =>
-    Set.mem_iUnion.mpr ⟨⟨x, hx⟩, by simpa [U, eucNorm_zero] using hδ_pos⟩
-  obtain ⟨t, ht⟩ := hK.elim_finite_subcover U hU_open hU_cover
-  let ps : List (Fin d → ℝ) := t.toList.map Subtype.val
-  let le : (Fin d → ℝ) → (Fin d → ℝ) → Prop := eucNorm ⁻¹'o (· ≤ ·)
-  have : DecidableRel le := fun _ _ => Classical.propDecidable _
-  let sorted : List (Fin d → ℝ) := ps.insertionSort le
-  have hsorted_K : ∀ p ∈ sorted, p ∈ K := by
-    intro p hp
-    have hps : p ∈ ps := (List.mem_insertionSort le).mp hp
-    rcases List.mem_map.mp hps with ⟨q, _, rfl⟩
-    exact q.2
-  have hsorted_cover : ∀ x ∈ K, ∃ p ∈ sorted, eucNorm (x - p) < δ := by
-    intro x hx
-    have hmem := ht hx
-    simp only [Set.mem_iUnion, exists_prop] at hmem
-    rcases hmem with ⟨q, hqt, hxq⟩
-    refine ⟨q.1, (List.mem_insertionSort le).mpr ?_, hxq⟩
-    exact List.mem_map.mpr ⟨q, Finset.mem_toList.mpr hqt, rfl⟩
+  -- Extract a finite `δ`-net of `K`.
+  obtain ⟨t, ht⟩ := hK.elim_finite_subcover (fun p : K => {x | eucNorm (x - p.1) < δ})
+    (fun p => isOpen_lt (continuous_eucNorm.comp (continuous_id.sub continuous_const))
+      continuous_const)
+    fun x hx => Set.mem_iUnion.mpr ⟨⟨x, hx⟩, by simpa [eucNorm_zero] using hδ_pos⟩
   -- Tangent affine lower floor `A_p` and upper ceiling `R_p` at each center `p`.
   let wA : (Fin d → ℝ) → (Fin d → ℝ) := fun p i => S * p i
   let bA : (Fin d → ℝ) → ℝ := fun p => g p - 3 * ε / 4 - S * sqNorm p
@@ -429,45 +405,25 @@ theorem maxMinString_approx_lipschitz {d : ℕ} {K : Set (Fin d → ℝ)} (hK : 
         (le_trans (mul_le_mul_of_nonneg_left hball.le hL'_pos.le) hLδ)
     have hlip := abs_le.mp hlip_bd
     constructor <;> linarith
-  -- Fold the radial-peeling clamp over the sorted list of centers.
-  let step : MaxMinString d → (Fin d → ℝ) → MaxMinString d := fun s p =>
-    MaxMinString.minStep (MaxMinString.maxStep s (wA p) (bA p)) (wR p) (bR p)
-  have hfold : ∀ l : List (Fin d → ℝ),
-      (∀ p ∈ l, p ∈ K) →
-      l.Pairwise (fun p q => eucNorm p ≤ eucNorm q) →
-      ∀ x ∈ K, (∃ p ∈ l, eucNorm (x - p) < δ) →
-        |g x - (l.foldl step (MaxMinString.affine 0 0)).eval x| ≤ ε := by
-    intro l
-    induction l using List.reverseRecOn with
-    | nil =>
-      intro _ _ _ _ ⟨_, hp, _⟩
-      exact False.elim (List.not_mem_nil hp)
-    | append_singleton l' p ih =>
-      intro hlK hlP x hx ⟨q, hq_mem, hq_ball⟩
-      rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
-      simp only [step, MaxMinString.eval]
-      have hpK : p ∈ K := hlK p (by simp)
-      have hl'K : ∀ r ∈ l', r ∈ K := fun r hr => hlK r (List.mem_append_left _ hr)
-      rw [List.pairwise_append] at hlP
-      rcases hlP with ⟨hl'P, _, hle_p⟩
-      rcases List.mem_append.mp hq_mem with hq_l' | hq_p
-      · have hprev := ih hl'K hl'P x hx ⟨q, hq_l', hq_ball⟩
-        have hqp : eucNorm q ≤ eucNorm p := hle_p q hq_l' p List.mem_cons_self
-        have hrad : eucNorm x ≤ eucNorm p + δ := by
-          have htri := eucNorm_le_add_eucNorm_sub x q
-          linarith
-        obtain ⟨hA_le, hR_ge⟩ := hsafe hpK hx hrad
-        exact clamp_preserves_approx hε.le hprev hA_le hR_ge
-      · have hqp : q = p := by simpa using hq_p
-        subst hqp
-        have hrad : eucNorm x ≤ eucNorm q + δ := by
-          have htri := eucNorm_le_add_eucNorm_sub x q
-          linarith
-        obtain ⟨hA_le, hR_ge⟩ := hsafe hpK hx hrad
-        obtain ⟨hA_ge, hR_le⟩ := htight hpK hx hq_ball
-        exact clamp_enforces_approx hA_ge (le_trans hA_le hR_ge) hR_le
-  refine ⟨sorted.foldl step (MaxMinString.affine 0 0), fun x hx => ?_⟩
-  exact hfold sorted hsorted_K (List.pairwise_insertionSort le ps) x hx (hsorted_cover x hx)
+  -- Clamp at the centers in the order of increasing norm.
+  have hfold : ∀ t : Finset K, ∃ s : MaxMinString d, ∀ x ∈ K,
+      (∃ p ∈ t, eucNorm (x - p.1) < δ) → |g x - s.eval x| ≤ ε := by
+    intro t
+    induction t using Finset.induction_on_max_value fun p : K => eucNorm p.1 with
+    | empty => exact ⟨.affine 0 0, by simp⟩
+    | insert p t _ hmax ih =>
+      obtain ⟨s, hs⟩ := ih
+      refine ⟨.minStep (.maxStep s (wA p) (bA p)) (wR p) (bR p), fun x hx ⟨q, hq, hxq⟩ => ?_⟩
+      have hqp : eucNorm q.1 ≤ eucNorm p.1 := by
+        rcases Finset.mem_insert.mp hq with rfl | hq'
+        exacts [le_rfl, hmax q hq']
+      obtain ⟨hA_le, hR_ge⟩ := hsafe p.2 hx (by linarith [eucNorm_le_add_eucNorm_sub x q.1])
+      rcases Finset.mem_insert.mp hq with rfl | hq'
+      · obtain ⟨hA_ge, hR_le⟩ := htight q.2 hx hxq
+        exact clamp_enforces_approx hA_ge (hA_le.trans hR_ge) hR_le
+      · exact clamp_preserves_approx hε.le (hs x hx ⟨q, hq', hxq⟩) hA_le hR_ge
+  obtain ⟨s, hs⟩ := hfold t
+  exact ⟨s, fun x hx => hs x hx (by simpa using ht hx)⟩
 
 /-- **Uniform density of max-min strings in `C(K, ℝ)`.** For every dimension `d : ℕ`, compact
 `K ⊂ ℝ^d`, continuous `f` on `K`, and `ε > 0`, there is a `MaxMinString d` uniformly

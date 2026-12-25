@@ -607,15 +607,6 @@ noncomputable def CliffordGate.applyInv {n : ℕ} (gate : CliffordGate n)
   | .S q => (-Complex.I) ^ (v q).val * ψ v
   | .CZ q₁ q₂ hne => (CliffordGate.CZ q₁ q₂ hne).apply ψ v
 
-private lemma invSqrtTwo_mul_self :
-    Complex.invSqrtTwo * Complex.invSqrtTwo = (2 : ℂ)⁻¹ := by
-  have hinv : Complex.invSqrtTwo = ((Real.sqrt 2 : ℂ))⁻¹ := by
-    simp [Complex.invSqrtTwo, Complex.invSqrt]
-  have hsq2 : (Real.sqrt 2 : ℂ) * (Real.sqrt 2 : ℂ) = 2 := by
-    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
-    norm_num
-  rw [hinv, ← mul_inv, hsq2]
-
 private lemma CliffordGate.apply_H_invol {n : ℕ} (q : Fin n) (ψ : (Fin n → Fin 2) → ℂ) :
     (CliffordGate.H q).apply ((CliffordGate.H q).apply ψ) = ψ := by
   funext v
@@ -634,7 +625,7 @@ private lemma CliffordGate.apply_H_invol {n : ℕ} (q : Fin n) (ψ : (Fin n → 
           (Complex.invSqrtTwo * (-1) ^ (1 * 0) * ψ v +
             Complex.invSqrtTwo * (-1) ^ (1 * 1) * ψ (Function.update v q 1))
           = (Complex.invSqrtTwo * Complex.invSqrtTwo) * (2 * ψ v) := by ring
-      _ = (2 : ℂ)⁻¹ * (2 * ψ v) := by rw [invSqrtTwo_mul_self]
+      _ = (2 : ℂ)⁻¹ * (2 * ψ v) := by rw [Complex.invSqrtTwo_mul_self]
       _ = ψ v := by ring
   · have hv1 : Function.update v q 1 = v := Function.update_eq_self_iff.mpr hv.symm
     rw [hv, hv1]
@@ -646,7 +637,7 @@ private lemma CliffordGate.apply_H_invol {n : ℕ} (q : Fin n) (ψ : (Fin n → 
           (Complex.invSqrtTwo * (-1) ^ (1 * 0) * ψ (Function.update v q 0) +
             Complex.invSqrtTwo * (-1) ^ (1 * 1) * ψ v)
           = (Complex.invSqrtTwo * Complex.invSqrtTwo) * (2 * ψ v) := by ring
-      _ = (2 : ℂ)⁻¹ * (2 * ψ v) := by rw [invSqrtTwo_mul_self]
+      _ = (2 : ℂ)⁻¹ * (2 * ψ v) := by rw [Complex.invSqrtTwo_mul_self]
       _ = ψ v := by ring
 
 lemma CliffordGate.apply_applyInv {n : ℕ} (gate : CliffordGate n) (ψ : (Fin n → Fin 2) → ℂ) :

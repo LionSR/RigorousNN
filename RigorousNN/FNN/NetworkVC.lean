@@ -183,8 +183,8 @@ lemma value_eq_relu {w : A.Param → ℝ} {x : Fin d → ℝ} {σ : Finset (Fin 
       · have h3 := h2.1 hs
         rw [h1] at h3 ⊢
         rcases le_total (MvPolynomial.eval w (A.prePoly x σ u)) 0 with h4 | h4
-        · rw [relu_of_nonpos h4] at h3; exact absurd h3 (lt_irrefl _)
-        · rw [relu_of_nonneg h4]
+        · rw [NN.relu_of_nonpos h4] at h3; exact absurd h3 (lt_irrefl _)
+        · rw [NN.relu_of_nonneg h4]
       · have h3 : A.value w x u ≤ 0 := not_lt.1 fun h => hs (h2.2 h)
         rw [map_zero]
         refine le_antisymm h3 ?_
@@ -192,8 +192,8 @@ lemma value_eq_relu {w : A.Param → ℝ} {x : Fin d → ℝ} {σ : Finset (Fin 
 
 lemma relu_pos_iff {t : ℝ} : 0 < NN.relu t ↔ 0 < t := by
   rcases le_total t 0 with h | h
-  · rw [relu_of_nonpos h]; exact iff_of_false (lt_irrefl _) h.not_gt
-  · rw [relu_of_nonneg h]
+  · rw [NN.relu_of_nonpos h]; exact iff_of_false (lt_irrefl _) h.not_gt
+  · rw [NN.relu_of_nonneg h]
 
 lemma eval_eq_outPoly {w : A.Param → ℝ} {x : Fin d → ℝ} {σ : Finset (Fin N)}
     (h : ∀ u, u ∈ σ ↔ 0 < A.value w x u) :
@@ -212,10 +212,10 @@ lemma eval_eq_outPoly {w : A.Param → ℝ} {x : Fin d → ℝ} {σ : Finset (Fi
     split_ifs with hs
     · have h3 := (h u).1 hs
       rw [hv u] at h3 ⊢
-      exact relu_of_nonneg (relu_pos_iff.1 h3).le
+      exact NN.relu_of_nonneg (relu_pos_iff.1 h3).le
     · have h3 : ¬ 0 < A.value w x u := fun h' => hs ((h u).2 h')
       rw [hv u, relu_pos_iff] at h3
-      rw [map_zero, hv u, relu_of_nonpos (not_lt.1 h3)]
+      rw [map_zero, hv u, NN.relu_of_nonpos (not_lt.1 h3)]
 
 /-- The networks with the architecture `A`, compared with the threshold `θ j` at the point `x j`,
 realize all subsets of the points. -/

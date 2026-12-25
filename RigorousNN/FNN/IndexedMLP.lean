@@ -49,6 +49,12 @@ lemma AffineParams.eval_comp {d₁ d₂ d₃ : ℕ} (l₂ : AffineParams d₂ d�
     (l₂.comp l₁).eval x = l₂.eval (l₁.eval x) :=
   congrFun (NN.Layer.eval_dense_seq_dense l₁.weights l₁.biases l₂.weights l₂.biases).symm x
 
+/-- A pointwise activation acts on each part of a concatenated vector. -/
+lemma map_append {a b : ℕ} (f : ℝ → ℝ) (x : Fin a → ℝ) (y : Fin b → ℝ) :
+    (fun j => f (Fin.append x y j)) = Fin.append (fun i => f (x i)) (fun j => f (y j)) := by
+  ext i
+  refine Fin.addCases (fun _ => ?_) (fun _ => ?_) i <;> simp
+
 /-- A certificate for a sequential dense network with exactly `L` hidden activations. -/
 inductive IndexedMLP : ℕ → ℕ → ℕ → Type
   | affine {dIn dOut : ℕ} (layer : AffineParams dIn dOut) : IndexedMLP dIn dOut 0
@@ -170,10 +176,6 @@ def IndexedMLP.reluId (d : ℕ) : IndexedMLP d d 1 :=
       ⟨fun r => Fin.append (fun i => if r = i then (1 : ℝ) else 0)
         (fun i => if r = i then (-1 : ℝ) else 0),
        fun _ => 0⟩)
-
-/-- The identity certificate compiles to the existing native one-stage identity layer. -/
-theorem IndexedMLP.toLayer_reluId (d : ℕ) :
-    (IndexedMLP.reluId d).toLayer NN.relu = FNN.reluId d := rfl
 
 theorem IndexedMLP.eval_reluId {d : ℕ} (x : Fin d → ℝ) : (IndexedMLP.reluId d).eval NN.relu x = x :=
   FNN.eval_reluId x

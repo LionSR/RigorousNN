@@ -57,9 +57,6 @@ lemma storeAt_slow_of_ne (r : ι → Option R) (s : MemState A R) {a : A}
     Option.eq_none_iff_forall_ne_some.2 fun p h => ha p (eq_of_partialInv h)
   simp [storeAt, run, this]
 
-lemma storeAt_fast (r : ι → Option R) (s : MemState A R) : ((storeAt f r).run s).fast = s.fast :=
-  rfl
-
 lemma accesses_storeAt [Fintype A] [Fintype R] [Fintype ι] (hf : f.Injective) (r : ι → Option R)
     (s : MemState A R) : (storeAt f r).accesses s = ∑ p, if (r p).isSome then 1 else 0 := by
   classical

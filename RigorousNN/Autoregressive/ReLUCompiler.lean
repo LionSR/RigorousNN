@@ -101,11 +101,6 @@ private theorem eval_mergeBranches {b : ℕ} (B : ℝ) (u v : Fin b → ℝ) :
     Fin.append_right, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ,
     ite_true, sub_eq_add_neg]
 
-private theorem map_append {a b : ℕ} (f : ℝ → ℝ) (x : Fin a → ℝ) (y : Fin b → ℝ) :
-    (fun j => f (Fin.append x y j)) = Fin.append (fun i => f (x i)) (fun i => f (y i)) := by
-  ext j
-  refine Fin.addCases (fun i => ?_) (fun i => ?_) j <;> simp
-
 /-- Bounded signed activations need only one shifted ReLU per branch.
 The same offset is subtracted after selecting either branch. -/
 private def selector {n a b : ℕ} (i : Fin n) (U V : AffineParams a b) (B : ℝ) :
@@ -137,7 +132,7 @@ private theorem eval_selector {n a b : ℕ} (i : Fin n) (U V : AffineParams a b)
     ext j
     exact max_eq_left (Nat.cast_nonneg _)
   simp only [selector, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows, eval_leftInputs,
-    map_append, AffineParams.eval_block, eval_identityLayer, eval_mergeBranches, hpass]
+    FNN.map_append, AffineParams.eval_block, eval_identityLayer, eval_mergeBranches, hpass]
   congr 1
   ext j
   simp only [eval_branch, one_mul, bitEmbed]
@@ -460,7 +455,7 @@ private theorem eval_packedSelector {a b : ℕ} (U V : AffineParams a b) (B c r 
     (packedSelector U V B).eval relu (Fin.append (fun _ => c) z) =
       Fin.append (fun _ => r + 3 * e) (if d = 0 then U.eval z else V.eval z) := by
   simp only [packedSelector, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows,
-    eval_digitFeatures, map_append, eval_packedRead]
+    eval_digitFeatures, FNN.map_append, eval_packedRead]
   congr 1
   · ext j
     exact (packed_gates 0 0 B c r e d (by simpa using hB) (by simpa using hB) hr he hc).1
@@ -575,7 +570,7 @@ theorem roundBits_eval {n : ℕ} (v : Fin n → Fin 2) (x : Fin n → ℝ)
   ext i
   obtain ⟨ha, hb⟩ := abs_le.mp (hx i)
   simp only [roundBits, IndexedMLP.eval_cons, IndexedMLP.eval_affine, eval_rows,
-    eval_scaledIdentity, map_append]
+    eval_scaledIdentity, FNN.map_append]
   simp only [AffineParams.eval_eq, Fin.sum_univ_add, Fin.append_left, Fin.append_right, ite_mul,
     one_mul, zero_mul, neg_one_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, add_zero]
   rcases show v i = 0 ∨ v i = 1 by omega with hi | hi

@@ -63,7 +63,7 @@ private lemma eval_tentLayer {K : ℕ} (a : ℝ) (s t : Fin K → ℝ)
     (tentLayer K a).eval relu (Fin.append s t) =
       Fin.append (fun i => s i - a * tent (t i)) (fun i => tent (t i)) := by
   simp only [tentLayer, IndexedMLP.eval_affine, IndexedMLP.eval_cons, AffineParams.eval_block,
-    eval_pile, eval_diag, map_halves,
+    eval_pile, eval_diag, map_append,
     one_mul, add_zero]
   ext i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;>
