@@ -63,7 +63,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
    - Classical RBM universal approximation (Le Roux & Bengio 2008; Montúfar &
      Ay 2011): every probability distribution $p$ on $\{0,1\}^n$ can be
      approximated arbitrarily closely in $\ell^1$ and in KL divergence by a
-     real RBM with at most $2^n$ hidden units, one for each point of the support.
+     real RBM with $2^{n-1} - 1$ hidden units, and with $k - 1$ if $k$ pairs of
+     configurations that differ in one entry cover the support.
    - Complex RBM universal approximation with at most $2^n$ hidden units, and exact
      representation of every $\psi : \{0,1\}^n \to \mathbb{C}$ (`RBM.Entanglement`):
      $2(2^n - n - 1)$ hidden units when $\psi$ has no zeros, by Walsh--Hadamard

@@ -65,19 +65,22 @@ Every binary RBM with $m$ hidden units is realized identically by a spin RBM wit
 
 \begin{theorem}[Classical RBM universal approximation]
 \label{thm:rbm-classical-uat}
-\lean{RigorousNN.RBM.classical_rbm_uat_l1, RigorousNN.RBM.classical_rbm_uat_kl}
+\lean{RigorousNN.RBM.OnEdge, RigorousNN.RBM.exists_weight_near_of_edges, RigorousNN.RBM.classical_rbm_uat_of_edges, RigorousNN.RBM.classical_rbm_uat}
 \leanok
 \uses{def:rbm-binary,lem:rbm-marginal}
-Let $p : \{0,1\}^n \to \R$ be a probability distribution ($p(v) \ge 0$ and $\sum_v p(v) = 1$)~\cite{LeRoux2008,Montufar2011}. For every $\varepsilon > 0$, there exists a real-parameter binary RBM with $m = |\supp(p)| \le 2^n$ hidden units whose normalized probability distribution $q(v) = \Psi_{\mathrm{RBM}}(v) / \sum_{v'} \Psi_{\mathrm{RBM}}(v')$ satisfies
+Let $p$ be a probability distribution on $\{0,1\}^n$, and let its support be contained in the union of $k$ pairs of configurations that differ in one entry. For every $\varepsilon > 0$ there is a real-parameter binary RBM with $k - 1$ hidden units whose normalized distribution $q$ satisfies~\cite{LeRoux2008,Montufar2011}
 \[
   \sum_{v \in \{0,1\}^n} |p(v) - q(v)| < \varepsilon
   \qquad\text{and}\qquad
   D_{\mathrm{KL}}(p \| q) = \sum_{v : p(v) > 0} p(v) \log\frac{p(v)}{q(v)} < \varepsilon.
 \]
+In particular $2^{n-1} - 1$ hidden units suffice for every distribution if $n \ge 1$, and none is needed if $n = 0$.
 \end{theorem}
 \begin{proof}
 \leanok
-Choose a baseline weight $\delta > 0$ strictly smaller than $\min_{u \in \supp(p)} p(u)$. For each configuration $u \in \supp(p)$, introduce one hidden unit with effective angle $\theta_u(v) = \log(p(u)/\delta - 1) - \alpha \, d_H(v, u)$, where $d_H(v, u) = \sum_i |v_i - u_i|$ is the Hamming distance (an affine function of $v$) and $\alpha > 0$ is a sharpness parameter. At $v = u$ this unit contributes $p(u)/\delta$, while at every $v \neq u$ its factor $1 + (p(u)/\delta - 1) e^{-\alpha d_H(v,u)}$ tends to $1$ as $\alpha \to \infty$. Thus $\delta \Psi_{\mathrm{RBM}}(v) \to p(v)$ for $v \in \supp(p)$ and $\delta \Psi_{\mathrm{RBM}}(v) \to \delta$ for $v \notin \supp(p)$. Taking $\delta$ sufficiently small and then $\alpha$ sufficiently large forces $q(v) \to p(v)$ uniformly over all $2^n$ configurations, yielding both $\ell^1$ and Kullback--Leibler convergence.
+Let $\{x, x'\}$ be a pair that differs in the entry $i$. For any two real numbers there is an affine function of $v$ that takes these values at $x$ and $x'$ and is as negative as we like elsewhere: subtract a large multiple of $\#\{j \ne i : v_j \ne x_j\}$ from an affine function of $v_i$. By induction on $k$, every function that is positive on $k$ pairs and zero elsewhere is a limit of multiples of RBM weights with $k - 1$ hidden units. For $k = 1$ the exponential of the visible biases suffices. For the step, let $g > 0$ be a weight that approximates the function on the first pairs. A new hidden unit multiplies $g$ by $1 + e^{\theta}$. Choose $\theta$ with $e^\theta = h/g$ on the new pair, where $h$ is the mass to be added, and $e^{\theta}$ small elsewhere. Then $g(1 + e^{\theta})$ is $g + h$ on the new pair and close to $g$ elsewhere.
+
+Assign each point of the support to one pair that contains it, and add a small constant on all pairs to make the function positive. This approximates $p$ uniformly, and normalizing at most doubles the $\ell^1$ error. If the $\ell^1$ error is small compared with the least positive value of $p$, then $q \ge p/2$ on the support and $D_{\mathrm{KL}}(p\|q) \le 2\|p - q\|_1$. For the last claim take the $2^{n-1}$ pairs that differ in the first entry.
 \end{proof}
 
 \begin{theorem}[Universal approximation of $n$-qubit quantum states by complex RBMs]

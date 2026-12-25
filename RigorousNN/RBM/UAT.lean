@@ -14,9 +14,11 @@ import RigorousNN.RBM.Defs
 
 This file proves:
 1. Classical RBM universal approximation (Le Roux & Bengio 2008; Montúfar & Ay
-   2011): every probability distribution `p` on `{0, 1}^n` is approximated
-   arbitrarily closely in `ℓ^1` (total variation) and Kullback--Leibler
-   divergence by a real binary RBM with `m = |supp(p)| ≤ 2^n` hidden units.
+   2011): a probability distribution on `{0, 1}^n` whose support is covered by `k` pairs of
+   configurations that differ in one entry is approximated arbitrarily closely in `ℓ^1`
+   (total variation) and Kullback--Leibler divergence by real binary RBMs with `k - 1` hidden
+   units (`classical_rbm_uat_of_edges`). Hence `2^(n-1) - 1` hidden units suffice for every
+   distribution (`classical_rbm_uat`).
 2. Complex quantum-state RBM universal approximation: every `n`-qubit quantum
    state vector `ψ : (Fin n → Fin 2) → ℂ` is approximated arbitrarily closely
    in both `ℓ^∞` and `ℓ^2` norms by a complex binary RBM with
@@ -84,367 +86,281 @@ private lemma tendsto_finset_prod' {ι α M : Type*} [CommMonoid M] [Topological
     exact (hf i (Finset.mem_insert_self i s)).mul
       (ih fun j hj => hf j (Finset.mem_insert_of_mem hj))
 
-private lemma tendsto_finset_sum' {ι α M : Type*} [AddCommMonoid M] [TopologicalSpace M]
-    [ContinuousAdd M] {l : Filter α} (s : Finset ι) (f : ι → α → M) (a : ι → M)
-    (hf : ∀ i ∈ s, Filter.Tendsto (f i) l (nhds (a i))) :
-    Filter.Tendsto (fun x => ∑ i ∈ s, f i x) l (nhds (∑ i ∈ s, a i)) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simpa using tendsto_const_nhds
-  | @insert i s hi ih =>
-    simp_rw [Finset.sum_insert hi]
-    exact (hf i (Finset.mem_insert_self i s)).add
-      (ih fun j hj => hf j (Finset.mem_insert_of_mem hj))
+/-- The configuration `v` lies on the edge `(x, i)` of the cube `{0, 1}^n`: it agrees with `x` in
+all entries but possibly the `i`-th. -/
+def OnEdge {n : ℕ} (e : (Fin n → Fin 2) × Fin n) (v : Fin n → Fin 2) : Prop :=
+  ∀ j ≠ e.2, v j = e.1 j
 
-/-- Build a real binary RBM placing one Hamming-spike hidden unit on each
-configuration in a list `supp`, with positive target ratio `target u > 1`
-and sharpness `α > 0`. -/
-noncomputable def spikeRealRBM {n : ℕ} (supp : List (Fin n → Fin 2))
-    (target : (Fin n → Fin 2) → ℝ) (α : ℝ) : RealBinaryRBM n supp.length where
-  visBias := 0
-  hidBias := fun j => Real.log (target (supp.get j) - 1) + α * negHammingBias (supp.get j)
-  weights := fun j i => α * negHammingWeight (supp.get j) i
-
-lemma spikeRealRBM_theta {n : ℕ} (supp : List (Fin n → Fin 2))
-    (target : (Fin n → Fin 2) → ℝ) (α : ℝ) (v : Fin n → Fin 2) (j : Fin supp.length) :
-    (spikeRealRBM supp target α).theta v j =
-      Real.log (target (supp.get j) - 1) +
-        α * (negHammingBias (supp.get j) +
-          ∑ i : Fin n, negHammingWeight (supp.get j) i * bitReal (v i)) := by
-  simp only [RealBinaryRBM.theta, spikeRealRBM, mul_add, Finset.mul_sum, mul_assoc]
-  ring
-
-lemma spikeRealRBM_tendsto {n : ℕ} (supp : List (Fin n → Fin 2)) (hnodup : supp.Nodup)
-    (target : (Fin n → Fin 2) → ℝ) (htarget : ∀ u ∈ supp, 1 < target u) (v : Fin n → Fin 2) :
-    Filter.Tendsto (fun α : ℝ => (spikeRealRBM supp target α).weight v) Filter.atTop
-      (nhds (if v ∈ supp then target v else 1)) := by
-  have hfactor : ∀ j : Fin supp.length,
-      Filter.Tendsto (fun α : ℝ => 1 + Real.exp ((spikeRealRBM supp target α).theta v j))
-        Filter.atTop
-        (nhds (if supp.get j = v then target (supp.get j) else 1)) := by
-    intro j
-    by_cases heq : supp.get j = v
-    · rw [ite_eq_left heq]
-      have hconst : ∀ α : ℝ,
-          1 + Real.exp ((spikeRealRBM supp target α).theta v j) = target (supp.get j) := by
-        intro α
-        rw [spikeRealRBM_theta, heq, negHamming_self, mul_zero, add_zero]
-        have hpos : 0 < target v - 1 := by
-          have hmem : v ∈ supp := heq ▸ List.get_mem supp j
-          linarith [htarget v hmem]
-        rw [← heq, Real.exp_log (by rwa [heq])]
+/-- An affine function with prescribed values on an edge and a small exponential elsewhere. -/
+lemma exists_affine_on_edge {n : ℕ} (e : (Fin n → Fin 2) × Fin n) (F : (Fin n → Fin 2) → ℝ)
+    {ε : ℝ} (hε : 0 < ε) : ∃ (b : ℝ) (w : Fin n → ℝ),
+      (∀ v, OnEdge e v → b + ∑ j, w j * bitReal (v j) = F v) ∧
+      ∀ v, ¬ OnEdge e v → Real.exp (b + ∑ j, w j * bitReal (v j)) < ε := by
+  obtain ⟨x, i⟩ := e
+  let s := F (Function.update x i 0)
+  let t := F (Function.update x i 1) - s
+  let β := s + |t| - Real.log ε + 1
+  let D : (Fin n → Fin 2) → ℝ := fun v => ∑ j, if j = i ∨ v j = x j then (0 : ℝ) else 1
+  let β' := max β 0
+  have hval : ∀ v, s - β' * (∑ j, if j = i then 0 else bitReal (x j)) +
+      ∑ j, (if j = i then t else β' * (2 * bitReal (x j) - 1)) * bitReal (v j) =
+        s + t * bitReal (v i) - β' * D v := by
+    intro v
+    have h1 : ∀ j, (if j = i then t else β' * (2 * bitReal (x j) - 1)) * bitReal (v j) =
+        (if j = i then t * bitReal (v j) else 0) +
+          β' * (if j = i then 0 else bitReal (x j)) -
+          β' * (if j = i ∨ v j = x j then (0 : ℝ) else 1) := by
+      intro j
+      by_cases hj : j = i
+      · simp [hj]
+      · generalize v j = a
+        generalize x j = b
+        fin_cases a <;> fin_cases b <;> simp [hj, bitReal]
         ring
-      simp_rw [hconst]
-      exact tendsto_const_nhds
-    · rw [ite_eq_right heq]
-      have hle : negHammingBias (supp.get j) +
-          ∑ i : Fin n, negHammingWeight (supp.get j) i * bitReal (v i) ≤ -1 :=
-        negHamming_le_neg_one heq
-      have hlim_neg : Filter.Tendsto
-          (fun α : ℝ => Real.log (target (supp.get j) - 1) +
-            α * (negHammingBias (supp.get j) +
-              ∑ i : Fin n, negHammingWeight (supp.get j) i * bitReal (v i)))
-          Filter.atTop Filter.atBot := by
-        rw [Filter.tendsto_atBot]
-        intro B
-        filter_upwards [Filter.eventually_ge_atTop (max 0 (Real.log (target (supp.get j) - 1) - B))]
-          with α hα
-        have hα0 : 0 ≤ α := le_trans (le_max_left _ _) hα
-        have hα1 : Real.log (target (supp.get j) - 1) - B ≤ α :=
-          le_trans (le_max_right _ _) hα
-        nlinarith
-      have hexp0 : Filter.Tendsto
-          (fun α : ℝ => Real.exp ((spikeRealRBM supp target α).theta v j))
-          Filter.atTop (nhds 0) := by
-        simp_rw [spikeRealRBM_theta]
-        exact Real.tendsto_exp_atBot.comp hlim_neg
-      simpa using tendsto_const_nhds.add hexp0
-  have hprod := tendsto_finset_prod' (Finset.univ : Finset (Fin supp.length))
-    (fun j α => 1 + Real.exp ((spikeRealRBM supp target α).theta v j))
-    (fun j => if supp.get j = v then target (supp.get j) else 1)
-    (fun j _ => hfactor j)
-  have hprod_val : (∏ j : Fin supp.length, if supp.get j = v then target (supp.get j) else 1) =
-      if v ∈ supp then target v else 1 := by
-    by_cases hv : v ∈ supp
-    · rw [ite_eq_left hv]
-      obtain ⟨j₀, hj₀⟩ := List.mem_iff_get.mp hv
-      rw [Finset.prod_eq_single j₀]
-      · rw [ite_eq_left hj₀, hj₀]
-      · intro j _ hjne
-        have hne : supp.get j ≠ v := by
-          intro h
-          apply hjne
-          exact hnodup.get_inj_iff.mp (h.trans hj₀.symm)
-        rw [ite_eq_right hne]
-      · intro h; exact absurd (Finset.mem_univ j₀) h
-    · rw [ite_eq_right hv]
-      apply Finset.prod_eq_one
-      intro j _
-      have hne : supp.get j ≠ v := fun h => hv (h ▸ List.get_mem supp j)
-      rw [ite_eq_right hne]
-  rw [hprod_val] at hprod
-  refine hprod.congr fun α => ?_
-  rw [RealBinaryRBM.weight_eq_prod]
-  simp [spikeRealRBM]
-
-/-- **Classical RBM Universal Approximation Theorem (Le Roux & Bengio 2008;
-Montúfar & Ay 2011)** — `ℓ^1` (total variation) and pointwise version:
-every probability distribution `p` on `{0, 1}^n` is approximated arbitrarily
-closely by a real binary RBM with `m = |supp(p)| ≤ 2^n` hidden units. -/
-theorem classical_rbm_uat_l1 {n : ℕ} (p : (Fin n → Fin 2) → ℝ)
-    (hp_nonneg : ∀ v, 0 ≤ p v) (hp_sum : ∑ v : Fin n → Fin 2, p v = 1)
-    {ε : ℝ} (hε : 0 < ε) :
-    ∃ (m : ℕ) (rbm : RealBinaryRBM n m),
-      m ≤ 2 ^ n ∧
-      (∑ v : Fin n → Fin 2, |p v - rbm.probDist v|) < ε := by
-  classical
-  let suppSet : Finset (Fin n → Fin 2) := Finset.univ.filter fun v => p v ≠ 0
-  let supp : List (Fin n → Fin 2) := suppSet.toList
-  have hnodup : supp.Nodup := Finset.nodup_toList suppSet
-  have hlen : supp.length ≤ 2 ^ n := by
-    calc
-      supp.length = suppSet.card := Finset.length_toList suppSet
-      _ ≤ (Finset.univ : Finset (Fin n → Fin 2)).card := Finset.card_le_univ _
-      _ = 2 ^ n := by simp [Fintype.card_fin]
-  have hsupp_nonempty : suppSet.Nonempty := by
-    by_contra hemp
-    rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    have hall0 : ∀ v : Fin n → Fin 2, p v = 0 := by
-      intro v
-      by_contra hne
-      have : v ∈ suppSet := Finset.mem_filter.mpr ⟨Finset.mem_univ v, hne⟩
-      rw [hemp] at this
-      exact Finset.notMem_empty v this
-    simp [hall0] at hp_sum
-  have hmem_supp : ∀ v, v ∈ supp ↔ p v ≠ 0 := by
-    intro v
-    simp [supp, suppSet]
-  -- Pick `δ > 0` smaller than `min_{u ∈ supp} p u` and small enough for the off-support mass.
-  let minP : ℝ := suppSet.inf' hsupp_nonempty p
-  have hminP_pos : 0 < minP := by
-    rw [Finset.lt_inf'_iff]
-    intro u hu
-    have hne : p u ≠ 0 := (Finset.mem_filter.mp hu).2
-    exact lt_of_le_of_ne (hp_nonneg u) (Ne.symm hne)
-  let δ : ℝ := min (minP / 2) (ε / (4 * (2 ^ n : ℝ)))
-  have hδ_pos : 0 < δ := lt_min (half_pos hminP_pos) (div_pos hε (by positivity))
-  have htarget : ∀ u ∈ supp, 1 < p u / δ := by
-    intro u hu
-    have huSet : u ∈ suppSet := (Finset.mem_toList).mp hu
-    have hle : minP ≤ p u := Finset.inf'_le p huSet
-    have hδ_lt : δ < p u := lt_of_le_of_lt (min_le_left _ _) (by linarith)
-    exact (one_lt_div hδ_pos).mpr hδ_lt
-  let target : (Fin n → Fin 2) → ℝ := fun u => p u / δ
-  -- Limit of `probDist` as `α → ∞` is `q_δ(v) = (if v ∈ supp then p v / δ else 1) / Z_δ`.
-  let wLim : (Fin n → Fin 2) → ℝ := fun v => if v ∈ supp then p v / δ else 1
-  let ZLim : ℝ := ∑ v : Fin n → Fin 2, wLim v
-  have hZLim_eq : ZLim = 1 / δ + ((Finset.univ \ suppSet).card : ℝ) := by
-    have hsplit : ZLim = (∑ v ∈ suppSet, wLim v) + (∑ v ∈ Finset.univ \ suppSet, wLim v) := by
-      dsimp [ZLim]
-      rw [← Finset.sum_union disjoint_sdiff_self_right,
-        Finset.union_sdiff_of_subset (Finset.subset_univ _)]
-    rw [hsplit]
-    have h1 : ∑ v ∈ suppSet, wLim v = 1 / δ := by
-      have hsum_supp : ∑ v ∈ suppSet, p v = 1 := by
-        rw [← hp_sum]
-        apply Finset.sum_subset (Finset.subset_univ _)
-        intro v _ hv
-        simpa [suppSet] using hv
-      calc
-        ∑ v ∈ suppSet, wLim v = ∑ v ∈ suppSet, p v / δ := by
-          refine Finset.sum_congr rfl fun v hv => ?_
-          have hmem : v ∈ supp := (Finset.mem_toList).mpr hv
-          simp only [wLim, ite_eq_left hmem]
-        _ = (∑ v ∈ suppSet, p v) / δ := (Finset.sum_div _ _ _).symm
-        _ = 1 / δ := by rw [hsum_supp]
-    have h2 : ∑ v ∈ Finset.univ \ suppSet, wLim v = ((Finset.univ \ suppSet).card : ℝ) := by
-      calc
-        ∑ v ∈ Finset.univ \ suppSet, wLim v = ∑ _v ∈ Finset.univ \ suppSet, (1 : ℝ) := by
-          refine Finset.sum_congr rfl fun v hv => ?_
-          have hnot : v ∉ supp := by
-            intro hm
-            exact (Finset.mem_sdiff.mp hv).2 ((Finset.mem_toList).mp hm)
-          simp [wLim, hnot]
-        _ = ((Finset.univ \ suppSet).card : ℝ) := by simp
-    rw [h1, h2]
-  have hZLim_pos : 0 < ZLim := by
-    rw [hZLim_eq]
-    have : 0 < 1 / δ := one_div_pos.mpr hδ_pos
-    positivity
-  have hlim_prob : ∀ v, Filter.Tendsto (fun α : ℝ => (spikeRealRBM supp target α).probDist v)
-      Filter.atTop (nhds (wLim v / ZLim)) := by
-    intro v
-    have hnum := spikeRealRBM_tendsto supp hnodup target htarget v
-    have hden : Filter.Tendsto (fun α : ℝ => (spikeRealRBM supp target α).partition)
-        Filter.atTop (nhds ZLim) :=
-      tendsto_finset_sum' Finset.univ
-        (fun u α => (spikeRealRBM supp target α).weight u) wLim
-        (fun u _ => spikeRealRBM_tendsto supp hnodup target htarget u)
-    exact hnum.div hden (ne_of_gt hZLim_pos)
-  have hlim_l1 : Filter.Tendsto
-      (fun α : ℝ => ∑ v : Fin n → Fin 2, |p v - (spikeRealRBM supp target α).probDist v|)
-      Filter.atTop (nhds (∑ v : Fin n → Fin 2, |p v - wLim v / ZLim|)) :=
-    tendsto_finset_sum' Finset.univ
-      (fun v α => |p v - (spikeRealRBM supp target α).probDist v|)
-      (fun v => |p v - wLim v / ZLim|)
-      (fun v _ => (tendsto_const_nhds.sub (hlim_prob v)).abs)
-  -- Bound the limiting `ℓ^1` error strictly below `ε`.
-  have hcard_le : ((Finset.univ \ suppSet).card : ℝ) ≤ (2 ^ n : ℝ) := by
-    have : (Finset.univ \ suppSet).card ≤ (Finset.univ : Finset (Fin n → Fin 2)).card :=
-      Finset.card_le_univ _
-    simpa [Fintype.card_fun, Fintype.card_fin] using (Nat.cast_le (α := ℝ)).mpr this
-  have hlim_bound : (∑ v : Fin n → Fin 2, |p v - wLim v / ZLim|) < ε := by
-    let c : ℝ := ((Finset.univ \ suppSet).card : ℝ)
-    have hc_nonneg : 0 ≤ c := Nat.cast_nonneg _
-    have hδZ : δ * ZLim = 1 + δ * c := by
-      rw [hZLim_eq]
-      field_simp [ne_of_gt hδ_pos]
-      ring
-    have h1_le : 1 ≤ 1 + δ * c := by linarith [mul_nonneg (le_of_lt hδ_pos) hc_nonneg]
-    have hterm_le : ∀ v : Fin n → Fin 2,
-        |p v - wLim v / ZLim| =
-        if v ∈ supp then p v * (δ * c / (1 + δ * c)) else δ / (1 + δ * c) := by
-      intro v
-      by_cases hv : v ∈ supp
-      · rw [ite_eq_left hv]
-        have hw : wLim v / ZLim = p v / (1 + δ * c) := by
-          simp only [wLim, ite_eq_left hv]
-          rw [div_div, hδZ]
-        rw [hw]
-        have hsub : p v - p v / (1 + δ * c) = p v * (δ * c / (1 + δ * c)) := by
-          field_simp [ne_of_gt (lt_of_lt_of_le zero_lt_one h1_le)]
-          ring
-        rw [hsub, abs_of_nonneg (by positivity [hp_nonneg v])]
-      · rw [ite_eq_right hv]
-        have hp0 : p v = 0 := by
-          by_contra hne
-          exact hv ((hmem_supp v).mpr hne)
-        have hw : wLim v / ZLim = δ / (1 + δ * c) := by
-          simp only [wLim, ite_eq_right hv]
-          have hZeq : ZLim = (1 + δ * c) / δ := by
-            rw [← hδZ]
-            field_simp [ne_of_gt hδ_pos]
-          rw [hZeq, one_div_div]
-        rw [hp0, hw, zero_sub, abs_neg, abs_of_nonneg (by positivity)]
-    simp_rw [hterm_le]
-    have hsplit :
-        (∑ v : Fin n → Fin 2, if v ∈ supp then p v * (δ * c / (1 + δ * c)) else δ / (1 + δ * c)) =
-        (∑ v ∈ suppSet, p v * (δ * c / (1 + δ * c))) +
-        (∑ _v ∈ Finset.univ \ suppSet, δ / (1 + δ * c)) := by
-      have hdecomp : ∀ f : (Fin n → Fin 2) → ℝ,
-          ∑ v : Fin n → Fin 2, f v = (∑ v ∈ suppSet, f v) + ∑ v ∈ Finset.univ \ suppSet, f v := by
-        intro f
-        rw [← Finset.sum_union disjoint_sdiff_self_right,
-          Finset.union_sdiff_of_subset (Finset.subset_univ _)]
-      rw [hdecomp]
-      congr 1
-      · refine Finset.sum_congr rfl fun v hv => ?_
-        have hmem : v ∈ supp := (Finset.mem_toList).mpr hv
-        simp only [ite_eq_left hmem]
-      · refine Finset.sum_congr rfl fun v hv => ?_
-        have hnot : v ∉ supp := fun hm => (Finset.mem_sdiff.mp hv).2 ((Finset.mem_toList).mp hm)
-        simp only [ite_eq_right hnot]
-    rw [hsplit]
-    have hsum_supp : ∑ v ∈ suppSet, p v = 1 := by
-      rw [← hp_sum]
-      apply Finset.sum_subset (Finset.subset_univ _)
-      intro v _ hv
-      simpa [suppSet] using hv
-    rw [← Finset.sum_mul, hsum_supp, one_mul, Finset.sum_const, nsmul_eq_mul]
-    have htot : δ * c / (1 + δ * c) + c * (δ / (1 + δ * c)) = 2 * (δ * c) / (1 + δ * c) := by
-      ring
-    rw [htot]
-    have hdiv_le : 2 * (δ * c) / (1 + δ * c) ≤ 2 * (δ * c) :=
-      div_le_self (by positivity) h1_le
-    have hδ_le : δ ≤ ε / (4 * (2 ^ n : ℝ)) := min_le_right _ _
-    have h2n_pos : (0 : ℝ) < (2 ^ n : ℝ) := by positivity
-    have hmul : δ * c ≤ ε / 4 := by
-      calc
-        δ * c ≤ (ε / (4 * (2 ^ n : ℝ))) * (2 ^ n : ℝ) :=
-          mul_le_mul hδ_le hcard_le hc_nonneg (by positivity)
-        _ = ε / 4 := by field_simp [ne_of_gt h2n_pos]
+    simp only [h1, Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, D,
+      Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+    ring
+  refine ⟨_, _, fun v hv => (hval v).trans ?_, fun v hv => ?_⟩
+  · have hD : D v = 0 := Finset.sum_eq_zero fun j _ => by
+      by_cases hj : j = i
+      · simp [hj]
+      · simp [hv j hj]
+    have hv' : v = Function.update x i (v i) := by
+      funext j
+      by_cases hj : j = i
+      · subst hj; simp
+      · simpa [hj] using hv j hj
+    rw [hD]
+    rcases (by omega : v i = 0 ∨ v i = 1) with h | h
+    · rw [hv', h]; simp [s, bitReal]
+    · rw [hv', h]; simp [s, t, bitReal]
+  · rw [hval v, ← Real.lt_log_iff_exp_lt hε]
+    have hD : 1 ≤ D v := by
+      simp only [OnEdge, not_forall] at hv
+      obtain ⟨j, hj, hvj⟩ := hv
+      calc (1 : ℝ) = if j = i ∨ v j = x j then (0 : ℝ) else 1 := by simp [hj, hvj]
+        _ ≤ D v := Finset.single_le_sum
+          (f := fun j => if j = i ∨ v j = x j then (0 : ℝ) else 1)
+          (fun j _ => by split_ifs <;> norm_num) (Finset.mem_univ j)
+    have ht : t * bitReal (v i) ≤ |t| := by
+      rcases (by omega : v i = 0 ∨ v i = 1) with h | h
+      · simp [h, bitReal]
+      · simpa [h, bitReal] using le_abs_self t
+    have h1 : β' ≤ β' * D v := le_mul_of_one_le_right (le_max_right _ _) hD
+    have h2 : β ≤ β' := le_max_left _ _
+    simp only [β] at h2
     linarith
-  have hev := hlim_l1.eventually (gt_mem_nhds hlim_bound)
-  rcases Filter.eventually_atTop.mp hev with ⟨α, hα⟩
-  exact ⟨supp.length, spikeRealRBM supp target α, hlen, hα α le_rfl⟩
 
-/-- **Classical RBM Universal Approximation Theorem (Kullback--Leibler divergence)**:
-every probability distribution `p` on `{0, 1}^n` is approximated arbitrarily
-closely in KL divergence by a real binary RBM with `m ≤ 2^n` hidden units. -/
-theorem classical_rbm_uat_kl {n : ℕ} (p : (Fin n → Fin 2) → ℝ)
-    (hp_nonneg : ∀ v, 0 ≤ p v) (hp_sum : ∑ v : Fin n → Fin 2, p v = 1)
-    {ε : ℝ} (hε : 0 < ε) :
-    ∃ (m : ℕ) (rbm : RealBinaryRBM n m),
-      m ≤ 2 ^ n ∧
-      (∑ v : Fin n → Fin 2, if p v = 0 then 0 else p v * Real.log (p v / rbm.probDist v)) < ε := by
-  classical
-  let suppSet : Finset (Fin n → Fin 2) := Finset.univ.filter fun v => p v ≠ 0
-  have hsupp_nonempty : suppSet.Nonempty := by
-    by_contra hemp
-    rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    have hall0 : ∀ v : Fin n → Fin 2, p v = 0 := by
-      intro v
-      by_contra hne
-      have : v ∈ suppSet := Finset.mem_filter.mpr ⟨Finset.mem_univ v, hne⟩
-      rw [hemp] at this
-      exact Finset.notMem_empty v this
-    simp [hall0] at hp_sum
-  let minP : ℝ := suppSet.inf' hsupp_nonempty p
-  have hminP_pos : 0 < minP := by
-    rw [Finset.lt_inf'_iff]
-    intro u hu
-    exact lt_of_le_of_ne (hp_nonneg u) (Ne.symm (Finset.mem_filter.mp hu).2)
-  -- If `‖p - q‖₁ < η` with `η < minP / 2`, then on `supp(p)`, `q v > p v / 2`
-  -- and `log(p v / q v) ≤ p v / q v - 1 = (p v - q v) / q v ≤ 2 |p v - q v| / p v`,
-  -- so `∑_{supp} p v log(p v / q v) ≤ 2 ‖p - q‖₁ < 2 η`!
-  let η : ℝ := min (minP / 2) (ε / 2)
-  have hη : 0 < η := lt_min (half_pos hminP_pos) (half_pos hε)
-  rcases classical_rbm_uat_l1 p hp_nonneg hp_sum hη with ⟨m, rbm, hm, hl1⟩
-  refine ⟨m, rbm, hm, ?_⟩
-  have hterm : ∀ v : Fin n → Fin 2,
-      (if p v = 0 then 0 else p v * Real.log (p v / rbm.probDist v)) ≤
-      2 * |p v - rbm.probDist v| := by
+open Classical in
+/-- **Theorem 1 of Montúfar and Ay (2011), unnormalized.** A nonnegative function supported on
+the union of `m + 1` edges is a limit of multiples of weights of machines with `m` hidden units. -/
+theorem exists_weight_near_of_edges {n : ℕ} (E : Finset ((Fin n → Fin 2) × Fin n))
+    (hE : E.Nonempty) : ∀ (h : (Fin n → Fin 2) × Fin n → (Fin n → Fin 2) → ℝ),
+      (∀ e ∈ E, ∀ v, 0 < h e v) → ∀ ε > 0, ∃ m, m + 1 = E.card ∧
+        ∃ (rbm : RealBinaryRBM n m) (c : ℝ), 0 < c ∧
+          ∀ v, |c * rbm.weight v - ∑ e ∈ E, if OnEdge e v then h e v else 0| < ε := by
+  induction hE using Finset.Nonempty.cons_induction with
+  | singleton e =>
+    intro h hh ε hε
+    obtain ⟨b, w, h1, h2⟩ := exists_affine_on_edge e (fun v => Real.log (h e v)) hε
+    refine ⟨0, by simp, ⟨w, Fin.elim0, Fin.elim0⟩, Real.exp b, Real.exp_pos b, fun v => ?_⟩
+    rw [RealBinaryRBM.weight_eq_prod, Finset.sum_singleton]
+    simp only [Finset.univ_eq_empty, Finset.prod_empty, mul_one, ← Real.exp_add]
+    by_cases hv : OnEdge e v
+    · simp [hv, h1 v hv, Real.exp_log (hh e (by simp) v), hε]
+    · simpa [hv] using h2 v hv
+  | cons e E he hE ih =>
+    intro h hh ε hε
+    obtain ⟨m, hm, rbm, c, hc, hq⟩ := ih h (fun e he v => hh e (Finset.mem_cons_of_mem he) v)
+      (ε / 2) (half_pos hε)
+    have hpos : ∀ v, 0 < c * rbm.weight v := fun v => mul_pos hc (rbm.weight_pos v)
+    set G := ∑ v, c * rbm.weight v
+    have hG : ∀ v, c * rbm.weight v ≤ G := fun v =>
+      Finset.single_le_sum (fun v _ => (hpos v).le) (Finset.mem_univ v)
+    have hG0 : 0 < G := (hpos 0).trans_le (hG 0)
+    obtain ⟨b, w, h1, h2⟩ := exists_affine_on_edge e
+      (fun v => Real.log (h e v / (c * rbm.weight v))) (div_pos (half_pos hε) hG0)
+    refine ⟨m + 1, by rw [Finset.card_cons, hm],
+      ⟨rbm.visBias, Fin.cons b rbm.hidBias, Fin.cons w rbm.weights⟩, c, hc, fun v => ?_⟩
+    have hw : c * (⟨rbm.visBias, Fin.cons b rbm.hidBias, Fin.cons w rbm.weights⟩ :
+        RealBinaryRBM n (m + 1)).weight v =
+          c * rbm.weight v + c * rbm.weight v * Real.exp (b + ∑ j, w j * bitReal (v j)) := by
+      rw [RealBinaryRBM.weight_eq_prod, RealBinaryRBM.weight_eq_prod, Fin.prod_univ_succ]
+      simp only [RealBinaryRBM.theta, Fin.cons_zero, Fin.cons_succ]
+      ring
+    have hsmall : |c * rbm.weight v * Real.exp (b + ∑ j, w j * bitReal (v j)) -
+        if OnEdge e v then h e v else 0| < ε / 2 := by
+      by_cases hv : OnEdge e v
+      · rw [h1 v hv, Real.exp_log (div_pos (hh e (Finset.mem_cons_self e E) v) (hpos v)),
+          mul_div_cancel₀ _ (hpos v).ne', ite_eq_left hv, sub_self, abs_zero]
+        exact half_pos hε
+      · rw [ite_eq_right hv, sub_zero, abs_of_pos (mul_pos (hpos v) (Real.exp_pos _))]
+        calc _ ≤ G * Real.exp (b + ∑ j, w j * bitReal (v j)) :=
+              mul_le_mul_of_nonneg_right (hG v) (Real.exp_pos _).le
+          _ < G * (ε / 2 / G) := mul_lt_mul_of_pos_left (h2 v hv) hG0
+          _ = ε / 2 := mul_div_cancel₀ _ hG0.ne'
+    rw [hw, Finset.sum_cons]
+    have := abs_add_le (c * rbm.weight v - ∑ e ∈ E, if OnEdge e v then h e v else 0)
+      (c * rbm.weight v * Real.exp (b + ∑ j, w j * bitReal (v j)) -
+        if OnEdge e v then h e v else 0)
+    calc _ = _ := by congr 1; ring
+      _ ≤ _ := this
+      _ < ε / 2 + ε / 2 := add_lt_add (hq v) hsmall
+      _ = ε := add_halves ε
+
+/-- Normalizing an approximation of a probability distribution at most doubles the `ℓ¹` error. -/
+lemma sum_abs_sub_probDist_le {n m : ℕ} (rbm : RealBinaryRBM n m) {p : (Fin n → Fin 2) → ℝ}
+    (hp : ∑ v, p v = 1) {c : ℝ} (hc : 0 < c) :
+    ∑ v, |p v - rbm.probDist v| ≤ 2 * ∑ v, |c * rbm.weight v - p v| := by
+  have hZ : 0 < rbm.partition := rbm.partition_pos
+  have hq : ∀ v, 0 ≤ rbm.probDist v := fun v => (rbm.probDist_pos v).le
+  have h1 : ∀ v, c * rbm.weight v = rbm.probDist v * (c * rbm.partition) := fun v => by
+    rw [RealBinaryRBM.probDist]; field_simp
+  have h2 : |c * rbm.partition - 1| ≤ ∑ v, |c * rbm.weight v - p v| := by
+    rw [RealBinaryRBM.partition, Finset.mul_sum, ← hp, ← Finset.sum_sub_distrib]
+    exact Finset.abs_sum_le_sum_abs _ _
+  calc ∑ v, |p v - rbm.probDist v|
+      ≤ ∑ v, (|c * rbm.weight v - p v| + rbm.probDist v * |c * rbm.partition - 1|) := by
+        refine Finset.sum_le_sum fun v _ => ?_
+        rw [← abs_of_nonneg (hq v), ← abs_mul, abs_of_nonneg (hq v), abs_sub_comm (c * _) (p v)]
+        refine le_trans (le_of_eq ?_) (abs_add_le _ _)
+        congr 1
+        rw [h1]; ring
+    _ = ∑ v, |c * rbm.weight v - p v| + |c * rbm.partition - 1| := by
+        rw [Finset.sum_add_distrib, ← Finset.sum_mul, rbm.sum_probDist, one_mul]
+    _ ≤ _ := by linarith
+
+/-- The Kullback--Leibler divergence is small if the `ℓ¹` distance is small. -/
+lemma exists_kl_lt_of_l1_lt {n : ℕ} {p : (Fin n → Fin 2) → ℝ} (hp : ∀ v, 0 ≤ p v) {ε : ℝ}
+    (hε : 0 < ε) : ∃ η > 0, ∀ q : (Fin n → Fin 2) → ℝ, ∑ v, |p v - q v| < η →
+      ∑ v, (if p v = 0 then 0 else p v * Real.log (p v / q v)) < ε := by
+  obtain ⟨a, ha, hap⟩ : ∃ a > 0, ∀ v, p v ≠ 0 → a ≤ p v := by
+    by_cases h : (Finset.univ.filter fun v => p v ≠ 0).Nonempty
+    · obtain ⟨u, hu, hmin⟩ := Finset.exists_min_image _ p h
+      exact ⟨p u, (hp u).lt_of_ne' (by simpa using hu), fun v hv => hmin v (by simpa using hv)⟩
+    · refine ⟨1, one_pos, fun v hv => absurd ⟨v, by simpa using hv⟩ h⟩
+  refine ⟨min (a / 2) (ε / 2), lt_min (half_pos ha) (half_pos hε), fun q hq => ?_⟩
+  have hterm : ∀ v, (if p v = 0 then 0 else p v * Real.log (p v / q v)) ≤ 2 * |p v - q v| := by
     intro v
-    by_cases hp0 : p v = 0
-    · rw [ite_eq_left hp0]
-      positivity
-    · rw [ite_eq_right hp0]
-      have hp_pos : 0 < p v := lt_of_le_of_ne (hp_nonneg v) (Ne.symm hp0)
-      have hv_supp : v ∈ suppSet := Finset.mem_filter.mpr ⟨Finset.mem_univ v, hp0⟩
-      have hmin_le : minP ≤ p v := Finset.inf'_le p hv_supp
-      have hdiff_lt : |p v - rbm.probDist v| < η := by
-        calc
-          |p v - rbm.probDist v| ≤ ∑ u : Fin n → Fin 2, |p u - rbm.probDist u| :=
-            Finset.single_le_sum (f := fun u => |p u - rbm.probDist u|)
-              (fun u _ => abs_nonneg _) (Finset.mem_univ v)
-          _ < η := hl1
-      have hq_gt : p v / 2 < rbm.probDist v := by
-        have h1 : |p v - rbm.probDist v| < p v / 2 :=
-          lt_of_lt_of_le hdiff_lt (le_trans (min_le_left _ _) (by linarith))
-        linarith [(abs_lt.mp h1).2]
-      have hq_pos : 0 < rbm.probDist v := rbm.probDist_pos v
-      have hlog_le : Real.log (p v / rbm.probDist v) ≤ p v / rbm.probDist v - 1 :=
-        Real.log_le_sub_one_of_pos (div_pos hp_pos hq_pos)
-      calc
-        p v * Real.log (p v / rbm.probDist v)
-            ≤ p v * (p v / rbm.probDist v - 1) :=
-              mul_le_mul_of_nonneg_left hlog_le (le_of_lt hp_pos)
-        _ = (p v / rbm.probDist v) * (p v - rbm.probDist v) := by
-              field_simp [ne_of_gt hq_pos]
-        _ ≤ (p v / rbm.probDist v) * |p v - rbm.probDist v| :=
-              mul_le_mul_of_nonneg_left (le_abs_self _) (le_of_lt (div_pos hp_pos hq_pos))
-        _ ≤ 2 * |p v - rbm.probDist v| := by
-              have hratio : p v / rbm.probDist v ≤ 2 := by
-                rw [div_le_iff₀ hq_pos]
-                linarith
-              exact mul_le_mul_of_nonneg_right hratio (abs_nonneg _)
-  calc
-    (∑ v : Fin n → Fin 2, if p v = 0 then 0 else p v * Real.log (p v / rbm.probDist v))
-        ≤ ∑ v : Fin n → Fin 2, 2 * |p v - rbm.probDist v| :=
-          Finset.sum_le_sum fun v _ => hterm v
-    _ = 2 * ∑ v : Fin n → Fin 2, |p v - rbm.probDist v| := (Finset.mul_sum _ _ _).symm
-    _ < 2 * η := by linarith
-    _ ≤ ε := by linarith [min_le_right (minP / 2) (ε / 2)]
+    split_ifs with h0
+    · positivity
+    have hpv : 0 < p v := (hp v).lt_of_ne' h0
+    have hd : |p v - q v| < a / 2 :=
+      ((Finset.single_le_sum (f := fun u => |p u - q u|) (fun _ _ => abs_nonneg _)
+        (Finset.mem_univ v)).trans_lt hq).trans_le (min_le_left _ _)
+    have hqv : p v / 2 < q v := by linarith [(abs_lt.mp hd).2, hap v h0]
+    have hq0 : 0 < q v := (half_pos hpv).trans hqv
+    calc p v * Real.log (p v / q v) ≤ p v * (p v / q v - 1) :=
+          mul_le_mul_of_nonneg_left (Real.log_le_sub_one_of_pos (div_pos hpv hq0)) hpv.le
+      _ = p v / q v * (p v - q v) := by field_simp
+      _ ≤ p v / q v * |p v - q v| := by gcongr; exact le_abs_self _
+      _ ≤ 2 * |p v - q v| := by
+          gcongr
+          rw [div_le_iff₀ hq0]; linarith
+  calc _ ≤ ∑ v, 2 * |p v - q v| := Finset.sum_le_sum fun v _ => hterm v
+    _ = 2 * ∑ v, |p v - q v| := (Finset.mul_sum _ _ _).symm
+    _ < ε := by linarith [hq.trans_le (min_le_right (a / 2) (ε / 2))]
+
+/-- **Universal approximation by reduced RBMs** (Montúfar and Ay 2011, Theorem 1). Let the support
+of the probability distribution `p` on `{0, 1}^n` be covered by `k` pairs of configurations that
+differ in one entry. Then `p` is approximated arbitrarily well, in `ℓ¹` and in Kullback--Leibler
+divergence, by RBMs with `k - 1` hidden units. -/
+theorem classical_rbm_uat_of_edges {n : ℕ} {p : (Fin n → Fin 2) → ℝ} (hp : ∀ v, 0 ≤ p v)
+    (hp1 : ∑ v, p v = 1) (E : Finset ((Fin n → Fin 2) × Fin n))
+    (hE : ∀ v, p v ≠ 0 → ∃ e ∈ E, OnEdge e v) {ε : ℝ} (hε : 0 < ε) :
+    ∃ rbm : RealBinaryRBM n (E.card - 1), (∑ v, |p v - rbm.probDist v|) < ε ∧
+      (∑ v, if p v = 0 then 0 else p v * Real.log (p v / rbm.probDist v)) < ε := by
+  classical
+  obtain ⟨η, hη, hkl⟩ := exists_kl_lt_of_l1_lt hp hε
+  have hne : E.Nonempty := by
+    by_contra h
+    rw [Finset.not_nonempty_iff_eq_empty] at h
+    have h0 : ∀ v, p v = 0 := fun v => by
+      by_contra hv
+      obtain ⟨e, he, -⟩ := hE v hv
+      simp [h] at he
+    simp [h0] at hp1
+  -- Assign each point of the support to one edge; all edges get a small mass `δ` in addition.
+  have hE' : ∀ v, ∃ e, p v ≠ 0 → e ∈ E ∧ OnEdge e v := fun v => by
+    by_cases h0 : p v = 0
+    · exact ⟨hne.choose, fun h => absurd h0 h⟩
+    · exact (hE v h0).imp fun e he _ => he
+  choose φ hφ using hE'
+  let ζ := min ε η
+  have hζ : 0 < ζ := lt_min hε hη
+  have hk : (0 : ℝ) < E.card := by exact_mod_cast hne.card_pos
+  let δ := ζ / (8 * 2 ^ n * E.card)
+  have hδ : 0 < δ := by positivity
+  obtain ⟨m, hm, rbm, c, hc, hq⟩ := exists_weight_near_of_edges E hne
+    (fun e v => δ + if p v ≠ 0 ∧ φ v = e then p v else 0)
+    (fun e _ v => add_pos_of_pos_of_nonneg hδ (by split_ifs <;> simp [hp v]))
+    (ζ / (8 * 2 ^ n)) (by positivity)
+  obtain rfl : m = E.card - 1 := by omega
+  have hsum : ∀ v, |(∑ e ∈ E, if OnEdge e v then δ + (if p v ≠ 0 ∧ φ v = e then p v else 0) else 0)
+      - p v| ≤ ζ / (8 * 2 ^ n) := by
+    intro v
+    have h1 : (∑ e ∈ E, if OnEdge e v then δ + (if p v ≠ 0 ∧ φ v = e then p v else 0) else 0) =
+        (∑ e ∈ E, if OnEdge e v then δ else 0) + p v := by
+      have h2 : ∀ e ∈ E, (if OnEdge e v then δ + (if p v ≠ 0 ∧ φ v = e then p v else 0) else 0) =
+          (if OnEdge e v then δ else 0) + if φ v = e then p v else 0 := fun e _ => by
+        by_cases h0 : p v = 0
+        · simp [h0]
+        · by_cases h3 : φ v = e
+          · subst h3; simp [(hφ v h0).2, h0]
+          · simp [h3]
+      rw [Finset.sum_congr rfl h2, Finset.sum_add_distrib, Finset.sum_ite_eq]
+      by_cases h0 : p v = 0
+      · simp [h0]
+      · simp [(hφ v h0).1]
+    rw [h1, add_sub_cancel_right, abs_of_nonneg (Finset.sum_nonneg fun _ _ => by
+      split_ifs <;> simp [hδ.le])]
+    calc _ ≤ ∑ _e ∈ E, δ := Finset.sum_le_sum fun _ _ => by split_ifs <;> simp [hδ.le]
+      _ = ζ / (8 * 2 ^ n) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+          simp only [δ]
+          field_simp
+  have hl1 : ∑ v, |p v - rbm.probDist v| < ζ := by
+    refine (sum_abs_sub_probDist_le rbm hp1 hc).trans_lt ?_
+    have h1 : ∀ v, |c * rbm.weight v - p v| ≤ ζ / (4 * 2 ^ n) := fun v => by
+      refine (abs_sub_le _ _ _).trans ((add_le_add (hq v).le (hsum v)).trans (le_of_eq ?_))
+      field_simp
+      norm_num
+    calc _ ≤ 2 * ∑ _v : Fin n → Fin 2, ζ / (4 * 2 ^ n) := by gcongr with v; exact h1 v
+      _ = ζ / 2 := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+          simp only [Finset.card_univ, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow,
+            Nat.cast_ofNat]
+          field_simp
+          norm_num
+      _ < ζ := half_lt_self hζ
+  exact ⟨rbm, hl1.trans_le (min_le_left _ _), hkl _ (hl1.trans_le (min_le_right _ _))⟩
+
+/-- **Classical RBM universal approximation** (Le Roux and Bengio 2008; Montúfar and Ay 2011,
+Corollary 1): every probability distribution on `{0, 1}^n` is approximated arbitrarily well, in
+`ℓ¹` and in Kullback--Leibler divergence, by RBMs with `2^(n-1) - 1` hidden units. -/
+theorem classical_rbm_uat {n : ℕ} {p : (Fin n → Fin 2) → ℝ} (hp : ∀ v, 0 ≤ p v)
+    (hp1 : ∑ v, p v = 1) {ε : ℝ} (hε : 0 < ε) :
+    ∃ rbm : RealBinaryRBM n (2 ^ (n - 1) - 1), (∑ v, |p v - rbm.probDist v|) < ε ∧
+      (∑ v, if p v = 0 then 0 else p v * Real.log (p v / rbm.probDist v)) < ε := by
+  classical
+  cases n with
+  | zero =>
+    let rbm : RealBinaryRBM 0 (2 ^ (0 - 1) - 1) := ⟨0, 0, 0⟩
+    have h1 : ∀ v, p v = 1 := fun v => by rw [← hp1, Fintype.sum_unique, Subsingleton.elim v]
+    have h2 : ∀ v, rbm.probDist v = 1 := fun v => by
+      rw [← rbm.sum_probDist, Fintype.sum_unique, Subsingleton.elim v]
+    exact ⟨rbm, by simp [h1, h2, hε], by simp [h1, h2, hε]⟩
+  | succ n =>
+    -- The edges in the direction of the first entry.
+    let E : Finset ((Fin (n + 1) → Fin 2) × Fin (n + 1)) :=
+      Finset.univ.map ⟨fun u : Fin n → Fin 2 => (Fin.cons 0 u, 0), fun u u' h => by
+        simpa using h⟩
+    have hcard : E.card = 2 ^ n := by simp [E]
+    have := classical_rbm_uat_of_edges hp hp1 E (fun v _ => ⟨(Fin.cons 0 (Fin.tail v), 0),
+      Finset.mem_map_of_mem _ (Finset.mem_univ (Fin.tail v)), fun j hj => by
+        obtain ⟨j, rfl⟩ := Fin.exists_succ_eq.mpr hj
+        simp [Fin.tail]⟩) hε
+    rwa [hcard] at this
 
 /-- Build a complex binary RBM placing one Hamming-spike hidden unit on each
 configuration in `supp`, scaled globally by `δ > 0`. -/
