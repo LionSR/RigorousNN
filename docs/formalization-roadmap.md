@@ -56,7 +56,7 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      half the constant for finite Fourier sums (`FNN.FourierBarron`); density in $C^1$
      (`FNN.C1Approximation`).
    - Barron rates for sums of ridge functions (`FNN.UATVariants`, `FNN.SharpUAT`), exact
-     minimum width $d + 1$ (`FNN.MinWidthUAT`), and approximation by bit extraction
+     minimum width $d + 1$ (`FNN.MinWidthUAT`, `FNN.MinWidthLower`), and approximation by bit extraction
      (`FNN.SuperConvergence`).
    - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
      `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every

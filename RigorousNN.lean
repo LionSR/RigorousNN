@@ -38,6 +38,7 @@ import RigorousNN.FNN.NarrowMemorization
 import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.FNN.Euclidean
 import RigorousNN.FNN.MinWidthUAT
+import RigorousNN.FNN.MinWidthLower
 import RigorousNN.FNN.YarotskySobolev
 import RigorousNN.FNN.SobolevTaylor
 import RigorousNN.FNN.DepthLowerBoundC2

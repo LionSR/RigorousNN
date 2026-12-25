@@ -102,6 +102,17 @@ def IndexedMLP.hiddenUnits {a b L : ℕ} : IndexedMLP a b L → ℕ
   | .affine _ => 0
   | .cons (dMid := m) _ rest => m + rest.hiddenUnits
 
+/-- The largest number of units in a hidden layer. -/
+def IndexedMLP.maxHiddenWidth {a b L : ℕ} : IndexedMLP a b L → ℕ
+  | .affine _ => 0
+  | .cons (dMid := m) _ rest => max m rest.maxHiddenWidth
+
+theorem IndexedMLP.maxHiddenWidth_comp {a b c L M : ℕ} (p : IndexedMLP b c M)
+    (q : IndexedMLP a b L) : (p.comp q).maxHiddenWidth = max p.maxHiddenWidth q.maxHiddenWidth := by
+  induction q with
+  | affine v => cases p <;> simp [comp, maxHiddenWidth]
+  | cons v q ih => simp [comp, maxHiddenWidth, ih, max_left_comm]
+
 /-- Count the nonzero weights and biases of an affine layer in sparse storage. -/
 def AffineParams.nonzeroParameters {a b : ℕ} (L : AffineParams a b) : ℕ := by
   classical
@@ -135,6 +146,12 @@ theorem IndexedMLP.toLayer_numNeurons {a b L : ℕ} (σ : ℝ → ℝ) (p : Inde
   induction p with
   | affine A => rfl
   | cons A r ih => simp [toLayer, NN.Layer.numNeurons, AffineParams.toLayer, hiddenUnits, ih]
+
+theorem IndexedMLP.toLayer_width {a b L : ℕ} (σ : ℝ → ℝ) (p : IndexedMLP a b L) :
+    (p.toLayer σ).width = p.maxHiddenWidth := by
+  induction p with
+  | affine A => rfl
+  | cons A r ih => simp [toLayer, NN.Layer.width, AffineParams.toLayer, maxHiddenWidth, ih]
 
 theorem IndexedMLP.toLayer_isReLUMLP {a b L : ℕ} (p : IndexedMLP a b L) :
     (p.toLayer NN.relu).IsReLUMLP := by

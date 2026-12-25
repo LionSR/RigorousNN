@@ -246,7 +246,7 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
 All four results are formalized natively over `RigorousNN.NN.Layer` with zero
 bridge layers or wrapper architectures.
 
-- **Exact minimum width $d + 1$ ReLU MLP UAT (Hanin & Sellke 2017; Park et al. 2021, `RigorousNN/FNN/MinWidthUAT.lean`)**:
+- **Least universal width $d + 1$ of ReLU networks (Hanin & Sellke 2017; Park et al. 2021, `RigorousNN/FNN/MinWidthUAT.lean`, `RigorousNN/FNN/MinWidthLower.lean`)**:
   - *Mechanism 1 (Max-min strings $\to$ exact width $d + 1$)*: A `MaxMinString d`
     is an inductive chain of `affine`, `maxStep`, and `minStep` operations. On
     any orthant $\{x \in \mathbb{R}^d : x_i \ge a_i\}$, shifting $u_i = x_i - a_i \ge 0$
@@ -254,9 +254,8 @@ bridge layers or wrapper architectures.
     current value as $A(u) + \sigma z$ ($\sigma \in \{+1, -1\}$) across $\ReLU$
     layers: $\max(g, L) = L + \ReLU(g - L)$ updates $z' = \ReLU(g - L)$ with
     $\sigma' = +1$, and $\min(g, L) = L - \ReLU(L - g)$ updates
-    $z' = \ReLU(L - g)$ with $\sigma' = -1$. Every intermediate signal has
-    dimension $\le d + 1$, giving BOTH `width ≤ d + 1` and `Layer.DimLE (d + 1)`
-    (matching the `DimLE 1` obstruction in `relu_width_one_not_universal` in 1D).
+    $z' = \ReLU(L - g)$ with $\sigma' = -1$. Every hidden layer has at
+    most $d + 1$ units.
   - *Mechanism 2 (Radial-peeling paraboloid density in every dimension $d$)*:
     Given compact $K \subset \mathbb{R}^d$ and continuous $f$, first approximate
     $f$ within $\varepsilon/2$ by an $L$-Lipschitz ReLU network $\tilde f$.
@@ -274,6 +273,14 @@ bridge layers or wrapper architectures.
     preserving its $[\tilde f(x) - \varepsilon, \tilde f(x) + \varepsilon]$
     guarantee), while Cauchy--Schwarz forces $[A_k(x), R_k(x)] \subseteq [\tilde f(x) - \varepsilon, \tilde f(x) + \varepsilon]$
     on the new ball $B_2(p_k, \delta)$.
+  - *Lower bound*: for $d \ge 2$ and hidden layers of at most $d$ units, every value of the network
+    in a bounded open set $U$ is also a value on $\partial U$
+    (`IndexedMLP.exists_frontier_eval_eq`). This property passes from the later layers to the
+    earlier ones. A singular affine map is constant on a line, and the line meets $\partial U$. An
+    invertible affine map is a homeomorphism. For $\ReLU$, a point with a coordinate $\le 0$ can
+    move along a ray that decreases this coordinate; at a positive point the property of the later
+    layers is used on the positive part of $U$. Hence the network has the same value at $0$ and at
+    some point of the unit sphere, and cannot approximate $\|x\|$ on the ball.
 - **Multivariate deep ReLU $W^{s,\infty}([0,1]^d)$ approximation (Yarotsky 2017 Theorem 1, `RigorousNN/FNN/YarotskySobolev.lean`)**:
   - Rescale `productNet k` (`RigorousNN/FNN/DeepProduct.lean`) to `signedProductNet k B`
     on $[-B, B]^2$ with error $\le (B^2/2) 4^{-k}$, and fold with $B = 2$ into
