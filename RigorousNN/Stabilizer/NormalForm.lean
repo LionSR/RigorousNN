@@ -171,15 +171,8 @@ lemma two_mul_lift4 (a : ZMod 2) : (2 : ZMod 4) * lift4 a = twoMul a := by
 lemma mul_twoMul (k : ZMod 4) (a : ZMod 2) : k * twoMul a = twoMul (mod2 k * a) := by
   revert k a; decide
 
-lemma twoMul_mul (a b : ZMod 2) : twoMul (a * b) = twoMul a * lift4 b := by
-  revert a b; decide
-
 lemma twoMul_mul_bit4 (a : ZMod 2) (b : Fin 2) :
     twoMul (a * bit2 b) = twoMul a * bit4 b := by
-  revert a b; decide
-
-lemma twoMul_bit2_mul_bit2 (a b : Fin 2) :
-    twoMul (bit2 a * bit2 b) = (2 : ZMod 4) * bit4 a * bit4 b := by
   revert a b; decide
 
 lemma powI_eq_exp (z : ZMod 4) :
@@ -332,80 +325,6 @@ lemma mul_lift4_affine {N : ℕ} (k : ZMod 4) (c : ZMod 2) (α : Fin N → ZMod 
           = (k * twoMul (α r * α s)) * bit4 (x r) * bit4 (x s) := by ring
       _ = twoMul (mod2 k * (α r * α s)) * bit4 (x r) * bit4 (x s) := by rw [mul_twoMul]
       _ = twoMul (mod2 k * α r * α s) * bit4 (x r) * bit4 (x s) := by rw [← mul_assoc]
-
-/-- Exact expansion of `twoMul ((c + ∑ r, α_r x_r) * (∑ s, β_s x_s))` in `ZMod 4`
-into linear and strictly upper-triangular quadratic terms. -/
-lemma twoMul_affine_mul_linear {N : ℕ} (c : ZMod 2) (α β : Fin N → ZMod 2)
-    (x : Fin N → Fin 2) :
-    twoMul ((c + ∑ r : Fin N, α r * bit2 (x r)) * (∑ s : Fin N, β s * bit2 (x s))) =
-      (∑ r : Fin N, twoMul (c * β r + α r * β r) * bit4 (x r)) +
-      (∑ r : Fin N, ∑ s : Fin N with r < s,
-        twoMul (α r * β s + α s * β r) * bit4 (x r) * bit4 (x s)) := by
-  have hprod :
-      (c + ∑ r : Fin N, α r * bit2 (x r)) * (∑ s : Fin N, β s * bit2 (x s)) =
-      (∑ r : Fin N, (c * β r + α r * β r) * bit2 (x r)) +
-      (∑ r : Fin N, ∑ s : Fin N with r < s, (α r * β s + α s * β r) * bit2 (x r) * bit2 (x s)) := by
-    rw [add_mul, Finset.mul_sum, Finset.sum_mul]
-    simp_rw [Finset.mul_sum]
-    have hsplit : ∀ r : Fin N,
-        (∑ s : Fin N, α r * bit2 (x r) * (β s * bit2 (x s))) =
-        (α r * β r) * bit2 (x r) +
-        (∑ s : Fin N with r < s, α r * β s * bit2 (x r) * bit2 (x s)) +
-        (∑ s : Fin N with s < r, α r * β s * bit2 (x r) * bit2 (x s)) := by
-      intro r
-      have hlt_eq : (Finset.univ : Finset (Fin N)) =
-          insert r ((Finset.univ.filter fun s : Fin N => r < s) ∪
-            (Finset.univ.filter fun s : Fin N => s < r)) := by
-        ext s
-        simp only [Finset.mem_univ, Finset.mem_insert, Finset.mem_union, Finset.mem_filter,
-          true_and, true_iff]
-        rcases lt_trichotomy r s with h | rfl | h
-        · exact Or.inr (Or.inl h)
-        · exact Or.inl rfl
-        · exact Or.inr (Or.inr h)
-      have hdisj : Disjoint (Finset.univ.filter fun s : Fin N => r < s)
-          (Finset.univ.filter fun s : Fin N => s < r) := by
-        rw [Finset.disjoint_filter]; intro s _ h1 h2; exact lt_asymm h1 h2
-      have hnotmem : r ∉ (Finset.univ.filter fun s : Fin N => r < s) ∪
-          (Finset.univ.filter fun s : Fin N => s < r) := by simp
-      conv_lhs => rw [hlt_eq]
-      rw [Finset.sum_insert hnotmem, Finset.sum_union hdisj, add_assoc]
-      congr 1
-      · calc
-          α r * bit2 (x r) * (β r * bit2 (x r))
-              = (α r * β r) * (bit2 (x r) * bit2 (x r)) := by ring
-          _ = (α r * β r) * bit2 (x r) := by rw [bit2_sq]
-      · congr 1
-        · congr 1; ext s; ring
-        · congr 1; ext s; ring
-    simp_rw [hsplit, Finset.sum_add_distrib]
-    have hcomm : (∑ r : Fin N, ∑ s : Fin N with s < r, α r * β s * bit2 (x r) * bit2 (x s)) =
-        ∑ r : Fin N, ∑ s : Fin N with r < s, α s * β r * bit2 (x r) * bit2 (x s) := by
-      simp_rw [Finset.sum_filter]
-      rw [Finset.sum_comm]
-      congr 1; ext r; congr 1; ext s
-      by_cases h : r < s <;> simp [h]
-      ring
-    rw [hcomm]
-    have h1 : (∑ s : Fin N, c * (β s * bit2 (x s))) + (∑ r : Fin N, α r * β r * bit2 (x r)) =
-        ∑ r : Fin N, (c * β r + α r * β r) * bit2 (x r) := by
-      rw [← Finset.sum_add_distrib]
-      congr 1; ext r; ring
-    have h2 : (∑ r : Fin N, ∑ s : Fin N with r < s, α r * β s * bit2 (x r) * bit2 (x s)) +
-        (∑ r : Fin N, ∑ s : Fin N with r < s, α s * β r * bit2 (x r) * bit2 (x s)) =
-        ∑ r : Fin N, ∑ s : Fin N with r < s, (α r * β s + α s * β r) * bit2 (x r) * bit2 (x s) := by
-      rw [← Finset.sum_add_distrib]
-      congr 1; ext r
-      rw [← Finset.sum_add_distrib]
-      congr 1; ext s; ring
-    rw [← add_assoc, ← add_assoc, h1, add_assoc, h2]
-  rw [hprod, twoMul_add, twoMul_sum, twoMul_sum]
-  congr 1
-  · congr 1; ext r; exact twoMul_mul_bit4 _ _
-  · congr 1; ext r
-    rw [twoMul_sum]
-    congr 1; ext s
-    rw [twoMul_mul_bit4, twoMul_mul_bit4]
 
 /-! ### Quadratic Normal Form and Exact RBM Construction -/
 

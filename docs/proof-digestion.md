@@ -187,6 +187,13 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   $q(v) = \sum_{a < b} Q_{ab} v_a v_b$ ($Q_{ab} \in \{0,1\}$), and each $L_r(v)$
   is an affine $\mathbb{F}_2$-linear form (and by Gaussian elimination over
   $\mathbb{F}_2$, we may take $R \le n$).
+- **Proof without coordinates (`IsQuadraticPhase`)**: the exponents are the sums of
+  $k\,[\ell(x)]$, where $\ell$ is an affine form over $\mathbb{F}_2$ and $[\cdot]$ is the
+  representative $0, 1 \in \mathbb{Z}/4\mathbb{Z}$, because $2ab = [a] + [b] - [a+b]$ for bits. An
+  affine substitution preserves this class. Every step is one: a phase gate adds $[v_q]$, a $CZ$ gate
+  adds $2 v_a v_b$, a Hadamard gate replaces $v_q$ by a new bit $b$ and adds $2 v_q b$, and an even
+  coefficient of the eliminated bit expresses another hidden bit as an affine form. Coordinates are
+  needed only at the end, for the normal form.
 - **Exact RBM realization of the normal form**:
   1. Global scalar $C \neq 0$ and linear phase $i^{l(v)}$: realized by
      $c = \log C$ and visible biases $a_j = \frac{i\pi}{2} \alpha_j$.

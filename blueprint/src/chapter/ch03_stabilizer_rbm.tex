@@ -116,10 +116,12 @@ with strictly fewer hidden bits ($m' \le m$) and at most one new visible affine 
 \end{lemma}
 \begin{proof}
 \leanok
-Inspect the linear coefficient $c \in \Z/4\Z$ of the eliminated hidden bit $h_0$ in $L$, writing the $h_0$-dependent part of $Q$ as $h_0 A(v, h')$:
+For $b \in \F_2$ let $[b] \in \Z/4\Z$ be its representative $0$ or $1$. Consider the functions $\sum_r k_r [\ell_r]$ with $k_r \in \Z/4\Z$ and affine forms $\ell_r$ over $\F_2$. Since $2ab = [a] + [b] - [a + b]$ for bits $a, b$, and conversely $[\ell]$ is the square of the integer sum of its terms modulo $4$, these are the functions $L + 2Q + \text{const}$. An affine substitution of the bits preserves this class.
+
+Let $t$ be the eliminated bit. The exponent has the form $q(y) + t\,(c + 2 \ell(y))$, where $q$ is in the class, $c \in \Z/4\Z$, $\ell$ is affine, and $y$ contains the other bits.
 \begin{enumerate}
-  \item If $c \in \{0, 2\} \pmod 4$, summing over $h_0 \in \{0,1\}$ produces $2\,\delta(A(v,h') + c/2 \equiv 0 \pmod 2)$. If $A$ depends only on $v$, pull the constraint outside the sum ($m' = m$). If $A$ depends on another hidden bit $h_j$, solve $h_j \equiv B(v, h'') \pmod 2$ and substitute $h_j \mapsto B$ in $Q$ and $h_j \mapsto B^2 \pmod 4$ in $L$ (using $a \bmod 2 \equiv a^2 \pmod 4$ for every integer $a$, and the fact that cross-terms in $B^2$ carry factor $2$ and move into $Q$), reducing the hidden count by $2$.
-  \item If $c \equiv 1 \pmod 4$, then $\sum_{h_0 \in \{0,1\}} (-1)^{h_0 A} i^{h_0} = (1 + i)\, i^{3 A^2}$, and if $c \equiv 3 \pmod 4$, then $\sum_{h_0 \in \{0,1\}} (-1)^{h_0 A} i^{3 h_0} = (1 - i)\, i^{A^2}$. Since every cross-term in $A^2$ has coefficient $2$, both identities preserve the $i^{L'}(-1)^{Q'}$ shape with $m' = m$.
+  \item If $c$ is odd, then $\sum_t i^{t(c + 2\ell)} = (1 + i^c)\, i^{-c[\ell]}$, and $q - c[\ell]$ is in the class.
+  \item If $c$ is even, then $\sum_t i^{t(c + 2\ell)} = 2\,\delta(\ell + c/2 = 0)$. If $\ell$ depends only on $v$, this is a parity constraint and $m' = m$. If $\ell$ depends on a hidden bit $h_j$, the condition determines $h_j$ as an affine form in the other bits. Substitute it in $q$; then $m' = m - 1$.
 \end{enumerate}
 \end{proof}
 
