@@ -7,7 +7,10 @@ import RigorousNN.NN.FlashAttention
 import RigorousNN.NN.AttentionCost
 import RigorousNN.NN.ExternalMemory
 import RigorousNN.NN.FlashAttentionIO
+import RigorousNN.NN.BlockMatrixIO
 import RigorousNN.NN.StandardAttentionIO
+import RigorousNN.NN.AttentionGradient
+import RigorousNN.NN.FlashAttentionBackward
 import RigorousNN.NN.MatmulIO
 import RigorousNN.NN.Lipschitz
 import RigorousNN.NN.Loss

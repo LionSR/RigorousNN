@@ -170,9 +170,12 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      with a program semantics it takes `Θ(N² d² / M)` accesses and `O(N² d)`
      operations, no exact algorithm does better for all sizes `M` of the fast
      memory, and standard attention takes `Θ(N d + N²)` accesses for `d² ≤ M`
-     (`FlashAttentionIO`, `ExternalMemory`, `StandardAttentionIO`, `MatmulIO`).
+     (`FlashAttentionIO`, `ExternalMemory`, `BlockMatrixIO`, `StandardAttentionIO`,
+     `MatmulIO`).
      With a block mask that keeps the fraction `σ` of the pairs of blocks it takes
-     `Θ(N d + σ N² d² / M)` accesses. The backward pass is not formalized.
+     `Θ(N d + σ N² d² / M)` accesses. The backward passes compute the gradient of
+     attention, with a scale, a mask and dropout, with the same orders of accesses
+     (`AttentionGradient`, `FlashAttentionBackward`).
    - Convolution (`causalConv1D`, `circularConv1D`), max and average pooling, batch
      normalization, recurrent cells, `ℓ∞` Lipschitz constants, and the gradients of the
      cross-entropy and squared losses. `Layer.numEdges` counts the connections of a
@@ -219,6 +222,6 @@ The six chapters on universal approximation and Boltzmann machines and the bridg
 are complete as described above. The parts of the cited papers that are not formalized are
 recorded in the [paper-gap notes](paper-gaps/); the main ones are
 
-- Dao et al. 2022 (`arXiv:2205.14135`): block-sparse attention and the backward pass;
+- Dao et al. 2022 (`arXiv:2205.14135`): the forward pass with dropout (Algorithm 2);
 - the operation list of Hoffmann et al. 2022 (`arXiv:2203.15556`), and any model that predicts
   the utilization of a cluster.

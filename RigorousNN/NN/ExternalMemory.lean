@@ -26,8 +26,8 @@ the arithmetic operations.
    attention costs at least `N d` accesses with any fast memory. Hence no algorithm makes
    `o(N² d² / M)` accesses for all fast memories of size `M ∈ [d, N d]`.
 4. **Blocks** (`Tiling`, `AttentionReg`): the division of the rows of a matrix into blocks, and
-   registers for one block of queries and one block of keys. `FlashAttentionIO` and
-   `StandardAttentionIO` use them to write the two algorithms as programs.
+   registers for one block of queries and one block of keys. `FlashAttentionIO`,
+   `StandardAttentionIO` and `FlashAttentionBackward` write the algorithms as programs.
 
 ## References
 

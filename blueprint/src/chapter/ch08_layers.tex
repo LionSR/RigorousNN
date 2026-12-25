@@ -269,7 +269,7 @@ Standard attention stores the $N \times N$ matrices of scores and probabilities.
 \leanok
 \uses{def:external-memory}
 \begin{enumerate}
-  \item Let $1 \le d$ and $d^2 \le M \le Nd$. Algorithm~0 of~\cite{Dao2022} in $d \times d$ blocks computes exact attention with at most $9M$ registers and between $Nd + N^2$ and $11(Nd + N^2)$ accesses.
+  \item Let $1 \le d$ and $d^2 \le M \le Nd$. Algorithm~0 of~\cite{Dao2022} in $d \times d$ blocks computes exact attention with at most $5M$ registers and between $Nd + N^2$ and $11(Nd + N^2)$ accesses.
   \item Let $S = QK^\top$ be computed from the products $Q_{ic}K_{jc}$ with a fast memory of $M$ words and $T$ accesses, where a partial sum of an entry of $S$ leaves the fast memory only by being stored. Then $N^2 d \le (\lfloor T/M \rfloor + 1)(2M)^{3/2}$.
   \item Hence for no constants $a, C$ is $T \le C(Nd + N^2)$ possible with a fast memory of $aM$ words for all $d \le M \le Nd$.
 \end{enumerate}
@@ -279,8 +279,39 @@ Standard attention stores the $N \times N$ matrices of scores and probabilities.
 (1) The three phases compute $S$, then $P$, then $O$, block by block; the number of accesses is $Nd + 5N^2 + 3TNd$ with $T = \lceil N/d \rceil$. (2) Cut the accesses into segments of length $M$. During a segment at most $2M$ entries of each of the three matrices are ever in fast memory: those present at the start and those loaded, for $S$ those present at the end and those stored. By the Loomis--Whitney inequality, that is Cauchy--Schwarz, $a$ entries of $Q$, $b$ of $K$ and $s$ of $S$ take part in at most $\sqrt{abs}$ products. (3) For $M = d$ and $N = d^2$, (2) gives $T \ge c\,d^{4.5}$, while $Nd + N^2 \le 2d^4$.
 \end{proof}
 
+\begin{theorem}[The gradient of attention]
+\label{thm:attention-gradient}
+\lean{RigorousNN.NN.AttentionScheme, RigorousNN.NN.AttentionScheme.prob, RigorousNN.NN.AttentionScheme.out, RigorousNN.NN.AttentionScheme.gradS, RigorousNN.NN.AttentionScheme.gradQ, RigorousNN.NN.AttentionScheme.gradK, RigorousNN.NN.AttentionScheme.gradV, RigorousNN.NN.AttentionScheme.hasFDerivAt_prob, RigorousNN.NN.AttentionScheme.sum_prob_mul_gradP, RigorousNN.NN.AttentionScheme.hasFDerivAt_loss}
+\leanok
+\uses{def:external-memory}
+Let $P = \operatorname{softmax}(\operatorname{mask}(\tau QK^\top))$ and $O = (P \circ Z)V$, with a scale $\tau$, a mask that sets some scores to $-\infty$, and dropout factors $Z$. A row of $P$ without visible keys is $0$. Let $\varphi$ be differentiable at $O$ with the gradient $dO$. Then the gradients of $\varphi$ with respect to the inputs are
+\[
+  dV = (P \circ Z)^\top dO, \qquad dQ = \tau\, dS\, K, \qquad dK = \tau\, dS^\top Q,
+\]
+where $dS_{ij} = P_{ij}(dP_{ij} - D_i)$, $dP = (dO\, V^\top) \circ Z$, and $D_i = \sum_l P_{il}\, dP_{il} = \langle dO_i, O_i\rangle$~\cite{Dao2022}.
+\end{theorem}
+\begin{proof}
+\leanok
+If $\dot S$ is the derivative of the scaled scores in some direction, that of $P$ is $\dot P_{ij} = P_{ij}(\dot S_{ij} - \sum_l P_{il} \dot S_{il})$. Insert this in $\langle dO, \dot O\rangle$ and collect the terms with $\dot S_{ij}$; then insert $\dot S = \tau(\dot Q K^\top + Q \dot K^\top)$.
+\end{proof}
+
+\begin{theorem}[The backward passes with fast memory $M$]
+\label{thm:backward-io}
+\lean{RigorousNN.NN.Program.ComputesGradients, RigorousNN.NN.standardBackward, RigorousNN.NN.standardBackward_computesGradients, RigorousNN.NN.standardBackward_accesses, RigorousNN.NN.standardBackward_io, RigorousNN.NN.ForwardResults, RigorousNN.NN.flashBackward, RigorousNN.NN.flashBackward_computesGradients, RigorousNN.NN.flashBackward_accesses, RigorousNN.NN.flashBackward_flops_le, RigorousNN.NN.flashBackward_io}
+\leanok
+\uses{thm:attention-gradient,thm:standard-io,thm:flash-io}
+\begin{enumerate}
+  \item Let $1 \le d$ and $d^2 \le M \le Nd$. The standard backward pass (Algorithm~3 of~\cite{Dao2022}, for $\tau = 1$ and without dropout) reads $P$ and stores $dP$ and $dS$. In $d \times d$ blocks it computes the gradients with at most $5M$ registers and between $Nd + N^2$ and $19(Nd + N^2)$ accesses.
+  \item Let $1 \le d \le M \le Nd$. The FlashAttention backward pass (Algorithm~4 of~\cite{Dao2022}) reads $O$ and the row statistics $\ell$, $m$ of the forward pass and computes the blocks of $P$, $dP$, $dS$ again. For every scale, mask and dropout factors it computes the gradients with at most $13M$ registers, $2N$ further words of slow memory, at most $96\,N^2d$ operations, and a number $A$ of accesses with $5\,N^2d^2/M \le A \le 33\,N^2d^2/M$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) The pass consists of the product $dO\, V^\top$, a pass over the rows of $P$ and $dP$, and three products of an $N \times N$ matrix with an $N \times d$ matrix. The number of accesses is $3Nd + 9N^2 + 5TNd$ with $T = \lceil N/d \rceil$. (2) The probabilities are $P_{ij} = e^{\tau S_{ij} - m_i}/\ell_i$. After the key blocks $1, \dots, j$ the slow memory holds the sums for $dQ$ over the keys of these blocks and the rows of $dK$ and $dV$ for these keys. The keys, the values and their gradients are moved once, and each of the $T_c$ passes moves $N(5d+2)$ words, so $A = 5Nd + T_c N(5d+2)$.
+\end{proof}
+
 \begin{remark}
-Theorems~\ref{thm:flash-io}--\ref{thm:standard-io} are Theorem~2 and Propositions~3 and~4 of~\cite{Dao2022} and the counts of its Theorem~1. The source states $\Theta(Nd + N^2)$ for standard attention for all $M \in [d, Nd]$ by letting each step read its inputs and write its output once, which a fast memory with $M \ll d^2$ does not permit. Its comparison is made for $M \gg d^2$, where $N^2d^2/M \ll N^2$.
+Theorems~\ref{thm:flash-io}--\ref{thm:standard-io} are Theorem~2 and Propositions~3 and~4 of~\cite{Dao2022} and the counts of its Theorem~1, and Theorem~\ref{thm:backward-io} is its Theorem~5. The source states $\Theta(Nd + N^2)$ for standard attention and for its backward pass for all $M \in [d, Nd]$ by letting each step read its inputs and write its output once, which a fast memory with $M \ll d^2$ does not permit. Its comparison is made for $M \gg d^2$, where $N^2d^2/M \ll N^2$.
 \end{remark}
 
 \section{Communication versus computation in attention}
