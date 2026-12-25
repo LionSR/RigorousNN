@@ -42,6 +42,7 @@ import RigorousNN.FNN.SobolevTaylor
 import RigorousNN.FNN.DepthLowerBoundC2
 import RigorousNN.FNN.SignPatterns
 import RigorousNN.FNN.NetworkVC
+import RigorousNN.FNN.RandomLabels
 import RigorousNN.FNN.NetworkLowerBound
 import RigorousNN.FNN.ContinuousWidths
 import RigorousNN.FNN.AdaptiveNetwork

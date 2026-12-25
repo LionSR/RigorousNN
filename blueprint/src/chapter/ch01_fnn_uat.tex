@@ -445,6 +445,30 @@ Let $F = T^K$ and $h = 2^{-K}$. On $[0, 1 - h]$ one has $F(x + h) = 1 - F(x)$. S
 For $d > 1$ integrate this over the lines parallel to the first axis. Take $K = k^3 + 4$: by Theorem~\ref{thm:semialgebraic-crossings}, $|S| + 1 \le 2^{K - 2}$. The function $F(x_1)$ is computed on the cube by $K$ copies of $z \mapsto \ReLU(2\ReLU(z) - 4\ReLU(z - \tfrac{1}{2}))$, with two layers, three nodes and the five parameter values $0, 1, -\tfrac{1}{2}, 2, -4$. For $\ReLU$ layers, Theorem~\ref{thm:linear-regions} and Lemma~\ref{lem:crossing-count} with $\gamma = 1$ give $|S| + 1 \le 2(m+1)^L$; take $K = k + 1$.
 \end{proof}
 
+\begin{theorem}[Networks of bounded size do not fit random labels]
+\label{thm:random-labels}
+\lean{RigorousNN.FNN.SemialgebraicGraph, RigorousNN.FNN.SemialgebraicGraph.HasType, RigorousNN.FNN.SemialgebraicGraph.labels, RigorousNN.FNN.SemialgebraicGraph.fitted, RigorousNN.FNN.SemialgebraicGraph.card_labelings_le, RigorousNN.FNN.SemialgebraicGraph.card_near_le, RigorousNN.FNN.SemialgebraicGraph.card_fit_le, RigorousNN.FNN.SemialgebraicGraph.vc_le, RigorousNN.FNN.SemialgebraicGraph.telgarsky_random_labels_false}
+\leanok
+\uses{thm:semialgebraic-crossings}
+Let a graph of $m$ gates in $l$ layers be given. Let the gates be $(t, \alpha, \beta)$-semi-algebraic functions of their arguments and of $p$ real parameters $w$, with $p, t, \alpha, \beta \ge 1$. Consider the classifiers $1[f_w \ge \tfrac12]$ on $n$ given points.
+\begin{enumerate}
+  \item The classifiers realize at most $(n m t \alpha \beta^l + 2)^{p(l+1)}$ labelings.
+  \item If they realize all labelings, then $n \le 6 p (l+1) \bigl(\ln(2p(l+1)) + \ln(8 e m t \alpha) + l \ln \beta\bigr)$.
+  \item Let $0 < \delta \le 1$ and $n \ge 32 p l^2 \ln(8 e m t \alpha \beta p (l + 1)) + 16 \ln(1/\delta)$. Then for a fraction of at least $1 - \delta$ of all labels, every classifier is wrong at at least $n/4$ of the points.
+\end{enumerate}
+The third statement is~\cite[Theorem~1.2]{Telgarsky2016} with other constants. The source has $8$ and $4$ in place of $32$ and $16$, and with these the statement is false.
+\end{theorem}
+\begin{proof}
+\leanok
+(1) Suppose that all sign conditions of the gates in the first $i$ layers are fixed. Then the values of these gates are polynomials in $w$ of degree at most $\beta^i$, and the sign conditions of the next layer are conditions on at most $n m t$ polynomials of degree at most $\alpha \beta^i$. By the bound for sign patterns of polynomials there are at most $(n m t \alpha \beta^i + 2)^p$ patterns. Multiply over the $l$ layers and the final comparison with $\tfrac12$.
+
+(2) Take logarithms in $2^n \le (3 n m t \alpha \beta^l)^{p(l+1)}$ and use $\ln n \le n / c - 1 + \ln c$ with $c = 3 p (l + 1)$.
+
+(3) For a fixed labeling $a$ let $N(y)$ be the number of errors for the labels $y$. If $N(y) < n/4$, then $1 \le 3^{n/4} 3^{-N(y)}$. The sum of $3^{-N(y)}$ over all $y$ is $(4/3)^n$, so there are at most $(3^{1/4} \cdot \tfrac43)^n \le 2^n e^{-n/8}$ such $y$. Sum over the labelings in (1), and use $\ln n \le n/c - 1 + \ln c$ with $c = 16 p (l + 1)$.
+
+For the constants of the source take one constant classifier, $n = 100$ and $\delta = 256 e^{-23}$. There are $\binom{100}{24} > \delta 2^{100}$ labels with exactly $24$ errors.
+\end{proof}
+
 \begin{theorem}[Width one is never universal]
 \label{thm:width-one}
 \lean{RigorousNN.FNN.relu_monotone, RigorousNN.NN.Layer.DimLE, RigorousNN.NN.Layer.monotone_or_antitone_of_dimLE_one, RigorousNN.FNN.relu_width_one_not_universal}

@@ -1,0 +1,56 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{Constants in the Random-Label Theorem of Telgarsky (2016)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{local-correction}{resolved}
+
+\section{The cited theorem}
+
+Let a graph of at most $m$ gates in at most $l$ layers be given, whose gates are $(t, \alpha, \beta)$-semi-algebraic in their arguments and in $p$ real parameters. For a function $f$ of the network let $\tilde f = 1[f \ge \tfrac12]$. Theorem~1.2 of~\cite{Telgarsky2016} states: if
+\begin{align}
+  n \ge 8 p l^2 \ln\bigl(8 e m t \alpha \beta p (l + 1)\bigr) + 4 \ln(1/\delta),
+  \tag{\path{source}}
+\end{align}
+then with probability at least $1 - \delta$ over uniform random labels $y_1, \dots, y_n$ of $n$ given points, every $\tilde f$ of the network is wrong at at least $n/4$ of the points.
+
+\section{The error}
+
+Lemma~4.1 of the source bounds the error from below by $\tfrac12 \bigl(1 - \sqrt{\ln(S/\delta) / (2n)}\bigr)$, where $S$ is the number of labelings that the network realizes. Its proof takes $\epsilon = \sqrt{\ln(S/\delta)/(2n)}$ in Hoeffding's inequality and obtains the bound $\tfrac12 - \epsilon$, which is $\tfrac12 \bigl(1 - 2 \sqrt{\ln(S/\delta)/(2n)}\bigr)$. The factor $2$ is missing in the statement. For an error of $\tfrac14$ one needs $n \ge 8 \ln(S/\delta)$, and the proof of Theorem~1.2 only uses $n \ge 2 \ln(S/\delta)$.
+
+The theorem with the printed constants is false.\footnote{\leanid{RigorousNN.FNN.SemialgebraicGraph.telgarsky_random_labels_false} in \doclink{RigorousNN/FNN/RandomLabels}.} Take one gate that is the constant $0$, with $p = l = m = t = \alpha = \beta = 1$, and $n = 100$ points. The bound (\path{source}) holds with equality for $\delta = 256 e^{-23} \approx 2.6 \cdot 10^{-8}$. The classifier is wrong at exactly $24$ points for $\binom{100}{24}$ of the labels, and $\binom{100}{24} 2^{-100} \approx 6.3 \cdot 10^{-8} > \delta$.
+
+\section{The corrected theorem}
+
+The statement holds if both constants are multiplied by $4$:\footnote{\leanid{RigorousNN.FNN.SemialgebraicGraph.card_fit_le} in \doclink{RigorousNN/FNN/RandomLabels}.}
+\begin{align}
+  n \ge 32 p l^2 \ln\bigl(8 e m t \alpha \beta p (l + 1)\bigr) + 16 \ln(1/\delta),
+  \tag{\path{formal}}
+\end{align}
+for $p, t, \alpha, \beta \ge 1$ and $0 < \delta \le 1$. The probability is stated as a number of labels. The constants are not optimized. The number of labelings is bounded as in Lemma~4.2 of the source, layer by layer, by $(n m t \alpha \beta^l + 2)^{p (l + 1)}$.\footnote{\leanid{RigorousNN.FNN.SemialgebraicGraph.card_labelings_le} in \doclink{RigorousNN/FNN/RandomLabels}.} The source has $(8 e n m t \alpha \beta^l)^{p (l + 1)}$.
+
+Lemma~1.3 of the source, the bound
+\begin{align}
+  6 p (l + 1) \bigl(\ln(2 p (l + 1)) + \ln(8 e m t \alpha) + l \ln \beta\bigr)
+\end{align}
+for the Vapnik--Chervonenkis dimension, does not use Lemma~4.1. It is proved with the constants of the source.\footnote{\leanid{RigorousNN.FNN.SemialgebraicGraph.vc_le} in \doclink{RigorousNN/FNN/RandomLabels}.}
+
+In the formal graph every gate may read the input, every earlier layer and all parameters. The source lets only the first layer read the input, so its networks are included.
+
+\section{Conclusion}
+
+Theorem~1.2 of~\cite{Telgarsky2016} is false with the printed constants, because of a missing factor in Lemma~4.1. With the constants $32$ and $16$ in place of $8$ and $4$ it is proved. The bound for the Vapnik--Chervonenkis dimension is proved as printed.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

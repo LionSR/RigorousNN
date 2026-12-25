@@ -10,8 +10,8 @@ import RigorousNN.FNN.NetworkVC
 
 Let `s 0, s 1, …` be nonnegative functions on `ℝ^κ` such that `s j ^ 2` is a polynomial of
 degree two in the coordinates and in `s 0, …, s (j - 1)`. A polynomial of degree `d` in the
-coordinates and in `s 0, …, s (r - 1)` has a sign that is determined by the signs of `6 ^ r` polynomials of degree
-`2 ^ r * d` in the coordinates (`Tower.exists_signs`).
+coordinates and in `s 0, …, s (r - 1)` has a sign that is determined by the signs of `6 ^ r`
+polynomials of degree `2 ^ r * d` in the coordinates (`Tower.exists_signs`).
 
 The norms by which a recurrent network divides its memory are of this form.
 -/
