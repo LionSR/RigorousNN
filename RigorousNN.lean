@@ -332,6 +332,9 @@ import RigorousNN.Autoregressive.StreamingMemoryLower
 import RigorousNN.Autoregressive.StreamingTensorBounds
 import RigorousNN.Autoregressive.SubsetAddressDimension
 import RigorousNN.Autoregressive.TapeScores
+import RigorousNN.Autoregressive.TensorRNNAnalytic
+import RigorousNN.Autoregressive.TensorRNNSite
+import RigorousNN.Autoregressive.TensorRNNStrictTensor
 import RigorousNN.Autoregressive.ThirdGraphCuts
 import RigorousNN.Autoregressive.ThirdSparseRectangle
 import RigorousNN.Autoregressive.TiedAdapterDynamics
