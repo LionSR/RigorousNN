@@ -159,6 +159,25 @@ The networks exist with and without normalization of the memories, and the impos
 Without the tensor term $\tilde h_t(\sigma)$ is an affine function of the memories in $\C$, and an affine function of one variable vanishes at one point or everywhere. The spin $1 - \sigma_1$ is impossible at site $2$, so for each value of $\sigma_1$ the memory $h_1$ is the zero of a function that is not constant. Hence $h_1$ does not depend on $\sigma_0$, and neither does $h_2$ if $\sigma_2 = \sigma_1$. (1) In a 1D MPS-RNN site $3$ reads only $h_2$, so it cannot copy $\sigma_0$. (2) In a 2D MPS-RNN site $3$ reads $h_2$, which depends on $\sigma_1$, and $h_0$, which depends on $\sigma_0$. The function $\tilde h_3(1) = \alpha h_2 + \beta h_0 + \gamma$ vanishes for three of the four values of $(\sigma_0, \sigma_1)$. Then it vanishes for the fourth, but there $\sigma_3 = 1$ is the only possible spin.
 \end{proof}
 
+\begin{theorem}[Strict inclusions for every bond dimension]
+\label{thm:tensor-rnn-strict-dim}
+\lean{RigorousNN.Autoregressive.TensorRNN.card_le_of_triangular, RigorousNN.Autoregressive.TensorRNN.exists_raw_eq_affine, RigorousNN.Autoregressive.TensorRNN.card_le_of_oneRow, RigorousNN.Autoregressive.TensorRNN.card_le_of_twoDim, RigorousNN.Autoregressive.TensorRNN.dotNet, RigorousNN.Autoregressive.TensorRNN.eqNet, RigorousNN.Autoregressive.TensorRNN.sumNet, RigorousNN.Autoregressive.TensorRNN.dotNet_amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.eqNet_amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.sumNet_amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS_of_dim, RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow_of_dim, RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim_of_dim}
+\leanok
+\uses{def:tensor-rnn,thm:tensor-rnn}
+Let $\chi \ge 1$, let the weights $\eta$ be nonnegative, and let the memories not be normalized.
+\begin{enumerate}
+  \item On $2(\chi + 1)$ spins there is a 1D MPS-RNN of bond dimension $\chi$ whose wave function is not an MPS of bond dimension $\chi$.
+  \item On the lattice with two rows of length $\chi + 3$ there is a 2D MPS-RNN of bond dimension $\chi$ whose wave function is not that of a 1D MPS-RNN of bond dimension $\chi$.
+  \item On the lattice with two rows of length $\chi + 4$ there is a tensor-RNN of bond dimension $\chi$ whose wave function is not that of a 2D MPS-RNN of bond dimension $\chi$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) Let the memory be the partial sum $1 + \sum_{t' \le t} \gamma_{t'} \sigma_{t'}$ with integers $\gamma$. The wave function vanishes if one of the partial sums is $0$. For $m = \chi + 1$ and $\gamma = (2^{t+1} - 2)_{t < m}, (-2^{l})_{l < m}$, take the prefixes with one spin $1$ at $i$ and the suffixes with one spin $0$ at $j$. The matrix of the amplitudes is triangular with a nonzero diagonal, so its rank is $m > \chi$.
+
+For (2) and (3), suppose that the last spin after the prefix $a_i$ and the suffix $b_j$ can be $1$ exactly if $i = j$, for $i, j \le M$. In a 1D MPS-RNN the last update is an affine function of the memory $h(a_i)$ at the cut, for fixed $b_j$. So there are affine functions $f_j$ with $f_j(h(a_i)) = 0$ exactly for $i \ne j$, and $M \le \chi + 1$. By Theorem~\ref{thm:tensor-rnn} a 2D MPS-RNN with rows of length $L$ has $M \le L \chi + 1$. Now let $a$ and $b$ be the first $L - 1$ spins of the two rows that are above each other. (2) The memory $1 + \sum_r a_r b_r$ is computed by a 2D MPS-RNN, and the last spin can be $1$ if the sum is not $0$. The unit vectors give $M = L - 1 = \chi + 2$. (3) The memory $1 + \prod_r [a_r = b_r]$ is computed by a tensor-RNN, and the last spin can be $1$ if $a = b$. This gives $M = 2^{L-1} = 2^{\chi + 3} > (\chi + 4) \chi + 1$.
+\end{proof}
+
 \begin{theorem}[MPS-RNNs with volume-law entanglement]
 \label{thm:mps-rnn-volume-law}
 \lean{RigorousNN.Autoregressive.TensorRNN.stackNet, RigorousNN.Autoregressive.TensorRNN.stack, RigorousNN.Autoregressive.TensorRNN.stackNet_amplitude, RigorousNN.Autoregressive.TensorRNN.mirrorState, RigorousNN.Autoregressive.TensorRNN.tendsto_prod_stackProb, RigorousNN.Autoregressive.TensorRNN.tendsto_traceEntropy, RigorousNN.Autoregressive.TensorRNN.oneRow_volumeLaw, RigorousNN.Autoregressive.TensorRNN.twoDim_volumeLaw}
