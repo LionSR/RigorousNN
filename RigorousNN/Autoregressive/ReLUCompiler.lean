@@ -24,19 +24,6 @@ open RigorousNN.FNN Matrix
 open scoped BigOperators Matrix
 noncomputable section
 
-/-- The maximum hidden layer width. Affine input and output maps cost no
-hidden layer. -/
-def _root_.RigorousNN.FNN.IndexedMLP.maxHiddenWidth {a b L : ℕ} : IndexedMLP a b L → ℕ
-  | .affine _ => 0
-  | .cons (dMid := m) _ rest => max m rest.maxHiddenWidth
-
-theorem _root_.RigorousNN.FNN.IndexedMLP.maxHiddenWidth_comp {a b c L M : ℕ}
-    (p : IndexedMLP b c M) (q : IndexedMLP a b L) :
-    (p.comp q).maxHiddenWidth = max p.maxHiddenWidth q.maxHiddenWidth := by
-  induction q with
-  | affine v => cases p <;> simp [IndexedMLP.comp, IndexedMLP.maxHiddenWidth]
-  | cons v q ih => simp [IndexedMLP.comp, IndexedMLP.maxHiddenWidth, ih, max_left_comm]
-
 /-- Real and imaginary coordinates of a complex row vector. -/
 private def coords {d : ℕ} (z : Fin d → ℂ) : Fin (d + d) → ℝ :=
   Fin.append (fun j => (z j).re) (fun j => (z j).im)
@@ -624,15 +611,6 @@ theorem openMPS_packed_relu {n D : ℕ} (M : OpenMPS n D) :
   let R := openMPSLinearRNNEquiv n D M
   refine ⟨R.toPackedReLU, R.toPackedReLU_spec.1, R.toPackedReLU_spec.2.1, ?_⟩
   simpa only [R, openMPSLinearRNNEquiv_eval] using R.toPackedReLU_spec.2.2
-
-/-- The activation width of the native sequential network agrees with the indexed
-representation's maximum hidden width. -/
-theorem _root_.RigorousNN.FNN.IndexedMLP.toLayer_width {a b L : ℕ}
-    (σ : ℝ → ℝ) (P : IndexedMLP a b L) : (P.toLayer σ).width = P.maxHiddenWidth := by
-  induction P with
-  | affine A => rfl
-  | cons A P ih =>
-    simp [IndexedMLP.toLayer, AffineParams.toLayer, NN.Layer.width, IndexedMLP.maxHiddenWidth, ih]
 
 /-- A single native ReLU MLP returns both components of the complex amplitude
 with hidden width independent of the number of sites. -/

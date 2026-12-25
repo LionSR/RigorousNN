@@ -115,15 +115,16 @@ theorem scalar_softmax_finite_panel_error_floor {n m r : ℕ} (q : Fin m → ℝ
   rw [finrank_euclideanSpace_fin, finrank_cache_rows A] at hrank
   omega
 
-/-- Even when the scalar query is restricted to `[0,1)`, every deficient cache has
-worst-case error above a common positive radius depending only on `n` and `r`.
-All logits also lie in `[0,1]`. The panel uses the grid `j / m / (n + 1)`, with `m`
-one larger than `(n - 1)` times the number of admissible supports. -/
+/-- There is a finite panel of scalar queries in `[0,1)`, with all logits in `[0,1]`,
+on which every deficient cache has worst-case error above a common positive radius.
+The panel and the radius depend only on `n` and `r`. The panel is the grid
+`j / m / (n + 1)`, `j < m`, with `m` one larger than `(n - 1)` times the number of
+admissible supports. -/
 theorem scalar_softmax_bounded_query_error_floor (n r : ℕ) :
-    ∃ ε : ℝ, 0 < ε ∧ ∀ {K : Type u} [Finite K] (A : Matrix K (Fin n) ℝ), A.rank + r < n →
+    ∃ T : Finset ℝ, (∀ t ∈ T, t ∈ Set.Ico (0 : ℝ) 1 ∧ ∀ i : Fin n, |t * (i.val : ℝ)| ≤ 1) ∧
+      ∃ ε : ℝ, 0 < ε ∧ ∀ {K : Type u} [Finite K] (A : Matrix K (Fin n) ℝ), A.rank + r < n →
       ∀ D : ℝ → (K → ℝ) → ValueTree (Fin n) r,
-      ∃ t ∈ Set.Ico (0 : ℝ) 1, (∀ i : Fin n, |t * (i.val : ℝ)| ≤ 1) ∧
-        ∃ x : EuclideanSpace ℝ (Fin n), ‖x‖ ≤ 1 ∧
+      ∃ t ∈ T, ∃ x : EuclideanSpace ℝ (Fin n), ‖x‖ ≤ 1 ∧
         ε < |⟪scalarSoftmaxRow n t, x⟫ - (D t (A *ᵥ (fun i => x i))).run (fun i => x i)| := by
   let m := Fintype.card {S : Finset (Fin n) // S.card ≤ r} * (n - 1) + 1
   have hm : 0 < (m : ℝ) := Nat.cast_pos.mpr (Nat.zero_lt_succ _)
@@ -137,15 +138,17 @@ theorem scalar_softmax_bounded_query_error_floor (n r : ℕ) :
     exact_mod_cast hcast
   obtain ⟨ε,hε,hfloor⟩ := scalar_softmax_finite_panel_error_floor (n := n) (r := r) q hq
     (by dsimp [m]; omega)
-  refine ⟨ε,hε,?_⟩
-  intro K _ A hdef D
-  obtain ⟨i,x,hx,he⟩ := hfloor A hdef (fun i => D (q i))
+  refine ⟨Finset.univ.image q, ?_, ε, hε, fun A hdef D => ?_⟩
+  swap
+  · obtain ⟨i, x, hx, he⟩ := hfloor A hdef (fun i => D (q i))
+    exact ⟨q i, Finset.mem_image_of_mem q (Finset.mem_univ i), x, hx, he⟩
+  intro t ht
+  obtain ⟨i, -, rfl⟩ := Finset.mem_image.mp ht
   have hbase : (i.val : ℝ) / m < 1 := (div_lt_one hm).mpr (by exact_mod_cast i.isLt)
   have hzero : 0 ≤ q i := div_nonneg (div_nonneg (Nat.cast_nonneg _) hm.le) hn.le
   have hone : q i < 1 := (div_lt_one hn).mpr
     (hbase.trans_le (by linarith [Nat.cast_nonneg (α := ℝ) n]))
-  refine ⟨q i, ⟨hzero, hone⟩, ?_, x, hx, he⟩
-  intro j
+  refine ⟨⟨hzero, hone⟩, fun j => ?_⟩
   rw [abs_of_nonneg (mul_nonneg hzero (Nat.cast_nonneg _))]
   calc
     q i * j.val ≤ q i * ((n : ℝ) + 1) := mul_le_mul_of_nonneg_left

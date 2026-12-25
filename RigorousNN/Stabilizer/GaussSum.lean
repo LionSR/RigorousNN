@@ -308,14 +308,13 @@ lemma gauss_sum_bit_three (A : ZMod 2) :
     rw [h0, h1, h3]; simp; ring_nf; simp [Complex.I_sq]; ring
 
 /-- Single-step hidden-variable elimination for `BinaryGaussSum` (Lu--Gao--Duan
-Appendix C): eliminating one hidden bit produces either the zero function or a
-`BinaryGaussSum` with strictly fewer hidden bits (`m' ≤ m`). -/
+Appendix C): eliminating one hidden bit produces a `BinaryGaussSum` with strictly fewer hidden
+bits (`m' ≤ m`) and at most one more parity constraint. -/
 theorem BinaryGaussSum.elim_one {n m : ℕ} (g : BinaryGaussSum n (m + 1)) :
-    (∀ v : Fin n → Fin 2, g.eval v = 0) ∨
-    ∃ (m' : ℕ) (g' : BinaryGaussSum n m'),
-      m' ≤ m ∧ ∀ v : Fin n → Fin 2, g'.eval v = g.eval v := by
+    ∃ (m' : ℕ) (g' : BinaryGaussSum n m'), m' ≤ m ∧
+      g'.constraints.length ≤ g.constraints.length + 1 ∧
+      ∀ v : Fin n → Fin 2, g'.eval v = g.eval v := by
   classical
-  refine Or.inr ?_
   obtain ⟨q, L, ℓ, hq, hℓ, hsnoc⟩ := g.isQuadraticPhase.exists_snoc (N := n + m)
   have hsplit : ∀ v, g.eval v = g.scale * (g.constraints.map fun pc => pc.indicator v).prod *
       ∑ h : Fin m → Fin 2, powI (q (joinBits v h)) *
@@ -330,25 +329,27 @@ theorem BinaryGaussSum.elim_one {n m : ℕ} (g : BinaryGaussSum n (m + 1)) :
   -- If `L` is odd, the sum over `t` is a quadratic phase.
   have odd : ∀ (ω : ℂ) (k : ZMod 4), ω ≠ 0 → (∀ A : ZMod 2,
       (∑ t : Fin 2, powI (bit4 t * (L + twoMul A))) = ω * powI (k * lift4 A)) →
-      ∃ (m' : ℕ) (g' : BinaryGaussSum n m'), m' ≤ m ∧ ∀ v, g'.eval v = g.eval v := by
+      ∃ (m' : ℕ) (g' : BinaryGaussSum n m'), m' ≤ m ∧
+        g'.constraints.length ≤ g.constraints.length + 1 ∧ ∀ v, g'.eval v = g.eval v := by
     intro ω k hω hsum
-    obtain ⟨g', -, hg'⟩ := (hq.add (.lift k hℓ)).exists_gaussSum (mul_ne_zero g.scale_ne_zero hω)
+    obtain ⟨g', hc, hg'⟩ := (hq.add (.lift k hℓ)).exists_gaussSum (mul_ne_zero g.scale_ne_zero hω)
       g.constraints
-    refine ⟨m, g', le_rfl, fun v => ?_⟩
+    refine ⟨m, g', le_rfl, by simp [hc], fun v => ?_⟩
     simp only [hg', hsplit, hsum, powI_add, mul_left_comm _ ω, ← Finset.mul_sum]
     ring
   -- If `L` is even, the sum over `t` is the indicator of an affine condition.
   have even : ∀ c : ZMod 2, L = twoMul c →
-      ∃ (m' : ℕ) (g' : BinaryGaussSum n m'), m' ≤ m ∧ ∀ v, g'.eval v = g.eval v := by
+      ∃ (m' : ℕ) (g' : BinaryGaussSum n m'), m' ≤ m ∧
+        g'.constraints.length ≤ g.constraints.length + 1 ∧ ∀ v, g'.eval v = g.eval v := by
     intro c hL
     obtain ⟨c₀, α, hα⟩ := (IsAffineForm.const c).add hℓ
     simp only [hL, gauss_sum_bit_even, hα] at hsplit
     by_cases hhid : ∀ j : Fin m, α (Fin.natAdd n j) = 0
     · -- The condition only involves visible bits.
       let pc : ParityConstraint n := ⟨c₀, fun i => α (Fin.castAdd m i)⟩
-      obtain ⟨g', -, hg'⟩ := hq.exists_gaussSum (mul_ne_zero g.scale_ne_zero two_ne_zero)
+      obtain ⟨g', hc, hg'⟩ := hq.exists_gaussSum (mul_ne_zero g.scale_ne_zero two_ne_zero)
         (pc :: g.constraints)
-      refine ⟨m, g', le_rfl, fun v => ?_⟩
+      refine ⟨m, g', le_rfl, by simp [hc], fun v => ?_⟩
       have hpc : ∀ h : Fin m → Fin 2,
           c₀ + ∑ r, α r * bit2 (joinBits v h r) = pc.evalMod2 v := fun h => by
         simp [Fin.sum_univ_add, hhid, joinBits, ParityConstraint.evalMod2, pc]
@@ -376,9 +377,9 @@ theorem BinaryGaussSum.elim_one {n m : ℕ} (g : BinaryGaussSum n (m + 1)) :
           exact .add (.const _) (.add (.sum _ fun i => .const_mul _ (.coord _))
             (.sum _ fun j => .const_mul _ (.coord _)))
         · simpa [σ, joinBits] using IsAffineForm.coord (Fin.natAdd n j)
-      obtain ⟨g', -, hg'⟩ := (hq.comp hσ).exists_gaussSum
+      obtain ⟨g', hc, hg'⟩ := (hq.comp hσ).exists_gaussSum
         (mul_ne_zero g.scale_ne_zero two_ne_zero) g.constraints
-      refine ⟨k, g', Nat.le_succ k, fun v => ?_⟩
+      refine ⟨k, g', Nat.le_succ k, by simp [hc], fun v => ?_⟩
       rw [hg', hsplit, ← (Fin.insertNthEquiv (fun _ : Fin (k + 1) => Fin 2) j₀).sum_comp,
         Fintype.sum_prod_type, Finset.sum_comm, mul_right_comm g.scale 2, mul_assoc _ (2 : ℂ),
         Finset.mul_sum]
@@ -408,26 +409,18 @@ theorem BinaryGaussSum.elim_one {n m : ℕ} (g : BinaryGaussSum n (m + 1)) :
   · exact odd (1 - Complex.I) 1 (fun h => by simpa using congrArg Complex.re h) fun A => by
       rw [h, gauss_sum_bit_three]
 
-/-- Complete elimination of all hidden variables in any `BinaryGaussSum`:
-produces either the zero function or an exact `QuadraticNormalForm n`. -/
-theorem BinaryGaussSum.elim_all {n : ℕ} :
-    ∀ (m : ℕ) (g : BinaryGaussSum n m),
-      (∀ v : Fin n → Fin 2, g.eval v = 0) ∨
-      ∃ qnf : QuadraticNormalForm n, ∀ v : Fin n → Fin 2, qnf.eval v = g.eval v := by
-  intro m
+/-- Complete elimination of all hidden variables: every `BinaryGaussSum` is a
+`QuadraticNormalForm`. -/
+theorem BinaryGaussSum.elim_all {n : ℕ} (m : ℕ) (g : BinaryGaussSum n m) :
+    ∃ qnf : QuadraticNormalForm n, ∀ v : Fin n → Fin 2, qnf.eval v = g.eval v := by
   induction m using Nat.strong_induction_on with
   | h m ih =>
-    intro g
     cases m with
-    | zero =>
-      exact Or.inr ⟨g.toNormalForm, g.toNormalForm_eval⟩
+    | zero => exact ⟨g.toNormalForm, g.toNormalForm_eval⟩
     | succ k =>
-      rcases g.elim_one with hzero | ⟨m', g', hm', heq⟩
-      · exact Or.inl hzero
-      · rcases ih m' (Nat.lt_succ_of_le hm') g' with hzero' | ⟨qnf, hqnf⟩
-        · exact Or.inl fun v => by rw [← heq v, hzero' v]
-        · exact Or.inr ⟨qnf, fun v => by rw [hqnf v, heq v]⟩
-
+      obtain ⟨m', g', hm', -, heq⟩ := g.elim_one
+      obtain ⟨qnf, hqnf⟩ := ih m' (Nat.lt_succ_of_le hm') g'
+      exact ⟨qnf, fun v => (hqnf v).trans (heq v)⟩
 
 end Stabilizer
 end RigorousNN

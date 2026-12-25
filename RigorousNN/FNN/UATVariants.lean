@@ -684,9 +684,8 @@ from `maurey_empirical_bound`. -/
 theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
     (c : Fin N → ℝ) (w : Fin N → Fin d → ℝ) (b : Fin N → ℝ)
     (pts : Fin K → Fin d → ℝ)
-    (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) (hμ_sum : ∑ k : Fin K, μ k = 1)
-    {M : ℝ} (hM_nonneg : 0 ≤ M)
-    (hM : ∀ (j : Fin N) (k : Fin K), |σ ((∑ i : Fin d, w j i * pts k i) + b j)| ≤ M) :
+    (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) {M : ℝ} (hM_nonneg : 0 ≤ M)
+    (hM : ∀ j : Fin N, ∑ k : Fin K, μ k * σ ((∑ i : Fin d, w j i * pts k i) + b j) ^ 2 ≤ M ^ 2) :
     let f : (Fin d → ℝ) → ℝ := fun x =>
       ∑ j : Fin N, c j * σ ((∑ i : Fin d, w j i * x i) + b j)
     ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ),
@@ -741,17 +740,13 @@ theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ
         rw [hΦ_norm_sq]
         calc
           ∑ k : Fin K, μ k * ((sgn j * C) * σ ((∑ i : Fin d, w j i * pts k i) + b j)) ^ 2
-              ≤ ∑ k : Fin K, μ k * (M * C) ^ 2 := by
-                refine Finset.sum_le_sum fun k _ =>
-                  mul_le_mul_of_nonneg_left ?_ (hμ_nonneg k)
-                have habs :
-                    |(sgn j * C) * σ ((∑ i : Fin d, w j i * pts k i) + b j)| ≤ M * C := by
-                  rw [abs_mul, abs_mul, hsgn_abs j, one_mul, abs_of_pos hC_pos, mul_comm C]
-                  exact mul_le_mul_of_nonneg_right (hM j k) (le_of_lt hC_pos)
-                have h1 := sq_le_sq₀ (abs_nonneg _) (mul_nonneg hM_nonneg hC_nonneg) |>.mpr habs
-                rwa [sq_abs] at h1
-          _ = (∑ k : Fin K, μ k) * (M * C) ^ 2 := (Finset.sum_mul _ _ _).symm
-          _ = (M * C) ^ 2 := by rw [hμ_sum, one_mul]
+              = C ^ 2 * ∑ k : Fin K, μ k * σ ((∑ i : Fin d, w j i * pts k i) + b j) ^ 2 := by
+                rw [Finset.mul_sum (a := C ^ 2)]
+                refine Finset.sum_congr rfl fun k _ => ?_
+                rw [mul_pow, mul_pow, ← sq_abs (sgn j), hsgn_abs j]
+                ring
+          _ ≤ C ^ 2 * M ^ 2 := mul_le_mul_of_nonneg_left (hM j) (sq_nonneg C)
+          _ = (M * C) ^ 2 := by ring
       exact (sq_le_sq₀ (norm_nonneg (G j)) (mul_nonneg hM_nonneg hC_nonneg)).mp hsq
     have hf_eq : ∑ j : Fin N, p j • G j = Φ (fun k => f (pts k)) := by
       ext k
@@ -793,16 +788,15 @@ theorem barron_l2_rate_variance_reduced {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ
     exact ⟨netW, netB, netC, hvar⟩
 
 /-- **Barron (1993) Dimension-Independent Quantitative `L^2` Rate**: any finite
-linear combination `f(x) = ∑_{j=1}^N c_j σ(⟨w_j, x⟩ + b_j)` with `|σ| ≤ M` on the
-support points `pts : Fin K → ℝ^d` is approximated in weighted `ℓ^2(pts, μ)` by a
+linear combination `f(x) = ∑_{j=1}^N c_j σ(⟨w_j, x⟩ + b_j)` of ridge functions with norm at
+most `M` in `ℓ^2(pts, μ)` is approximated in weighted `ℓ^2(pts, μ)` by a
 width-`m` single-hidden-layer network with error at most `(M * ∑_j |c_j|) / √m`,
 independent of both input dimension `d` and dictionary size `N`. -/
 theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
     (c : Fin N → ℝ) (w : Fin N → Fin d → ℝ) (b : Fin N → ℝ)
     (pts : Fin K → Fin d → ℝ)
-    (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) (hμ_sum : ∑ k : Fin K, μ k = 1)
-    {M : ℝ} (hM_nonneg : 0 ≤ M)
-    (hM : ∀ (j : Fin N) (k : Fin K), |σ ((∑ i : Fin d, w j i * pts k i) + b j)| ≤ M) :
+    (μ : Fin K → ℝ) (hμ_nonneg : ∀ k : Fin K, 0 ≤ μ k) {M : ℝ} (hM_nonneg : 0 ≤ M)
+    (hM : ∀ j : Fin N, ∑ k : Fin K, μ k * σ ((∑ i : Fin d, w j i * pts k i) + b j) ^ 2 ≤ M ^ 2) :
     let f : (Fin d → ℝ) → ℝ := fun x =>
       ∑ j : Fin N, c j * σ ((∑ i : Fin d, w j i * x i) + b j)
     ∃ (netW : Fin m → Fin d → ℝ) (netB netC : Fin m → ℝ),
@@ -811,7 +805,7 @@ theorem barron_l2_rate {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ → ℝ)
       (M * ∑ j : Fin N, |c j|) / Real.sqrt m := by
   intro f
   obtain ⟨netW, netB, netC, h⟩ :=
-    barron_l2_rate_variance_reduced hm σ c w b pts μ hμ_nonneg hμ_sum hM_nonneg hM
+    barron_l2_rate_variance_reduced hm σ c w b pts μ hμ_nonneg hM_nonneg hM
   have hC : 0 ≤ M * ∑ j : Fin N, |c j| :=
     mul_nonneg hM_nonneg (Finset.sum_nonneg fun j _ => abs_nonneg (c j))
   refine ⟨netW, netB, netC, Real.sqrt_le_iff.mpr ⟨by positivity, h.trans ?_⟩⟩

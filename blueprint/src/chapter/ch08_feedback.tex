@@ -55,7 +55,7 @@ $s$ and $d>0$ some inputs require exponentially many unary prompt tokens.
 
 \begin{theorem}[Exact recurrent updates from a scalar positional head]
 \label{thm:geometric-feedback}
-\lean{RigorousNN.Autoregressive.GeometricFeedback.partition, RigorousNN.Autoregressive.GeometricFeedback.read_snoc, RigorousNN.Autoregressive.GeometricFeedback.read_history, RigorousNN.Autoregressive.GeometricFeedback.emitted_value_is_circuit, RigorousNN.Autoregressive.GeometricFeedback.softmax_simulates, RigorousNN.Autoregressive.GeometricFeedback.softmax_halt_iff, RigorousNN.Autoregressive.RationalStacks.nextCircuit_correct, RigorousNN.Autoregressive.RationalStacks.rollout_exact, RigorousNN.Autoregressive.RationalStacks.rollout_halt_iff}
+\lean{RigorousNN.Autoregressive.GeometricFeedback.partition, RigorousNN.Autoregressive.GeometricFeedback.read_snoc, RigorousNN.Autoregressive.GeometricFeedback.read_history, RigorousNN.Autoregressive.GeometricFeedback.emitted_value_is_circuit, RigorousNN.Autoregressive.GeometricFeedback.softmax_simulates, RigorousNN.Autoregressive.GeometricFeedback.softmax_halt_iff, RigorousNN.Autoregressive.RationalStacks.nextCircuit_correct, RigorousNN.Autoregressive.RationalStacks.rollout_exact, RigorousNN.Autoregressive.RationalStacks.rollout_halt_iff, RigorousNN.Autoregressive.RationalStacks.readContext_linearHistory}
 Let $F$ be an update of a real vector register. With continuous value-token
 feedback, one scalar-key softmax head can realize $x_t=F^t(x_0)$ exactly.
 Its positional logits give unnormalized weights $1,1,2,4,\ldots$ to the
@@ -107,7 +107,7 @@ are continuous vectors emitted by the shared circuit.
 
 \begin{proposition}[Precision cost of the packed stack]
 \label{prop:stack-precision}
-\lean{RigorousNN.Autoregressive.RationalStacks.listCode_grid, RigorousNN.Autoregressive.RationalStacks.last_bit_gap, RigorousNN.Autoregressive.GeometricFeedback.finitePrompt_last_bit_noise}
+\lean{RigorousNN.Autoregressive.RationalStacks.listCode_grid, RigorousNN.Autoregressive.RationalStacks.last_bit_gap, RigorousNN.Autoregressive.GeometricFeedback.finitePrompt_last_gap, RigorousNN.Autoregressive.GeometricFeedback.finitePrompt_last_bit_noise}
 \uses{thm:finite-prompt-feedback}
 A stack coordinate for $m$ symbols has the form $k/(3\cdot4^m)$ for an
 integer $0\le k\le 3\cdot4^m$. For any binary prefix of length $m-1$,

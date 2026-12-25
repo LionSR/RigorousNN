@@ -4,41 +4,25 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
 import RigorousNN.FNN.DepthSeparation
+import RigorousNN.FNN.IndexedMLP
 import RigorousNN.FNN.Euclidean
 import RigorousNN.FNN.Cybenko
 import RigorousNN.NN.Lipschitz
 
 /-!
-# Exact Minimum-Width `d + 1` ReLU MLP Universal Approximation Theorem
+# Universal approximation by ReLU networks of width `d + 1`
 
-This file proves the **exact minimum-width universal approximation theorem** for ReLU multilayer
-perceptrons (Hanin & Sellke 2017; Park et al. 2021) natively over `RigorousNN.NN.Layer`:
-for every input dimension `d : ℕ`, compact set `K ⊂ ℝ^d`, continuous `f : (Fin d → ℝ) → ℝ` on
-`K`, and `ε > 0`, there is a native ReLU MLP `net : Layer d 1` of width and signal dimension at
-most `d + 1` (`net.IsReLUMLP`, `net.width ≤ d + 1`, `net.DimLE (d + 1)`) approximating `f`
-uniformly within `ε` on `K`.
+Every continuous function on a compact subset of `ℝ^d` is uniformly approximated by sequential
+ReLU networks whose hidden layers have at most `d + 1` units (`relu_min_width_uat`; Hanin and
+Sellke 2017). `RigorousNN.FNN.relu_width_isLeast` proves that no smaller width suffices.
 
-In dimension `d = 1`, this yields universality at signal dimension `2`
-(`relu_width_two_uat_oneDim`), closing the exact minimum-width gap with
-`RigorousNN.FNN.relu_width_one_not_universal` (`net.DimLE 1` is never universal).
-
-## Main definitions and results
-
-1. **Max-min strings and exact width-`(d + 1)` realization**
-   (`MaxMinString`, `MaxMinString.eval`, `maxMinString_exact_width_d_add_one`,
-   `relu_convex_min_width_exact`): every sequential alternating `max`/`min` of affine functions
-   on `ℝ^d` — and in particular every finite pointwise maximum of affine functions — is realized
-   identically on `{x | ∀ i, a i ≤ x i}` by a native ReLU MLP with `width ≤ d + 1` and
-   `DimLE (d + 1)`.
-2. **Density of max-min strings via radial-peeling paraboloids**
-   (`sqNorm`, `dot`, `eucNorm`, `maxMinString_approx_lipschitz`, `maxMinString_uat`): ordering a
-   finite `δ`-net of `K` by increasing Euclidean norm and successively clamping between upper and
-   lower tangent hyperplanes to steep paraboloids shows that max-min strings uniformly approximate
-   every Lipschitz function, and hence every continuous function, on every compact `K ⊂ ℝ^d`.
-3. **Exact minimum-width native ReLU UAT**
-   (`relu_min_width_uat`, `relu_width_two_uat_oneDim`): every continuous function on a compact
-   subset of `ℝ^d` is uniformly approximated by native `Layer d 1` ReLU MLPs with
-   `width ≤ d + 1` and `DimLE (d + 1)`.
+1. A max-min string is an alternating `max`/`min` of affine functions on `ℝ^d`. On
+   `{x | ∀ i, a i ≤ x i}` it is equal to a network of width `d + 1`
+   (`maxMinString_exact_width_d_add_one`). In particular this holds for every finite maximum of
+   affine functions (`relu_convex_min_width_exact`).
+2. Max-min strings are dense (`maxMinString_uat`). For a Lipschitz function, order a finite
+   `δ`-net of the compact set by increasing Euclidean norm and clamp successively between the
+   tangent hyperplanes of steep paraboloids (`maxMinString_approx_lipschitz`).
 -/
 
 open scoped BigOperators RigorousNN.NN.Layer
@@ -69,33 +53,29 @@ noncomputable def MaxMinString.eval {d : ℕ} : MaxMinString d → (Fin d → �
   | .maxStep s w b, x => max (s.eval x) ((∑ i : Fin d, w i * x i) + b)
   | .minStep s w b, x => min (s.eval x) ((∑ i : Fin d, w i * x i) + b)
 
-/-- Input dense layer mapping `x : Fin d → ℝ` to `(x - a, 0) : Fin (d + 1) → ℝ`. -/
-private noncomputable def mmInitDense {d : ℕ} (a : Fin d → ℝ) : Layer d (d + 1) :=
-  Layer.dense
-    (fun r i => if r.val = i.val then 1 else 0)
-    (fun r => if h : r.val < d then -a ⟨r.val, h⟩ else 0)
+/-- Input affine map mapping `x : Fin d → ℝ` to `(x - a, 0) : Fin (d + 1) → ℝ`. -/
+private noncomputable def mmInitParams {d : ℕ} (a : Fin d → ℝ) : AffineParams d (d + 1) :=
+  ⟨(fun r i => if r.val = i.val then 1 else 0),
+    fun r => if h : r.val < d then -a ⟨r.val, h⟩ else 0⟩
 
-/-- Step dense layer preserving the first `d` coordinates and updating the last coordinate to
+/-- Affine map preserving the first `d` coordinates and updating the last coordinate to
 `(∑ i, v i * h i.castSucc) + c * h (Fin.last d) + β`. -/
-private noncomputable def mmStepDense {d : ℕ} (v : Fin d → ℝ) (c β : ℝ) :
-    Layer (d + 1) (d + 1) :=
-  Layer.dense
-    (fun r s =>
+private noncomputable def mmStepParams {d : ℕ} (v : Fin d → ℝ) (c β : ℝ) :
+    AffineParams (d + 1) (d + 1) :=
+  ⟨(fun r s =>
       if r.val < d then (if r = s then 1 else 0)
-      else if hs : s.val < d then v ⟨s.val, hs⟩ else c)
-    (fun r => if r.val < d then 0 else β)
+      else if hs : s.val < d then v ⟨s.val, hs⟩ else c),
+    fun r => if r.val < d then 0 else β⟩
 
-/-- Output dense layer computing the affine readout
+/-- Output affine map computing the affine readout
 `(∑ i, wOut i * h i.castSucc) + bOut + sign * h (Fin.last d)`. -/
-private noncomputable def mmOutDense {d : ℕ} (wOut : Fin d → ℝ) (bOut sign : ℝ) :
-    Layer (d + 1) 1 :=
-  Layer.dense
-    (fun _ s => if hs : s.val < d then wOut ⟨s.val, hs⟩ else sign)
-    (fun _ => bOut)
+private noncomputable def mmOutParams {d : ℕ} (wOut : Fin d → ℝ) (bOut sign : ℝ) :
+    AffineParams (d + 1) 1 :=
+  ⟨fun _ s => if hs : s.val < d then wOut ⟨s.val, hs⟩ else sign, fun _ => bOut⟩
 
-private lemma mmInitDense_eval_coord {d : ℕ} (a x : Fin d → ℝ) (i : Fin d) :
-    (mmInitDense a).eval x i.castSucc = x i - a i := by
-  simp only [mmInitDense, Layer.eval_dense, Fin.val_castSucc, i.isLt, ↓reduceDIte, Fin.eta]
+private lemma mmInitParams_eval_coord {d : ℕ} (a x : Fin d → ℝ) (i : Fin d) :
+    (mmInitParams a).eval x i.castSucc = x i - a i := by
+  simp only [mmInitParams, AffineParams.eval_eq, Fin.val_castSucc, i.isLt, ↓reduceDIte, Fin.eta]
   rw [Finset.sum_eq_single i]
   · simp [sub_eq_add_neg]
   · intro k _ hki
@@ -104,18 +84,18 @@ private lemma mmInitDense_eval_coord {d : ℕ} (a x : Fin d → ℝ) (i : Fin d)
   · intro h
     exact absurd (Finset.mem_univ i) h
 
-private lemma mmInitDense_eval_last {d : ℕ} (a x : Fin d → ℝ) :
-    (mmInitDense a).eval x (Fin.last d) = 0 := by
-  simp only [mmInitDense, Layer.eval_dense, Fin.val_last, lt_self_iff_false, ↓reduceDIte,
+private lemma mmInitParams_eval_last {d : ℕ} (a x : Fin d → ℝ) :
+    (mmInitParams a).eval x (Fin.last d) = 0 := by
+  simp only [mmInitParams, AffineParams.eval_eq, Fin.val_last, lt_self_iff_false, ↓reduceDIte,
     add_zero]
   refine Finset.sum_eq_zero fun k _ => ?_
   have hne : d ≠ k.val := Nat.ne_of_gt k.isLt
   simp [hne]
 
-private lemma mmStepDense_eval_coord {d : ℕ} (v : Fin d → ℝ) (c β : ℝ)
+private lemma mmStepParams_eval_coord {d : ℕ} (v : Fin d → ℝ) (c β : ℝ)
     (h : Fin (d + 1) → ℝ) (i : Fin d) :
-    (mmStepDense v c β).eval h i.castSucc = h i.castSucc := by
-  simp only [mmStepDense, Layer.eval_dense, Fin.val_castSucc, i.isLt, ↓reduceIte, add_zero]
+    (mmStepParams v c β).eval h i.castSucc = h i.castSucc := by
+  simp only [mmStepParams, AffineParams.eval_eq, Fin.val_castSucc, i.isLt, ↓reduceIte, add_zero]
   rw [Finset.sum_eq_single i.castSucc]
   · simp
   · intro s _ hs
@@ -123,19 +103,19 @@ private lemma mmStepDense_eval_coord {d : ℕ} (v : Fin d → ℝ) (c β : ℝ)
   · intro hm
     exact absurd (Finset.mem_univ _) hm
 
-private lemma mmStepDense_eval_last {d : ℕ} (v : Fin d → ℝ) (c β : ℝ)
+private lemma mmStepParams_eval_last {d : ℕ} (v : Fin d → ℝ) (c β : ℝ)
     (h : Fin (d + 1) → ℝ) :
-    (mmStepDense v c β).eval h (Fin.last d) =
+    (mmStepParams v c β).eval h (Fin.last d) =
       (∑ i : Fin d, v i * h i.castSucc) + c * h (Fin.last d) + β := by
-  simp only [mmStepDense, Layer.eval_dense, Fin.val_last, lt_self_iff_false, ↓reduceIte]
+  simp only [mmStepParams, AffineParams.eval_eq, Fin.val_last, lt_self_iff_false, ↓reduceIte]
   rw [Fin.sum_univ_castSucc]
   simp only [Fin.val_castSucc, Fin.val_last, Fin.is_lt, ↓reduceDIte, Fin.eta, lt_self_iff_false]
 
-private lemma mmOutDense_eval {d : ℕ} (wOut : Fin d → ℝ) (bOut sign : ℝ)
+private lemma mmOutParams_eval {d : ℕ} (wOut : Fin d → ℝ) (bOut sign : ℝ)
     (h : Fin (d + 1) → ℝ) :
-    (mmOutDense wOut bOut sign).eval h 0 =
+    (mmOutParams wOut bOut sign).eval h 0 =
       (∑ i : Fin d, wOut i * h i.castSucc) + bOut + sign * h (Fin.last d) := by
-  simp only [mmOutDense, Layer.eval_dense]
+  simp only [mmOutParams, AffineParams.eval_eq]
   rw [Fin.sum_univ_castSucc]
   simp only [Fin.val_castSucc, Fin.val_last, Fin.is_lt, ↓reduceDIte, Fin.eta, lt_self_iff_false]
   ring
@@ -164,12 +144,12 @@ private lemma sum_mul_sub_add {d : ℕ} (w x a : Fin d → ℝ) (b : ℝ) :
 /-- State-carrying invariant in width `d + 1`: the first `d` channels carry the nonnegative
 shifted input `x - a`, while an affine readout of all `d + 1` channels equals `f x`. -/
 private def HasState {d : ℕ} (a : Fin d → ℝ) (f : (Fin d → ℝ) → ℝ) : Prop :=
-  ∃ (net : Layer d (d + 1)) (wOut : Fin d → ℝ) (bOut sign : ℝ),
-    net.IsReLUMLP ∧ net.width ≤ d + 1 ∧ net.DimLE (d + 1) ∧
+  ∃ (L : ℕ) (net : IndexedMLP d (d + 1) L) (wOut : Fin d → ℝ) (bOut sign : ℝ),
+    net.maxHiddenWidth ≤ d + 1 ∧
     ∀ x : Fin d → ℝ, (∀ i : Fin d, a i ≤ x i) →
-      (∀ i : Fin d, net.eval x i.castSucc = x i - a i) ∧
-      (∑ i : Fin d, wOut i * net.eval x i.castSucc) + bOut +
-        sign * net.eval x (Fin.last d) = f x
+      (∀ i : Fin d, net.eval relu x i.castSucc = x i - a i) ∧
+      (∑ i : Fin d, wOut i * net.eval relu x i.castSucc) + bOut +
+        sign * net.eval relu x (Fin.last d) = f x
 
 /-- One hidden layer replaces the readout `f` by `ℓ + τ relu (τ (f - ℓ))` for an affine `ℓ`:
 the maximum of `f` and `ℓ` for `τ = 1`, the minimum for `τ = -1`. -/
@@ -177,28 +157,31 @@ private lemma HasState.step {d : ℕ} {a : Fin d → ℝ} {f : (Fin d → ℝ) �
     (hf : HasState a f) (w : Fin d → ℝ) (b τ : ℝ) :
     HasState a fun x => (∑ i : Fin d, w i * x i) + b +
       τ * relu (τ * (f x - ((∑ i : Fin d, w i * x i) + b))) := by
-  obtain ⟨net, wOut, bOut, sign, hmlp, hw, hdim, heval⟩ := hf
+  obtain ⟨L, net, wOut, bOut, sign, hw, heval⟩ := hf
   let bL : ℝ := (∑ i : Fin d, w i * a i) + b
   let v : Fin d → ℝ := fun i => τ * (wOut i - w i)
-  let net' : Layer d (d + 1) := net ⨟ mmStepDense v (τ * sign) (τ * (bOut - bL)) ⨟ Layer.relu
-  refine ⟨net', w, bL, τ, ⟨⟨hmlp, trivial⟩, rfl⟩, ?_, ⟨⟨hdim, ⟨le_rfl, le_rfl⟩⟩, le_rfl⟩,
-    fun x hax => ?_⟩
-  · change max (max net.width 0) (d + 1) ≤ d + 1
-    omega
+  let step : IndexedMLP (d + 1) (d + 1) 1 :=
+    .cons (mmStepParams v (τ * sign) (τ * (bOut - bL)))
+      (.affine ⟨fun i j => if i = j then 1 else 0, 0⟩)
+  let net' := step.comp net
+  have hnet' : ∀ x j, net'.eval relu x j =
+      relu ((mmStepParams v (τ * sign) (τ * (bOut - bL))).eval (net.eval relu x) j) := fun x j => by
+    simp [net', step, IndexedMLP.eval_comp, IndexedMLP.eval_cons, IndexedMLP.eval_affine,
+      AffineParams.eval_eq (⟨_, _⟩ : AffineParams _ _)]
+  refine ⟨_, net', w, bL, τ, ?_, fun x hax => ?_⟩
+  · simpa [net', step, IndexedMLP.maxHiddenWidth_comp, IndexedMLP.maxHiddenWidth] using hw
   obtain ⟨hcoord, hread⟩ := heval x hax
-  have hcoord' : ∀ i : Fin d, net'.eval x i.castSucc = x i - a i := by
+  have hcoord' : ∀ i : Fin d, net'.eval relu x i.castSucc = x i - a i := by
     intro i
-    simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
-    rw [mmStepDense_eval_coord, hcoord i, relu_of_nonneg (sub_nonneg.mpr (hax i))]
+    rw [hnet', mmStepParams_eval_coord, hcoord i, relu_of_nonneg (sub_nonneg.mpr (hax i))]
   have hL : (∑ i : Fin d, w i * (x i - a i)) + bL = (∑ i : Fin d, w i * x i) + b :=
     sum_mul_sub_add w x a b
-  have hlast' : net'.eval x (Fin.last d) =
+  have hlast' : net'.eval relu x (Fin.last d) =
       relu (τ * (f x - ((∑ i : Fin d, w i * x i) + b))) := by
-    simp only [net', Layer.eval_seq, Layer.relu, Layer.eval_act]
-    rw [mmStepDense_eval_last]
+    rw [hnet', mmStepParams_eval_last]
     congr 1
-    have hv : ∑ i : Fin d, v i * net.eval x i.castSucc =
-        τ * ((∑ i : Fin d, wOut i * net.eval x i.castSucc) -
+    have hv : ∑ i : Fin d, v i * net.eval relu x i.castSucc =
+        τ * ((∑ i : Fin d, wOut i * net.eval relu x i.castSucc) -
           ∑ i : Fin d, w i * (x i - a i)) := by
       simp only [v, hcoord, ← Finset.sum_sub_distrib, Finset.mul_sum]
       exact Finset.sum_congr rfl fun i _ => by ring
@@ -211,10 +194,10 @@ private lemma maxMinString_state_width_d_add_one {d : ℕ} (s : MaxMinString d) 
     HasState a s.eval := by
   induction s with
   | affine w b =>
-    refine ⟨mmInitDense a, w, (∑ i : Fin d, w i * a i) + b, 0,
-      trivial, Nat.zero_le _, ⟨Nat.le_succ d, le_rfl⟩, fun x _ =>
-      ⟨mmInitDense_eval_coord a x, ?_⟩⟩
-    simp only [mmInitDense_eval_coord, mmInitDense_eval_last, mul_zero, add_zero]
+    refine ⟨0, .affine (mmInitParams a), w, (∑ i : Fin d, w i * a i) + b, 0, Nat.zero_le _,
+      fun x _ => ⟨mmInitParams_eval_coord a x, ?_⟩⟩
+    simp only [IndexedMLP.eval_affine, mmInitParams_eval_coord, mmInitParams_eval_last,
+      mul_zero, add_zero]
     exact sum_mul_sub_add w x a b
   | maxStep s w b ih =>
     convert ih.step w b 1 using 2 with x
@@ -226,19 +209,15 @@ private lemma maxMinString_state_width_d_add_one {d : ℕ} (s : MaxMinString d) 
     rfl
 
 /-- **Exact width-`(d + 1)` realization of max-min strings.** Every max-min string on `ℝ^d`
-is realized identically on the orthant `{x | ∀ i, a i ≤ x i}` by a native ReLU MLP `Layer d 1`
-with width and all signal dimensions at most `d + 1`. -/
+is realized identically on the orthant `{x | ∀ i, a i ≤ x i}` by a sequential ReLU network whose
+hidden layers have at most `d + 1` units. -/
 theorem maxMinString_exact_width_d_add_one {d : ℕ} (s : MaxMinString d) (a : Fin d → ℝ) :
-    ∃ net : Layer d 1, net.IsReLUMLP ∧ net.width ≤ d + 1 ∧ net.DimLE (d + 1) ∧
-      ∀ x : Fin d → ℝ, (∀ i : Fin d, a i ≤ x i) → net.eval x 0 = s.eval x := by
-  obtain ⟨net, wOut, bOut, sign, hmlp, hw, hdim, heval⟩ :=
-    maxMinString_state_width_d_add_one s a
-  refine ⟨net ⨟ mmOutDense wOut bOut sign, ⟨hmlp, trivial⟩, ?_,
-    ⟨hdim, ⟨le_rfl, Nat.succ_le_succ (Nat.zero_le d)⟩⟩, fun x hax => ?_⟩
-  · change max net.width 0 ≤ d + 1
-    omega
-  · simp only [Layer.eval_seq]
-    rw [mmOutDense_eval]
+    ∃ (L : ℕ) (net : IndexedMLP d 1 L), net.maxHiddenWidth ≤ d + 1 ∧
+      ∀ x : Fin d → ℝ, (∀ i : Fin d, a i ≤ x i) → net.eval relu x 0 = s.eval x := by
+  obtain ⟨L, net, wOut, bOut, sign, hw, heval⟩ := maxMinString_state_width_d_add_one s a
+  refine ⟨_, (IndexedMLP.affine (mmOutParams wOut bOut sign)).comp net, ?_, fun x hax => ?_⟩
+  · simpa [IndexedMLP.maxHiddenWidth_comp, IndexedMLP.maxHiddenWidth] using hw
+  · rw [IndexedMLP.eval_comp, IndexedMLP.eval_affine, mmOutParams_eval]
     exact (heval x hax).2
 
 /-- Recursive construction of a max-min string realizing the maximum of `n + 1` affine maps. -/
@@ -278,18 +257,17 @@ private lemma maxAffineString_eval {d : ℕ} :
 
 /-- **Exact width-`(d + 1)` realization of convex piecewise-affine functions.** Every finite
 pointwise maximum of `n + 1` affine functions on `ℝ^d` is realized identically on
-`{x | ∀ i, a i ≤ x i}` by a native ReLU MLP `Layer d 1` with `width ≤ d + 1` and
-`DimLE (d + 1)`. -/
+`{x | ∀ i, a i ≤ x i}` by a sequential ReLU network whose hidden layers have at most `d + 1`
+units. -/
 theorem relu_convex_min_width_exact {d n : ℕ} (W : Fin (n + 1) → Fin d → ℝ)
     (b : Fin (n + 1) → ℝ) (a : Fin d → ℝ) :
-    ∃ net : Layer d 1, net.IsReLUMLP ∧ net.width ≤ d + 1 ∧ net.DimLE (d + 1) ∧
+    ∃ (L : ℕ) (net : IndexedMLP d 1 L), net.maxHiddenWidth ≤ d + 1 ∧
       ∀ x : Fin d → ℝ, (∀ i : Fin d, a i ≤ x i) →
-        net.eval x 0 =
+        net.eval relu x 0 =
           Finset.univ.sup' Finset.univ_nonempty
             (fun j : Fin (n + 1) => (∑ i : Fin d, W j i * x i) + b j) := by
-  obtain ⟨net, hmlp, hw, hdim, heval⟩ :=
-    maxMinString_exact_width_d_add_one (maxAffineString W b) a
-  refine ⟨net, hmlp, hw, hdim, fun x hax => ?_⟩
+  obtain ⟨L, net, hw, heval⟩ := maxMinString_exact_width_d_add_one (maxAffineString W b) a
+  refine ⟨L, net, hw, fun x hax => ?_⟩
   rw [heval x hax, maxAffineString_eval]
 
 end MaxMinStrings
@@ -525,47 +503,24 @@ theorem maxMinString_uat {d : ℕ} {K : Set (Fin d → ℝ)} (hK : IsCompact K)
 
 end MaxMinDensity
 
-/-! ## 3. Exact Minimum-Width `d + 1` Native ReLU MLP UAT -/
+/-! ## 3. Universal Approximation with Width `d + 1` -/
 
 section MinWidthUAT
 
-/-- **Exact minimum-width `d + 1` ReLU MLP Universal Approximation Theorem** (Hanin & Sellke
-2017; Park et al. 2021). For every input dimension `d : ℕ`, compact subset `K ⊂ ℝ^d`,
-continuous function `f` on `K`, and `ε > 0`, there exists a native ReLU MLP `net : Layer d 1`
-with width and all intermediate signal dimensions at most `d + 1` (`net.width ≤ d + 1` and
-`net.DimLE (d + 1)`) uniformly approximating `f` within `ε` on `K`. -/
+/-- **Universal approximation with width `d + 1`** (Hanin & Sellke 2017). Every continuous
+function on a compact subset of `ℝ^d` is uniformly approximated by sequential ReLU networks
+whose hidden layers have at most `d + 1` units. -/
 theorem relu_min_width_uat {d : ℕ} {K : Set (Fin d → ℝ)} (hK : IsCompact K)
     (f : (Fin d → ℝ) → ℝ) (hf : ContinuousOn f K) {ε : ℝ} (hε : 0 < ε) :
-    ∃ net : Layer d 1, net.IsReLUMLP ∧ net.width ≤ d + 1 ∧ net.DimLE (d + 1) ∧
-      ∀ x ∈ K, |f x - net.eval x 0| < ε := by
+    ∃ (L : ℕ) (net : IndexedMLP d 1 L), net.maxHiddenWidth ≤ d + 1 ∧
+      ∀ x ∈ K, |f x - net.eval relu x 0| < ε := by
   obtain ⟨s, hs⟩ := maxMinString_uat hK f hf hε
   obtain ⟨R, hR⟩ := hK.isBounded.subset_closedBall (0 : Fin d → ℝ)
-  obtain ⟨net, hmlp, hw, hdim, heval⟩ := maxMinString_exact_width_d_add_one s (fun _ => -R)
-  refine ⟨net, hmlp, hw, hdim, fun x hx => ?_⟩
-  have hax : ∀ i : Fin d, -R ≤ x i := by
-    intro i
-    have hnorm : ‖x‖ ≤ R := mem_closedBall_zero_iff.mp (hR hx)
-    have hi : |x i| ≤ R := le_trans (norm_le_pi_norm x i) hnorm
-    exact (abs_le.mp hi).1
-  rw [heval x hax]
+  obtain ⟨L, net, hw, heval⟩ := maxMinString_exact_width_d_add_one s (fun _ => -R)
+  refine ⟨L, net, hw, fun x hx => ?_⟩
+  rw [heval x fun i => (abs_le.mp ((norm_le_pi_norm x i).trans
+    (mem_closedBall_zero_iff.mp (hR hx)))).1]
   exact hs x hx
-
-/-- **Width-`2` 1D ReLU MLP Universal Approximation Theorem.** Every continuous function on a
-closed interval `[a, b]` is uniformly approximated by native `Layer 1 1` ReLU MLPs with width
-and signal dimension at most `2` (`net.width ≤ 2`, `net.DimLE 2`). Together with
-`RigorousNN.FNN.relu_width_one_not_universal` (width `1` is never universal), this establishes
-width `2` as the exact minimum universal width in dimension `1`. -/
-theorem relu_width_two_uat_oneDim (a b : ℝ) (g : ℝ → ℝ)
-    (hg : ContinuousOn g (Set.Icc a b)) {ε : ℝ} (hε : 0 < ε) :
-    ∃ net : Layer 1 1, net.IsReLUMLP ∧ net.width ≤ 2 ∧ net.DimLE 2 ∧
-      ∀ x ∈ Set.Icc a b, |g x - net.eval (fun _ => x) 0| < ε := by
-  let φ : ℝ → (Fin 1 → ℝ) := fun t _ => t
-  have hφ : Continuous φ := continuous_pi fun _ => continuous_id
-  have hK : IsCompact (φ '' Set.Icc a b) := isCompact_Icc.image hφ
-  have hf : ContinuousOn (fun x : Fin 1 → ℝ => g (x 0)) (φ '' Set.Icc a b) :=
-    hg.comp (continuous_apply 0).continuousOn (by rintro _ ⟨t, ht, rfl⟩; exact ht)
-  obtain ⟨net, hmlp, hw, hdim, hbd⟩ := relu_min_width_uat hK _ hf hε
-  exact ⟨net, hmlp, hw, hdim, fun x hx => hbd (φ x) ⟨x, hx, rfl⟩⟩
 
 end MinWidthUAT
 

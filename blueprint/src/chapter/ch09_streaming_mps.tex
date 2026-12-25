@@ -32,7 +32,7 @@ normalization yield the squared error.
 
 \begin{theorem}[Quasi-polynomial bond for bounded ordinary causal attention]
 \label{thm:streaming-ordinary-mps}
-\lean{RigorousNN.Autoregressive.Streaming.ordinary_attention_mps, RigorousNN.Autoregressive.Streaming.dyadic_ordinary_attention_mps, RigorousNN.Autoregressive.Streaming.ordinary_attention_phased_mps}
+\lean{RigorousNN.Autoregressive.Streaming.ordinary_attention_mps, RigorousNN.Autoregressive.Streaming.dyadic_ordinary_attention_mps, RigorousNN.Autoregressive.Streaming.ordinary_attention_mps_tolerance, RigorousNN.Autoregressive.Streaming.ordinary_attention_phased_mps, RigorousNN.Autoregressive.Streaming.ordinary_attention_phased_mps_tolerance}
 \uses{thm:streaming-positive-moments,thm:streaming-cache-mps}
 Let a finite controller have $P$ states. Each generated bit writes a rational
 key and scalar value depending on its site, value and controller state. A
@@ -49,17 +49,19 @@ $N(5\pi/(8\cdot2^m))^2$ and bond
 \[
  P\,[F(N+1)+1]^C\,[2F2^m(N+1)+1]^C .
 \]
-At fixed $d,R,P$, take the least admissible $m$ satisfying
-$2^m\ge 5\pi\sqrt N/(8\epsilon)$. The resulting $\ell^2$ error is at
-most $\epsilon$ with quasi-polynomial bond in $N$ and $1/\epsilon$.
+Hence there is a constant $c$ that depends only on $d$ and $R$ such that for
+$N\ge1$ and $0<\epsilon\le1$ a normalized open-boundary MPS has $\ell^2$
+error at most $\epsilon$ and bond at most
+\[
+ P\exp\bigl(c\,(1+\log(N/\epsilon))^{2d+1}\bigr).
+\]
 The theorem permits different key and value embeddings at every site.
 
 The same bond also supports complex conditional amplitudes with a phase
 $\gamma(t,s,b,\theta)$ that is $\Lambda$-Lipschitz in the attention angle.
 For a uniform local angle error $E$, the squared wavefunction error is at
-most $2[NE^2+(N\Lambda E)^2]$. Taking
-$m=O(\log(N/\epsilon))$ gives the same quasi-polynomial complexity class
-at fixed $d,R,P,\Lambda$. The complex approximant is normalized.
+most $2[NE^2+(N\Lambda E)^2]$. The $\ell^2$ error $\epsilon$ is reached with
+a bond of the same form, where $c$ depends only on $d$, $R$ and $\Lambda$. The complex approximant is normalized.
 \end{theorem}
 \begin{proof}
 Store the controller and the integer features of
@@ -72,6 +74,11 @@ with the dyadic approximation error. Complex core entries can carry a
 conditional phase along the very same transition. Total phase error is at
 most $N\Lambda E$ on each path, and the chord distance on the unit circle is
 bounded by its angle difference.
+
+For the error $\epsilon$ let $u=1+\log(N/\epsilon)$ and take
+$m=\lceil(8R^2+4+2\Lambda)u\rceil$. Then $2^m\ge4(1+\Lambda)N/\epsilon$, so the
+squared error is at most $\epsilon^2$. Both bases in the bond are at most
+$e^{O(u)}$ and $C\le(2m)^{2d}=O(u^{2d})$.
 \end{proof}
 
 \begin{theorem}[Polynomial bond for attention with a linear recency bias]
