@@ -850,160 +850,70 @@ theorem relu_oneDim_quantitative_rate {a b : ℝ} (hab : a < b) (g : ℝ → ℝ
     ∃ (netW : Fin (N + 2) → Fin 1 → ℝ) (netB netC : Fin (N + 2) → ℝ),
       ∀ x ∈ Set.Icc a b,
         |g x - (Layer.shallowScalar relu netW netB netC).eval (fun _ => x) 0| ≤ ω := by
-  have hN_pos : 0 < N := lt_of_lt_of_le zero_lt_one hN
-  have hN_real : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr hN_pos
-  set h : ℝ := (b - a) / (N : ℝ)
-  have hh_pos : 0 < h := div_pos (sub_pos.mpr hab) hN_real
-  have hh_ne : h ≠ 0 := ne_of_gt hh_pos
-  let knot : ℕ → ℝ := fun k => a + (k : ℝ) * h
+  have hN0 : (0 : ℝ) < N := by exact_mod_cast hN
+  set h : ℝ := (b - a) / N
+  have hh : 0 < h := div_pos (sub_pos.mpr hab) hN0
+  have hNh : N * h = b - a := mul_div_cancel₀ _ hN0.ne'
+  let knot : ℕ → ℝ := fun k => a + k * h
   let slope : ℕ → ℝ := fun k => (g (knot (k + 1)) - g (knot k)) / h
-  have hknot_step : ∀ k : ℕ, knot (k + 1) - knot k = h := by
-    intro k
-    dsimp [knot]
-    push_cast
-    ring
-  have hknot_N : knot N = b := by
-    dsimp [knot, h]
-    rw [mul_div_cancel₀ _ (ne_of_gt hN_real)]
-    ring
-  have hknot_mem : ∀ k : ℕ, k ≤ N → knot k ∈ Set.Icc a b := by
-    intro k hk
-    constructor
-    · dsimp [knot]
-      have : 0 ≤ (k : ℝ) * h := mul_nonneg (Nat.cast_nonneg k) (le_of_lt hh_pos)
-      linarith
-    · dsimp [knot]
-      have hk' : (k : ℝ) ≤ (N : ℝ) := Nat.cast_le.mpr hk
-      have hmul : (k : ℝ) * h ≤ (N : ℝ) * h :=
-        mul_le_mul_of_nonneg_right hk' (le_of_lt hh_pos)
-      have hNh : (N : ℝ) * h = b - a := mul_div_cancel₀ _ (ne_of_gt hN_real)
-      linarith
-  let coeff : Fin (N + 1) → ℝ := fun k =>
-    if k.val = 0 then slope 0
-    else if k.val < N then slope k.val - slope (k.val - 1)
-    else -slope (N - 1)
-  let netW : Fin (N + 2) → Fin 1 → ℝ := fun j _ => if j.val = 0 then 0 else 1
-  let netB : Fin (N + 2) → ℝ := fun j => if j.val = 0 then 1 else -knot (j.val - 1)
-  let netC : Fin (N + 2) → ℝ := fun j =>
-    if hj : j.val = 0 then g a else coeff ⟨j.val - 1, by omega⟩
-  have heval_split : ∀ x : ℝ,
-      (Layer.shallowScalar relu netW netB netC).eval (fun _ => x) 0 =
-      g a + ∑ k : Fin (N + 1), coeff k * relu (x - knot k.val) := by
-    intro x
-    simp only [Layer.shallowScalar_eval]
-    rw [Fin.sum_univ_succ]
-    simp only [netW, netB, netC, Fin.val_zero, ↓reduceDIte, ↓reduceIte, Fin.sum_univ_one,
-      zero_mul, zero_add,
-      relu_eq_self_of_nonneg zero_le_one, mul_one, Fin.val_succ, Nat.add_eq_zero_iff,
-      one_ne_zero, and_false, Nat.add_sub_cancel, one_mul, sub_eq_add_neg]
-  have htele : ∀ j : ℕ, j < N → ∀ x : ℝ,
-      g a + ∑ k : Fin (N + 1) with k.val ≤ j, coeff k * (x - knot k.val) =
+  have hstep : ∀ k, knot (k + 1) = knot k + h := fun k => by simp only [knot]; push_cast; ring
+  have hmono : Monotone knot := monotone_nat_of_le_succ fun k => by linarith [hstep k]
+  have hknot0 : knot 0 = a := by simp [knot]
+  have hknotN : knot N = b := by simp only [knot]; linarith
+  have hknot : ∀ k ≤ N, knot k ∈ Set.Icc a b := fun k hk =>
+    ⟨hknot0 ▸ hmono k.zero_le, hknotN ▸ hmono hk⟩
+  -- The slope changes by `c k` at the knot `k`.
+  let c : ℕ → ℝ := fun k => Nat.casesOn k (slope 0) fun k => slope (k + 1) - slope k
+  have htele : ∀ (j : ℕ) (x : ℝ), g a + ∑ k ∈ Finset.range (j + 1), c k * (x - knot k) =
       g (knot j) + slope j * (x - knot j) := by
-    intro j hj x
+    intro j x
     induction j with
-    | zero =>
-      have hfilt :
-          (Finset.univ.filter fun k : Fin (N + 1) => k.val ≤ 0) = {⟨0, Nat.succ_pos N⟩} := by
-        ext k
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton, Fin.ext_iff]
-        omega
-      rw [hfilt, Finset.sum_singleton]
-      simp [coeff, knot]
+    | zero => simp [c, hknot0]
     | succ j ih =>
-      have hj_lt : j < N := Nat.lt_of_succ_lt hj
-      have hj1_lt : j + 1 < N + 1 := Nat.lt_succ_of_lt hj
-      have hfilt : (Finset.univ.filter fun k : Fin (N + 1) => k.val ≤ j + 1) =
-          insert ⟨j + 1, hj1_lt⟩ (Finset.univ.filter fun k : Fin (N + 1) => k.val ≤ j) := by
-        ext k
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert, Fin.ext_iff]
-        omega
-      have hnotmem : (⟨j + 1, hj1_lt⟩ : Fin (N + 1)) ∉
-          (Finset.univ.filter fun k : Fin (N + 1) => k.val ≤ j) := by
-        simp
-      rw [hfilt, Finset.sum_insert hnotmem]
-      have hih := ih hj_lt
-      have hcoeff : coeff ⟨j + 1, hj1_lt⟩ = slope (j + 1) - slope j := by
-        simp [coeff, hj]
-      rw [hcoeff]
-      have hstep_mul : slope j * (knot (j + 1) - knot j) = g (knot (j + 1)) - g (knot j) := by
-        rw [hknot_step j]
-        dsimp [slope]
-        exact div_mul_cancel₀ _ hh_ne
-      linarith
-  refine ⟨netW, netB, netC, fun x hx => ?_⟩
-  let q : ℕ := Nat.floor ((x - a) / h)
-  let j : ℕ := min (N - 1) q
-  have hj_lt : j < N := lt_of_le_of_lt (min_le_left _ _) (Nat.sub_lt hN_pos zero_lt_one)
-  have hq_nonneg : 0 ≤ (x - a) / h := div_nonneg (sub_nonneg.mpr hx.1) (le_of_lt hh_pos)
-  have hx_ge : knot j ≤ x := by
-    have h1 : (j : ℝ) ≤ (q : ℝ) := Nat.cast_le.mpr (min_le_right _ _)
-    have h2 : (q : ℝ) ≤ (x - a) / h := Nat.floor_le hq_nonneg
-    have h3 : (j : ℝ) * h ≤ x - a := (le_div_iff₀ hh_pos).mp (le_trans h1 h2)
-    dsimp [knot]; linarith
-  have hx_le : x ≤ knot (j + 1) := by
-    by_cases hmin : q ≤ N - 1
-    · have hjq : j = q := min_eq_right hmin
-      rw [hjq]
-      have hlt : (x - a) / h < (q : ℝ) + 1 := Nat.lt_floor_add_one _
-      have hmul : x - a < ((q : ℝ) + 1) * h := (div_lt_iff₀ hh_pos).mp hlt
-      dsimp [knot]; push_cast; linarith
-    · push Not at hmin
-      have hjN : j = N - 1 := min_eq_left (le_of_lt hmin)
-      have hj1 : j + 1 = N := by omega
-      rw [hj1, hknot_N]
-      exact hx.2
-  have heval_eq : (Layer.shallowScalar relu netW netB netC).eval (fun _ => x) 0 =
+      have hs : slope j * h = g (knot (j + 1)) - g (knot j) := div_mul_cancel₀ _ hh.ne'
+      rw [Finset.sum_range_succ, ← add_assoc, ih]
+      linear_combination hs + slope j * hstep j
+  let W : Fin (N + 2) → Fin 1 → ℝ := Fin.cons 0 fun _ _ => 1
+  let B : Fin (N + 2) → ℝ := Fin.cons 1 fun k => -knot k
+  let C : Fin (N + 2) → ℝ := Fin.cons (g a) fun k => c k
+  refine ⟨W, B, C, fun x hx => ?_⟩
+  obtain ⟨j, hj, hjx, hxj⟩ : ∃ j < N, knot j ≤ x ∧ x ≤ knot (j + 1) := by
+    have hex : ∃ k, x ≤ knot (k + 1) := ⟨N - 1, by rw [Nat.sub_add_cancel hN, hknotN]; exact hx.2⟩
+    classical
+    refine ⟨Nat.find hex, ?_, ?_, Nat.find_spec hex⟩
+    · have := Nat.find_min' hex (m := N - 1) (by rw [Nat.sub_add_cancel hN, hknotN]; exact hx.2)
+      omega
+    · rcases hk : Nat.find hex with _ | k
+      · exact hknot0.trans_le hx.1
+      · exact (not_le.mp (Nat.find_min hex (m := k) (by omega))).le
+  have heval : (Layer.shallowScalar relu W B C).eval (fun _ => x) 0 =
       g (knot j) + slope j * (x - knot j) := by
-    rw [heval_split x, ← htele j hj_lt x]
-    congr 1
-    rw [Finset.sum_filter]
-    refine Finset.sum_congr rfl fun k _ => ?_
-    by_cases hkj : k.val ≤ j
-    · rw [ite_eq_left hkj]
-      have hk_le_x : knot k.val ≤ x := by
-        have h1 : (k.val : ℝ) ≤ (j : ℝ) := Nat.cast_le.mpr hkj
-        have h2 : knot k.val ≤ knot j := by dsimp [knot]; nlinarith
-        linarith
-      rw [relu_eq_self_of_nonneg (sub_nonneg.mpr hk_le_x)]
-    · rw [ite_eq_right hkj]
-      have hge : j + 1 ≤ k.val := by omega
-      have hx_le_k : x ≤ knot k.val := by
-        have h1 : ((j + 1 : ℕ) : ℝ) ≤ (k.val : ℝ) := Nat.cast_le.mpr hge
-        have h2 : knot (j + 1) ≤ knot k.val := by dsimp [knot]; nlinarith
-        linarith
-      rw [relu_eq_zero_of_nonpos (sub_nonpos.mpr hx_le_k), mul_zero]
-  rw [heval_eq]
-  set lam : ℝ := (x - knot j) / h
-  have hlam_nonneg : 0 ≤ lam := div_nonneg (sub_nonneg.mpr hx_ge) (le_of_lt hh_pos)
-  have hlam_le_one : lam ≤ 1 := by
-    rw [div_le_one hh_pos]
-    linarith [hknot_step j]
-  have h1m_nonneg : 0 ≤ 1 - lam := by linarith
-  have hconv : g x - (g (knot j) + slope j * (x - knot j)) =
-      (1 - lam) * (g x - g (knot j)) + lam * (g x - g (knot (j + 1))) := by
-    dsimp [lam, slope]
-    field_simp [hh_ne]
+    have hsum : ∑ k : Fin (N + 1), c k * relu (x - knot k) =
+        ∑ k ∈ Finset.range (j + 1), c k * (x - knot k) := by
+      rw [Fin.sum_univ_eq_sum_range fun k => c k * relu (x - knot k),
+        ← Finset.sum_subset (Finset.range_subset_range.2 (by omega : j + 1 ≤ N + 1))]
+      · refine Finset.sum_congr rfl fun k hk => ?_
+        rw [relu_eq_self_of_nonneg (sub_nonneg.2
+          ((hmono (Nat.lt_succ_iff.1 (Finset.mem_range.1 hk))).trans hjx))]
+      · intro k _ hk
+        rw [relu_eq_zero_of_nonpos (sub_nonpos.2
+          (hxj.trans (hmono (by simpa using hk)))), mul_zero]
+    rw [Layer.shallowScalar_eval, Fin.sum_univ_succ, ← htele j x, ← hsum]
+    simp [W, B, C, relu_eq_self_of_nonneg zero_le_one, sub_eq_add_neg]
+  rw [heval]
+  -- On the interval between two knots the network is a convex combination of the two values.
+  have h1 := abs_le.1 (hmod x hx _ (hknot j hj.le)
+    (by rw [abs_le]; constructor <;> linarith [hstep j]))
+  have h2 := abs_le.1 (hmod x hx _ (hknot (j + 1) hj)
+    (by rw [abs_le]; constructor <;> linarith [hstep j]))
+  set t : ℝ := (x - knot j) / h
+  have ht0 : 0 ≤ t := div_nonneg (sub_nonneg.2 hjx) hh.le
+  have ht1 : t ≤ 1 := (div_le_one hh).2 (by linarith [hstep j])
+  have hs : slope j * (x - knot j) = t * (g (knot (j + 1)) - g (knot j)) := by
+    simp only [slope, t]
     ring
-  have hdx1 : |x - knot j| ≤ h := by
-    rw [abs_of_nonneg (sub_nonneg.mpr hx_ge)]
-    linarith [hknot_step j]
-  have hdx2 : |x - knot (j + 1)| ≤ h := by
-    rw [abs_of_nonpos (sub_nonpos.mpr hx_le)]
-    linarith [hknot_step j]
-  have hbd1 : |g x - g (knot j)| ≤ ω :=
-    hmod x hx (knot j) (hknot_mem j (le_of_lt hj_lt)) hdx1
-  have hbd2 : |g x - g (knot (j + 1))| ≤ ω :=
-    hmod x hx (knot (j + 1)) (hknot_mem (j + 1) hj_lt) hdx2
-  rw [hconv]
-  calc
-    |(1 - lam) * (g x - g (knot j)) + lam * (g x - g (knot (j + 1)))|
-        ≤ |(1 - lam) * (g x - g (knot j))| + |lam * (g x - g (knot (j + 1)))| := abs_add_le _ _
-    _ = (1 - lam) * |g x - g (knot j)| + lam * |g x - g (knot (j + 1))| := by
-          rw [abs_mul, abs_mul, abs_of_nonneg h1m_nonneg, abs_of_nonneg hlam_nonneg]
-    _ ≤ (1 - lam) * ω + lam * ω :=
-          add_le_add (mul_le_mul_of_nonneg_left hbd1 h1m_nonneg)
-            (mul_le_mul_of_nonneg_left hbd2 hlam_nonneg)
-    _ = ω := by ring
+  rw [hs, abs_le]
+  constructor <;> nlinarith
 
 /-! ### Deep ReLU networks -/
 

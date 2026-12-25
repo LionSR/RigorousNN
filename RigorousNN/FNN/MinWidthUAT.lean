@@ -47,6 +47,7 @@ namespace RigorousNN
 namespace FNN
 
 open RigorousNN.NN
+open Topology
 
 /-! ## 1. Max-Min Strings and Exact Width-`(d + 1)` Realization -/
 
@@ -297,62 +298,6 @@ end MaxMinStrings
 
 section MaxMinDensity
 
-/-- Insertion into a list sorted by a real-valued key `f`. -/
-private noncomputable def insertBy {α : Type*} (f : α → ℝ) (x : α) : List α → List α
-  | [] => [x]
-  | y :: ys =>
-      haveI := Classical.propDecidable
-      if f x ≤ f y then x :: y :: ys else y :: insertBy f x ys
-
-/-- Insertion sort on lists by a real-valued key `f`. -/
-private noncomputable def sortBy {α : Type*} (f : α → ℝ) : List α → List α
-  | [] => []
-  | x :: xs => insertBy f x (sortBy f xs)
-
-private lemma mem_insertBy {α : Type*} (f : α → ℝ) (x a : α) (l : List α) :
-    a ∈ insertBy f x l ↔ a = x ∨ a ∈ l := by
-  induction l with
-  | nil => simp [insertBy]
-  | cons y ys ih =>
-    unfold insertBy
-    split_ifs
-    · simp only [List.mem_cons]
-    · simp only [List.mem_cons, ih]
-      tauto
-
-private lemma mem_sortBy {α : Type*} (f : α → ℝ) (a : α) (l : List α) :
-    a ∈ sortBy f l ↔ a ∈ l := by
-  induction l with
-  | nil => simp [sortBy]
-  | cons x xs ih => simp [sortBy, mem_insertBy, ih]
-
-private lemma pairwise_insertBy {α : Type*} (f : α → ℝ) (x : α) {l : List α}
-    (hl : l.Pairwise (fun a b => f a ≤ f b)) :
-    (insertBy f x l).Pairwise (fun a b => f a ≤ f b) := by
-  induction l with
-  | nil => simp [insertBy]
-  | cons y ys ih =>
-    rw [List.pairwise_cons] at hl
-    rcases hl with ⟨hy, hys⟩
-    unfold insertBy
-    split_ifs with hxy
-    · rw [List.pairwise_cons]
-      refine ⟨fun z hz => ?_, List.pairwise_cons.mpr ⟨hy, hys⟩⟩
-      rcases List.mem_cons.mp hz with rfl | hzs
-      · exact hxy
-      · exact le_trans hxy (hy z hzs)
-    · rw [List.pairwise_cons]
-      refine ⟨fun z hz => ?_, ih hys⟩
-      rcases (mem_insertBy f x z ys).mp hz with rfl | hzs
-      · exact le_of_not_ge hxy
-      · exact hy z hzs
-
-private lemma pairwise_sortBy {α : Type*} (f : α → ℝ) (l : List α) :
-    (sortBy f l).Pairwise (fun a b => f a ≤ f b) := by
-  induction l with
-  | nil => simp [sortBy]
-  | cons x xs ih => exact pairwise_insertBy f x ih
-
 private lemma clamp_preserves_approx {y v A R ε : ℝ} (hε : 0 ≤ ε)
     (hv : |y - v| ≤ ε) (hA : A ≤ y) (hR : y ≤ R) :
     |y - min (max v A) R| ≤ ε := by
@@ -405,29 +350,13 @@ theorem maxMinString_approx_lipschitz {d : ℕ} {K : Set (Fin d → ℝ)} (hK : 
       field_simp [hε.ne']
       ring
     linarith
-  let δ : ℝ := min (ε / (8 * L')) (min (ε / (8 * S * R)) (Real.sqrt (ε / (4 * S))))
-  have hδ_pos : 0 < δ := by
-    have h1 : 0 < ε / (8 * L') := div_pos hε (by positivity)
-    have h2 : 0 < ε / (8 * S * R) := div_pos hε (by positivity)
-    have h3 : 0 < Real.sqrt (ε / (4 * S)) := Real.sqrt_pos.mpr (div_pos hε (by positivity))
-    exact lt_min h1 (lt_min h2 h3)
-  have hLδ : L' * δ ≤ ε / 8 := by
-    have h1 : δ ≤ ε / (8 * L') := min_le_left _ _
-    calc L' * δ ≤ L' * (ε / (8 * L')) := mul_le_mul_of_nonneg_left h1 hL'_pos.le
-      _ = ε / 8 := by field_simp [hL'_pos.ne']
-  have hSRδ : S * R * δ ≤ ε / 8 := by
-    have h1 : δ ≤ ε / (8 * S * R) := le_trans (min_le_right _ _) (min_le_left _ _)
-    have hSR_pos : 0 < S * R := mul_pos hS_pos hR_pos
-    calc S * R * δ ≤ S * R * (ε / (8 * S * R)) := mul_le_mul_of_nonneg_left h1 hSR_pos.le
-      _ = ε / 8 := by field_simp [hS_pos.ne', hR_pos.ne']
-  have hSδ2 : S * δ ^ 2 / 2 ≤ ε / 8 := by
-    have h1 : δ ≤ Real.sqrt (ε / (4 * S)) := le_trans (min_le_right _ _) (min_le_right _ _)
-    have h2 : δ ^ 2 ≤ ε / (4 * S) := by
-      calc δ ^ 2 ≤ (Real.sqrt (ε / (4 * S))) ^ 2 :=
-            pow_le_pow_left₀ hδ_pos.le h1 2
-        _ = ε / (4 * S) := Real.sq_sqrt (div_nonneg hε.le (by positivity))
-    calc S * δ ^ 2 / 2 ≤ S * (ε / (4 * S)) / 2 := by nlinarith
-      _ = ε / 8 := by field_simp [hS_pos.ne']; ring
+  obtain ⟨δ, ⟨hLδ, hSRδ, hSδ2⟩, hδ_pos⟩ : ∃ δ : ℝ,
+      (L' * δ ≤ ε / 8 ∧ S * R * δ ≤ ε / 8 ∧ S * δ ^ 2 / 2 ≤ ε / 8) ∧ 0 < δ := by
+    have h : ∀ u : ℝ → ℝ, Continuous u → u 0 = 0 → ∀ᶠ δ in 𝓝[>] 0, u δ ≤ ε / 8 := fun u hu h0 =>
+      nhdsWithin_le_nhds ((hu.tendsto 0).eventually_le_const (by rw [h0]; positivity))
+    exact (((h (fun δ => L' * δ) (by fun_prop) (by simp)).and
+      ((h (fun δ => S * R * δ) (by fun_prop) (by simp)).and
+        (h (fun δ => S * δ ^ 2 / 2) (by fun_prop) (by simp)))).and self_mem_nhdsWithin).exists
   -- Extract a finite `δ`-net of `K` and sort centers by nondecreasing Euclidean norm.
   let U : K → Set (Fin d → ℝ) := fun p => {x | eucNorm (x - p.1) < δ}
   have hU_open : ∀ p : K, IsOpen (U p) := fun p =>
@@ -436,10 +365,12 @@ theorem maxMinString_approx_lipschitz {d : ℕ} {K : Set (Fin d → ℝ)} (hK : 
     Set.mem_iUnion.mpr ⟨⟨x, hx⟩, by simpa [U, eucNorm_zero] using hδ_pos⟩
   obtain ⟨t, ht⟩ := hK.elim_finite_subcover U hU_open hU_cover
   let ps : List (Fin d → ℝ) := t.toList.map Subtype.val
-  let sorted : List (Fin d → ℝ) := sortBy eucNorm ps
+  let le : (Fin d → ℝ) → (Fin d → ℝ) → Prop := eucNorm ⁻¹'o (· ≤ ·)
+  have : DecidableRel le := fun _ _ => Classical.propDecidable _
+  let sorted : List (Fin d → ℝ) := ps.insertionSort le
   have hsorted_K : ∀ p ∈ sorted, p ∈ K := by
     intro p hp
-    have hps : p ∈ ps := (mem_sortBy eucNorm p ps).mp hp
+    have hps : p ∈ ps := (List.mem_insertionSort le).mp hp
     rcases List.mem_map.mp hps with ⟨q, _, rfl⟩
     exact q.2
   have hsorted_cover : ∀ x ∈ K, ∃ p ∈ sorted, eucNorm (x - p) < δ := by
@@ -447,7 +378,7 @@ theorem maxMinString_approx_lipschitz {d : ℕ} {K : Set (Fin d → ℝ)} (hK : 
     have hmem := ht hx
     simp only [Set.mem_iUnion, exists_prop] at hmem
     rcases hmem with ⟨q, hqt, hxq⟩
-    refine ⟨q.1, (mem_sortBy eucNorm q.1 ps).mpr ?_, hxq⟩
+    refine ⟨q.1, (List.mem_insertionSort le).mpr ?_, hxq⟩
     exact List.mem_map.mpr ⟨q, Finset.mem_toList.mpr hqt, rfl⟩
   -- Tangent affine lower floor `A_p` and upper ceiling `R_p` at each center `p`.
   let wA : (Fin d → ℝ) → (Fin d → ℝ) := fun p i => S * p i
@@ -558,7 +489,7 @@ theorem maxMinString_approx_lipschitz {d : ℕ} {K : Set (Fin d → ℝ)} (hK : 
         obtain ⟨hA_ge, hR_le⟩ := htight hpK hx hq_ball
         exact clamp_enforces_approx hA_ge (le_trans hA_le hR_ge) hR_le
   refine ⟨sorted.foldl step (MaxMinString.affine 0 0), fun x hx => ?_⟩
-  exact hfold sorted hsorted_K (pairwise_sortBy eucNorm ps) x hx (hsorted_cover x hx)
+  exact hfold sorted hsorted_K (List.pairwise_insertionSort le ps) x hx (hsorted_cover x hx)
 
 /-- **Uniform density of max-min strings in `C(K, ℝ)`.** For every dimension `d : ℕ`, compact
 `K ⊂ ℝ^d`, continuous `f` on `K`, and `ε > 0`, there is a `MaxMinString d` uniformly
