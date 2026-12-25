@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
 import Mathlib.Data.Nat.Log
+import TNLean.PEPS.Tensor.Network.IsoTransport
 import TNLean.PEPS.Tensor.SquareLattice.Basic
 import RigorousNN.DBM.TensorNetworks
 import RigorousNN.NTC.Fidelity
@@ -25,9 +26,6 @@ general graph-PEPS DBM representation `RigorousNN.DBM.peps_to_dbm`.
 * `RigorousNN.DBM.squareGraphIso`, `RigorousNN.DBM.squareEdgeEquiv` — the
   canonical graph isomorphism and edge bijection between `squareLatticeGraph L L`
   and `squareFinGraph L`.
-* `RigorousNN.DBM.transportSquarePEPS` — native transport of a square-lattice
-  qubit PEPS tensor to `squareFinGraph L` preserving bond dimensions and exact
-  state coefficients.
 * `RigorousNN.DBM.dbmSquareVector` — Euclidean state vector on
   `Config (Qudits (SquareLatticeVertex L L) 2)` defined by a `DeepBM (L * L)`.
 * `RigorousNN.DBM.HasDBMApproximation` — polynomial-size two-hidden-layer DBM
@@ -38,8 +36,6 @@ general graph-PEPS DBM representation `RigorousNN.DBM.peps_to_dbm`.
 * `RigorousNN.DBM.squareFinGraph_degree_le_four`,
   `RigorousNN.DBM.squareFinGraph_card_edges_le` — combinatorial bounds `Δ ≤ 4`
   and `|E| ≤ 2 L²` for `squareFinGraph L`.
-* `RigorousNN.DBM.stateCoeff_transportSquarePEPS` — exact invariance of PEPS
-  amplitudes under `transportSquarePEPS`.
 * `RigorousNN.DBM.squareLatticePEPS_to_dbm` — exact realization of any native
   square-lattice qubit PEPS with bond dimensions `≤ D` (`1 ≤ D`) by a
   two-hidden-layer DBM with `m₁ ≤ 8 L² (2^(⌈log₂ D⌉))⁴ ≤ 128 L² D⁴` hidden
@@ -249,65 +245,7 @@ theorem squareFinGraph_card_edges_le (L : ℕ) :
   rw [Fintype.card_congr (squareEdgeEquiv L).symm]
   exact squareLatticeGraph_card_edges_le L
 
-/-! ### Part 2: Transporting Square-Lattice PEPS Tensors -/
-
-private lemma fin_dep_val_congr {α : Type*} {d : α → ℕ} (f : (x : α) → Fin (d x))
-    {a b : α} (h : a = b) : (f a).val = (f b).val := by
-  subst h
-  rfl
-
-/-- Transport a native qubit PEPS tensor from `squareLatticeGraph L L` to
-`squareFinGraph L` along `squareGraphIso L`, preserving bond dimensions and
-exact contracted amplitudes. -/
-def transportSquarePEPS (L : ℕ) (A : TNLean.PEPS.Tensor (squareLatticeGraph L L) 2) :
-    TNLean.PEPS.Tensor (squareFinGraph L) 2 where
-  bondDim e' := A.bondDim ((squareEdgeEquiv L).symm e')
-  component w η' s :=
-    A.component ((squareGraphIso L).symm w)
-      (fun ie => Fin.cast
-        (congrArg A.bondDim (Edge.map_symm_map (squareGraphIso L) ie.1))
-        (η' (IncidentEdge.toSymm (squareGraphIso L) w ie)))
-      s
-
-/-- `transportSquarePEPS` preserves bond dimensions along `squareEdgeEquiv L`. -/
-@[simp] theorem transportSquarePEPS_bondDim (L : ℕ)
-    (A : TNLean.PEPS.Tensor (squareLatticeGraph L L) 2)
-    (e : Edge (squareFinGraph L)) :
-    (transportSquarePEPS L A).bondDim e = A.bondDim ((squareEdgeEquiv L).symm e) :=
-  rfl
-
-/-- `transportSquarePEPS` preserves PEPS state coefficients identically. -/
-theorem stateCoeff_transportSquarePEPS (L : ℕ)
-    (A : TNLean.PEPS.Tensor (squareLatticeGraph L L) 2)
-    (σ : Fin (L * L) → Fin 2) :
-    stateCoeff (transportSquarePEPS L A) σ =
-      stateCoeff A (fun v => σ (squareVertexEquiv L v)) := by
-  unfold stateCoeff
-  let φ := squareGraphIso L
-  let eVC : VirtualConfig (transportSquarePEPS L A) ≃ VirtualConfig A :=
-    { toFun := fun η' e =>
-        Fin.cast (congrArg A.bondDim (Edge.map_symm_map φ e)) (η' (Edge.map φ e))
-      invFun := fun η e' => η (Edge.map φ.symm e')
-      left_inv := fun η' => by
-        funext e'
-        apply Fin.ext
-        change (η' (Edge.map φ (Edge.map φ.symm e'))).val = (η' e').val
-        exact fin_dep_val_congr η' (Edge.map_map_symm φ e')
-      right_inv := fun η => by
-        funext e
-        apply Fin.ext
-        change (η (Edge.map φ.symm (Edge.map φ e))).val = (η e).val
-        exact fin_dep_val_congr η (Edge.map_symm_map φ e) }
-  refine Fintype.sum_equiv eVC _ _ fun η' => ?_
-  rw [← Fintype.prod_equiv φ.toEquiv.symm _ _ (fun _ => rfl)]
-  refine Finset.prod_congr rfl fun w _ => ?_
-  dsimp only [transportSquarePEPS, φ]
-  have hσ : σ w = σ (squareVertexEquiv L ((squareGraphIso L).symm w)) :=
-    congrArg σ ((squareVertexEquiv L).apply_symm_apply w).symm
-  rw [hσ]
-  rfl
-
-/-! ### Part 3: Exact Square-Lattice PEPS to Two-Hidden-Layer DBM -/
+/-! ### Part 2: Exact Square-Lattice PEPS to Two-Hidden-Layer DBM -/
 
 private lemma pow_clog_two_le_two_mul {D : ℕ} (hD : 1 ≤ D) :
     2 ^ Nat.clog 2 D ≤ 2 * D := by
@@ -336,10 +274,10 @@ theorem squareLatticePEPS_to_dbm {L D : ℕ} (hD : 1 ≤ D)
         dbm.eval (fun i => σ ((squareVertexEquiv L).symm i)) = stateCoeff A σ := by
   let k : ℕ := Nat.clog 2 D
   have hDk : D ≤ 2 ^ k := Nat.le_pow_clog (by norm_num : 1 < 2) D
-  have hbond' : ∀ e : Edge (squareFinGraph L), (transportSquarePEPS L A).bondDim e ≤ 2 ^ k :=
-    fun e => (hbond ((squareEdgeEquiv L).symm e)).trans hDk
-  rcases peps_to_dbm (k := k) (dMax := 4) (squareFinGraph L) (transportSquarePEPS L A)
-    hbond' (squareFinGraph_degree_le_four L) with ⟨m₁, dbm, hm₁, hdbm⟩
+  have hbond' : ∀ e : Edge (squareFinGraph L), (A.transport (squareGraphIso L)).bondDim e ≤ 2 ^ k :=
+    fun e => (hbond _).trans hDk
+  rcases peps_to_dbm (k := k) (dMax := 4) (squareFinGraph L)
+    (A.transport (squareGraphIso L)) hbond' (squareFinGraph_degree_le_four L) with ⟨m₁, dbm, hm₁, hdbm⟩
   refine ⟨m₁, Fintype.card (Edge (squareFinGraph L)) * k + L * L, dbm, hm₁, ?_, ?_, ?_⟩
   · have h2k : 2 ^ k ≤ 2 * D := pow_clog_two_le_two_mul hD
     have hpow4 : (2 ^ k) ^ 4 ≤ 16 * D ^ 4 := by
@@ -352,12 +290,12 @@ theorem squareLatticePEPS_to_dbm {L D : ℕ} (hD : 1 ≤ D)
       _ = 128 * (L * L) * D ^ 4 := by ring
   · exact Nat.add_le_add_right (Nat.mul_le_mul_right k (squareFinGraph_card_edges_le L)) (L * L)
   · intro σ
-    rw [hdbm, stateCoeff_transportSquarePEPS]
+    rw [hdbm, stateCoeff_transport]
     refine congrArg (stateCoeff A) ?_
     funext v
     exact congrArg σ ((squareVertexEquiv L).symm_apply_apply v)
 
-/-! ### Part 4: Polynomial-Size DBM Approximation of Gapped Ground States -/
+/-! ### Part 3: Polynomial-Size DBM Approximation of Gapped Ground States -/
 
 /-- The Euclidean state vector on `Config (Qudits (SquareLatticeVertex L L) 2)`
 defined by evaluating a `DeepBM (L * L)` along `squareVertexEquiv L`. -/
