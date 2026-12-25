@@ -786,87 +786,34 @@ theorem linear_inf_norm_zero_fidelity {N : ℕ} (hN : 1 ≤ N) {ε : ℝ}
       (∀ s, ‖ψ s - φ s‖ < ε) ∧
       fidelity ψ φ = 0 ∧
       fidelity ψ φ < 1 / (2 : ℝ) ^ N := by
-  let idx0 : Fin N := ⟨0, hN⟩
+  let i₀ : Fin N := ⟨0, hN⟩
   let c : ℝ := (Real.sqrt ((2 : ℝ) ^ N))⁻¹
-  have hc_pos : 0 < c := inv_pos.mpr (Real.sqrt_pos.mpr (by positivity))
+  have hc : 0 < c := inv_pos.mpr (Real.sqrt_pos.mpr (by positivity))
   have hc_sq : c ^ 2 = ((2 : ℝ) ^ N)⁻¹ := by
     simp only [c, inv_pow, Real.sq_sqrt (by positivity : (0 : ℝ) ≤ (2 : ℝ) ^ N)]
-  let ψ : (Fin N → Fin 2) → ℂ := fun _ => (c : ℂ)
-  let φ : (Fin N → Fin 2) → ℂ := fun s => if s idx0 = 0 then (c : ℂ) else -(c : ℂ)
-  have hcard : ((Finset.univ : Finset (Fin N → Fin 2)).card : ℝ) = (2 : ℝ) ^ N := by
-    simp
-  have hnorm_ψ : normSq ψ = 1 := by
-    unfold normSq
-    have hcongr : ∑ s : Fin N → Fin 2, ‖ψ s‖ ^ 2 = ∑ _s : Fin N → Fin 2, c ^ 2 := by
-      refine Finset.sum_congr rfl fun s _ => ?_
-      simp [ψ, Complex.norm_real, Real.norm_of_nonneg hc_pos.le]
-    rw [hcongr, Finset.sum_const, nsmul_eq_mul, hcard, hc_sq,
-      mul_inv_cancel₀ (by positivity)]
-  have hnorm_φ : normSq φ = 1 := by
-    unfold normSq
-    have hcongr : ∑ s : Fin N → Fin 2, ‖φ s‖ ^ 2 = ∑ _s : Fin N → Fin 2, c ^ 2 := by
-      refine Finset.sum_congr rfl fun s _ => ?_
-      by_cases hs : s idx0 = 0 <;> simp [φ, hs, Complex.norm_real, Real.norm_of_nonneg hc_pos.le]
-    rw [hcongr, Finset.sum_const, nsmul_eq_mul, hcard, hc_sq,
-      mul_inv_cancel₀ (by positivity)]
+  have hcn : ‖(c : ℂ)‖ = c := by rw [Complex.norm_real, Real.norm_of_nonneg hc.le]
+  let ψ : (Fin N → Fin 2) → ℂ := fun _ => c
+  let φ : (Fin N → Fin 2) → ℂ := fun s => if s i₀ = 0 then c else -c
+  have hnorm : ∀ χ : (Fin N → Fin 2) → ℂ, (∀ s, ‖χ s‖ = c) → normSq χ = 1 := fun χ hχ => by
+    simp [normSq, hχ, hc_sq]
   have hdiff : ∀ s : Fin N → Fin 2, ‖ψ s - φ s‖ < ε := fun s => by
-    by_cases hs : s idx0 = 0
+    by_cases hs : s i₀ = 0
     · simp [ψ, φ, hs, hε0]
-    · simp only [ψ, φ, hs, ↓reduceIte, sub_neg_eq_add]
-      have h2c : (c : ℂ) + (c : ℂ) = ((2 * c : ℝ) : ℂ) := by push_cast; ring
-      rw [h2c, Complex.norm_real, Real.norm_of_nonneg (by positivity)]
-      have hsq : (2 * c) ^ 2 < ε ^ 2 := by
-        rw [mul_pow, hc_sq]
-        have hpos : (0 : ℝ) < (2 : ℝ) ^ N := by positivity
-        rw [← div_eq_mul_inv, div_lt_iff₀ hpos]
-        linarith
-      nlinarith
+    · simp only [ψ, φ, hs, ↓reduceIte, sub_neg_eq_add, ← two_mul, norm_mul, hcn, Complex.norm_ofNat]
+      refine lt_of_pow_lt_pow_left₀ 2 hε0.le ?_
+      rw [mul_pow, hc_sq, ← div_eq_mul_inv, div_lt_iff₀ (by positivity)]
+      linarith
+  -- The terms of the overlap cancel in pairs under a flip of the first bit.
   have hip : innerProd ψ φ = 0 := by
-    unfold innerProd
-    let flip : (Fin N → Fin 2) → (Fin N → Fin 2) :=
-      fun s => Function.update s idx0 (1 - s idx0)
-    have hflip_invol : ∀ s, flip (flip s) = s := fun s => by
-      funext i
-      by_cases hi : i = idx0
-      · subst hi
-        simp only [flip, Function.update_self]
-        generalize s idx0 = b
-        fin_cases b <;> decide
-      · simp [flip, hi]
-    have hflip_val : ∀ s, (if flip s idx0 = 0 then (c : ℂ) else -(c : ℂ)) =
-        -(if s idx0 = 0 then (c : ℂ) else -(c : ℂ)) := fun s => by
-      simp only [flip, Function.update_self]
-      generalize s idx0 = b
-      fin_cases b <;> simp
-    have hsum_flip :
-        ∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s =
-          ∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ (flip s)) * φ (flip s) := by
-      refine (Fintype.sum_equiv (Equiv.ofBijective flip ⟨?_, ?_⟩)
-        (fun s => starRingEnd ℂ (ψ (flip s)) * φ (flip s))
-        (fun s => starRingEnd ℂ (ψ s) * φ s) fun _ => rfl).symm
-      · intro s₁ s₂ heq
-        have := congrArg flip heq
-        simpa [hflip_invol] using this
-      · intro s
-        exact ⟨flip s, hflip_invol s⟩
-    have hneg :
-        ∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ (flip s)) * φ (flip s) =
-          -(∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) := by
-      rw [← Finset.sum_neg_distrib]
-      refine Finset.sum_congr rfl fun s _ => ?_
-      simp only [ψ, φ, hflip_val, mul_neg]
-    have heq : (∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) =
-        -(∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) := hsum_flip.trans hneg
-    have h2 : (2 : ℂ) * (∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) = 0 := by
-      rw [two_mul]
-      exact add_eq_zero_iff_eq_neg.mpr heq
-    exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
-  have hfid : fidelity ψ φ = 0 := by
-    unfold fidelity
-    rw [hip, norm_zero, zero_pow (by norm_num), zero_div]
-  refine ⟨ψ, φ, hnorm_ψ, hnorm_φ, hdiff, hfid, ?_⟩
-  rw [hfid]
-  positivity
+    have h2 : ∀ b : Fin 2, b = 0 ∨ b = 1 := by decide
+    refine Finset.sum_involution (fun s _ => Function.update s i₀ (1 - s i₀)) (fun s _ => ?_)
+      (fun s _ _ h => ?_) (fun _ _ => Finset.mem_univ _) (fun s _ => by simp)
+    · rcases h2 (s i₀) with h | h <;> simp [ψ, φ, h]
+    · have h' := congrFun h i₀
+      rcases h2 (s i₀) with h | h <;> simp [h] at h'
+  have hfid : fidelity ψ φ = 0 := by simp [fidelity, hip]
+  exact ⟨ψ, φ, hnorm ψ fun _ => hcn, hnorm φ fun s => by by_cases hs : s i₀ = 0 <;> simp [φ, hs, hc.le],
+    hdiff, hfid, by rw [hfid]; positivity⟩
 
 end ClaimTwo
 

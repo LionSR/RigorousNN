@@ -479,125 +479,42 @@ theorem complex_rbm_quantum_uat {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) {ε :
       (∀ v, ‖ψ v - rbm.eval v‖ < ε) ∧
       Real.sqrt (∑ v : Fin n → Fin 2, ‖ψ v - rbm.eval v‖ ^ 2) < ε := by
   classical
-  let suppSet : Finset (Fin n → Fin 2) := Finset.univ.filter fun v => ψ v ≠ 0
-  let supp : List (Fin n → Fin 2) := suppSet.toList
-  have hnodup : supp.Nodup := Finset.nodup_toList suppSet
-  have hlen : supp.length = suppSet.card := Finset.length_toList suppSet
-  change ∃ rbm : BinaryRBM n suppSet.card, _
-  by_cases hemp : suppSet.Nonempty
-  · let minNorm : ℝ := suppSet.inf' hemp fun v => ‖ψ v‖
-    have hmin_pos : 0 < minNorm := by
-      rw [Finset.lt_inf'_iff]
-      intro u hu
-      exact norm_pos_iff.mpr (Finset.mem_filter.mp hu).2
-    let δ : ℝ := min (minNorm / 2) (ε / (2 * (2 ^ n : ℝ)))
-    have hδ_pos : 0 < δ := lt_min (half_pos hmin_pos) (div_pos hε (by positivity))
-    have hsupp_ne : ∀ u ∈ supp, ψ u / (δ : ℂ) - 1 ≠ 0 := by
-      intro u hu h0
-      have hEq : ψ u = (δ : ℂ) := by
-        have h1 : ψ u / (δ : ℂ) = 1 := sub_eq_zero.mp h0
-        have hδC : (δ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ne_of_gt hδ_pos)
-        calc
-          ψ u = (ψ u / (δ : ℂ)) * (δ : ℂ) := (div_mul_cancel₀ _ hδC).symm
-          _ = (δ : ℂ) := by rw [h1, one_mul]
-      have hnorm : ‖ψ u‖ = δ := by
-        rw [hEq, Complex.norm_real, Real.norm_of_nonneg (le_of_lt hδ_pos)]
-      have hle : minNorm ≤ ‖ψ u‖ := Finset.inf'_le (fun v => ‖ψ v‖) ((Finset.mem_toList).mp hu)
-      have hδ_lt : δ < minNorm := lt_of_le_of_lt (min_le_left _ _) (by linarith)
-      linarith
-    let targetLim : (Fin n → Fin 2) → ℂ := fun v => if v ∈ supp then ψ v else (δ : ℂ)
-    have hpt_lim : ∀ v, Filter.Tendsto (fun α : ℝ => ‖ψ v - (spikeComplexRBM supp ψ δ α).eval v‖)
-        Filter.atTop (nhds ‖ψ v - targetLim v‖) := fun v =>
-      (tendsto_const_nhds.sub (spikeComplexRBM_tendsto supp hnodup ψ hδ_pos hsupp_ne v)).norm
-    have hpt_bd : ∀ v, ‖ψ v - targetLim v‖ < ε / (2 ^ n : ℝ) := by
-      intro v
-      by_cases hv : v ∈ supp
-      · simp only [targetLim, ite_eq_left hv, sub_self, norm_zero]
-        positivity
-      · have hψ0 : ψ v = 0 := by
-          by_contra hne
-          exact hv ((Finset.mem_toList).mpr (Finset.mem_filter.mpr ⟨Finset.mem_univ v, hne⟩))
-        simp only [targetLim, ite_eq_right hv, hψ0, zero_sub, norm_neg, Complex.norm_real,
-          Real.norm_of_nonneg (le_of_lt hδ_pos)]
-        have h1 : δ ≤ ε / (2 * (2 ^ n : ℝ)) := min_le_right _ _
-        have h2 : ε / (2 * (2 ^ n : ℝ)) < ε / (2 ^ n : ℝ) := by
-          have hpos : (0 : ℝ) < (2 ^ n : ℝ) := by positivity
-          rw [div_lt_div_iff₀ (by positivity) hpos]
-          nlinarith
-        exact lt_of_le_of_lt h1 h2
-    have hev_all : ∀ᶠ α : ℝ in Filter.atTop,
-        ∀ v : Fin n → Fin 2, ‖ψ v - (spikeComplexRBM supp ψ δ α).eval v‖ < ε / (2 ^ n : ℝ) := by
-      rw [Filter.eventually_all]
-      intro v
-      exact (hpt_lim v).eventually (gt_mem_nhds (hpt_bd v))
-    rcases Filter.eventually_atTop.mp hev_all with ⟨α, hα⟩
-    have hbd := hα α le_rfl
-    rw [← hlen]
-    refine ⟨spikeComplexRBM supp ψ δ α, ?_, ?_⟩
-    · intro v
-      have h1 : (1 : ℝ) ≤ (2 ^ n : ℝ) := one_le_pow₀ (by norm_num)
-      exact lt_of_lt_of_le (hbd v) (div_le_self (le_of_lt hε) h1)
-    · have hsq_sum :
-          (∑ v : Fin n → Fin 2, ‖ψ v - (spikeComplexRBM supp ψ δ α).eval v‖ ^ 2) < ε ^ 2 := by
-        have hlt : (∑ v : Fin n → Fin 2, ‖ψ v - (spikeComplexRBM supp ψ δ α).eval v‖ ^ 2) <
-            ∑ _v : Fin n → Fin 2, (ε / (2 ^ n : ℝ)) ^ 2 := by
-          refine Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty fun v _ => ?_
-          have hq_pos : 0 < ε / (2 ^ n : ℝ) := by positivity
-          exact sq_lt_sq' (by linarith [norm_nonneg (ψ v - (spikeComplexRBM supp ψ δ α).eval v)])
-            (hbd v)
-        have hcard : (∑ _v : Fin n → Fin 2, (ε / (2 ^ n : ℝ)) ^ 2) =
-            (2 ^ n : ℝ) * (ε / (2 ^ n : ℝ)) ^ 2 := by
-          simp [Fintype.card_fin]
-        rw [hcard] at hlt
-        have hle : (2 ^ n : ℝ) * (ε / (2 ^ n : ℝ)) ^ 2 ≤ ε ^ 2 := by
-          have h1 : (1 : ℝ) ≤ (2 ^ n : ℝ) := one_le_pow₀ (by norm_num)
-          have hpos : (0 : ℝ) < (2 ^ n : ℝ) := by positivity
-          have hsq : (2 ^ n : ℝ) ≤ (2 ^ n : ℝ) ^ 2 := by nlinarith
-          rw [div_pow, mul_div_assoc', div_le_iff₀ (by positivity)]
-          nlinarith [sq_nonneg ε]
-        linarith
-      exact (Real.sqrt_lt' hε).mpr hsq_sum
-  · -- Identically zero state `ψ = 0`: take 0 hidden units with small scale `δ`.
-    rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    have hall0 : ∀ v : Fin n → Fin 2, ψ v = 0 := by
-      intro v
-      by_contra hne
-      have : v ∈ suppSet := Finset.mem_filter.mpr ⟨Finset.mem_univ v, hne⟩
-      rw [hemp] at this
-      exact Finset.notMem_empty v this
-    let δ : ℝ := ε / (2 * (2 ^ n : ℝ))
-    have hδ_pos : 0 < δ := div_pos hε (by positivity)
-    have hδC : (δ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ne_of_gt hδ_pos)
-    let rbm : BinaryRBM n 0 := ⟨Complex.log (δ : ℂ), 0, Fin.elim0, Fin.elim0⟩
-    have heval : ∀ v, rbm.eval v = (δ : ℂ) := by
-      intro v
-      rw [BinaryRBM.eval_eq_prod]
-      simp [rbm, Complex.exp_log hδC]
-    rw [Finset.card_eq_zero.mpr hemp]
-    refine ⟨rbm, ?_, ?_⟩
-    · intro v
-      rw [hall0 v, heval v, zero_sub, norm_neg, Complex.norm_real,
-        Real.norm_of_nonneg (le_of_lt hδ_pos)]
-      have h1 : (1 : ℝ) ≤ (2 ^ n : ℝ) := one_le_pow₀ (by norm_num)
-      dsimp [δ]
-      rw [div_lt_iff₀ (by positivity)]
-      nlinarith
-    · have hsq_sum : (∑ v : Fin n → Fin 2, ‖ψ v - rbm.eval v‖ ^ 2) < ε ^ 2 := by
-        have hrew : ∀ v : Fin n → Fin 2, ‖ψ v - rbm.eval v‖ ^ 2 = δ ^ 2 := by
-          intro v
-          rw [hall0 v, heval v, zero_sub, norm_neg, Complex.norm_real,
-            Real.norm_of_nonneg (le_of_lt hδ_pos)]
-        simp_rw [hrew]
-        simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
-          nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat]
-        have h1 : (1 : ℝ) ≤ (2 ^ n : ℝ) := one_le_pow₀ (by norm_num)
-        have hpos : (0 : ℝ) < (2 ^ n : ℝ) := by positivity
-        have hsq : (2 ^ n : ℝ) ≤ (2 ^ n : ℝ) ^ 2 := by nlinarith
-        have hε2 : 0 < ε ^ 2 := sq_pos_of_pos hε
-        dsimp [δ]
-        rw [div_pow, mul_div_assoc', div_lt_iff₀ (by positivity)]
-        nlinarith
-      exact (Real.sqrt_lt' hε).mpr hsq_sum
+  let supp : List (Fin n → Fin 2) := (Finset.univ.filter fun v => ψ v ≠ 0).toList
+  have hmem : ∀ v, v ∈ supp ↔ ψ v ≠ 0 := by simp [supp]
+  obtain ⟨δ, hδε, hδne, hδ⟩ : ∃ δ : ℝ,
+      δ * 2 ^ n < ε ∧ (∀ u, ψ u ≠ 0 → ψ u ≠ (δ : ℂ)) ∧ δ ∈ Set.Ioi (0 : ℝ) := by
+    refine (Filter.Eventually.and (f := nhdsWithin 0 (Set.Ioi 0)) ?_
+      ((Filter.eventually_all.2 fun u => ?_).and self_mem_nhdsWithin)).exists
+    · exact (((continuous_mul_const ((2 : ℝ) ^ n)).tendsto' 0 0 (zero_mul _)).mono_left
+        nhdsWithin_le_nhds).eventually_lt_const hε
+    · by_cases hu : ψ u = 0
+      · simp [hu]
+      · filter_upwards [((Complex.continuous_ofReal.tendsto' 0 0 Complex.ofReal_zero).mono_left
+          nhdsWithin_le_nhds).eventually_ne (Ne.symm hu)] with δ h _ using h.symm
+  have hδC : (δ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hδ.ne'
+  have hlim : Filter.Tendsto
+      (fun α : ℝ => Real.sqrt (∑ v, ‖ψ v - (spikeComplexRBM supp ψ δ α).eval v‖ ^ 2)) Filter.atTop
+      (nhds (Real.sqrt (∑ v, ‖ψ v - if v ∈ supp then ψ v else (δ : ℂ)‖ ^ 2))) :=
+    (tendsto_finsetSum _ fun v _ => ((tendsto_const_nhds.sub (spikeComplexRBM_tendsto supp
+      (Finset.nodup_toList _) ψ hδ (fun u hu => sub_ne_zero.mpr fun h =>
+        hδne u ((hmem u).mp hu) ((div_eq_one_iff_eq hδC).mp h)) v)).norm.pow 2)).sqrt
+  have hbd : Real.sqrt (∑ v, ‖ψ v - if v ∈ supp then ψ v else (δ : ℂ)‖ ^ 2) < ε := by
+    rw [Real.sqrt_lt' hε]
+    calc ∑ v, ‖ψ v - if v ∈ supp then ψ v else (δ : ℂ)‖ ^ 2
+        ≤ ∑ _v : Fin n → Fin 2, δ ^ 2 := by
+          refine Finset.sum_le_sum fun v _ => ?_
+          by_cases hv : ψ v = 0 <;> simp [hmem, hv, sq_nonneg]
+      _ = 2 ^ n * δ ^ 2 := by simp
+      _ ≤ (δ * 2 ^ n) ^ 2 := by
+          rw [mul_pow, mul_comm]
+          exact mul_le_mul_of_nonneg_left
+            (le_self_pow₀ (one_le_pow₀ one_le_two) two_ne_zero) (sq_nonneg δ)
+      _ < ε ^ 2 := pow_lt_pow_left₀ hδε (mul_nonneg hδ.le (by positivity)) two_ne_zero
+  obtain ⟨α, hα⟩ := (hlim.eventually_lt_const hbd).exists
+  rw [← Finset.length_toList]
+  exact ⟨spikeComplexRBM supp ψ δ α, fun v => (Real.le_sqrt_of_sq_le (Finset.single_le_sum
+    (f := fun v => ‖ψ v - (spikeComplexRBM supp ψ δ α).eval v‖ ^ 2)
+    (fun _ _ => sq_nonneg _) (Finset.mem_univ v))).trans_lt hα, hα⟩
 
 end RBM
 end RigorousNN

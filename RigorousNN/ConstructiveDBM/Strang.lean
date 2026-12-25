@@ -335,55 +335,19 @@ lemma exp_tfiSingleFieldMatrix_mulVec {n : ℕ} (l : Fin n) (Γl δτ : ℝ)
       · simp [hvu, Ne.symm hvu]
     · intro w _ hw; simp [hw]
     · intro hmem; exact absurd (Finset.mem_univ _) hmem
+  -- The even powers of `X_l` are `1` and the odd powers are `X_l`.
   have hexp_Xl : ∀ t : ℝ,
       NormedSpace.exp ((t : ℂ) • Xl) =
         (Real.cosh t : ℂ) • (1 : Matrix _ _ ℂ) + (Real.sinh t : ℂ) • Xl := by
     intro t
-    -- Use `exp(t Xl) = (1/2)(1 + Xl) e^t + (1/2)(1 - Xl) e^{-t}` via orthogonal projectors.
-    let Pplus : Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ := ((1 / 2 : ℝ) : ℂ) • (1 + Xl)
-    let Pminus : Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ := ((1 / 2 : ℝ) : ℂ) • (1 - Xl)
-    have hsumP : Pplus + Pminus = 1 := by
-      dsimp [Pplus, Pminus]; rw [← smul_add]; ext v u; simp; ring
-    have hXp : Xl * Pplus = Pplus := by
-      dsimp [Pplus]; rw [Matrix.mul_smul, mul_add, mul_one, hXl_sq, add_comm]
-    have hXm : Xl * Pminus = -Pminus := by
-      dsimp [Pminus]; rw [Matrix.mul_smul, mul_sub, mul_one, hXl_sq, ← smul_neg]
-      congr 1; simp
-    have hpow_sum : ∀ k : ℕ, ((t : ℂ) • Xl) ^ k =
-        ((t : ℂ) ^ k) • Pplus + ((-(t : ℂ)) ^ k) • Pminus := by
-      intro k
-      induction k with
-      | zero => simp [hsumP]
-      | succ k ih =>
-        have h1 : ((t : ℂ) • Xl) * (((t : ℂ) ^ k) • Pplus) = ((t : ℂ) ^ (k + 1)) • Pplus := by
-          rw [Matrix.smul_mul, Matrix.mul_smul, hXp, smul_smul, pow_succ']
-        have h2 : ((t : ℂ) • Xl) * (((-(t : ℂ)) ^ k) • Pminus) =
-            ((-(t : ℂ)) ^ (k + 1)) • Pminus := by
-          rw [Matrix.smul_mul, Matrix.mul_smul, hXm, smul_neg, smul_neg, smul_smul, ← neg_smul,
-            pow_succ']
-          congr 1; ring
-        rw [pow_succ', ih, mul_add, h1, h2]
-    rw [NormedSpace.exp_eq_tsum ℂ]
-    simp_rw [hpow_sum, smul_add, smul_smul]
-    have hsum1 : Summable fun k : ℕ => (k.factorial : ℂ)⁻¹ * (t : ℂ) ^ k := by
-      simpa [smul_eq_mul] using NormedSpace.expSeries_summable' (𝕂 := ℂ) (t : ℂ)
-    have hsum2 : Summable fun k : ℕ => (k.factorial : ℂ)⁻¹ * (-(t : ℂ)) ^ k := by
-      simpa [smul_eq_mul] using NormedSpace.expSeries_summable' (𝕂 := ℂ) (-(t : ℂ))
-    have hs1 : Summable fun k : ℕ => ((k.factorial : ℂ)⁻¹ * (t : ℂ) ^ k) • Pplus :=
-      hsum1.smul_const Pplus
-    have hs2 : Summable fun k : ℕ => ((k.factorial : ℂ)⁻¹ * (-(t : ℂ)) ^ k) • Pminus :=
-      hsum2.smul_const Pminus
-    rw [hs1.tsum_add hs2, hsum1.tsum_smul_const Pplus, hsum2.tsum_smul_const Pminus]
-    have he1 : (∑' k : ℕ, (k.factorial : ℂ)⁻¹ * (t : ℂ) ^ k) = Complex.exp (t : ℂ) := by
-      rw [Complex.exp_eq_exp_ℂ, NormedSpace.exp_eq_tsum ℂ]; simp [smul_eq_mul]
-    have he2 : (∑' k : ℕ, (k.factorial : ℂ)⁻¹ * (-(t : ℂ)) ^ k) = Complex.exp (-(t : ℂ)) := by
-      rw [Complex.exp_eq_exp_ℂ, NormedSpace.exp_eq_tsum ℂ]; simp [smul_eq_mul]
-    rw [he1, he2]
-    ext v u
-    simp only [Pplus, Pminus, Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply, smul_eq_mul,
-      ← Complex.ofReal_exp, ← Complex.ofReal_neg, Complex.ofReal_cosh, Complex.ofReal_sinh,
-      Complex.cosh, Complex.sinh]
-    push_cast; ring
+    rw [NormedSpace.exp_eq_tsum ℂ, Complex.ofReal_cosh, Complex.ofReal_sinh]
+    refine (HasSum.even_add_odd ?_ ?_).tsum_eq
+    · convert (Complex.hasSum_cosh t).smul_const (1 : Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ)
+        using 2 with k
+      rw [smul_pow, pow_mul Xl, sq, hXl_sq, one_pow, smul_smul, div_eq_inv_mul]
+    · convert (Complex.hasSum_sinh t).smul_const Xl using 2 with k
+      rw [smul_pow, pow_succ Xl, pow_mul Xl, sq, hXl_sq, one_pow, one_mul, smul_smul,
+        div_eq_inv_mul]
   rw [hM_eq, hexp_Xl (Γl * δτ)]
   funext v
   rw [tfiFieldOp_eq, Matrix.add_mulVec, Matrix.smul_mulVec, Matrix.smul_mulVec,

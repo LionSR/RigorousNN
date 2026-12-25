@@ -240,44 +240,12 @@ theorem fourBodyDecoupling (V : ℂ) (s₁ s₂ s₃ s₄ : Fin 2) :
         Complex.exp (spinVal s₄ * spinVal s₇ * V) := fun _ => by ring
   simp_rw [hcancel]
   rw [Fin.sum_univ_two]
-  have hcos_neg_pi : Complex.cos (-(Real.pi : ℂ)) = -1 := by
-    rw [Complex.cos_neg, Complex.cos_pi]
-  have hcos_neg_half : Complex.cos (-(Real.pi / 2 : ℂ)) = 0 := by
-    rw [Complex.cos_neg, Complex.cos_pi_div_two]
-  fin_cases s₁ <;> fin_cases s₂ <;> fin_cases s₃ <;>
-    simp only [Fin.mk_zero, Fin.mk_one, spinVal_zero, spinVal_one]
-  · -- (-1, -1, -1): product = -1
-    have h0 : (Real.pi / 4 : ℂ) * (-1 + -1 + -1 + -1) = -(Real.pi : ℂ) := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (-1 + -1 + -1 + 1) = -(Real.pi / 2 : ℂ) := by ring
-    rw [h0, h1, hcos_neg_pi, hcos_neg_half]; ring_nf
-  · -- (-1, -1, +1): product = +1
-    have h0 : (Real.pi / 4 : ℂ) * (-1 + -1 + 1 + -1) = -(Real.pi / 2 : ℂ) := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (-1 + -1 + 1 + 1) = 0 := by ring
-    rw [h0, h1, hcos_neg_half, Complex.cos_zero]; ring_nf
-  · -- (-1, +1, -1): product = +1
-    have h0 : (Real.pi / 4 : ℂ) * (-1 + 1 + -1 + -1) = -(Real.pi / 2 : ℂ) := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (-1 + 1 + -1 + 1) = 0 := by ring
-    rw [h0, h1, hcos_neg_half, Complex.cos_zero]; ring_nf
-  · -- (-1, +1, +1): product = -1
-    have h0 : (Real.pi / 4 : ℂ) * (-1 + 1 + 1 + -1) = 0 := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (-1 + 1 + 1 + 1) = (Real.pi / 2 : ℂ) := by ring
-    rw [h0, h1, Complex.cos_zero, Complex.cos_pi_div_two]; ring_nf
-  · -- (+1, -1, -1): product = +1
-    have h0 : (Real.pi / 4 : ℂ) * (1 + -1 + -1 + -1) = -(Real.pi / 2 : ℂ) := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (1 + -1 + -1 + 1) = 0 := by ring
-    rw [h0, h1, hcos_neg_half, Complex.cos_zero]; ring_nf
-  · -- (+1, -1, +1): product = -1
-    have h0 : (Real.pi / 4 : ℂ) * (1 + -1 + 1 + -1) = 0 := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (1 + -1 + 1 + 1) = (Real.pi / 2 : ℂ) := by ring
-    rw [h0, h1, Complex.cos_zero, Complex.cos_pi_div_two]; ring_nf
-  · -- (+1, +1, -1): product = -1
-    have h0 : (Real.pi / 4 : ℂ) * (1 + 1 + -1 + -1) = 0 := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (1 + 1 + -1 + 1) = (Real.pi / 2 : ℂ) := by ring
-    rw [h0, h1, Complex.cos_zero, Complex.cos_pi_div_two]; ring_nf
-  · -- (+1, +1, +1): product = +1
-    have h0 : (Real.pi / 4 : ℂ) * (1 + 1 + 1 + -1) = (Real.pi / 2 : ℂ) := by ring
-    have h1 : (Real.pi / 4 : ℂ) * (1 + 1 + 1 + 1) = (Real.pi : ℂ) := by ring
-    rw [h0, h1, Complex.cos_pi_div_two, Complex.cos_pi]; ring_nf
+  -- `cos² (π k / 4)` is `1` for `k ∈ {-4, 0, 4}` and `0` for `k ∈ {-2, 2}`.
+  have h4 : Complex.cos ((Real.pi / 4 : ℂ) * 4) ^ 2 = 1 := by
+    rw [div_mul_cancel₀ _ (by norm_num), Complex.cos_pi]; norm_num
+  have h2 : Complex.cos ((Real.pi / 4 : ℂ) * 2) ^ 2 = 0 := by
+    rw [show (Real.pi / 4 : ℂ) * 2 = Real.pi / 2 by ring, Complex.cos_pi_div_two]; norm_num
+  fin_cases s₁ <;> fin_cases s₂ <;> fin_cases s₃ <;> norm_num [h2, h4, mul_neg, Complex.cos_neg]
 
 /-- The `iπ/6` constraint hidden unit (Carleo, Nomura & Imada 2018, 1d-3h
 Heisenberg construction): summing over `h ∈ {-1, +1}` vanishes precisely when
