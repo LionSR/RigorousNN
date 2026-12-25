@@ -195,7 +195,7 @@ DECLARATIONS = [
     "RigorousNN.Stabilizer.hypergraphState_rbm",
     "RigorousNN.Stabilizer.fixedHammingWeight_rbm",
     "RigorousNN.Stabilizer.czxPlaquette_rbm",
-    "RigorousNN.Stabilizer.akltMPTensor_mpv_formula",
+    "RigorousNN.Stabilizer.akltCartesian_mpv_formula",
     "RigorousNN.Stabilizer.akltUnary_rbm",
     # Chapter 4: RBMs, EPS, String-Bond States, Jastrow, Laughlin, and Hierarchy
     "RigorousNN.SBS.shortRangeRBM_is_eps",

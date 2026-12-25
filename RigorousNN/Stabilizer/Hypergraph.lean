@@ -7,7 +7,7 @@ import Mathlib.Analysis.Complex.Polynomial.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 import Mathlib.LinearAlgebra.Lagrange
 import QICLean.Algebra.SpinCover.Basic
-import TNLean.MPS.Tensor.Defs
+import TNLean.MPS.Examples.AKLT.AKLTRotation
 import RigorousNN.Basic
 import RigorousNN.Stabilizer.NormalForm
 
@@ -33,9 +33,9 @@ Section V) with the corrected injective cosine nodes recorded in
    total-spin conservation projector of the lattice Laughlin state).
 5. `czxPlaquette_rbm` — exact RBM representation of the 2D CZX plaquette GHZ
    state (`3` hidden units per 4-qubit plaquette).
-6. `akltMPTensor` & `akltUnary_rbm` — exact RBM representation of the periodic
-   1D spin-1 AKLT ground state (`MPTensor.mpv` over `TNLean.MPS.Tensor.Defs`
-   with `SpinCover.pauli` from `QICLean`) in unary encoding on `3 * N` qubits.
+6. `akltCartesian_mpv_formula` & `akltUnary_rbm` — exact RBM representation of the periodic
+   1D spin-1 AKLT ground state (`MPSTensor.akltCartesian` of TNLean,
+   the tensor `A_i = σ_i`) in unary encoding on `3 * N` qubits.
 -/
 
 open scoped BigOperators Polynomial
@@ -374,12 +374,7 @@ theorem czxPlaquette_rbm (P : ℕ) :
       ⟨4 * p.val + 2, by omega⟩ ⟨4 * p.val + 3, by omega⟩ (by simp) (by simp) (by simp)
   rwa [Finset.card_univ, Fintype.card_fin] at h
 
-/-! ### 1D spin-1 AKLT ground state (`TNLean.MPS.Tensor.Defs` + `SpinCover.pauli`) -/
-
-/-- The bond-dimension-2 spin-1 AKLT MPS tensor `A_{-1} = X, A_0 = Y, A_{+1} = Z`
-built directly from `SpinCover.pauli` in QICLean and `MPSTensor` in TNLean. -/
-noncomputable def akltMPTensor : MPSTensor 3 2 :=
-  fun s => SpinCover.pauli s
+/-! ### 1D spin-1 AKLT ground state (`MPSTensor.akltCartesian` of TNLean) -/
 
 private def akltXBit (s : Fin 3) : ZMod 2 := if s = 2 then 0 else 1
 private def akltZBit (s : Fin 3) : ZMod 2 := if s = 0 then 0 else 1
@@ -390,7 +385,7 @@ private noncomputable def pauliXZ (a b : ZMod 2) : Matrix (Fin 2) (Fin 2) ℂ :=
   (if b = 0 then (1 : Matrix (Fin 2) (Fin 2) ℂ) else SpinCover.pauli 2)
 
 private lemma aklt_pauli_step (s : Fin 3) (a b : ZMod 2) :
-    akltMPTensor s * pauliXZ a b =
+    MPSTensor.akltCartesian s * pauliXZ a b =
       powI (akltYCount s + twoMul (akltZBit s * a)) •
         pauliXZ (akltXBit s + a) (akltZBit s + b) := by
   have hv1 : (1 : ZMod 4).val = 1 := rfl
@@ -399,7 +394,7 @@ private lemma aklt_pauli_step (s : Fin 3) (a b : ZMod 2) :
   have h12 : (1 : ZMod 4) + 2 = 3 := rfl
   fin_cases s <;> rcases zmod2_cases a with rfl | rfl <;> rcases zmod2_cases b with rfl | rfl <;>
     (ext i j; fin_cases i <;> fin_cases j <;>
-      simp [akltMPTensor, pauliXZ, akltXBit, akltZBit, akltYCount, powI, twoMul,
+      simp [MPSTensor.akltCartesian, pauliXZ, akltXBit, akltZBit, akltYCount, powI, twoMul,
         zmod2_add_self, hv1, hv2, hv3, h12, SpinCover.pauli, Matrix.mul_apply, Fin.sum_univ_two])
 
 private lemma trace_pauliXZ (a b : ZMod 2) :
@@ -411,7 +406,7 @@ private lemma trace_pauliXZ (a b : ZMod 2) :
 private lemma evalWord_aklt_list :
     ∀ L : List (Fin 3),
       ∃ (ph : ZMod 4),
-        Kraus.evalWord akltMPTensor L =
+        Kraus.evalWord MPSTensor.akltCartesian L =
           powI ph • pauliXZ (L.map akltXBit).sum (L.map akltZBit).sum ∧
         ph = (L.map akltYCount).sum +
           twoMul (∑ p : Fin L.length, ∑ q : Fin L.length with p < q,
@@ -456,9 +451,9 @@ private lemma evalWord_aklt_list :
       ring
 
 /-- Closed-form Pauli-phase formula for the periodic 1D AKLT MPS amplitude
-`akltMPTensor.mpv` on `N` spin-1 sites. -/
-theorem akltMPTensor_mpv_formula {N : ℕ} (w : Fin N → Fin 3) :
-    MPTensor.mpv akltMPTensor w =
+`MPSTensor.akltCartesian.mpv` on `N` spin-1 sites. -/
+theorem akltCartesian_mpv_formula {N : ℕ} (w : Fin N → Fin 3) :
+    MPTensor.mpv MPSTensor.akltCartesian w =
       2 * powI ((∑ r : Fin N, akltYCount (w r)) +
         twoMul (∑ r : Fin N, ∑ s : Fin N with r < s, akltZBit (w r) * akltXBit (w s))) *
       (if (∑ r : Fin N, akltXBit (w r)) = 0 then 1 else 0) *
@@ -499,13 +494,13 @@ def unaryDecodeBlock (x y _z : Fin 2) : Fin 3 :=
   if x = 1 then 0 else if y = 1 then 1 else 2
 
 /-- Unary-encoded periodic 1D AKLT ground state on `3 * N` qubits: equals
-`akltMPTensor.mpv` on valid unary configurations (`x_r + y_r + z_r = 1` at every
+`MPSTensor.akltCartesian.mpv` on valid unary configurations (`x_r + y_r + z_r = 1` at every
 site `r`) and `0` outside the unary spin-1 subspace (Lu, Gao & Duan 2019, Sec. V). -/
 noncomputable def akltUnaryWavefunction (N : ℕ) (v : Fin (3 * N) → Fin 2) : ℂ :=
   if ∀ r : Fin N,
       (v ⟨3 * r.val, by omega⟩).val + (v ⟨3 * r.val + 1, by omega⟩).val +
         (v ⟨3 * r.val + 2, by omega⟩).val = 1 then
-    MPTensor.mpv akltMPTensor (fun r : Fin N =>
+    MPTensor.mpv MPSTensor.akltCartesian (fun r : Fin N =>
       unaryDecodeBlock (v ⟨3 * r.val, by omega⟩) (v ⟨3 * r.val + 1, by omega⟩)
         (v ⟨3 * r.val + 2, by omega⟩))
   else 0
@@ -537,7 +532,7 @@ private lemma aklt_unary_projector_rbm (N : ℕ) :
 
 /-- **Exact RBM representation of the 1D spin-1 AKLT ground state** (Lu, Gao &
 Duan 2019, Section V): in unary encoding on `3 * N` qubits, the periodic AKLT
-MPS wavefunction `akltMPTensor.mpv` is realized identically by a binary RBM with
+MPS wavefunction `MPSTensor.akltCartesian.mpv` is realized identically by a binary RBM with
 at most `(3 * N).choose 2 + 2 * N + 2` hidden units. -/
 theorem akltUnary_rbm (N : ℕ) :
     ∃ (m : ℕ) (rbm : BinaryRBM (3 * N) m),
@@ -571,7 +566,7 @@ theorem akltUnary_rbm (N : ℕ) :
       set w : Fin N → Fin 3 := fun r =>
         unaryDecodeBlock (v ⟨3 * r.val, by omega⟩) (v ⟨3 * r.val + 1, by omega⟩)
           (v ⟨3 * r.val + 2, by omega⟩)
-      rw [akltMPTensor_mpv_formula w]
+      rw [akltCartesian_mpv_formula w]
       have hbits : ∀ r : Fin N,
           akltYCount (w r) = bit4 (v ⟨3 * r.val + 1, by omega⟩) ∧
           akltXBit (w r) = bit2 (v ⟨3 * r.val, by omega⟩) + bit2 (v ⟨3 * r.val + 1, by omega⟩) ∧

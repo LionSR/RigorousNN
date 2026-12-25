@@ -164,7 +164,7 @@ Absorb the global scale $C$ and eighth-root linear phases $e^{\frac{i\pi}{4} l_a
 
 \begin{corollary}[Toric code, 2D CZX, unary spin-1 W-state, and 1D AKLT RBMs]
 \label{cor:topological-examples}
-\lean{RigorousNN.Stabilizer.toricCodeVertex_rbm, RigorousNN.Stabilizer.wStateUnary_rbm, RigorousNN.Stabilizer.czxSinglePlaquette_rbm, RigorousNN.Stabilizer.czxPlaquette_rbm, RigorousNN.Stabilizer.akltMPTensor, RigorousNN.Stabilizer.akltMPTensor_mpv_formula, RigorousNN.Stabilizer.akltUnary_rbm}
+\lean{RigorousNN.Stabilizer.toricCodeVertex_rbm, RigorousNN.Stabilizer.wStateUnary_rbm, RigorousNN.Stabilizer.czxSinglePlaquette_rbm, RigorousNN.Stabilizer.czxPlaquette_rbm, RigorousNN.Stabilizer.akltCartesian_mpv_formula, RigorousNN.Stabilizer.akltUnary_rbm}
 \leanok
 \uses{lem:rbm-parity-gadget,lem:rbm-ccz-gadget,thm:stabilizer-rbm}
 The toric code vertex parity constraint $\delta((v_1 + v_2 + v_3 + v_4) \bmod 2 = 0)$ is realized identically by $1$ hidden unit; a tensor product of $P$ disjoint 4-qubit 2D CZX plaquette GHZ states $|0000\rangle + |1111\rangle$ is realized identically by $3P$ hidden units; the three-qubit unary spin-$1$ subspace projector ($W$-state indicator $\mathbf{1}_{v_1+v_2+v_3=1}$) is realized identically by $2$ hidden units; and the periodic 1D spin-$1$ AKLT Matrix Product State (defined by Pauli matrices $A_{-1} = X$, $A_0 = Y$, $A_{+1} = Z$) in unary encoding on $3N$ qubits is realized identically by a binary RBM with at most $\binom{3N}{2} + 2N + 2$ hidden units~\cite{Lu2019}.
