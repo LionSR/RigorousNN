@@ -461,14 +461,7 @@ theorem QuadraticNormalForm.toRBM_eval {n : ℕ} (qnf : QuadraticNormalForm n) (
       ∏ e ∈ S, (-1 : ℂ) ^ ((v e.1 : ℕ) * (v e.2 : ℕ)) := by
     rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList S, Multiset.map_coe, Multiset.prod_coe]
   rw [hlist]
-  have hdouble : (∏ i : Fin n, ∏ j : Fin n with i < j,
-      powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j))) =
-      ∏ p ∈ (Finset.univ ×ˢ Finset.univ).filter (fun p : Fin n × Fin n => p.1 < p.2),
-        powI (twoMul (qnf.quad p.1 p.2) * bit4 (v p.1) * bit4 (v p.2)) := by
-    rw [Finset.prod_filter, Finset.prod_product]
-    congr 1; ext i
-    rw [Finset.prod_filter]
-  rw [hdouble]
+  rw [← prod_orderedPairs fun i j => powI (twoMul (qnf.quad i j) * bit4 (v i) * bit4 (v j))]
   symm
   have hsub : S ⊆ (Finset.univ ×ˢ Finset.univ).filter (fun p : Fin n × Fin n => p.1 < p.2) := by
     intro p hp

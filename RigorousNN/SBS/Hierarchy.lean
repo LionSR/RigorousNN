@@ -407,24 +407,6 @@ theorem twoSpin_exact_rbm (F : Fin 2 → Fin 2 → ℂ) :
     rcases twoSpin_nonvanishing_rbm F hnz with ⟨rbm, hrbm⟩
     exact ⟨1, rbm, by omega, fun a b => by simpa using hrbm ![a, b]⟩
 
-private lemma list_jastrow_exact_rbm {n : ℕ} (F : Fin n → Fin n → Fin 2 → Fin 2 → ℂ) :
-    ∀ (pairs : List (Fin n × Fin n)),
-      (∀ p ∈ pairs, p.1 < p.2) →
-      ∃ (m : ℕ) (rbm : SpinRBM n m),
-        m ≤ 2 * pairs.length ∧
-          ∀ v : Fin n → Fin 2,
-            rbm.eval v = (pairs.map fun p => F p.1 p.2 (v p.1) (v p.2)).prod
-  | [], _ => ⟨0, SpinRBM.one n, by simp, fun v => by simp⟩
-  | p :: rest, hlt => by
-    rcases list_jastrow_exact_rbm F rest (fun q hq => hlt q (List.mem_cons_of_mem p hq)) with
-      ⟨mRest, rbmRest, hmRest, hRest⟩
-    have hp_ne : p.1 ≠ p.2 := ne_of_lt (hlt p (List.mem_cons_self ..))
-    rcases twoSpin_exact_rbm (F p.1 p.2) with ⟨mP, rbmP, hmP, hP⟩
-    refine ⟨mRest + mP, rbmRest.mul (embedTwoSiteSpinRBM p.1 p.2 rbmP), ?_, fun v => ?_⟩
-    · simp only [List.length_cons]; omega
-    · rw [SpinRBM.eval_mul, hRest v, embedTwoSiteSpinRBM_eval hp_ne, hP (v p.1) (v p.2),
-        List.map_cons, List.prod_cons, mul_comm]
-
 /-- **Exact RBM representation of arbitrary Jastrow wavefunctions (dropping
 nonvanishing)**: every Jastrow wavefunction `∏_{i < j} F i j (v i) (v j)` on
 `n` qubits (with arbitrary vanishing entries) is realized identically by a spin
@@ -435,25 +417,14 @@ theorem jastrow_exact_rbm {n : ℕ} (F : Fin n → Fin n → Fin 2 → Fin 2 →
         ∀ v : Fin n → Fin 2,
           rbm.eval v =
             ∏ i : Fin n, ∏ j ∈ Finset.univ.filter (fun j => i < j), F i j (v i) (v j) := by
-  classical
-  let allPairs : Finset (Fin n × Fin n) :=
-    (Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2
-  have hcard : allPairs.toList.length = n.choose 2 := by
-    rw [Finset.length_toList, orderedPairs_card]
-  have hlt : ∀ p ∈ allPairs.toList, p.1 < p.2 := fun p hp =>
-    (Finset.mem_filter.mp (Finset.mem_toList.mp hp)).2
-  rcases list_jastrow_exact_rbm F allPairs.toList hlt with ⟨m, rbm, hm, hrbm⟩
-  refine ⟨m, rbm, by omega, fun v => ?_⟩
-  rw [hrbm v]
-  have hlist : (allPairs.toList.map fun p => F p.1 p.2 (v p.1) (v p.2)).prod =
-      ∏ p ∈ allPairs, F p.1 p.2 (v p.1) (v p.2) := by
-    rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList allPairs, Multiset.map_coe,
-      Multiset.prod_coe]
-  rw [hlist]
-  unfold allPairs
-  rw [Finset.prod_filter, Finset.prod_product]
-  refine Finset.prod_congr rfl fun i _ => ?_
-  rw [Finset.prod_filter]
+  obtain ⟨m, r, hm, hr⟩ := SpinRBM.exists_finset_prod_le (k := 2)
+    ((Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2)
+    (fun p v => F p.1 p.2 (v p.1) (v p.2)) fun p _ => by
+      obtain ⟨m, r, hm, hr⟩ := twoSpin_exact_rbm (F p.1 p.2)
+      exact ⟨m, r.comap ![p.1, p.2], hm, fun v => by
+        rw [SpinRBM.eval_comap, ← hr]; congr 1; ext i; fin_cases i <;> rfl⟩
+  rw [orderedPairs_card] at hm
+  exact ⟨m, r, hm, fun v => (hr v).trans (prod_orderedPairs fun i j => F i j (v i) (v j))⟩
 
 private lemma continuous_finset_prod_complex {ι : Type*} (s : Finset ι)
     (f : ι → ℝ → ℂ) (hf : ∀ i ∈ s, Continuous (f i)) :

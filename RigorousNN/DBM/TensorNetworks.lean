@@ -54,234 +54,27 @@ theorem factorGraph_to_dbm {n dLat K : ℕ}
           ∑ d : Fin dLat → Fin 2,
             ∏ u : Fin K, T u (fun p => Sum.elim v d (port u p)) := by
   classical
-  -- Realize each local tensor `T u` via its nonvanishing lift `nonvanishingShift (T u)`.
-  let rbmU : (u : Fin K) → BinaryRBM (c u + 1) (2 * 2 ^ (c u + 1)) :=
-    fun u => (exactNonvanishing_rbm (nonvanishingShift (T u))
-      (nonvanishingShift_ne_zero (T u))).choose
-  have hrbmU : ∀ u y, (rbmU u).eval y = nonvanishingShift (T u) y :=
-    fun u => (exactNonvanishing_rbm (nonvanishingShift (T u))
-      (nonvanishingShift_ne_zero (T u))).choose_spec
-  let M : Fin K → ℕ := fun u => 2 * 2 ^ (c u + 1)
-  have hM_eq : ∀ u, M u = 4 * 2 ^ (c u) := fun u => by dsimp [M]; ring
-  have hcardH : Fintype.card (Σ u : Fin K, Fin (M u)) = ∑ u : Fin K, 4 * 2 ^ (c u) := by
-    simp [Fintype.card_sigma, hM_eq]
-  let eH : (Σ u : Fin K, Fin (M u)) ≃ Fin (∑ u : Fin K, 4 * 2 ^ (c u)) :=
-    (Fintype.equivFin _).trans (finCongr hcardH)
-  -- Helper: map local port `p : Fin (c u + 1)` to `Fin n ⊕ Fin (dLat + K)`.
-  let gport : (u : Fin K) → Fin (c u + 1) → Fin n ⊕ Fin (dLat + K) := fun u =>
-    Fin.lastCases (Sum.inr (Fin.natAdd dLat u))
-      (fun p => Sum.map id (Fin.castAdd K) (port u p))
-  let dbm : DeepBM n (∑ u : Fin K, 4 * 2 ^ (c u)) (dLat + K) :=
-    { scale := ∑ u : Fin K, (rbmU u).scale
-      visBias := fun i =>
-        ∑ u : Fin K, ∑ p : Fin (c u + 1),
-          if gport u p = Sum.inl i then (rbmU u).visBias p else 0
-      hidBias := fun j => (rbmU (eH.symm j).1).hidBias (eH.symm j).2
-      deepBias := fun r =>
-        ∑ u : Fin K, ∑ p : Fin (c u + 1),
-          if gport u p = Sum.inr r then (rbmU u).visBias p else 0
-      visHid := fun j i =>
-        ∑ p : Fin (c (eH.symm j).1 + 1),
-          if gport (eH.symm j).1 p = Sum.inl i then
-            (rbmU (eH.symm j).1).weights (eH.symm j).2 p
-          else 0
-      hidDeep := fun r j =>
-        ∑ p : Fin (c (eH.symm j).1 + 1),
-          if gport (eH.symm j).1 p = Sum.inr r then
-            (rbmU (eH.symm j).1).weights (eH.symm j).2 p
-          else 0 }
-  refine ⟨dbm, fun v => ?_⟩
-  unfold DeepBM.eval
-  dsimp only [dbm]
-  let eD : (Fin dLat → Fin 2) × (Fin K → Fin 2) ≃ (Fin (dLat + K) → Fin 2) :=
-    { toFun := fun p => Fin.append p.1 p.2
-      invFun := fun d => (fun r => d (Fin.castAdd K r), fun u => d (Fin.natAdd dLat u))
-      left_inv := fun ⟨d₁, d₂⟩ =>
-        Prod.ext (funext fun r => by simp) (funext fun u => by simp)
-      right_inv := fun d => funext fun r =>
-        Fin.addCases (fun a => by simp) (fun b => by simp) r }
-  let eHfun : ((u : Fin K) → Fin (M u) → Fin 2) ≃
-      (Fin (∑ u : Fin K, 4 * 2 ^ (c u)) → Fin 2) :=
-    { toFun := fun h j => h (eH.symm j).1 (eH.symm j).2
-      invFun := fun h u a => h (eH ⟨u, a⟩)
-      left_inv := fun h => funext fun u => funext fun a => by
-        dsimp only; rw [eH.symm_apply_apply]
-      right_inv := fun h => funext fun j => by simp }
-  rw [Finset.sum_comm, ← Fintype.sum_equiv eD _ _ (fun _ => rfl), Fintype.sum_prod_type,
-    Finset.mul_sum]
+  choose rbm hrbm using fun u =>
+    exactNonvanishing_rbm (nonvanishingShift (T u)) (nonvanishingShift_ne_zero (T u))
+  -- The units are `v`, the deep bits `d`, and one selector bit `s u` for each tensor.
+  let wire : (u : Fin K) → Fin (c u + 1) → Fin (n + (dLat + K)) := fun u =>
+    Fin.snoc (fun p => (port u p).elim (Fin.castAdd _) fun r => Fin.natAdd n (Fin.castAdd K r))
+      (Fin.natAdd n (Fin.natAdd dLat u))
+  have hwire : ∀ v d s u, Fin.append v (Fin.append d s) ∘ wire u =
+      (Fin.snoc (fun p => Sum.elim v d (port u p)) (s u) : Fin (c u + 1) → Fin 2) := by
+    intro v d s u
+    refine funext (Fin.lastCases (by simp [wire]) fun p => ?_)
+    cases h : port u p <;> simp [wire, h]
+  obtain ⟨r, hr⟩ := BinaryRBM.exists_prod _ fun u => (rbm u).comap (wire u)
+  rw [show ∑ u, 4 * 2 ^ c u = ∑ u, 2 * 2 ^ (c u + 1) from
+    Finset.sum_congr rfl fun u _ => by ring]
+  refine ⟨DeepBM.ofRBM r, fun v => ?_⟩
+  rw [DeepBM.eval_ofRBM, ← (Fin.appendEquiv dLat K).sum_comp, Fintype.sum_prod_type]
   refine Finset.sum_congr rfl fun d _ => ?_
-  rw [Finset.mul_sum]
-  -- Evaluate the inner sum over `(s, h)` as `∏ u, F u (Fin.snoc (readPort u v d) (s u))`.
-  have hinner_s : ∀ s : Fin K → Fin 2,
-      Complex.exp (∑ u : Fin K, (rbmU u).scale) *
-        (∑ h : Fin (∑ u : Fin K, 4 * 2 ^ (c u)) → Fin 2,
-          Complex.exp
-            ((∑ i : Fin n,
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inl i then (rbmU u).visBias p else 0) * bitVal (v i)) +
-             (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-                (rbmU (eH.symm j).1).hidBias (eH.symm j).2 * bitVal (h j)) +
-             (∑ r : Fin (dLat + K),
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inr r then (rbmU u).visBias p else 0) *
-                  bitVal (eD (d, s) r)) +
-             (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)), ∑ i : Fin n,
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inl i then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (h j) * bitVal (v i)) +
-             (∑ r : Fin (dLat + K), ∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inr r then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (eD (d, s) r) * bitVal (h j)))) =
-      ∏ u : Fin K, nonvanishingShift (T u) (Fin.snoc (fun p => Sum.elim v d (port u p)) (s u)) := by
-    intro s
-    let tot : Fin n ⊕ Fin (dLat + K) → Fin 2 := Sum.elim v (eD (d, s))
-    have hread : ∀ (u : Fin K) (p : Fin (c u + 1)),
-        tot (gport u p) =
-          (Fin.snoc (fun q => Sum.elim v d (port u q)) (s u) : Fin (c u + 1) → Fin 2) p := by
-      intro u p
-      refine Fin.lastCases ?_ (fun q => ?_) p
-      · simp [tot, gport, eD]
-      · simp only [gport, Fin.lastCases_castSucc, Fin.snoc_castSucc]
-        cases hq : port u q with
-        | inl i => simp [tot]
-        | inr r => simp [tot, eD]
-    rw [← Fintype.sum_equiv eHfun _ _ (fun _ => rfl)]
-    have hexp_factor : ∀ h : (u : Fin K) → Fin (M u) → Fin 2,
-        Complex.exp (∑ u : Fin K, (rbmU u).scale) *
-          Complex.exp
-            ((∑ i : Fin n,
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inl i then (rbmU u).visBias p else 0) * bitVal (v i)) +
-             (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-                (rbmU (eH.symm j).1).hidBias (eH.symm j).2 * bitVal (eHfun h j)) +
-             (∑ r : Fin (dLat + K),
-                (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                  if gport u p = Sum.inr r then (rbmU u).visBias p else 0) *
-                  bitVal (eD (d, s) r)) +
-             (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)), ∑ i : Fin n,
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inl i then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (eHfun h j) * bitVal (v i)) +
-             (∑ r : Fin (dLat + K), ∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-                (∑ p : Fin (c (eH.symm j).1 + 1),
-                  if gport (eH.symm j).1 p = Sum.inr r then
-                    (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-                  bitVal (eD (d, s) r) * bitVal (eHfun h j))) =
-        ∏ u : Fin K,
-          Complex.exp (rbmU u).scale *
-            Complex.exp
-              ((∑ p : Fin (c u + 1), (rbmU u).visBias p * bitVal (tot (gport u p))) +
-               (∑ a : Fin (M u), (rbmU u).hidBias a * bitVal (h u a)) +
-               (∑ a : Fin (M u), ∑ p : Fin (c u + 1),
-                  (rbmU u).weights a p * bitVal (h u a) * bitVal (tot (gport u p)))) := by
-      intro h
-      simp_rw [← Complex.exp_add]
-      rw [← Complex.exp_sum]
-      congr 1
-      have hvis_deep :
-          (∑ i : Fin n,
-            (∑ u : Fin K, ∑ p : Fin (c u + 1),
-              if gport u p = Sum.inl i then (rbmU u).visBias p else 0) * bitVal (v i)) +
-          (∑ r : Fin (dLat + K),
-            (∑ u : Fin K, ∑ p : Fin (c u + 1),
-              if gport u p = Sum.inr r then (rbmU u).visBias p else 0) *
-              bitVal (eD (d, s) r)) =
-          ∑ u : Fin K, ∑ p : Fin (c u + 1), (rbmU u).visBias p * bitVal (tot (gport u p)) := by
-        have hsum_port :
-            (∑ i : Fin n,
-              (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                if gport u p = Sum.inl i then (rbmU u).visBias p else 0) * bitVal (v i)) +
-            (∑ r : Fin (dLat + K),
-              (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                if gport u p = Sum.inr r then (rbmU u).visBias p else 0) *
-                bitVal (eD (d, s) r)) =
-            ∑ z : Fin n ⊕ Fin (dLat + K),
-              (∑ u : Fin K, ∑ p : Fin (c u + 1),
-                if gport u p = z then (rbmU u).visBias p else 0) * bitVal (tot z) := by
-          rw [Fintype.sum_sum_type]; rfl
-        rw [hsum_port]
-        simp_rw [Finset.sum_mul]
-        rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun u _ => ?_
-        rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun p _ => ?_
-        simp only [ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
-      have hhid :
-          (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-            (rbmU (eH.symm j).1).hidBias (eH.symm j).2 * bitVal (eHfun h j)) =
-          ∑ u : Fin K, ∑ a : Fin (M u), (rbmU u).hidBias a * bitVal (h u a) := by
-        rw [Fintype.sum_equiv eH.symm
-          (fun j => (rbmU (eH.symm j).1).hidBias (eH.symm j).2 * bitVal (eHfun h j))
-          (fun q : Σ u : Fin K, Fin (M u) => (rbmU q.1).hidBias q.2 * bitVal (h q.1 q.2))
-          (fun _ => rfl), Fintype.sum_sigma]
-      have hcoupl :
-          (∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)), ∑ i : Fin n,
-            (∑ p : Fin (c (eH.symm j).1 + 1),
-              if gport (eH.symm j).1 p = Sum.inl i then
-                (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-              bitVal (eHfun h j) * bitVal (v i)) +
-          (∑ r : Fin (dLat + K), ∑ j : Fin (∑ u : Fin K, 4 * 2 ^ (c u)),
-            (∑ p : Fin (c (eH.symm j).1 + 1),
-              if gport (eH.symm j).1 p = Sum.inr r then
-                (rbmU (eH.symm j).1).weights (eH.symm j).2 p else 0) *
-              bitVal (eD (d, s) r) * bitVal (eHfun h j)) =
-          ∑ u : Fin K, ∑ a : Fin (M u), ∑ p : Fin (c u + 1),
-            (rbmU u).weights a p * bitVal (h u a) * bitVal (tot (gport u p)) := by
-        rw [Finset.sum_comm (s := Finset.univ (α := Fin (dLat + K))), ← Finset.sum_add_distrib]
-        rw [Fintype.sum_equiv eH.symm _ (fun q : Σ u : Fin K, Fin (M u) =>
-          ∑ p : Fin (c q.1 + 1),
-            (rbmU q.1).weights q.2 p * bitVal (h q.1 q.2) * bitVal (tot (gport q.1 p)))]
-        · exact Fintype.sum_sigma _
-        · intro j
-          set u := (eH.symm j).1
-          set a := (eH.symm j).2
-          have hjval : eHfun h j = h u a := rfl
-          rw [hjval]
-          have hsum_z :
-              (∑ i : Fin n,
-                (∑ p : Fin (c u + 1), if gport u p = Sum.inl i then (rbmU u).weights a p else 0) *
-                  bitVal (h u a) * bitVal (v i)) +
-              (∑ r : Fin (dLat + K),
-                (∑ p : Fin (c u + 1), if gport u p = Sum.inr r then (rbmU u).weights a p else 0) *
-                  bitVal (eD (d, s) r) * bitVal (h u a)) =
-              ∑ z : Fin n ⊕ Fin (dLat + K),
-                (∑ p : Fin (c u + 1), if gport u p = z then (rbmU u).weights a p else 0) *
-                  bitVal (h u a) * bitVal (tot z) := by
-            rw [Fintype.sum_sum_type]
-            congr 1
-            refine Finset.sum_congr rfl fun r _ => by simp [tot]; ring
-          rw [hsum_z]
-          simp_rw [Finset.sum_mul]
-          rw [Finset.sum_comm]
-          refine Finset.sum_congr rfl fun p _ => ?_
-          simp only [ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
-          rfl
-      simp_rw [Finset.sum_add_distrib]
-      linear_combination hvis_deep + hhid + hcoupl
-    rw [Finset.mul_sum]
-    simp_rw [hexp_factor]
-    rw [← Fintype.prod_sum (fun (u : Fin K) (hu : Fin (M u) → Fin 2) =>
-      Complex.exp (rbmU u).scale *
-        Complex.exp
-          ((∑ p : Fin (c u + 1), (rbmU u).visBias p * bitVal (tot (gport u p))) +
-           (∑ a : Fin (M u), (rbmU u).hidBias a * bitVal (hu a)) +
-           (∑ a : Fin (M u), ∑ p : Fin (c u + 1),
-              (rbmU u).weights a p * bitVal (hu a) * bitVal (tot (gport u p)))))]
-    refine Finset.prod_congr rfl fun u _ => ?_
-    rw [← Finset.mul_sum]
-    have hev : (rbmU u).eval (fun p => tot (gport u p)) =
-        nonvanishingShift (T u) (Fin.snoc (fun q => Sum.elim v d (port u q)) (s u)) := by
-      rw [hrbmU u]
-      congr 1; funext p; exact hread u p
-    exact hev
-  simp_rw [hinner_s]
-  rw [← Fintype.prod_sum (fun (u : Fin K) (su : Fin 2) =>
-    nonvanishingShift (T u) (Fin.snoc (fun p => Sum.elim v d (port u p)) su))]
-  refine Finset.prod_congr rfl fun u _ => nonvanishingShift_sum (T u) _
+  simp only [hr, BinaryRBM.eval_comap, Fin.appendEquiv, Equiv.coe_fn_mk, hwire, hrbm]
+  rw [← Fintype.prod_sum fun u t =>
+    nonvanishingShift (T u) (Fin.snoc (fun p => Sum.elim v d (port u p)) t)]
+  exact Finset.prod_congr rfl fun u _ => nonvanishingShift_sum _ _
 
 /-- The trace of a nonempty matrix product as a sum over closed paths of bond indices
 (`Matrix.trace_ofFn_prod_eq_sum_cyclic`, with the successor written modulo `L`). -/

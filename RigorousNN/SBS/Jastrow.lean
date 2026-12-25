@@ -117,78 +117,17 @@ theorem twoSpin_nonvanishing_rbm (F : Fin 2 → Fin 2 → ℂ)
     have hmulW : W₁⁻¹ * W₂⁻¹ = X⁻¹ := by rw [← mul_inv, hW_mul]
     rw [hA_mul, hW_mul, hmulW, hXsum, mul_div_cancel₀ _ hA]
 
-/-- Embed a `SpinRBM 2 m` onto two distinct sites `a ≠ b` of an `n`-qubit system. -/
-def embedTwoSiteSpinRBM {n m : ℕ} (a b : Fin n) (rbm : SpinRBM 2 m) : SpinRBM n m where
-  scale := rbm.scale
-  visBias := fun i => if i = a then rbm.visBias 0 else if i = b then rbm.visBias 1 else 0
-  hidBias := rbm.hidBias
-  weights := fun j i => if i = a then rbm.weights j 0 else if i = b then rbm.weights j 1 else 0
-
-lemma embedTwoSiteSpinRBM_eval {n m : ℕ} {a b : Fin n} (hab : a ≠ b)
-    (rbm : SpinRBM 2 m) (v : Fin n → Fin 2) :
-    (embedTwoSiteSpinRBM a b rbm).eval v = rbm.eval ![v a, v b] := by
-  rw [SpinRBM.eval_eq_prod, SpinRBM.eval_eq_prod]
-  have hsum : ∀ (c₀ c₁ : ℂ),
-      (∑ i : Fin n, (if i = a then c₀ else if i = b then c₁ else 0) * spinVal (v i)) =
-        c₀ * spinVal (v a) + c₁ * spinVal (v b) := by
-    intro c₀ c₁
-    have hsplit : ∀ i : Fin n,
-        (if i = a then c₀ else if i = b then c₁ else 0) * spinVal (v i) =
-          (if i = a then c₀ * spinVal (v i) else 0) +
-          (if i = b then c₁ * spinVal (v i) else 0) := by
-      intro i
-      by_cases hia : i = a
-      · subst hia; simp [hab]
-      · by_cases hib : i = b
-        · subst hib; simp [hia]
-        · simp [hia, hib]
-    simp_rw [hsplit, Finset.sum_add_distrib]
-    simp
-  have hvis : (embedTwoSiteSpinRBM a b rbm).scale +
-        ∑ i : Fin n, (embedTwoSiteSpinRBM a b rbm).visBias i * spinVal (v i) =
-      rbm.scale + ∑ k : Fin 2, rbm.visBias k * spinVal (![v a, v b] k) := by
-    simp only [embedTwoSiteSpinRBM, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
-    rw [hsum]
-  rw [hvis]
-  congr 1
-  refine Finset.prod_congr rfl fun j _ => ?_
-  congr 2
-  simp only [SpinRBM.theta, embedTwoSiteSpinRBM, Fin.sum_univ_two,
-    Matrix.cons_val_zero, Matrix.cons_val_one]
-  rw [hsum]
-
 /-- Two-site nonvanishing Jastrow factor on distinct qubits `a ≠ b`, realized by `1` hidden unit. -/
-theorem twoSpinSite_nonvanishing_rbm {n : ℕ} (a b : Fin n) (hab : a ≠ b)
+theorem twoSpinSite_nonvanishing_rbm {n : ℕ} (a b : Fin n) (_hab : a ≠ b)
     (F : Fin 2 → Fin 2 → ℂ) (hF : ∀ x y : Fin 2, F x y ≠ 0) :
     ∃ rbm : SpinRBM n 1, ∀ v : Fin n → Fin 2, rbm.eval v = F (v a) (v b) := by
   rcases twoSpin_nonvanishing_rbm F hF with ⟨rbm2, hrbm2⟩
-  refine ⟨embedTwoSiteSpinRBM a b rbm2, fun v => ?_⟩
-  rw [embedTwoSiteSpinRBM_eval hab, hrbm2]
-  rfl
+  exact ⟨rbm2.comap ![a, b], fun v => by rw [SpinRBM.eval_comap, hrbm2]; rfl⟩
 
 /-- General Jastrow wavefunction `Ψ(v) = ∏_{i < j} F_{ij}(v_i, v_j)` on `n` qubits. -/
 def jastrowWavefunction {n : ℕ} (F : Fin n → Fin n → Fin 2 → Fin 2 → ℂ)
     (v : Fin n → Fin 2) : ℂ :=
   ∏ i : Fin n, ∏ j : Fin n with i < j, F i j (v i) (v j)
-
-private lemma list_jastrow_rbm {n : ℕ} (F : Fin n → Fin n → Fin 2 → Fin 2 → ℂ) :
-    ∀ (pairs : List (Fin n × Fin n)),
-      (∀ p ∈ pairs, p.1 < p.2) →
-      (∀ p ∈ pairs, ∀ x y : Fin 2, F p.1 p.2 x y ≠ 0) →
-      ∃ rbm : SpinRBM n pairs.length,
-        ∀ v : Fin n → Fin 2,
-          rbm.eval v = (pairs.map fun p => F p.1 p.2 (v p.1) (v p.2)).prod
-  | [], _, _ => ⟨SpinRBM.one n, fun v => by simp⟩
-  | p :: rest, hlt, hnz => by
-    have hrest := list_jastrow_rbm F rest
-      (fun q hq => hlt q (List.mem_cons_of_mem p hq))
-      (fun q hq => hnz q (List.mem_cons_of_mem p hq))
-    rcases hrest with ⟨rbmRest, hRest⟩
-    have hp_ne : p.1 ≠ p.2 := ne_of_lt (hlt p (List.mem_cons_self ..))
-    rcases twoSpinSite_nonvanishing_rbm p.1 p.2 hp_ne (F p.1 p.2)
-        (hnz p (List.mem_cons_self ..)) with ⟨rbmP, hP⟩
-    refine ⟨rbmRest.mul rbmP, fun v => ?_⟩
-    rw [SpinRBM.eval_mul, hRest v, hP v, List.map_cons, List.prod_cons, mul_comm]
 
 /-- **Exact RBM representation of nonvanishing Jastrow wavefunctions**
 (Glasser et al. 2018, Appendix A): every nonvanishing Jastrow wavefunction on
@@ -197,33 +136,13 @@ theorem jastrow_nonvanishing_rbm {n : ℕ} (F : Fin n → Fin n → Fin 2 → Fi
     (hF : ∀ i j : Fin n, i < j → ∀ a b : Fin 2, F i j a b ≠ 0) :
     ∃ rbm : SpinRBM n (n.choose 2),
       ∀ v : Fin n → Fin 2, rbm.eval v = jastrowWavefunction F v := by
-  classical
-  let allPairs : Finset (Fin n × Fin n) :=
-    (Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2
-  have hcard : allPairs.card = n.choose 2 := orderedPairs_card n
-  let pairs := allPairs.toList
-  have hlen : pairs.length = n.choose 2 := by
-    rw [Finset.length_toList, hcard]
-  have hlt : ∀ p ∈ pairs, p.1 < p.2 := fun p hp =>
-    (Finset.mem_filter.mp (Finset.mem_toList.mp hp)).2
-  rcases list_jastrow_rbm F pairs hlt (fun p hp => hF p.1 p.2 (hlt p hp)) with ⟨rbm, hrbm⟩
-  have hlist : ∀ v : Fin n → Fin 2,
-      (pairs.map fun p => F p.1 p.2 (v p.1) (v p.2)).prod = jastrowWavefunction F v := by
-    intro v
-    have h1 : (pairs.map fun p => F p.1 p.2 (v p.1) (v p.2)).prod =
-        ∏ p ∈ allPairs, F p.1 p.2 (v p.1) (v p.2) := by
-      rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList allPairs, Multiset.map_coe,
-        Multiset.prod_coe]
-    rw [h1]
-    unfold jastrowWavefunction allPairs
-    rw [Finset.prod_filter, Finset.prod_product]
-    refine Finset.prod_congr rfl fun i _ => ?_
-    rw [Finset.prod_filter]
-  have hrbm' : ∀ v : Fin n → Fin 2, rbm.eval v = jastrowWavefunction F v := fun v =>
-    (hrbm v).trans (hlist v)
-  generalize hk : pairs.length = k at rbm hrbm' hlen
-  subst hlen
-  exact ⟨rbm, hrbm'⟩
+  obtain ⟨r, hr⟩ := SpinRBM.exists_finset_prod
+    ((Finset.univ ×ˢ Finset.univ).filter fun p : Fin n × Fin n => p.1 < p.2)
+    (fun p v => F p.1 p.2 (v p.1) (v p.2)) fun p hp =>
+      have hlt := (Finset.mem_filter.mp hp).2
+      twoSpinSite_nonvanishing_rbm p.1 p.2 hlt.ne _ (hF p.1 p.2 hlt)
+  rw [← orderedPairs_card, ← one_mul (Finset.card _)]
+  exact ⟨r, fun v => (hr v).trans (prod_orderedPairs fun i j => F i j (v i) (v j))⟩
 
 /-- Single two-qubit spin singlet `|01⟩ - |10⟩` (antisymmetric dimer wavefunction). -/
 def singletWavefunction (v : Fin 2 → Fin 2) : ℂ :=
@@ -292,29 +211,17 @@ realized identically by a spin RBM with `k` hidden units (`1` per singlet dimer)
 theorem majumdarGhosh_rbm (k : ℕ) :
     ∃ rbm : SpinRBM (2 * k) k,
       ∀ v : Fin (2 * k) → Fin 2, rbm.eval v = majumdarGhoshWavefunction v := by
-  have haux : ∀ m : ℕ, (hm : m ≤ k) →
-      ∃ rbm : SpinRBM (2 * k) m,
-        ∀ v : Fin (2 * k) → Fin 2,
-          rbm.eval v =
-            ∏ r : Fin m,
-              singletWavefunction ![v ⟨2 * r.val, by omega⟩, v ⟨2 * r.val + 1, by omega⟩] := by
-    intro m
-    induction m with
-    | zero =>
-      intro _
-      exact ⟨SpinRBM.one (2 * k), fun v => by simp⟩
-    | succ m ih =>
-      intro hm
-      rcases ih (Nat.le_of_succ_le hm) with ⟨rbmRest, hRest⟩
-      let a : Fin (2 * k) := ⟨2 * m, by omega⟩
-      let b : Fin (2 * k) := ⟨2 * m + 1, by omega⟩
-      have hab : a ≠ b := by
-        intro h; have := congrArg Fin.val h; dsimp [a, b] at this; omega
-      refine ⟨rbmRest.mul (embedTwoSiteSpinRBM a b singletSpinRBM), fun v => ?_⟩
-      rw [SpinRBM.eval_mul, hRest v, embedTwoSiteSpinRBM_eval hab, singletSpinRBM_eval,
-        Fin.prod_univ_castSucc]
-      rfl
-  exact haux k le_rfl
+  let site : (r : Fin k) → Fin 2 → Fin (2 * k) := fun r =>
+    ![⟨2 * r.val, by omega⟩, ⟨2 * r.val + 1, by omega⟩]
+  have h := SpinRBM.exists_finset_prod (Finset.univ : Finset (Fin k)) _ fun r _ =>
+    ⟨singletSpinRBM.comap (site r), fun _ => rfl⟩
+  rw [Finset.card_univ, Fintype.card_fin, one_mul] at h
+  obtain ⟨r, hr⟩ := h
+  refine ⟨r, fun v => ?_⟩
+  rw [hr, majumdarGhoshWavefunction]
+  refine Finset.prod_congr rfl fun p _ => ?_
+  rw [SpinRBM.eval_comap, singletSpinRBM_eval]
+  rfl
 
 /-! ### Exact RBM representation of the lattice Laughlin chiral state (Glasser et al. Sec. IV.A) -/
 

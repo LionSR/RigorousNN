@@ -369,33 +369,10 @@ theorem czxPlaquette_rbm (P : ℕ) :
           czxPlaquetteWavefunction
             ![v ⟨4 * p.val, by omega⟩, v ⟨4 * p.val + 1, by omega⟩,
               v ⟨4 * p.val + 2, by omega⟩, v ⟨4 * p.val + 3, by omega⟩] := by
-  have haux : ∀ m : ℕ, (hm : m ≤ P) →
-      ∃ rbm : BinaryRBM (4 * P) (3 * m),
-        ∀ v : Fin (4 * P) → Fin 2,
-          rbm.eval v = ∏ p : Fin m,
-            czxPlaquetteWavefunction
-              ![v ⟨4 * p.val, by omega⟩, v ⟨4 * p.val + 1, by omega⟩,
-                v ⟨4 * p.val + 2, by omega⟩, v ⟨4 * p.val + 3, by omega⟩] := by
-    intro m
-    induction m with
-    | zero => intro _; exact ⟨BinaryRBM.one (4 * P), fun v => by simp⟩
-    | succ m ih =>
-      intro hm
-      rcases ih (Nat.le_of_succ_le hm) with ⟨rbmRest, hRest⟩
-      let a : Fin (4 * P) := ⟨4 * m, by omega⟩
-      let b : Fin (4 * P) := ⟨4 * m + 1, by omega⟩
-      let c : Fin (4 * P) := ⟨4 * m + 2, by omega⟩
-      let d : Fin (4 * P) := ⟨4 * m + 3, by omega⟩
-      have hab : a ≠ b := fun h => by have := congrArg Fin.val h; dsimp [a, b] at this; omega
-      have hbc : b ≠ c := fun h => by have := congrArg Fin.val h; dsimp [b, c] at this; omega
-      have hcd : c ≠ d := fun h => by have := congrArg Fin.val h; dsimp [c, d] at this; omega
-      rcases czxSinglePlaquette_rbm a b c d hab hbc hcd with ⟨rbmP, hP⟩
-      have hmul_dim : 3 * m + 3 = 3 * (m + 1) := by omega
-      rw [← hmul_dim]
-      refine ⟨rbmRest.mul rbmP, fun v => ?_⟩
-      rw [BinaryRBM.eval_mul, hRest v, hP v, Fin.prod_univ_castSucc]
-      rfl
-  exact haux P le_rfl
+  have h := BinaryRBM.exists_finset_prod (Finset.univ : Finset (Fin P)) _ fun p _ =>
+    czxSinglePlaquette_rbm (n := 4 * P) ⟨4 * p.val, by omega⟩ ⟨4 * p.val + 1, by omega⟩
+      ⟨4 * p.val + 2, by omega⟩ ⟨4 * p.val + 3, by omega⟩ (by simp) (by simp) (by simp)
+  rwa [Finset.card_univ, Fintype.card_fin] at h
 
 /-! ### 1D spin-1 AKLT ground state (`TNLean.MPS.Tensor.Defs` + `SpinCover.pauli`) -/
 
@@ -540,55 +517,6 @@ private lemma unary_block_bits (x y z : Fin 2) (h1 : x.val + y.val + z.val = 1) 
   fin_cases x <;> fin_cases y <;> fin_cases z <;>
     simp_all [unaryDecodeBlock, akltYCount, akltXBit, akltZBit, bit2, bit4]
 
-private def embedThreeSiteBinaryRBM {n m : ℕ} (a b c : Fin n) (rbm : BinaryRBM 3 m) :
-    BinaryRBM n m where
-  scale := rbm.scale
-  visBias := fun i =>
-    if i = a then rbm.visBias 0 else if i = b then rbm.visBias 1 else
-      if i = c then rbm.visBias 2 else 0
-  hidBias := rbm.hidBias
-  weights := fun j i =>
-    if i = a then rbm.weights j 0 else if i = b then rbm.weights j 1 else
-      if i = c then rbm.weights j 2 else 0
-
-private lemma embedThreeSiteBinaryRBM_eval {n m : ℕ} {a b c : Fin n}
-    (hab : a ≠ b) (hbc : b ≠ c) (hac : a ≠ c) (rbm : BinaryRBM 3 m) (v : Fin n → Fin 2) :
-    (embedThreeSiteBinaryRBM a b c rbm).eval v = rbm.eval ![v a, v b, v c] := by
-  have hsum : ∀ (c₀ c₁ c₂ : ℂ),
-      (∑ i : Fin n,
-        (if i = a then c₀ else if i = b then c₁ else if i = c then c₂ else 0) * bitVal (v i)) =
-      c₀ * bitVal (v a) + c₁ * bitVal (v b) + c₂ * bitVal (v c) := by
-    intro c₀ c₁ c₂
-    have hsplit : ∀ i : Fin n,
-        (if i = a then c₀ else if i = b then c₁ else if i = c then c₂ else 0) * bitVal (v i) =
-          (if i = a then c₀ * bitVal (v i) else 0) +
-          (if i = b then c₁ * bitVal (v i) else 0) +
-          (if i = c then c₂ * bitVal (v i) else 0) := by
-      intro i
-      by_cases hia : i = a
-      · subst hia; simp [hab, hac]
-      · by_cases hib : i = b
-        · subst hib; simp [hia, hbc]
-        · by_cases hic : i = c
-          · subst hic; simp [hia, hib]
-          · simp [hia, hib, hic]
-    simp_rw [hsplit, Finset.sum_add_distrib]
-    simp
-  rw [BinaryRBM.eval_eq_prod, BinaryRBM.eval_eq_prod]
-  have hvis : (embedThreeSiteBinaryRBM a b c rbm).scale +
-        ∑ i : Fin n, (embedThreeSiteBinaryRBM a b c rbm).visBias i * bitVal (v i) =
-      rbm.scale + ∑ k : Fin 3, rbm.visBias k * bitVal (![v a, v b, v c] k) := by
-    simp only [embedThreeSiteBinaryRBM, Fin.sum_univ_three, Matrix.cons_val_zero,
-      Matrix.cons_val_one, Matrix.cons_val]
-    rw [hsum]
-  rw [hvis]
-  congr 1
-  refine Finset.prod_congr rfl fun j _ => ?_
-  congr 2
-  simp only [BinaryRBM.theta, embedThreeSiteBinaryRBM, Fin.sum_univ_three, Matrix.cons_val_zero,
-    Matrix.cons_val_one, Matrix.cons_val]
-  rw [hsum]
-
 private lemma aklt_unary_projector_rbm (N : ℕ) :
     ∃ rbm : BinaryRBM (3 * N) (2 * N),
       ∀ v : Fin (3 * N) → Fin 2,
@@ -596,58 +524,16 @@ private lemma aklt_unary_projector_rbm (N : ℕ) :
           (v ⟨3 * r.val, by omega⟩).val + (v ⟨3 * r.val + 1, by omega⟩).val +
             (v ⟨3 * r.val + 2, by omega⟩).val = 1 then 1 else 0 := by
   rcases wStateUnary_rbm with ⟨rbmW3, hW3⟩
-  have haux : ∀ m : ℕ, (hm : m ≤ N) →
-      ∃ rbm : BinaryRBM (3 * N) (2 * m),
-        ∀ v : Fin (3 * N) → Fin 2,
-          rbm.eval v = if ∀ r : Fin m,
-            (v ⟨3 * r.val, by omega⟩).val + (v ⟨3 * r.val + 1, by omega⟩).val +
-              (v ⟨3 * r.val + 2, by omega⟩).val = 1 then 1 else 0 := by
-    intro m
-    induction m with
-    | zero =>
-      intro _
-      refine ⟨BinaryRBM.one (3 * N), fun v => ?_⟩
-      simp
-    | succ m ih =>
-      intro hm
-      rcases ih (Nat.le_of_succ_le hm) with ⟨rbmRest, hRest⟩
-      let a : Fin (3 * N) := ⟨3 * m, by omega⟩
-      let b : Fin (3 * N) := ⟨3 * m + 1, by omega⟩
-      let c : Fin (3 * N) := ⟨3 * m + 2, by omega⟩
-      have hab : a ≠ b := fun h => by have := congrArg Fin.val h; dsimp [a, b] at this; omega
-      have hbc : b ≠ c := fun h => by have := congrArg Fin.val h; dsimp [b, c] at this; omega
-      have hac : a ≠ c := fun h => by have := congrArg Fin.val h; dsimp [a, c] at this; omega
-      let rbmW := embedThreeSiteBinaryRBM a b c rbmW3
-      have hW : ∀ v : Fin (3 * N) → Fin 2,
-          rbmW.eval v = if (v a).val + (v b).val + (v c).val = 1 then 1 else 0 := fun v => by
-        rw [embedThreeSiteBinaryRBM_eval hab hbc hac, hW3]
-        rfl
-      have hdim : 2 * m + 2 = 2 * (m + 1) := by omega
-      rw [← hdim]
-      refine ⟨rbmRest.mul rbmW, fun v => ?_⟩
-      rw [BinaryRBM.eval_mul, hRest v, hW v]
-      by_cases hall : ∀ r : Fin m,
-          (v ⟨3 * r.val, by omega⟩).val + (v ⟨3 * r.val + 1, by omega⟩).val +
-            (v ⟨3 * r.val + 2, by omega⟩).val = 1
-      · by_cases hlast : (v a).val + (v b).val + (v c).val = 1
-        · have hall' : ∀ r : Fin (m + 1),
-              (v ⟨3 * r.val, by omega⟩).val + (v ⟨3 * r.val + 1, by omega⟩).val +
-                (v ⟨3 * r.val + 2, by omega⟩).val = 1 := by
-            intro r
-            refine Fin.lastCases ?_ (fun r₀ => hall r₀) r
-            simpa [a, b, c] using hlast
-          simp [hall, hlast, hall']
-        · have hnot : ¬ ∀ r : Fin (m + 1),
-              (v ⟨3 * r.val, by omega⟩).val + (v ⟨3 * r.val + 1, by omega⟩).val +
-                (v ⟨3 * r.val + 2, by omega⟩).val = 1 := fun h =>
-            hlast (by simpa [a, b, c] using h (Fin.last m))
-          simp [hall, hlast, hnot]
-      · have hnot : ¬ ∀ r : Fin (m + 1),
-            (v ⟨3 * r.val, by omega⟩).val + (v ⟨3 * r.val + 1, by omega⟩).val +
-              (v ⟨3 * r.val + 2, by omega⟩).val = 1 := fun h =>
-          hall (fun r => h r.castSucc)
-        simp [hall, hnot]
-  exact haux N le_rfl
+  let site : (r : Fin N) → Fin 3 → Fin (3 * N) := fun r =>
+    ![⟨3 * r.val, by omega⟩, ⟨3 * r.val + 1, by omega⟩, ⟨3 * r.val + 2, by omega⟩]
+  have h := BinaryRBM.exists_finset_prod (Finset.univ : Finset (Fin N)) _ fun r _ =>
+    ⟨rbmW3.comap (site r), fun _ => rfl⟩
+  rw [Finset.card_univ, Fintype.card_fin] at h
+  obtain ⟨r, hr⟩ := h
+  refine ⟨r, fun v => ?_⟩
+  simp only [hr, BinaryRBM.eval_comap, hW3, Finset.prod_ite_zero, Finset.prod_const_one,
+    Finset.mem_univ, true_implies]
+  rfl
 
 /-- **Exact RBM representation of the 1D spin-1 AKLT ground state** (Lu, Gao &
 Duan 2019, Section V): in unary encoding on `3 * N` qubits, the periodic AKLT

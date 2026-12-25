@@ -227,6 +227,10 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   identities on binary spins and map directly onto `QICLean.Circuit.Core.Qudit`
   (`hadamard`, `phaseShift`, `controlled_phaseShift`) and `TNLean.MPS.Defs` /
   `TNLean.PEPS.Defs`.
+- **One reduction (`DeepBM.eval_ofRBM`)**: a DBM is an RBM on its visible and deep units, summed
+  over the deep units. RBMs are closed under products (`BinaryRBM.mul`) and under connecting their
+  inputs to units of a larger system (`BinaryRBM.comap`). The edge reduction (`fbm_to_dbm`), the
+  fusion rules and the factor graphs follow from these three facts.
 - **Factor graphs and matrix products (`factorGraph_to_dbm`, `matrixProductTrace_to_dbm`)**: a
   contraction of local tensors is a DBM once every tensor is an RBM factor; a tensor with zeros
   is first written as a sum over one selector bit of a nowhere zero tensor. The trace of an

@@ -29,7 +29,7 @@ For any complex coupling $J \in \C$, there exist complex parameters $(s, d, c, b
 \end{lemma}
 \begin{proof}
 \leanok
-Choose $w \in \C^\times$ solving $w + w^{-1} = 2 e^{J/2}$ and set $u = \log w$, $s = -J/2 - \log 2 + u$, $d = J/2 - u$, $c = -2u$, and $b = 2u$; checking all four cases $(x_1, x_2) \in \{0,1\}^2$ verifies the identity. Introducing one hidden unit per edge in a general Boltzmann machine removes every intra-layer coupling while keeping all $k$ latent spins in the deep layer.
+Choose $w \in \C^\times$ solving $w + w^{-1} = 2 e^{J/2}$ and set $u = \log w$, $s = -J/2 - \log 2 + u$, $d = J/2 - u$, $c = -2u$, and $b = 2u$; checking all four cases $(x_1, x_2) \in \{0,1\}^2$ verifies the identity. A DBM is an RBM on its visible and deep units together, summed over the deep units. Hence it suffices to write the exponential of the energy on the $n + k$ spins as an RBM. It is a product of a visible-bias factor and one factor $e^{J x_a x_b}$ for each edge, each with one hidden unit, and a product of RBMs is an RBM.
 \end{proof}
 
 \begin{lemma}[Phase gadget and Fusion Rules I and II]
@@ -41,7 +41,7 @@ For every angle $\theta \in \R$, the phase weight $W_\theta(x, h) = -\frac{\log 
 \end{lemma}
 \begin{proof}
 \leanok
-Direct evaluation on $x_1, x_2 \in \{0,1\}$ verifies the phase gadget. Fusion Rule I promotes the contracted port to a new deep neuron coupled to the two constituent hidden layers; Fusion Rule II embeds both DBMs on the combined visible register and takes their pointwise product.
+Direct evaluation on $x_1, x_2 \in \{0,1\}$ verifies the phase gadget. For the fusion rules, write each DBM as an RBM on visible and deep units, summed over the deep units. Fusion Rule I promotes the contracted port to a new deep neuron coupled to the two constituent hidden layers; Fusion Rule II embeds both DBMs on the combined visible register and takes their pointwise product.
 \end{proof}
 
 \section{Quantum circuits and tensor networks as exact DBMs}
@@ -67,7 +67,7 @@ Every translation-invariant periodic Matrix Product State on $n \ge 1$ qubits wi
 \end{theorem}
 \begin{proof}
 \leanok
-Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units (see the companion paper-gap note on the direct Walsh--RBM route). Wiring all vertex gadgets onto the shared visible and virtual deep spins yields a general factor-graph-to-DBM contraction. The trace of an ordered product of site-dependent matrices is such a contraction, over closed paths of bond indices; periodic MPS are the translation-invariant instance, and the strings of Theorem~\ref{thm:ansatz-hierarchy} are the general one. Finite-graph PEPS are factor graphs directly.
+Encode each virtual bond of dimension $\le 2^k$ into $k$ binary deep spins (padding out-of-range virtual indices by $0$). For each vertex tensor $T : \{0,1\}^c \to \C$, shift $T$ onto a strictly nonvanishing lift $F(x, s)$ on $c + 1$ bits (adding a selector deep bit $s \in \{0,1\}$ with $F(x, 0) + F(x, 1) = T(x)$), expand $\log F$ via Walsh--Hadamard inversion, and realize each multi-spin interaction by $2$ complex hidden units (see the companion paper-gap note on the direct Walsh--RBM route). The product of these RBMs, with their inputs connected to the visible, virtual, and selector spins, is an RBM; summing over the virtual and selector spins gives the DBM of a general factor graph. The trace of an ordered product of site-dependent matrices is such a contraction, over closed paths of bond indices; periodic MPS are the translation-invariant instance, and the strings of Theorem~\ref{thm:ansatz-hierarchy} are the general one. Finite-graph PEPS are factor graphs directly.
 \end{proof}
 
 \section{Gapped local Hamiltonians and ground-state DBM approximation}

@@ -114,150 +114,23 @@ theorem fusionRuleI_eval {n₁ n₂ m₁ m₂ d₁ d₂ : ℕ}
     (v₁ : Fin n₁ → Fin 2) (v₂ : Fin n₂ → Fin 2) :
     (fusionRuleI dbm₁ dbm₂).eval (Fin.append v₁ v₂) =
       ∑ x : Fin 2, dbm₁.eval (Fin.snoc v₁ x) * dbm₂.eval (Fin.cons x v₂) := by
-  unfold DeepBM.eval
-  let eH : (Fin m₁ → Fin 2) × (Fin m₂ → Fin 2) ≃ (Fin (m₁ + m₂) → Fin 2) :=
-    { toFun := fun p => Fin.append p.1 p.2
-      invFun := fun h => (fun j => h (Fin.castAdd m₂ j), fun j => h (Fin.natAdd m₁ j))
-      left_inv := fun ⟨h₁, h₂⟩ =>
-        Prod.ext (funext fun j => by simp) (funext fun j => by simp)
-      right_inv := fun h => funext fun j =>
-        Fin.addCases (fun a => by simp) (fun b => by simp) j }
-  let eD : ((Fin d₁ → Fin 2) × (Fin d₂ → Fin 2)) × Fin 2 ≃ (Fin (d₁ + d₂ + 1) → Fin 2) :=
-    { toFun := fun p => Fin.snoc (Fin.append p.1.1 p.1.2) p.2
-      invFun := fun d =>
-        ((fun k => d (Fin.castAdd d₂ k).castSucc, fun k => d (Fin.natAdd d₁ k).castSucc),
-          d (Fin.last (d₁ + d₂)))
-      left_inv := fun ⟨⟨u₁, u₂⟩, x⟩ => by
-        refine Prod.ext (Prod.ext (funext fun k => ?_) (funext fun k => ?_)) ?_
-        · simp only [Fin.snoc_castSucc, Fin.append_left]
-        · simp only [Fin.snoc_castSucc, Fin.append_right]
-        · simp only [Fin.snoc_last]
-      right_inv := fun d => funext fun k =>
-        Fin.lastCases (by simp only [Fin.snoc_last])
-          (fun k' => by
-            simp only [Fin.snoc_castSucc]
-            exact Fin.addCases (fun a => by simp only [Fin.append_left])
-              (fun b => by simp only [Fin.append_right]) k') k }
-  rw [← Fintype.sum_equiv eH _ _ (fun _ => rfl), Fintype.sum_prod_type]
-  simp_rw [← Fintype.sum_equiv eD _ _ (fun _ => rfl), Fintype.sum_prod_type]
-  have hterm : ∀ (h₁ : Fin m₁ → Fin 2) (h₂ : Fin m₂ → Fin 2)
-      (u₁ : Fin d₁ → Fin 2) (u₂ : Fin d₂ → Fin 2) (x : Fin 2),
-      Complex.exp
-        ((∑ i : Fin (n₁ + n₂), (fusionRuleI dbm₁ dbm₂).visBias i * bitVal (Fin.append v₁ v₂ i)) +
-         (∑ j : Fin (m₁ + m₂), (fusionRuleI dbm₁ dbm₂).hidBias j * bitVal (eH (h₁, h₂) j)) +
-         (∑ k : Fin (d₁ + d₂ + 1),
-            (fusionRuleI dbm₁ dbm₂).deepBias k * bitVal (eD ((u₁, u₂), x) k)) +
-         (∑ j : Fin (m₁ + m₂), ∑ i : Fin (n₁ + n₂),
-            (fusionRuleI dbm₁ dbm₂).visHid j i * bitVal (eH (h₁, h₂) j) *
-              bitVal (Fin.append v₁ v₂ i)) +
-         (∑ k : Fin (d₁ + d₂ + 1), ∑ j : Fin (m₁ + m₂),
-            (fusionRuleI dbm₁ dbm₂).hidDeep k j * bitVal (eD ((u₁, u₂), x) k) *
-              bitVal (eH (h₁, h₂) j))) =
-      Complex.exp
-        ((∑ i : Fin (n₁ + 1),
-            dbm₁.visBias i * bitVal ((Fin.snoc v₁ x : Fin (n₁ + 1) → Fin 2) i)) +
-         (∑ j : Fin m₁, dbm₁.hidBias j * bitVal (h₁ j)) +
-         (∑ k : Fin d₁, dbm₁.deepBias k * bitVal (u₁ k)) +
-         (∑ j : Fin m₁, ∑ i : Fin (n₁ + 1),
-            dbm₁.visHid j i * bitVal (h₁ j) *
-              bitVal ((Fin.snoc v₁ x : Fin (n₁ + 1) → Fin 2) i)) +
-         (∑ k : Fin d₁, ∑ j : Fin m₁, dbm₁.hidDeep k j * bitVal (u₁ k) * bitVal (h₁ j))) *
-      Complex.exp
-        ((∑ i : Fin (n₂ + 1),
-            dbm₂.visBias i * bitVal ((Fin.cons x v₂ : Fin (n₂ + 1) → Fin 2) i)) +
-         (∑ j : Fin m₂, dbm₂.hidBias j * bitVal (h₂ j)) +
-         (∑ k : Fin d₂, dbm₂.deepBias k * bitVal (u₂ k)) +
-         (∑ j : Fin m₂, ∑ i : Fin (n₂ + 1),
-            dbm₂.visHid j i * bitVal (h₂ j) *
-              bitVal ((Fin.cons x v₂ : Fin (n₂ + 1) → Fin 2) i)) +
-         (∑ k : Fin d₂, ∑ j : Fin m₂, dbm₂.hidDeep k j * bitVal (u₂ k) * bitVal (h₂ j))) := by
-    intro h₁ h₂ u₁ u₂ x
-    rw [← Complex.exp_add]
-    congr 1
-    dsimp only [fusionRuleI, eH, eD]
-    rw [Fin.sum_univ_castSucc (n := d₁ + d₂), Fin.sum_univ_castSucc (n := d₁ + d₂)]
-    rw [Fin.sum_univ_add (a := n₁), Fin.sum_univ_add (a := m₁), Fin.sum_univ_add (a := d₁),
-      Fin.sum_univ_add (a := m₁), Fin.sum_univ_add (a := d₁), Fin.sum_univ_add (a := m₁)]
-    rw [Fin.sum_univ_castSucc (n := n₁), Fin.sum_univ_succ (n := n₂)]
-    simp only [Equiv.coe_fn_mk, Fin.append_left, Fin.append_right, Fin.snoc_castSucc, Fin.snoc_last,
-      Fin.cons_zero, Fin.cons_succ, Fin.addCases_left, Fin.addCases_right,
-      Fin.lastCases_last, Fin.lastCases_castSucc]
-    have hvh1 : ∀ j : Fin m₁,
-        (∑ i : Fin (n₁ + n₂),
-          Fin.addCases (fun i => dbm₁.visHid j i.castSucc) (fun _ => 0) i *
-            bitVal (h₁ j) * bitVal (Fin.append v₁ v₂ i)) =
-        ∑ i : Fin n₁, dbm₁.visHid j i.castSucc * bitVal (h₁ j) * bitVal (v₁ i) := by
-      intro j; rw [Fin.sum_univ_add]; simp
-    have hvh2 : ∀ j : Fin m₂,
-        (∑ i : Fin (n₁ + n₂),
-          Fin.addCases (fun _ => 0) (fun i => dbm₂.visHid j i.succ) i *
-            bitVal (h₂ j) * bitVal (Fin.append v₁ v₂ i)) =
-        ∑ i : Fin n₂, dbm₂.visHid j i.succ * bitVal (h₂ j) * bitVal (v₂ i) := by
-      intro j; rw [Fin.sum_univ_add]; simp
-    have hhd1 : ∀ k : Fin d₁,
-        (∑ j : Fin (m₁ + m₂),
-          Fin.addCases (fun j => dbm₁.hidDeep k j) (fun _ => 0) j *
-            bitVal (u₁ k) * bitVal (Fin.append h₁ h₂ j)) =
-        ∑ j : Fin m₁, dbm₁.hidDeep k j * bitVal (u₁ k) * bitVal (h₁ j) := by
-      intro k; rw [Fin.sum_univ_add]; simp
-    have hhd2 : ∀ k : Fin d₂,
-        (∑ j : Fin (m₁ + m₂),
-          Fin.addCases (fun _ => 0) (fun j => dbm₂.hidDeep k j) j *
-            bitVal (u₂ k) * bitVal (Fin.append h₁ h₂ j)) =
-        ∑ j : Fin m₂, dbm₂.hidDeep k j * bitVal (u₂ k) * bitVal (h₂ j) := by
-      intro k; rw [Fin.sum_univ_add]; simp
-    have hr1 : ∀ j : Fin m₁,
-        (∑ i : Fin (n₁ + 1),
-          dbm₁.visHid j i * bitVal (h₁ j) * bitVal ((Fin.snoc v₁ x : Fin (n₁ + 1) → Fin 2) i)) =
-        (∑ i : Fin n₁, dbm₁.visHid j i.castSucc * bitVal (h₁ j) * bitVal (v₁ i)) +
-        dbm₁.visHid j (Fin.last n₁) * bitVal (h₁ j) * bitVal x := by
-      intro j; rw [Fin.sum_univ_castSucc]; simp
-    have hr2 : ∀ j : Fin m₂,
-        (∑ i : Fin (n₂ + 1),
-          dbm₂.visHid j i * bitVal (h₂ j) * bitVal ((Fin.cons x v₂ : Fin (n₂ + 1) → Fin 2) i)) =
-        dbm₂.visHid j 0 * bitVal (h₂ j) * bitVal x +
-        (∑ i : Fin n₂, dbm₂.visHid j i.succ * bitVal (h₂ j) * bitVal (v₂ i)) := by
-      intro j; rw [Fin.sum_univ_succ]; simp
-    simp_rw [hvh1, hvh2, hhd1, hhd2, hr1, hr2, Finset.sum_add_distrib]
-    have hc1 : (∑ j : Fin m₁, dbm₁.visHid j (Fin.last n₁) * bitVal x * bitVal (h₁ j)) =
-        ∑ j : Fin m₁, dbm₁.visHid j (Fin.last n₁) * bitVal (h₁ j) * bitVal x :=
-      Finset.sum_congr rfl fun j _ => by ring
-    have hc2 : (∑ j : Fin m₂, dbm₂.visHid j 0 * bitVal x * bitVal (h₂ j)) =
-        ∑ j : Fin m₂, dbm₂.visHid j 0 * bitVal (h₂ j) * bitVal x :=
-      Finset.sum_congr rfl fun j _ => by ring
-    rw [hc1, hc2]
-    ring
-  simp_rw [hterm]
-  -- Swap `x : Fin 2` to the outermost sum and factor the remaining sums.
-  have hswap :
-      ∀ (A : Fin 2 → (Fin m₁ → Fin 2) → (Fin d₁ → Fin 2) → ℂ)
-        (B : Fin 2 → (Fin m₂ → Fin 2) → (Fin d₂ → Fin 2) → ℂ),
-        (∑ h₁, ∑ h₂, ∑ u₁, ∑ u₂, ∑ x, A x h₁ u₁ * B x h₂ u₂) =
-        ∑ x : Fin 2, (∑ h₁, ∑ u₁, A x h₁ u₁) * (∑ h₂, ∑ u₂, B x h₂ u₂) := by
-    intro A B
-    trans (∑ h₁, ∑ h₂, ∑ x, ∑ u₁, ∑ u₂, A x h₁ u₁ * B x h₂ u₂)
-    · refine Finset.sum_congr rfl fun h₁ _ => Finset.sum_congr rfl fun h₂ _ => ?_
-      trans (∑ u₁, ∑ x, ∑ u₂, A x h₁ u₁ * B x h₂ u₂)
-      · refine Finset.sum_congr rfl fun u₁ _ => Finset.sum_comm
-      · exact Finset.sum_comm
-    · trans (∑ x, ∑ h₁, ∑ h₂, ∑ u₁, ∑ u₂, A x h₁ u₁ * B x h₂ u₂)
-      · trans (∑ h₁, ∑ x, ∑ h₂, ∑ u₁, ∑ u₂, A x h₁ u₁ * B x h₂ u₂)
-        · refine Finset.sum_congr rfl fun h₁ _ => Finset.sum_comm
-        · exact Finset.sum_comm
-      · refine Finset.sum_congr rfl fun x _ => ?_
-        calc
-          (∑ h₁, ∑ h₂, ∑ u₁, ∑ u₂, A x h₁ u₁ * B x h₂ u₂)
-              = ∑ h₁, ∑ h₂, (∑ u₁, A x h₁ u₁) * (∑ u₂, B x h₂ u₂) := by
-                  refine Finset.sum_congr rfl fun h₁ _ => Finset.sum_congr rfl fun h₂ _ => ?_
-                  rw [Finset.sum_mul]
-                  refine Finset.sum_congr rfl fun u₁ _ => (Finset.mul_sum _ _ _).symm
-          _ = (∑ h₁, ∑ u₁, A x h₁ u₁) * (∑ h₂, ∑ u₂, B x h₂ u₂) := by
-                rw [Finset.sum_mul]
-                refine Finset.sum_congr rfl fun h₁ _ => (Finset.mul_sum _ _ _).symm
-  rw [hswap]
-  dsimp only [fusionRuleI]
-  rw [Complex.exp_add, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun x _ => by ring
+  simp only [DeepBM.eval_eq_sum, Finset.sum_mul_sum]
+  rw [← (Fin.snocEquiv fun _ : Fin (d₁ + d₂ + 1) => Fin 2).sum_comp, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  rw [← (Fin.appendEquiv d₁ d₂).sum_comp, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun u₁ _ => Finset.sum_congr rfl fun u₂ _ => ?_
+  simp only [BinaryRBM.eval_eq_prod, BinaryRBM.theta, DeepBM.toRBM, fusionRuleI, Fin.appendEquiv,
+    Fin.snocEquiv_apply, Equiv.coe_fn_mk, Fin.sum_univ_add (a := n₁) (b := n₂),
+    Fin.sum_univ_add (a := n₁ + n₂), Fin.sum_univ_add (a := n₁ + 1),
+    Fin.sum_univ_add (a := n₂ + 1), Fin.sum_univ_castSucc (n := d₁ + d₂),
+    Fin.sum_univ_add (a := d₁), Fin.sum_univ_castSucc (n := n₁), Fin.sum_univ_succ (n := n₂),
+    Fin.prod_univ_add, Fin.append_left, Fin.append_right, Fin.snoc_castSucc, Fin.snoc_last,
+    Fin.cons_zero, Fin.cons_succ, Fin.addCases_left, Fin.addCases_right, Fin.lastCases_last,
+    Fin.lastCases_castSucc, add_mul, zero_mul, Finset.sum_const_zero, Complex.exp_add,
+    Complex.exp_zero, mul_one, one_mul]
+  ring_nf
+  exact congrArg₂ _ (congrArg _ (Finset.prod_congr rfl fun _ _ => by ring))
+    (Finset.prod_congr rfl fun _ _ => by ring)
 
 /-- **Gao--Duan Fusion Rule II**: multiplying two DBMs along a shared visible port
 `x` (`v₁` of length `n₁`, shared `x`, `v₂` of length `n₂`) yields a
@@ -291,40 +164,11 @@ theorem fusionRuleII_eval {n₁ n₂ m₁ m₂ d₁ d₂ : ℕ}
     (v₁ : Fin n₁ → Fin 2) (x : Fin 2) (v₂ : Fin n₂ → Fin 2) :
     (fusionRuleII dbm₁ dbm₂).eval (Fin.append (Fin.snoc v₁ x) v₂) =
       dbm₁.eval (Fin.snoc v₁ x) * dbm₂.eval (Fin.cons x v₂) := by
-  unfold fusionRuleII
-  rw [DeepBM.eval_mul]
-  congr 1
-  · unfold DeepBM.eval
-    congr 1; refine Finset.sum_congr rfl fun h _ => Finset.sum_congr rfl fun d _ => ?_
-    congr 1
-    rw [Fin.sum_univ_add (a := n₁ + 1)]
-    have hvh : ∀ j : Fin m₁,
-        (∑ i : Fin (n₁ + 1 + n₂),
-          Fin.addCases (dbm₁.visHid j) (fun _ => 0) i * bitVal (h j) *
-            bitVal (Fin.append (Fin.snoc v₁ x) v₂ i)) =
-        ∑ i : Fin (n₁ + 1),
-          dbm₁.visHid j i * bitVal (h j) * bitVal ((Fin.snoc v₁ x : Fin (n₁ + 1) → Fin 2) i) := by
-      intro j; rw [Fin.sum_univ_add]; simp
-    simp_rw [hvh]
-    simp
-  · unfold DeepBM.eval
-    congr 1; refine Finset.sum_congr rfl fun h _ => Finset.sum_congr rfl fun d _ => ?_
-    congr 1
-    rw [Fin.sum_univ_add (a := n₁ + 1), Fin.sum_univ_castSucc (n := n₁),
-      Fin.sum_univ_succ (n := n₂)]
-    have hvh : ∀ j : Fin m₂,
-        (∑ i : Fin (n₁ + 1 + n₂),
-          Fin.addCases (Fin.lastCases (dbm₂.visHid j 0) (fun _ => 0))
-            (fun i => dbm₂.visHid j i.succ) i * bitVal (h j) *
-            bitVal (Fin.append (Fin.snoc v₁ x) v₂ i)) =
-        ∑ i : Fin (n₂ + 1),
-          dbm₂.visHid j i * bitVal (h j) * bitVal ((Fin.cons x v₂ : Fin (n₂ + 1) → Fin 2) i) := by
-      intro j
-      rw [Fin.sum_univ_add (a := n₁ + 1), Fin.sum_univ_castSucc (n := n₁),
-        Fin.sum_univ_succ (n := n₂)]
-      simp
-    simp_rw [hvh]
-    simp
+  rw [fusionRuleII, DeepBM.eval_mul]
+  simp only [DeepBM.eval, Fin.sum_univ_add (a := n₁ + 1), Fin.sum_univ_castSucc (n := n₁),
+    Fin.sum_univ_succ (n := n₂), Fin.addCases_left, Fin.addCases_right, Fin.lastCases_last,
+    Fin.lastCases_castSucc, Fin.append_left, Fin.append_right, Fin.snoc_castSucc, Fin.snoc_last,
+    Fin.cons_zero, Fin.cons_succ, zero_mul, Finset.sum_const_zero, add_zero, zero_add]
 
 /-! ### Exact Representations of Arbitrary Functions -/
 
@@ -334,19 +178,11 @@ theorem exactNonvanishing_rbm {c : ℕ} (F : (Fin c → Fin 2) → ℂ)
     (hF : ∀ v : Fin c → Fin 2, F v ≠ 0) :
     ∃ rbm : BinaryRBM c (2 * 2 ^ c), ∀ v : Fin c → Fin 2, rbm.eval v = F v := by
   let g : (Fin c → Fin 2) → ℂ := fun v => Complex.log (F v)
-  let l : List (Finset (Fin c)) := (Finset.univ : Finset (Finset (Fin c))).toList
-  have hlen : 2 * l.length = 2 * 2 ^ c := by
-    simp [l, Fintype.card_finset]
-  rcases spinInteraction_list_rbm (spinWalshCoeff g) l with ⟨srbm, hsrbm⟩
-  rw [← hlen]
-  refine ⟨spinToBinary srbm, fun v => ?_⟩
-  rw [spinToBinary_eval, hsrbm v]
-  have hprod :
-      (l.map fun S => Complex.exp (spinWalshCoeff g S * ∏ i ∈ S, spinVal (v i))).prod =
-      ∏ S : Finset (Fin c), Complex.exp (spinWalshCoeff g S * ∏ i ∈ S, spinVal (v i)) := by
-    rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList Finset.univ, Multiset.map_coe,
-      Multiset.prod_coe]
-  rw [hprod, ← Complex.exp_sum, spinWalsh_inversion g v, Complex.exp_log (hF v)]
+  obtain ⟨r, hr⟩ := SpinRBM.exists_finset_prod Finset.univ _ fun S _ =>
+    spinInteractionRBM S (spinWalshCoeff g S)
+  rw [show 2 * 2 ^ c = 2 * (Finset.univ : Finset (Finset (Fin c))).card by simp]
+  exact ⟨spinToBinary r, fun v => by
+    rw [spinToBinary_eval, hr, ← Complex.exp_sum, spinWalsh_inversion g v, Complex.exp_log (hF v)]⟩
 
 /-- Nonvanishing lift of an arbitrary function `T : (Fin c → Fin 2) → ℂ` onto
 `Fin (c + 1) → Fin 2` by adding a strictly positive shift `R = 1 + ∑ x, ‖T x‖`
@@ -388,45 +224,10 @@ theorem exactFunction_to_dbm {c : ℕ} (T : (Fin c → Fin 2) → ℂ) :
     ∃ dbm : DeepBM c (4 * 2 ^ c) 1, ∀ v : Fin c → Fin 2, dbm.eval v = T v := by
   rcases exactNonvanishing_rbm (nonvanishingShift T) (nonvanishingShift_ne_zero T) with
     ⟨rbm, hrbm⟩
-  have hm : 2 * 2 ^ (c + 1) = 4 * 2 ^ c := by ring
-  rw [← hm]
-  let dbm : DeepBM c (2 * 2 ^ (c + 1)) 1 :=
-    { scale := rbm.scale
-      visBias := fun i => rbm.visBias i.castSucc
-      hidBias := rbm.hidBias
-      deepBias := fun _ => rbm.visBias (Fin.last c)
-      visHid := fun j i => rbm.weights j i.castSucc
-      hidDeep := fun _ j => rbm.weights j (Fin.last c) }
-  refine ⟨dbm, fun v => ?_⟩
-  have hsum : dbm.eval v = ∑ s : Fin 2, rbm.eval (Fin.snoc v s) := by
-    unfold DeepBM.eval BinaryRBM.eval
-    dsimp only [dbm]
-    rw [Finset.sum_comm, Finset.mul_sum]
-    have hd : ∀ f : (Fin 1 → Fin 2) → ℂ,
-        (∑ d : Fin 1 → Fin 2, f d) = ∑ s : Fin 2, f (fun _ => s) := fun f =>
-      Fintype.sum_equiv (Equiv.funUnique (Fin 1) (Fin 2)) _ _ fun d => by
-        congr 1; ext i; fin_cases i; rfl
-    rw [hd]
-    refine Finset.sum_congr rfl fun s _ => ?_
-    congr 1
-    refine Finset.sum_congr rfl fun h _ => ?_
-    congr 1
-    rw [Fin.sum_univ_castSucc (n := c)]
-    simp only [Fin.snoc_castSucc, Fin.snoc_last, Fin.sum_univ_one]
-    have hw : ∀ j : Fin (2 * 2 ^ (c + 1)),
-        (∑ i : Fin (c + 1),
-          rbm.weights j i * bitVal (h j) * bitVal ((Fin.snoc v s : Fin (c + 1) → Fin 2) i)) =
-        (∑ i : Fin c, rbm.weights j i.castSucc * bitVal (h j) * bitVal (v i)) +
-        rbm.weights j (Fin.last c) * bitVal s * bitVal (h j) := by
-      intro j
-      rw [Fin.sum_univ_castSucc]
-      simp only [Fin.snoc_castSucc, Fin.snoc_last]
-      ring
-    simp_rw [hw, Finset.sum_add_distrib]
-    ring
-  rw [hsum]
-  simp_rw [hrbm]
-  exact nonvanishingShift_sum T v
+  rw [show 4 * 2 ^ c = 2 * 2 ^ (c + 1) by ring]
+  refine ⟨DeepBM.ofRBM rbm, fun v => ?_⟩
+  rw [DeepBM.eval_ofRBM, ← nonvanishingShift_sum T v, ← (Equiv.funUnique (Fin 1) (Fin 2)).sum_comp]
+  exact Finset.sum_congr rfl fun d _ => by rw [hrbm, Fin.append_right_eq_snoc]; rfl
 
 end DBM
 end RigorousNN

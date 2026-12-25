@@ -48,6 +48,16 @@ lemma bitVal_eq_spinVal (b : Fin 2) : bitVal b = (spinVal b + 1) / 2 := by
 lemma spinVal_eq_bitVal (b : Fin 2) : spinVal b = 2 * bitVal b - 1 := by
   rfl
 
+/-- Move the coefficients of a linear form along a map `f` of index sets. -/
+def pushCoeff {ι κ : Type*} [Fintype ι] [DecidableEq κ] (f : ι → κ) (b : ι → ℂ) (i : κ) : ℂ :=
+  ∑ p with f p = i, b p
+
+lemma sum_pushCoeff_mul {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq κ] (f : ι → κ)
+    (b : ι → ℂ) (x : κ → ℂ) : ∑ i, pushCoeff f b i * x i = ∑ p, b p * x (f p) := by
+  simp only [pushCoeff, Finset.sum_mul, Finset.sum_filter]
+  rw [Finset.sum_comm]
+  simp
+
 /-- A complex-valued Restricted Boltzmann Machine in the binary `{0, 1}` basis
 with `n` visible units and `m` hidden units. -/
 structure BinaryRBM (n m : ℕ) where
@@ -136,26 +146,64 @@ def BinaryRBM.mul {n m₁ m₂ : ℕ}
 theorem BinaryRBM.eval_mul {n m₁ m₂ : ℕ}
     (rbm₁ : BinaryRBM n m₁) (rbm₂ : BinaryRBM n m₂) (v : Fin n → Fin 2) :
     (rbm₁.mul rbm₂).eval v = rbm₁.eval v * rbm₂.eval v := by
-  rw [BinaryRBM.eval_eq_prod, BinaryRBM.eval_eq_prod, BinaryRBM.eval_eq_prod]
-  have hvis :
-      (rbm₁.scale + rbm₂.scale) + ∑ i : Fin n, (rbm₁.visBias i + rbm₂.visBias i) * bitVal (v i) =
-      (rbm₁.scale + ∑ i : Fin n, rbm₁.visBias i * bitVal (v i)) +
-      (rbm₂.scale + ∑ i : Fin n, rbm₂.visBias i * bitVal (v i)) := by
-    simp only [add_mul, Finset.sum_add_distrib]
-    ring
-  have hprod :
-      (∏ j : Fin (m₁ + m₂), (1 + Complex.exp ((rbm₁.mul rbm₂).theta v j))) =
-      (∏ j : Fin m₁, (1 + Complex.exp (rbm₁.theta v j))) *
-      (∏ j : Fin m₂, (1 + Complex.exp (rbm₂.theta v j))) := by
-    rw [Fin.prod_univ_add]
-    congr 1
-    · congr 1; ext j; simp [BinaryRBM.theta, BinaryRBM.mul]
-    · congr 1; ext j; simp [BinaryRBM.theta, BinaryRBM.mul]
-  change Complex.exp ((rbm₁.scale + rbm₂.scale) +
-      ∑ i : Fin n, (rbm₁.visBias i + rbm₂.visBias i) * bitVal (v i)) *
-      ∏ j : Fin (m₁ + m₂), (1 + Complex.exp ((rbm₁.mul rbm₂).theta v j)) = _
-  rw [hvis, Complex.exp_add, hprod]
+  simp only [BinaryRBM.eval_eq_prod, BinaryRBM.theta, BinaryRBM.mul, add_mul,
+    Finset.sum_add_distrib, Fin.prod_univ_add, Fin.append_left, Fin.append_right, Complex.exp_add]
   ring
+
+/-- Connect the visible unit `p` of an RBM to the unit `f p` of a larger system. The map `f` need
+not be injective. -/
+def BinaryRBM.comap {n c m : ℕ} (rbm : BinaryRBM c m) (f : Fin c → Fin n) : BinaryRBM n m where
+  scale := rbm.scale
+  visBias := pushCoeff f rbm.visBias
+  hidBias := rbm.hidBias
+  weights := fun j => pushCoeff f (rbm.weights j)
+
+@[simp] lemma BinaryRBM.eval_comap {n c m : ℕ} (rbm : BinaryRBM c m) (f : Fin c → Fin n)
+    (v : Fin n → Fin 2) : (rbm.comap f).eval v = rbm.eval (v ∘ f) := by
+  simp only [BinaryRBM.eval_eq_prod, BinaryRBM.theta, BinaryRBM.comap, Function.comp_apply,
+    sum_pushCoeff_mul f _ fun i => bitVal (v i)]
+
+/-- A finite product of RBMs is an RBM. -/
+lemma BinaryRBM.exists_prod {n K : ℕ} (m : Fin K → ℕ) (rbm : (u : Fin K) → BinaryRBM n (m u)) :
+    ∃ r : BinaryRBM n (∑ u, m u), ∀ v, r.eval v = ∏ u, (rbm u).eval v := by
+  induction K with
+  | zero => exact ⟨BinaryRBM.one n, fun v => (BinaryRBM.eval_one n v).trans (by simp)⟩
+  | succ K ih =>
+    obtain ⟨r, hr⟩ := ih _ fun u => rbm u.castSucc
+    rw [Fin.sum_univ_castSucc]
+    exact ⟨r.mul (rbm (Fin.last K)), fun v => by
+      rw [BinaryRBM.eval_mul, hr, Fin.prod_univ_castSucc]⟩
+
+/-- A product over a finite set of factors with at most `k` hidden units each. -/
+lemma BinaryRBM.exists_finset_prod_le {ι : Type*} {n k : ℕ} (s : Finset ι)
+    (F : ι → (Fin n → Fin 2) → ℂ)
+    (h : ∀ i ∈ s, ∃ (m : ℕ) (r : BinaryRBM n m), m ≤ k ∧ ∀ v, r.eval v = F i v) :
+    ∃ (m : ℕ) (r : BinaryRBM n m), m ≤ k * s.card ∧ ∀ v, r.eval v = ∏ i ∈ s, F i v := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => exact ⟨0, BinaryRBM.one n, by simp, by simp⟩
+  | insert a s ha ih =>
+    obtain ⟨m, r, hm, hr⟩ := ih fun i hi => h i (Finset.mem_insert_of_mem hi)
+    obtain ⟨m', r', hm', hr'⟩ := h a (Finset.mem_insert_self a s)
+    refine ⟨m + m', r.mul r', ?_, fun v => ?_⟩
+    · rw [Finset.card_insert_of_notMem ha, mul_add_one]
+      omega
+    · rw [BinaryRBM.eval_mul, hr, hr', Finset.prod_insert ha, mul_comm]
+
+/-- A product over a finite set of factors with `k` hidden units each. -/
+lemma BinaryRBM.exists_finset_prod {ι : Type*} {n k : ℕ} (s : Finset ι)
+    (F : ι → (Fin n → Fin 2) → ℂ)
+    (h : ∀ i ∈ s, ∃ r : BinaryRBM n k, ∀ v, r.eval v = F i v) :
+    ∃ r : BinaryRBM n (k * s.card), ∀ v, r.eval v = ∏ i ∈ s, F i v := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => exact ⟨BinaryRBM.one n, by simp⟩
+  | insert a s ha ih =>
+    obtain ⟨r, hr⟩ := ih fun i hi => h i (Finset.mem_insert_of_mem hi)
+    obtain ⟨r', hr'⟩ := h a (Finset.mem_insert_self a s)
+    rw [Finset.card_insert_of_notMem ha, mul_add_one]
+    exact ⟨r.mul r', fun v => by
+      rw [BinaryRBM.eval_mul, hr, hr', Finset.prod_insert ha, mul_comm]⟩
 
 /-- A complex-valued Restricted Boltzmann Machine in the spin `{-1, +1}` basis. -/
 structure SpinRBM (n m : ℕ) where
@@ -245,27 +293,53 @@ def SpinRBM.mul {n m₁ m₂ : ℕ}
 theorem SpinRBM.eval_mul {n m₁ m₂ : ℕ}
     (rbm₁ : SpinRBM n m₁) (rbm₂ : SpinRBM n m₂) (v : Fin n → Fin 2) :
     (rbm₁.mul rbm₂).eval v = rbm₁.eval v * rbm₂.eval v := by
-  rw [SpinRBM.eval_eq_prod, SpinRBM.eval_eq_prod, SpinRBM.eval_eq_prod]
-  have hvis :
-      (rbm₁.scale + rbm₂.scale) +
-        ∑ i : Fin n, (rbm₁.visBias i + rbm₂.visBias i) * spinVal (v i) =
-      (rbm₁.scale + ∑ i : Fin n, rbm₁.visBias i * spinVal (v i)) +
-      (rbm₂.scale + ∑ i : Fin n, rbm₂.visBias i * spinVal (v i)) := by
-    simp only [add_mul, Finset.sum_add_distrib]
-    ring
-  have hprod :
-      (∏ j : Fin (m₁ + m₂), (2 * Complex.cosh ((rbm₁.mul rbm₂).theta v j))) =
-      (∏ j : Fin m₁, (2 * Complex.cosh (rbm₁.theta v j))) *
-      (∏ j : Fin m₂, (2 * Complex.cosh (rbm₂.theta v j))) := by
-    rw [Fin.prod_univ_add]
-    congr 1
-    · congr 1; ext j; simp [SpinRBM.theta, SpinRBM.mul]
-    · congr 1; ext j; simp [SpinRBM.theta, SpinRBM.mul]
-  change Complex.exp ((rbm₁.scale + rbm₂.scale) +
-      ∑ i : Fin n, (rbm₁.visBias i + rbm₂.visBias i) * spinVal (v i)) *
-      ∏ j : Fin (m₁ + m₂), (2 * Complex.cosh ((rbm₁.mul rbm₂).theta v j)) = _
-  rw [hvis, Complex.exp_add, hprod]
+  simp only [SpinRBM.eval_eq_prod, SpinRBM.theta, SpinRBM.mul, add_mul,
+    Finset.sum_add_distrib, Fin.prod_univ_add, Fin.append_left, Fin.append_right, Complex.exp_add]
   ring
+
+/-- Connect the visible spin `p` of an RBM to the spin `f p` of a larger system. The map `f` need
+not be injective. -/
+def SpinRBM.comap {n c m : ℕ} (rbm : SpinRBM c m) (f : Fin c → Fin n) : SpinRBM n m where
+  scale := rbm.scale
+  visBias := pushCoeff f rbm.visBias
+  hidBias := rbm.hidBias
+  weights := fun j => pushCoeff f (rbm.weights j)
+
+@[simp] lemma SpinRBM.eval_comap {n c m : ℕ} (rbm : SpinRBM c m) (f : Fin c → Fin n)
+    (v : Fin n → Fin 2) : (rbm.comap f).eval v = rbm.eval (v ∘ f) := by
+  simp only [SpinRBM.eval_eq_prod, SpinRBM.theta, SpinRBM.comap, Function.comp_apply,
+    sum_pushCoeff_mul f _ fun i => spinVal (v i)]
+
+/-- A product over a finite set of factors with at most `k` hidden units each. -/
+lemma SpinRBM.exists_finset_prod_le {ι : Type*} {n k : ℕ} (s : Finset ι)
+    (F : ι → (Fin n → Fin 2) → ℂ)
+    (h : ∀ i ∈ s, ∃ (m : ℕ) (r : SpinRBM n m), m ≤ k ∧ ∀ v, r.eval v = F i v) :
+    ∃ (m : ℕ) (r : SpinRBM n m), m ≤ k * s.card ∧ ∀ v, r.eval v = ∏ i ∈ s, F i v := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => exact ⟨0, SpinRBM.one n, by simp, by simp⟩
+  | insert a s ha ih =>
+    obtain ⟨m, r, hm, hr⟩ := ih fun i hi => h i (Finset.mem_insert_of_mem hi)
+    obtain ⟨m', r', hm', hr'⟩ := h a (Finset.mem_insert_self a s)
+    refine ⟨m + m', r.mul r', ?_, fun v => ?_⟩
+    · rw [Finset.card_insert_of_notMem ha, mul_add_one]
+      omega
+    · rw [SpinRBM.eval_mul, hr, hr', Finset.prod_insert ha, mul_comm]
+
+/-- A product over a finite set of factors with `k` hidden units each. -/
+lemma SpinRBM.exists_finset_prod {ι : Type*} {n k : ℕ} (s : Finset ι)
+    (F : ι → (Fin n → Fin 2) → ℂ)
+    (h : ∀ i ∈ s, ∃ r : SpinRBM n k, ∀ v, r.eval v = F i v) :
+    ∃ r : SpinRBM n (k * s.card), ∀ v, r.eval v = ∏ i ∈ s, F i v := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => exact ⟨SpinRBM.one n, by simp⟩
+  | insert a s ha ih =>
+    obtain ⟨r, hr⟩ := ih fun i hi => h i (Finset.mem_insert_of_mem hi)
+    obtain ⟨r', hr'⟩ := h a (Finset.mem_insert_self a s)
+    rw [Finset.card_insert_of_notMem ha, mul_add_one]
+    exact ⟨r.mul r', fun v => by
+      rw [SpinRBM.eval_mul, hr, hr', Finset.prod_insert ha, mul_comm]⟩
 
 /-- Convert a binary `{0, 1}` RBM to an equivalent spin `{-1, +1}` RBM with the
 same hidden-unit count `m`. -/

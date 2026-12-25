@@ -244,21 +244,6 @@ theorem spinInteractionRBM {n : ℕ} (S : Finset (Fin n)) (α : ℂ) :
     rw [hsumβ, mul_add, mul_div_cancel₀ _ hA]
     dsimp [A]; ring
 
-/-- Products of interactions over a list of subsets, with two hidden units for each. -/
-lemma spinInteraction_list_rbm {n : ℕ} (α : Finset (Fin n) → ℂ) :
-    ∀ l : List (Finset (Fin n)),
-      ∃ rbm : SpinRBM n (2 * l.length),
-        ∀ v : Fin n → Fin 2,
-          rbm.eval v = (l.map fun S => Complex.exp (α S * ∏ i ∈ S, spinVal (v i))).prod
-  | [] => ⟨SpinRBM.one n, fun v => by simp⟩
-  | S :: rest => by
-    rcases spinInteraction_list_rbm α rest with ⟨rbmRest, hRest⟩
-    rcases spinInteractionRBM S (α S) with ⟨rbmS, hS⟩
-    have hm : 2 * rest.length + 2 = 2 * (S :: rest).length := by simp; omega
-    rw [← hm]
-    refine ⟨rbmRest.mul rbmS, fun v => ?_⟩
-    rw [SpinRBM.eval_mul, hRest v, hS v, List.map_cons, List.prod_cons, mul_comm]
-
 /-- Subsets of `Fin n` of cardinality at least `2`. -/
 def highOrderSubsets (n : ℕ) : Finset (Finset (Fin n)) :=
   Finset.univ.filter fun S => 2 ≤ S.card
@@ -317,29 +302,21 @@ theorem exactNonvanishing_rbm_tight {n : ℕ} (F : (Fin n → Fin 2) → ℂ)
     ∃ rbm : BinaryRBM n (2 * (2 ^ n - (n + 1))),
       ∀ v : Fin n → Fin 2, rbm.eval v = F v := by
   let g : (Fin n → Fin 2) → ℂ := fun v => Complex.log (F v)
-  let l : List (Finset (Fin n)) := (highOrderSubsets n).toList
-  have hlen : 2 * l.length = 2 * (2 ^ n - (n + 1)) := by
-    simp [l, highOrderSubsets_card]
-  rcases spinInteraction_list_rbm (spinWalshCoeff g) l with ⟨highRBM, hHigh⟩
+  obtain ⟨highRBM, hHigh⟩ := SpinRBM.exists_finset_prod (highOrderSubsets n) _ fun S _ =>
+    spinInteractionRBM S (spinWalshCoeff g S)
   let baseRBM : SpinRBM n 0 :=
     { scale := spinWalshCoeff g ∅
       visBias := fun i => spinWalshCoeff g {i}
       hidBias := Fin.elim0
       weights := Fin.elim0 }
-  have hm : 0 + 2 * l.length = 2 * (2 ^ n - (n + 1)) := by omega
-  rw [← hm]
+  rw [← highOrderSubsets_card, ← zero_add (2 * _)]
   refine ⟨spinToBinary (baseRBM.mul highRBM), fun v => ?_⟩
   rw [spinToBinary_eval, SpinRBM.eval_mul, hHigh v]
   have hbase : baseRBM.eval v =
       Complex.exp (spinWalshCoeff g ∅ + ∑ i : Fin n, spinWalshCoeff g {i} * spinVal (v i)) := by
     rw [SpinRBM.eval_eq_prod]
     simp [baseRBM]
-  have hprod :
-      (l.map fun S => Complex.exp (spinWalshCoeff g S * ∏ i ∈ S, spinVal (v i))).prod =
-      ∏ S ∈ highOrderSubsets n, Complex.exp (spinWalshCoeff g S * ∏ i ∈ S, spinVal (v i)) := by
-    rw [Finset.prod_eq_multiset_prod, ← Finset.coe_toList (highOrderSubsets n),
-      Multiset.map_coe, Multiset.prod_coe]
-  rw [hbase, hprod, ← Complex.exp_sum, ← Complex.exp_add]
+  rw [hbase, ← Complex.exp_sum, ← Complex.exp_add]
   rcases univ_finset_partition n with ⟨huniv, h012, h12⟩
   have hsplit :
       (spinWalshCoeff g ∅ + ∑ i : Fin n, spinWalshCoeff g {i} * spinVal (v i)) +
