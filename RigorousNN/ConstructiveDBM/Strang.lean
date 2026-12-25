@@ -603,7 +603,8 @@ theorem tfi_groundState_constructive_dbm {n M M' : ℕ}
   obtain ⟨dbm', hdbm'⟩ := tfiStrangKSteps_dbm G V Γ hΓ
     (div_pos hτ (Nat.cast_pos.mpr hK)) dbm₀ hK
   have hψ : (EuclideanSpace.equiv _ ℂ).symm dbm'.eval = P (ProductFormula.strang
-      ![tfiDiagHamiltonian (tfiGraphBonds G V), tfiFieldHamiltonian Γ] [0, 1] ((-τ : ℝ) : ℂ) K) := by
+      ![tfiDiagHamiltonian (tfiGraphBonds G V), tfiFieldHamiltonian Γ] [0, 1]
+      ((-τ : ℝ) : ℂ) K) := by
     ext v
     change dbm'.eval v = (_ *ᵥ dbm₀.eval) v
     rw [hdbm' v, tfi_strang_mulVec_eq]

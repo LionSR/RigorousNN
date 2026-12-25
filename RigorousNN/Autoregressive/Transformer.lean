@@ -1004,23 +1004,36 @@ theorem graphState_exact_oneHead_linear_transformer {n : ℕ} (edges : List (Fin
 
 /-! ### Section 4: Causal Reverse Row-Echelon Form over `𝔽₂` -/
 
-/-- Reconstruct a full bitstring `Fin n → Fin 2` from its values on free
-(non-pivot) qubits by causal forward substitution. -/
-private def causalReconstruct {n : ℕ} (isPivot : Fin n → Bool)
-    (pivotConst : Fin n → ZMod 2) (pivotCoeff : Fin n → Fin n → ZMod 2)
-    (f : {i : Fin n // isPivot i = false} → Fin 2) : (k : ℕ) → (hk : k < n) → Fin 2
-  | k, hk =>
-    if hp : isPivot ⟨k, hk⟩ = true then
-      let z : ZMod 2 :=
-        pivotConst ⟨k, hk⟩ +
-          ∑ j : Fin k,
-            pivotCoeff ⟨k, hk⟩ ⟨j.1, lt_trans j.2 hk⟩ *
-              bit2 (causalReconstruct isPivot pivotConst pivotCoeff f j.1 (lt_trans j.2 hk))
-      ⟨z.val, ZMod.val_lt z⟩
-    else
-      f ⟨⟨k, hk⟩, Bool.eq_false_iff.mpr hp⟩
-termination_by k => k
-decreasing_by exact j.2
+/-- If the bits in `p` are functions `g i` of the earlier bits, then there are two choices for each
+of the other bits. -/
+private lemma card_causal : ∀ {n : ℕ} (p : Fin n → Bool) (g : Fin n → (Fin n → Fin 2) → Fin 2),
+    (∀ i v w, (∀ j < i, v j = w j) → g i v = g i w) →
+    (Finset.univ.filter fun v : Fin n → Fin 2 => ∀ i, p i = true → v i = g i v).card =
+      2 ^ (Finset.univ.filter fun i => p i = false).card
+  | 0, _, _, _ => by simp
+  | n + 1, p, g, hg => by
+    have ih := card_causal (fun i => p i.castSucc)
+      (fun i v => g i.castSucc (Fin.snoc v 0)) fun i v w h => hg _ _ _ fun j hj => by
+        refine Fin.lastCases (fun hj => absurd (Fin.le_last _) (not_le.2 hj)) (fun j hj => ?_) j hj
+        simpa using h j (by simpa using hj)
+    have hsnoc : ∀ (v : Fin n → Fin 2) (s : Fin 2),
+        (∀ i, p i = true → (Fin.snoc v s : Fin (n + 1) → Fin 2) i = g i (Fin.snoc v s)) ↔
+          (∀ i, p (Fin.castSucc i) = true → v i = g i.castSucc (Fin.snoc v 0)) ∧
+            (p (Fin.last n) = true → s = g (Fin.last n) (Fin.snoc v 0)) := by
+      intro v s
+      have h : ∀ i, g i (Fin.snoc v s) = g i (Fin.snoc v 0) := fun i => hg _ _ _ fun j hj => by
+        obtain ⟨j, rfl⟩ := Fin.exists_castSucc_eq.2 (hj.trans_le (Fin.le_last i)).ne
+        simp
+      simp [Fin.forall_fin_succ', h]
+    simp only [Finset.card_filter] at ih ⊢
+    rw [← (Fin.snocEquiv fun _ : Fin (n + 1) => Fin 2).sum_comp, Fintype.sum_prod_type,
+      Finset.sum_comm, Fin.sum_univ_castSucc, pow_add, ← ih, Finset.sum_mul]
+    refine Finset.sum_congr rfl fun v _ => ?_
+    simp only [Fin.snocEquiv_apply, hsnoc, ite_and]
+    by_cases hv : ∀ i, p (Fin.castSucc i) = true → v i = g i.castSucc (Fin.snoc v 0)
+    · simp only [ite_eq_left hv]
+      cases hp : p (Fin.last n) <;> simp
+    · simp only [hv, ↓reduceIte, Finset.sum_const_zero, zero_mul]
 
 /-- **Causal Reverse Row-Echelon Form over `𝔽₂`**: every consistent system of
 affine parity constraints `cs` on `Fin n → Fin 2` is equivalent to a causal
@@ -1079,31 +1092,13 @@ theorem causal_rref_zmod2 {n : ℕ} (cs : List (ParityConstraint n))
       intro i hi
       have hsplit : (∑ j : Fin n, pivVec i j * bit2 (v j)) =
           bit2 (v i) + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) := by
-        have huniv : (Finset.univ : Finset (Fin n)) =
-            insert i ((Finset.univ.filter fun j : Fin n => j < i) ∪
-              (Finset.univ.filter fun j : Fin n => i < j)) := by
-          ext j
-          simp only [Finset.mem_univ, Finset.mem_insert, Finset.mem_union, Finset.mem_filter,
-            true_and, true_iff]
-          rcases lt_trichotomy j i with h | rfl | h
-          · exact Or.inr (Or.inl h)
-          · exact Or.inl rfl
-          · exact Or.inr (Or.inr h)
-        have hdisj : Disjoint (Finset.univ.filter fun j : Fin n => j < i)
-            (Finset.univ.filter fun j : Fin n => i < j) := by
-          rw [Finset.disjoint_filter]
-          intro j _ h1 h2; exact lt_asymm h1 h2
-        have hnotmem : i ∉ (Finset.univ.filter fun j : Fin n => j < i) ∪
-            (Finset.univ.filter fun j : Fin n => i < j) := by simp
-        conv_lhs => rw [huniv]
-        rw [Finset.sum_insert hnotmem, Finset.sum_union hdisj, hpiv_diag i hi, one_mul]
-        have hgt0 : (∑ j : Fin n with i < j, pivVec i j * bit2 (v j)) = 0 :=
-          Finset.sum_eq_zero fun j hj => by
-            rw [hpiv_zero i hi j (Finset.mem_filter.mp hj).2, zero_mul]
-        rw [hgt0, add_zero]
-        congr 1
-        refine Finset.sum_congr rfl fun j hj => ?_
-        simp [pivotCoeff, (Finset.mem_filter.mp hj).2]
+        rw [Finset.sum_filter, ← Fintype.sum_ite_eq i fun j => bit2 (v j),
+          ← Finset.sum_add_distrib]
+        refine Finset.sum_congr rfl fun j _ => ?_
+        rcases lt_trichotomy j i with h | rfl | h
+        · simp [pivotCoeff, h, h.ne']
+        · simp [hpiv_diag j hi]
+        · simp [hpiv_zero i hi j h, h.ne, h.not_gt]
       have hsum_d : (∑ j : Fin n, pivVec i j * d j) =
           bit2 (v i) + (∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j)) - pivotConst i := by
         simp only [d, mul_sub, Finset.sum_sub_distrib, hsplit, pivotConst]
@@ -1187,62 +1182,15 @@ theorem causal_rref_zmod2 {n : ℕ} (cs : List (ParityConstraint n))
       rw [hdot_pc pc hpc]
       exact hU_zero n pc.coeff (Submodule.subset_span ⟨pc, hpc, rfl⟩)
         (fun j hj => absurd hj (not_le.mpr j.isLt))
-  -- Prove the support cardinality identity via explicit causal bijection.
-  let P : (Fin n → Fin 2) → Prop := fun v =>
-    ∀ i : Fin n, isPivot i = true →
-      bit2 (v i) = pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j)
-  let e : {v : Fin n → Fin 2 // P v} ≃ ({i : Fin n // isPivot i = false} → Fin 2) :=
-    { toFun := fun v i => v.1 i.1
-      invFun := fun f =>
-        ⟨fun i => causalReconstruct isPivot pivotConst pivotCoeff f i.1 i.2, by
-          rintro ⟨k, hk⟩ hi
-          dsimp only
-          conv_lhs => rw [causalReconstruct]
-          rw [dite_eq_left hi, bit2_of_zmod2]
-          congr 1
-          exact sum_fin_lt (⟨k, hk⟩ : Fin n) (fun j =>
-            pivotCoeff ⟨k, hk⟩ j *
-              bit2 (causalReconstruct isPivot pivotConst pivotCoeff f j.1 j.2))⟩
-      left_inv := fun v => by
-        apply Subtype.ext
-        funext i
-        suffices h : ∀ k (hk : k < n),
-            causalReconstruct isPivot pivotConst pivotCoeff (fun j => v.1 j.1) k hk =
-              v.1 ⟨k, hk⟩ from h i.1 i.2
-        intro k
-        induction k using Nat.strong_induction_on with
-        | h k ih =>
-          intro hk
-          rw [causalReconstruct]
-          split_ifs with hp
-          · apply bit2_injective
-            rw [bit2_of_zmod2]
-            have hsum : (∑ j : Fin k,
-                pivotCoeff ⟨k, hk⟩ ⟨j.1, lt_trans j.2 hk⟩ *
-                  bit2 (causalReconstruct isPivot pivotConst pivotCoeff
-                    (fun j => v.1 j.1) j.1 (lt_trans j.2 hk))) =
-                ∑ j : Fin n with j < ⟨k, hk⟩, pivotCoeff ⟨k, hk⟩ j * bit2 (v.1 j) := by
-              rw [← sum_fin_lt (⟨k, hk⟩ : Fin n) (fun j => pivotCoeff ⟨k, hk⟩ j * bit2 (v.1 j))]
-              refine Finset.sum_congr rfl fun j _ => ?_
-              rw [ih j.1 j.2 (lt_trans j.2 hk)]
-            rw [hsum, ← v.2 ⟨k, hk⟩ hp]
-          · rfl
-      right_inv := fun f => by
-        funext i
-        dsimp only
-        rw [causalReconstruct]
-        have hnot : ¬ isPivot i = true := by simp [i.2]
-        rw [dite_eq_right hnot] }
-  have hcard :
-      (Finset.univ.filter fun v : Fin n → Fin 2 => ∀ pc ∈ cs, pc.evalMod2 v = 0).card =
-        2 ^ (Finset.univ.filter fun i : Fin n => isPivot i = false).card := by
-    have hfilt : (Finset.univ.filter fun v : Fin n → Fin 2 => ∀ pc ∈ cs, pc.evalMod2 v = 0) =
-        Finset.univ.filter P := by
-      ext v
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, P]
-      exact hiff v
-    rw [hfilt, ← Fintype.card_subtype, Fintype.card_congr e, Fintype.card_fun, Fintype.card_fin,
-      Fintype.card_subtype]
+  let z : Fin n → (Fin n → Fin 2) → ZMod 2 := fun i v =>
+    pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j)
+  have hcard := card_causal isPivot (fun i v => ⟨(z i v).val, ZMod.val_lt _⟩) fun i v w h => by
+    have : z i v = z i w := congrArg (pivotConst i + ·) (Finset.sum_congr rfl fun j hj => by
+      rw [h j (Finset.mem_filter.1 hj).2])
+    simp only [this]
+  have hz : ∀ v i, (v i = ⟨(z i v).val, ZMod.val_lt _⟩ ↔ bit2 (v i) = z i v) := fun v i =>
+    ⟨fun h => by rw [h, bit2_of_zmod2], fun h => bit2_injective (by rw [h, bit2_of_zmod2])⟩
+  simp only [hz, z, ← hiff] at hcard
   exact ⟨isPivot, pivotConst, pivotCoeff, hcausal, hiff, hcard⟩
 
 /-! ### Section 5: Theorem T2 — Exact 3-Head Transformer for Every Pauli Stabilizer State -/
@@ -1436,20 +1384,6 @@ theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) 
   have hscale_eq : phase₀ * invPow = qnf.scale := div_mul_cancel₀ qnf.scale hinvPow_ne
   let target : Fin n → (Fin 2 → ℝ) → Fin 2 := fun i y =>
     if ((pivotConst i).val + Int.floor (y 1 + 1 / 2)) % 2 = 0 then 0 else 1
-  let phase : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
-    (if i.val = 0 then phase₀ else 1) *
-      powI (qnf.lin i * bit4 s) *
-      Complex.exp (((((s : ℕ) : ℝ) * y 0 : ℝ) : ℂ) * (Real.pi * Complex.I))
-  have hphase_norm : ∀ i y s, ‖phase i y s‖ = 1 := by
-    intro i y s
-    dsimp [phase]
-    rw [norm_mul, norm_mul, norm_powI, norm_exp_real_mul_pi_I, mul_one, mul_one]
-    split_ifs <;> simp [hphase₀_norm]
-  let R : Fin n → (Fin 2 → ℝ) → Fin 2 → ℂ := fun i y s =>
-    (if isPivot i = true then
-      if s = target i y then (1 : ℂ) else 0
-    else
-      Complex.invSqrtTwo) * phase i y s
   refine ⟨fun i j => qnf.quad j i, pivotCoeff, isPivot, pivotConst, qnf.lin, phase₀,
     hphase₀_norm, fun v => ?_⟩
   rw [← hqnf v]
@@ -1466,9 +1400,8 @@ theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) 
       ctx i 1 =
         ((∑ j : Fin i, (pivotCoeff i ⟨j.1, lt_trans j.2 i.2⟩).val *
           (v ⟨j.1, lt_trans j.2 i.2⟩ : ℕ) : ℕ) : ℝ) := fun _ => rfl
-  change (∏ i : Fin n, R i (ctx i) (v i)) = qnf.eval v
-  dsimp only [R]
-  simp_rw [Finset.prod_mul_distrib]
+  change (∏ i : Fin n, parityPhaseReadout isPivot pivotConst qnf.lin phase₀ i (ctx i) (v i)) =
+    qnf.eval v
   -- 1. Product of `phase₀` factor at `i = 0`.
   have hprod_p0 : (∏ i : Fin n, if i.val = 0 then phase₀ else 1) = phase₀ := by
     rw [Finset.prod_eq_single (⟨0, hn⟩ : Fin n)]
@@ -1575,8 +1508,7 @@ theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) 
           fun h => hne ((htarget i).mp h)
         simp [hne']
   -- Combine all factors.
-  dsimp only [phase]
-  simp_rw [Finset.prod_mul_distrib]
+  simp only [parityPhaseReadout, Finset.prod_mul_distrib]
   change (∏ i : Fin n,
       if isPivot i = true then
         if v i = target i (ctx i)

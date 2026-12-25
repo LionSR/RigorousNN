@@ -113,7 +113,8 @@ private lemma exists_rbm_of_zeros (F : Fin 2 → Fin 2 → ℂ) (t p q : ℤ)
     · have h1 : ((|x a b| : ℤ) : ℝ) < 4 := by exact_mod_cast hlt
       have h2 : (0 : ℝ) ≤ (|x a b| : ℤ) := by exact_mod_cast abs_nonneg _
       refine (Real.cos_pos_of_mem_Ioo ⟨?_, ?_⟩).ne' h0 <;> nlinarith [Real.pi_pos]
-    · rw [h4, show Real.pi / 8 * ((4 : ℤ) : ℝ) = Real.pi / 2 by push_cast; ring, Real.cos_pi_div_two]
+    · rw [h4, show Real.pi / 8 * ((4 : ℤ) : ℝ) = Real.pi / 2 by push_cast; ring,
+        Real.cos_pi_div_two]
   obtain ⟨r, hr⟩ := twoSpin_nonvanishing_rbm
     (fun a b => if F a b = 0 then 1 else F a b / g.eval ![a, b]) fun a b => by
       split_ifs with h0
