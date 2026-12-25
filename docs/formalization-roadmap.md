@@ -28,7 +28,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      `FNN.NarrowMemorization`): the $(m+1)^L$ linear-region bound, Telgarsky's
      sawtooth depth separation (uniform norm, mean absolute error, neuron count,
      any input dimension, and in $L^1$ against networks of semi-algebraic gates and
-     sums of decision trees), parity in logarithmic depth, non-universality of width
+     sums of decision trees), his bounds for the VC dimension and for random labels, the
+     latter with corrected constants (`FNN.RandomLabels`), parity in logarithmic depth, non-universality of width
      one and universality of width four, Yarotsky's $O(\log(1/\varepsilon))$-size
      networks for $x^2$, $xy$, and $x^{2^j}$, his fixed-depth lower bound for every
      $C^2$ function that is not affine, the
