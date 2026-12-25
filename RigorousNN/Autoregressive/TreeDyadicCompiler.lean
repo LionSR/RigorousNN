@@ -83,8 +83,9 @@ theorem exists_relu_unit_tree_logarithmic {n D : ℕ} (t : TreeTensor n D Finset
   change a * (1 / 4 : ℝ) ^ k ≤ ε
   exact precisionDepth_spec _ _ _ hε
 
-private lemma cube_norm_le {n : ℕ} (z : (Fin n → Fin 2) → ℂ) (a : ℝ) (ha : 0 ≤ a)
+private lemma cube_norm_le {n : ℕ} (z : (Fin n → Fin 2) → ℂ) (a : ℝ)
     (hz : ∀ v, ‖z v‖ ≤ a) : bondNorm z ≤ (4 : ℝ) ^ ((n + 3) / 4) * a := by
+  have ha : 0 ≤ a := (norm_nonneg _).trans (hz 0)
   let j := (n + 3) / 4
   have hcard : (2 : ℝ) ^ n ≤ (4 ^ j) ^ 2 := by
     calc (2 : ℝ) ^ n ≤ 2 ^ (4 * j) := pow_le_pow_right₀ (by norm_num) (by dsimp [j]; omega)
@@ -113,7 +114,7 @@ theorem exists_relu_tree_relative_l2 {n D : ℕ} (t : TreeTensor n D Finset.univ
   have hr : 0 ≤ r := norm_nonneg _
   have ha : 0 ≤ a := by dsimp [a]; positivity
   obtain ⟨F, hs, hF⟩ := exists_relu_tree_exponential_accuracy (j + p) t b
-  refine ⟨F, hs, (cube_norm_le _ (r * (a * (1 / 4 : ℝ) ^ (j + p))) (by positivity) hF).trans ?_⟩
+  refine ⟨F, hs, (cube_norm_le _ (r * (a * (1 / 4 : ℝ) ^ (j + p))) hF).trans ?_⟩
   have hbase := precisionDepth_spec (n - 1) D ε hε
   change a * (1 / 4 : ℝ) ^ p ≤ ε at hbase
   calc (4 : ℝ) ^ j * (r * (a * (1 / 4 : ℝ) ^ (j + p))) = r * (a * (1 / 4 : ℝ) ^ p) := by

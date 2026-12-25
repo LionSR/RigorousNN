@@ -131,9 +131,10 @@ theorem integer_denominator {n : ℕ} (a : Fin n) :
 
 /-- Perturbation of an average of [0,1]-valued numbers when adding a tail of
 weight B to a retained denominator A≥1. -/
-private theorem normalized_tail {A B u v : ℝ} (hA : 1 ≤ A) (hB : 0 ≤ B)
+private theorem normalized_tail {A B u v : ℝ} (hA : 1 ≤ A)
     (hu : 0 ≤ u ∧ u ≤ A) (hv : 0 ≤ v ∧ v ≤ B) :
     |(u+v)/(A+B)-u/A| ≤ B := by
+  have hB : 0 ≤ B := hv.1.trans hv.2
   have hAp : 0 < A := by linarith
   have hD : 0 < A+B := by linarith
   have hmean : 0 ≤ u/A ∧ u/A ≤ 1 := ⟨div_nonneg hu.1 hAp.le, (div_le_one hAp).mpr hu.2⟩
@@ -166,7 +167,7 @@ theorem read_error {n : ℕ} (a : Fin n) (x : Fin n → ℝ) (hx : ∀ j, 0 ≤ 
       0 ≤ ∑ j, w j*x j ∧ ∑ j, w j*x j ≤ ∑ j, w j :=
     ⟨sum_nonneg (fun j _ => mul_nonneg (hw j) (hx j).1),
       sum_le_sum (fun j _ => (mul_le_mul_of_nonneg_left (hx j).2 (hw j)).trans_eq (mul_one _))⟩
-  have hnrm := normalized_tail hA (sum_nonneg fun j _ => ht j) (hnum near hn) (hnum _ ht)
+  have hnrm := normalized_tail hA (hnum near hn) (hnum _ ht)
   have hnear : (∑ j, near j*x j)/(∑ j, near j) = read a x := by
     dsimp [near,read]
     simp_rw [div_mul_eq_mul_div]

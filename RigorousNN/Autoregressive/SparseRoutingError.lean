@@ -148,7 +148,7 @@ theorem softRow_sum [Nonempty ι] (z : ι → ℝ) : ∑ i, softRow z i = 1 := b
   simp [softRow, ← Finset.sum_div, h.ne']
 
 omit [DecidableEq ι] in
-theorem mass_softRow [Nonempty ι] (z : ι → ℝ) (s : Finset ι) :
+theorem mass_softRow (z : ι → ℝ) (s : Finset ι) :
     mass (softRow z) s =
       mass (fun i => Real.exp (z i)) s / ∑ i, Real.exp (z i) := by
   simp [mass, softRow, Finset.sum_div]
@@ -156,7 +156,7 @@ theorem mass_softRow [Nonempty ι] (z : ι → ℝ) (s : Finset ι) :
 /-- The ratio bound needs only a certified lower bound on kept exponential
 mass and an upper bound on omitted exponential mass. It applies to cached block
 bounds as well as to logits that have already been sorted. -/
-theorem softmax_mass_certificate [Nonempty ι] (z : ι → ℝ) (s : Finset ι) {A B : ℝ}
+theorem softmax_mass_certificate (z : ι → ℝ) (s : Finset ι) {A B : ℝ}
     (hA : 0 < A) (hkeep : A ≤ mass (fun i => Real.exp (z i)) s)
     (hdrop : mass (fun i => Real.exp (z i)) sᶜ ≤ B) :
     mass (softRow z) sᶜ ≤ B / (A+B) := by
@@ -172,7 +172,7 @@ theorem softmax_mass_certificate [Nonempty ι] (z : ι → ℝ) (s : Finset ι) 
 
 /-- A score gap across the retained boundary bounds the omitted mass. The
 fraction is attained when logits are constant on each of the two blocks. -/
-theorem softmax_gap [Nonempty ι] (z : ι → ℝ) (s : Finset ι) (hs : s.Nonempty) (u v : ℝ)
+theorem softmax_gap (z : ι → ℝ) (s : Finset ι) (hs : s.Nonempty) (u v : ℝ)
     (hkeep : ∀ i ∈ s, u ≤ z i) (hdrop : ∀ i ∈ sᶜ, z i ≤ v) :
     mass (softRow z) sᶜ ≤
       (sᶜ.card : ℝ) * Real.exp v / (s.card * Real.exp u + sᶜ.card * Real.exp v) := by
@@ -186,7 +186,7 @@ theorem softmax_gap [Nonempty ι] (z : ι → ℝ) (s : Finset ι) (hs : s.Nonem
       _ = _ := by simp
 
 /-- Two flat blocks attain the gap certificate at every nonempty route count. -/
-theorem softmax_gap_attained [Nonempty ι] (s : Finset ι) (u v : ℝ) :
+theorem softmax_gap_attained (s : Finset ι) (u v : ℝ) :
     mass (softRow fun i => if i ∈ s then u else v) sᶜ =
       (sᶜ.card : ℝ) * Real.exp v / (s.card * Real.exp u + sᶜ.card * Real.exp v) := by
   let w (i : ι) := Real.exp (if i ∈ s then u else v)

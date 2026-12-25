@@ -171,7 +171,7 @@ theorem heisenbergBondMatrix_apply (Jxy Jz δτ : ℝ) (a b c d : Fin 2) :
 
 /-- Action of the bipartite-gauge Heisenberg bond propagator on sites `l ≠ m`
 of an `n`-qubit wavefunction `ψ`, matching `arXiv:1802.09558` Eq. (17). -/
-noncomputable def heisenbergBondOp {n : ℕ} (l m : Fin n) (_hlm : l ≠ m)
+noncomputable def heisenbergBondOp {n : ℕ} (l m : Fin n)
     (Jxy Jz δτ : ℝ) (ψ : (Fin n → Fin 2) → ℂ) (v : Fin n → Fin 2) : ℂ :=
   ∑ c : Fin 2, ∑ d : Fin 2,
     heisenbergBondMatrix Jxy Jz δτ (v l, v m) (c, d) *
@@ -179,9 +179,9 @@ noncomputable def heisenbergBondOp {n : ℕ} (l m : Fin n) (_hlm : l ≠ m)
 
 /-- Explicit expansion of `heisenbergBondOp` matching Carleo, Nomura & Imada
 Eq. (`Eq.bond_operator`). -/
-lemma heisenbergBondOp_eq {n : ℕ} (l m : Fin n) (hlm : l ≠ m)
+lemma heisenbergBondOp_eq {n : ℕ} (l m : Fin n)
     (Jxy Jz δτ : ℝ) (ψ : (Fin n → Fin 2) → ℂ) (v : Fin n → Fin 2) :
-    heisenbergBondOp l m hlm Jxy Jz δτ ψ v =
+    heisenbergBondOp l m Jxy Jz δτ ψ v =
       if v l = v m then
         Complex.exp (-(Jz * δτ : ℂ)) * ψ v
       else
@@ -228,14 +228,14 @@ lemma heisenbergBondOp_eq {n : ℕ} (l m : Fin n) (hlm : l ≠ m)
 
 /-- **Carleo--Nomura--Imada 1d-3h Heisenberg bond propagator** (Nat. Commun.
 2018, Theorem 4): for any distinct sites `l ≠ m`, `Jxy > 0`, `δτ > 0`, and
-arbitrary `Jz : ℝ`, applying `heisenbergBondOp l m hlm Jxy Jz δτ` to any
+arbitrary `Jz : ℝ`, applying `heisenbergBondOp l m Jxy Jz δτ` to any
 `SpinDeepBM n M M'` (with arbitrary biases) is realized identically by a
 `SpinDeepBM n (M + 3) (M' + 1)`. -/
 theorem heisenbergBond1d3h_dbm {n M M' : ℕ} (dbm : SpinDeepBM n M M')
     (l m : Fin n) (hlm : l ≠ m) {Jxy δτ : ℝ} (Jxy_pos : 0 < Jxy) (hδ : 0 < δτ)
     (Jz : ℝ) :
     ∃ dbm' : SpinDeepBM n (M + 3) (M' + 1),
-      ∀ v : Fin n → Fin 2, dbm'.eval v = heisenbergBondOp l m hlm Jxy Jz δτ dbm.eval v := by
+      ∀ v : Fin n → Fin 2, dbm'.eval v = heisenbergBondOp l m Jxy Jz δτ dbm.eval v := by
   have hθ : 0 < 2 * Jxy * δτ := by positivity
   have h3 : (Real.sqrt 3 : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 (by positivity)
   have hch := Real.cosh_pos (2 * Jxy * δτ)
@@ -319,7 +319,7 @@ noncomputable def heisenbergTrotterStep {n : ℕ} (G : SimpleGraph (Fin n))
     (Jxy Jz : ManyBody.Edge G → ℝ) (δτ : ℝ) (edges : List (ManyBody.Edge G))
     (ψ : (Fin n → Fin 2) → ℂ) : (Fin n → Fin 2) → ℂ :=
   edges.foldr
-    (fun e acc => heisenbergBondOp e.1.1 e.1.2 (ne_of_lt e.2.1) (Jxy e) (Jz e) δτ acc) ψ
+    (fun e acc => heisenbergBondOp e.1.1 e.1.2 (Jxy e) (Jz e) δτ acc) ψ
 
 private lemma foldr_heisenbergBond_dbm {n M M' : ℕ} (G : SimpleGraph (Fin n))
     (Jxy Jz : ManyBody.Edge G → ℝ) (hJxy : ∀ e, 0 < Jxy e)

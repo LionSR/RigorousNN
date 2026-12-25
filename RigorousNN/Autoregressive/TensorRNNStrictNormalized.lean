@@ -440,8 +440,9 @@ lemma memory_of_cell (hi : i₀ ≠ i₁) {v : ℕ → Fin 2} {t : ℕ} (ξ : Fi
     norm_num
   simp [memory_eq, h1, h]
 
-lemma raw_store_first (v : ℕ → Fin 2) {t : ℕ} (hm : 0 < m) (ht : t < 2 * m) (σ : Fin 2) :
+lemma raw_store_first (v : ℕ → Fin 2) {t : ℕ} (ht : t < 2 * m) (σ : Fin 2) :
     raw Φ l2Scale v t σ = cell i₀ (z ^ (σ : ℕ)) := by
+  have hm : 0 < m := by omega
   have h1 : t < 2 * m * m := by nlinarith
   have hup : (Φ).up l2Scale v t = 0 := by rw [up, ite_eq_right (by omega)]
   funext s
@@ -504,7 +505,7 @@ lemma exists_memory_eq_cell (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z‖ = 1)
   | _ t ih =>
     intro ht
     rcases lt_or_ge t (2 * m) with h1 | h1
-    · exact ⟨_, fun σ => by simp [hz], raw_store_first v hm h1⟩
+    · exact ⟨_, fun σ => by simp [hz], raw_store_first v h1⟩
     rcases lt_or_ge t (2 * m * m) with h2 | h2
     · obtain ⟨ξ, hξ, h⟩ := ih (t - 1 - 2 * (t % (2 * m))) (by omega) (by omega)
       have hup : (Φ).up l2Scale v t = cell i₀ (ξ (v (t - 1 - 2 * (t % (2 * m))))) := by
@@ -519,8 +520,9 @@ lemma exists_memory_eq_cell (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z‖ = 1)
       rw [memory_of_cell hi ξ hξ h] at hl
       exact ⟨_, fun σ => by simp [hz, hξ], raw_write v hr (by omega) hl⟩
 
-lemma exists_up_eq_cell (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z‖ = 1) (v : ℕ → Fin 2) {r : ℕ}
+lemma exists_up_eq_cell (hi : i₀ ≠ i₁) (hz : ‖z‖ = 1) (v : ℕ → Fin 2) {r : ℕ}
     (hr : r < 2 * m) : ∃ ζ, ‖ζ‖ = 1 ∧ (Φ).up l2Scale v (2 * m * m + r) = cell i₀ ζ := by
+  have hm : 0 < m := by omega
   have h1 : 2 * m ≤ 2 * m * m := by nlinarith
   obtain ⟨ξ, hξ, h⟩ := exists_memory_eq_cell (z := z) hi hm hz v (2 * m * m + r - 1 - 2 * r)
     (by omega)
@@ -557,7 +559,7 @@ lemma phaseNet_sum_weight_ne_zero (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z�
   · obtain ⟨ξ, hξ, h⟩ := exists_memory_eq_cell (z := z) hi hm hz v t h1
     rw [h]; exact cell_ne_zero (hξ 0)
   · obtain ⟨r, rfl⟩ := Nat.exists_eq_add_of_le (show 2 * m * m ≤ t by omega)
-    obtain ⟨ζ, hζ, hup⟩ := exists_up_eq_cell (z := z) hi hm hz v (show r < 2 * m by omega)
+    obtain ⟨ζ, hζ, hup⟩ := exists_up_eq_cell (z := z) hi hz v (show r < 2 * m by omega)
     intro h0
     have e0 := congrFun h0 i₀
     have e1 := congrFun h0 i₁
@@ -613,7 +615,7 @@ lemma memory_store (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z‖ = 1) : ∀ t 
     have hv : digitConfig m α c t = α (snakeColumn (2 * m) t - m) (t / (2 * m)) := by
       simp [digitConfig, ht]
     rcases lt_or_ge t (2 * m) with h1 | h1
-    · rw [memory_of_cell hi _ (fun σ => by simp [hz]) (raw_store_first _ hm h1), hv,
+    · rw [memory_of_cell hi _ (fun σ => by simp [hz]) (raw_store_first _ h1), hv,
         Nat.div_eq_of_lt h1]
       simp [digits]
     · have hdiv : (t - 1 - 2 * (t % (2 * m))) / (2 * m) + 1 = t / (2 * m) := by
@@ -631,9 +633,11 @@ lemma memory_store (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z‖ = 1) : ∀ t 
       rw [memory_of_cell hi _ (fun σ => by simp [hz]) (raw_store _ h1 ht hup), hv, digits_succ,
         ← pow_add, add_comm]
 
-lemma memory_write (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z‖ = 1) : ∀ r < m,
+lemma memory_write (hi : i₀ ≠ i₁) (hz : ‖z‖ = 1) : ∀ r < m,
     (Φ).memory l2Scale (digitConfig m α c) (2 * m * m + r) = cell i₀ (z ^ digits c (r + 1)) := by
-  intro r
+  intro r hr
+  have hm : 0 < m := by omega
+  revert hr
   induction r with
   | zero =>
     intro _
@@ -648,8 +652,9 @@ lemma memory_write (hi : i₀ ≠ i₁) (hm : 0 < m) (hz : ‖z‖ = 1) : ∀ r 
       digits_succ c (r + 1), ← pow_add, add_comm (digits c (r + 1))]
     simp [digitConfig, hr]
 
-lemma up_compare (hi : i₀ ≠ i₁) (hm : 0 < m) (he : Even m) (hz : ‖z‖ = 1) {j : ℕ} (hj : j < m) :
+lemma up_compare (hi : i₀ ≠ i₁) (he : Even m) (hz : ‖z‖ = 1) {j : ℕ} (hj : j < m) :
     (Φ).up l2Scale (digitConfig m α c) (2 * m * m + (m + j)) = cell i₀ (z ^ digits (α j) m) := by
+  have hm : 0 < m := by omega
   have h1 : 2 * m ≤ 2 * m * m := by nlinarith
   have hdiv : (2 * m * m + (m + j) - 1 - 2 * (m + j)) / (2 * m) + 1 = m := by
     obtain ⟨q, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm.ne'
@@ -664,21 +669,23 @@ lemma up_compare (hi : i₀ ≠ i₁) (hm : 0 < m) (he : Even m) (hz : ‖z‖ =
   rw [up, ite_eq_left ⟨by omega, by omega⟩, hmod, memory_store hi hm hz _ (by omega), hcol, hdiv,
     Nat.add_sub_cancel_left]
 
-lemma left_compare (hi : i₀ ≠ i₁) (hm : 0 < m) (he : Even m) (hz : ‖z‖ = 1) : ∀ j < m,
+lemma left_compare (hi : i₀ ≠ i₁) (he : Even m) (hz : ‖z‖ = 1) : ∀ j < m,
     (Φ).left l2Scale (digitConfig m α c) (2 * m * m + (m + j)) = cell i₀ (z ^ digits c m) := by
-  intro j
+  intro j hj
+  have hm : 0 < m := by omega
+  revert hj
   induction j with
   | zero =>
     intro _
     rw [left_row _ (by omega) (by omega),
       show 2 * m * m + (m + 0) - 1 = 2 * m * m + (m - 1) by omega,
-      memory_write hi hm hz _ (by omega), Nat.sub_add_cancel hm]
+      memory_write hi hz _ (by omega), Nat.sub_add_cancel hm]
   | succ j ih =>
     intro hj
     rw [left_row _ (by omega) (by omega),
       show 2 * m * m + (m + (j + 1)) - 1 = 2 * m * m + (m + j) by omega, memory_eq]
     have hraw := raw_compare hi (digitConfig m α c) hm (Nat.le_add_right m j)
-      (up_compare hi hm he hz (z := z) (α := α) (c := c) (show j < m by omega))
+      (up_compare hi he hz (z := z) (α := α) (c := c) (show j < m by omega))
     rw [ih (by omega)] at hraw
     have hp := norm_sq_inv_sqrt_two (show ‖z ^ digits c m‖ = 1 by simp [hz])
     have hq := norm_sq_inv_sqrt_two (show ‖z ^ digits (α j) m‖ = 1 by simp [hz])
@@ -703,15 +710,16 @@ lemma left_compare (hi : i₀ ≠ i₁) (hm : 0 < m) (he : Even m) (hz : ‖z‖
 
 /-- **The comparison.** In the last row the conditional probability of `0` is larger than a quarter
 of the one of `1` exactly if the two phases are different. -/
-lemma compare_iff (hi : i₀ ≠ i₁) (hm : 0 < m) (he : Even m) (hz : IsPrimitiveRoot z (2 ^ m)) {j : ℕ}
+lemma compare_iff (hi : i₀ ≠ i₁) (he : Even m) (hz : IsPrimitiveRoot z (2 ^ m)) {j : ℕ}
     (hj : j < m) :
     1 / 4 * (Φ).condProb l2Scale (digitConfig m α c) (2 * m * m + (m + j)) 1 <
         (Φ).condProb l2Scale (digitConfig m α c) (2 * m * m + (m + j)) 0 ↔
       digits c m ≠ digits (α j) m := by
+  have hm : 0 < m := by omega
   have hz1 : ‖z‖ = 1 := hz.norm'_eq_one (by positivity)
   have hraw := raw_compare hi (digitConfig m α c) hm (Nat.le_add_right m j)
-    (up_compare hi hm he hz1 (z := z) (α := α) (c := c) hj)
-  rw [left_compare hi hm he hz1 j hj] at hraw
+    (up_compare hi he hz1 (z := z) (α := α) (c := c) hj)
+  rw [left_compare hi he hz1 j hj] at hraw
   have hp := norm_sq_inv_sqrt_two (show ‖z ^ digits c m‖ = 1 by simp [hz1])
   have hq := norm_sq_inv_sqrt_two (show ‖z ^ digits (α j) m‖ = 1 by simp [hz1])
   have hpq : z ^ digits c m * (√2 : ℂ)⁻¹ = z ^ digits (α j) m * (√2 : ℂ)⁻¹ ↔
@@ -767,8 +775,8 @@ lemma prefixProb_digitConfig_ne_zero (hi : i₀ ≠ i₁) (hm : 0 < m) (he : Eve
       simp [digitConfig, add_assoc]
     have e := congrFun h0 i₀
     rw [hv, add_assoc, raw_compare hi _ hm (Nat.le_add_right m j)
-      (up_compare hi hm he hz (show j < m by omega)),
-      left_compare hi hm he hz j (by omega)] at e
+      (up_compare hi he hz (show j < m by omega)),
+      left_compare hi he hz j (by omega)] at e
     have hz0 : z ≠ 0 := norm_ne_zero_iff.1 (by simp [hz])
     simp [cell, hz0] at e
 
@@ -837,7 +845,7 @@ theorem exists_twoDim_le_card {ι : Type*} [Fintype ι] [Nontrivial ι] {m : ℕ
     intro a j
     have hj := j.1.2
     rw [show 2 * m * m - 1 + (m + (j.1 : ℕ)) + 1 = 2 * m * m + (m + j.1) by omega,
-      hcond a j _ (by omega), hcond a j _ (by omega), compare_iff hi hm he hz hj]
+      hcond a j _ (by omega), hcond a j _ (by omega), compare_iff hi he hz hj]
     refine not_congr ⟨fun h => funext fun i => ?_, fun h => ?_⟩
     · have := eq_of_digits_eq h i i.2
       simpa [col, extend_val] using this

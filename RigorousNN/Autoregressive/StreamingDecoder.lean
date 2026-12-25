@@ -50,7 +50,7 @@ structure GroupDecoder (T : Type*) (d V G C : ℕ) where
 
 variable {T : Type*} {d V G C : ℕ}
 
-def GroupDecoder.logits {F : Type*} [Field F] [CharZero F]
+def GroupDecoder.logits {F : Type*} [Field F]
     (D : GroupDecoder T d V G C) (s : T) (x : Fin G → Fin V → F) (a : Fin (C + 1)) : F :=
   (D.bias s a : F) + ∑ h, ∑ j, (D.output s a h j : F) * x h j
 

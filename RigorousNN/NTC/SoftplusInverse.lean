@@ -585,7 +585,7 @@ private lemma bisectIterLayer_bounds {yMin yMax δ B : ℝ} {k : ℕ}
 /-- Bracketing invariant of `bisectIterLayer`: when `softplusInv x ∈ [yMin, yMax]`,
 `softplusInv x` remains inside `[lo_t - (L δ + t η), hi_t + (L δ + t η)]` at every step `t`. -/
 private lemma bisectIterLayer_bracket {xMin yMin yMax δ B x : ℝ} {k : ℕ}
-    (hxMin : 0 < xMin) (hx : xMin ≤ x) (hδ : 0 < δ) (hδ_half : δ ≤ xMin / 2)
+    (hx : xMin ≤ x) (hδ : 0 < δ) (hδ_half : δ ≤ xMin / 2)
     (hyMin : yMin ≤ softplusInv x) (hyMax : softplusInv x ≤ yMax)
     (hB1 : 1 ≤ B) (hBW : (yMax - yMin) / 2 + 2 * ((B ^ 2 / 2) * (1 / 4 : ℝ) ^ k) ≤ B)
     (t : ℕ) :
@@ -594,6 +594,7 @@ private lemma bisectIterLayer_bracket {xMin yMin yMax δ B x : ℝ} {k : ℕ}
     let η := (B ^ 2 / 2) * (1 / 4 : ℝ) ^ k
     s 1 - (L * δ + (t : ℝ) * η) ≤ softplusInv x ∧
     softplusInv x ≤ s 2 + (L * δ + (t : ℝ) * η) := by
+  have hxMin : 0 < xMin := by linarith
   set L : ℝ := 1 + 1 / (Real.exp (xMin / 2) - 1)
   set η : ℝ := (B ^ 2 / 2) * (1 / 4 : ℝ) ^ k
   set yStar : ℝ := softplusInv x
@@ -720,7 +721,7 @@ theorem softplusInvBisectNet_mem_Icc {yMin yMax δ B : ℝ} {k T : ℕ}
 the `T`-step bisection network approximates `softplusInv x` within
 `(yMax - yMin) / 2^(T + 1) + L δ + (T + 2) η`. -/
 theorem softplusInvBisectNet_approx {xMin yMin yMax δ B x : ℝ} {k T : ℕ}
-    (hxMin : 0 < xMin) (hx : xMin ≤ x) (hδ : 0 < δ) (hδ_half : δ ≤ xMin / 2)
+    (hx : xMin ≤ x) (hδ : 0 < δ) (hδ_half : δ ≤ xMin / 2)
     (hyMin : yMin ≤ softplusInv x) (hyMax : softplusInv x ≤ yMax)
     (hB1 : 1 ≤ B) (hBW : (yMax - yMin) / 2 + 2 * ((B ^ 2 / 2) * (1 / 4 : ℝ) ^ k) ≤ B) :
     |(softplusInvBisectNet yMin yMax δ k T B).eval (fun _ => x) 0 - softplusInv x| ≤
@@ -729,7 +730,7 @@ theorem softplusInvBisectNet_approx {xMin yMin yMax δ B x : ℝ} {k T : ℕ}
         ((T : ℝ) + 2) * ((B ^ 2 / 2) * (1 / 4 : ℝ) ^ k) := by
   have hy : yMin ≤ yMax := le_trans hyMin hyMax
   have hb := bisectIterLayer_bounds (δ := δ) hy hB1 hBW x T
-  have hbr := bisectIterLayer_bracket hxMin hx hδ hδ_half hyMin hyMax hB1 hBW T
+  have hbr := bisectIterLayer_bracket hx hδ hδ_half hyMin hyMax hB1 hBW T
   set s := (bisectIterLayer δ k B T).eval ![x, yMin, yMax]
   have heval : (softplusInvBisectNet yMin yMax δ k T B).eval (fun _ => x) 0 =
       (s 1 + s 2) / 2 := by
@@ -874,7 +875,7 @@ theorem softplusInvCoreNet_approx {xMin ε x : ℝ} (hxMin : 0 < xMin) (hε : 0 
   have hyMax : softplusInv x ≤ softplusInvClamp xMin ε :=
     (softplusInv_lt_self (lt_of_lt_of_le hxMin hx_lo)).le.trans hx_hi
   have happrox := softplusInvBisectNet_approx (T := softplusInvBisectSteps xMin ε)
-    hxMin hx_lo hp.2.1 hp.2.2.1 hyMin hyMax
+    hx_lo hp.2.1 hp.2.2.1 hyMin hyMax
     hp.2.2.2.2.1 hp.2.2.2.2.2.2.2.1
   calc |(softplusInvCoreNet xMin ε).eval (fun _ => x) 0 - softplusInv x|
       ≤ (softplusInvClamp xMin ε - softplusInv xMin) /

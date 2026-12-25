@@ -44,10 +44,11 @@ theorem sampleLevel_bounds {m i : ℕ} (hm : 0 < m) (hi : i ≤ m) {f : ℝ → 
   have hhigh' : sampleLevel m f i < (m : ℤ)^2 + 1 := by exact_mod_cast hhigh
   omega
 
-theorem sampleLevel_curvature {m i : ℕ} (hm : 0 < m) (hi : i + 2 ≤ m)
+theorem sampleLevel_curvature {m i : ℕ} (hi : i + 2 ≤ m)
     {f : ℝ → ℝ} (hf : SmoothOnUnit 1 f) :
     -3 ≤ sampleLevel m f (i+2) - 2*sampleLevel m f (i+1) + sampleLevel m f i ∧
       sampleLevel m f (i+2) - 2*sampleLevel m f (i+1) + sampleLevel m f i ≤ 3 := by
+  have hm : 0 < m := by omega
   have hm' : (0 : ℝ) < m := by exact_mod_cast hm
   have hk₁ : knot m (i+1) = knot m i + 1 / (m : ℝ) := by simp [knot, add_div]
   have hk₂ : knot m (i+2) = knot m i + 2 * (1 / (m : ℝ)) := by

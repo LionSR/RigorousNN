@@ -661,7 +661,7 @@ theorem hornik_lp_uat_of_bounded {d : ℕ} {ψ : ℝ → ℝ} (hψ : Measurable 
 /-- If `ψ` is almost everywhere constant, then networks on the line with activation `ψ` are almost
 everywhere constant, and they are not dense in `L^p` of the unit interval. -/
 theorem not_dense_of_ae_const {ψ : ℝ → ℝ} {c₀ : ℝ} (hψ : ψ =ᵐ[volume] fun _ => c₀) {p : ℝ≥0∞}
-    (hp0 : p ≠ 0) (hpt : p ≠ ⊤) :
+    (hp0 : p ≠ 0) :
     ∃ f : (Fin 1 → ℝ) → ℝ, MemLp f p (volume.restrict (Icc 0 1)) ∧
       ∃ ε > 0, ∀ u ∈ fnnSpace 1 ψ, ε ≤ eLpNorm (f - u) p (volume.restrict (Icc 0 1)) := by
   let I : Set (Fin 1 → ℝ) := Icc 0 1
@@ -731,12 +731,13 @@ theorem not_dense_of_ae_const {ψ : ℝ → ℝ} {c₀ : ℝ} (hψ : ψ =ᵐ[vol
 
 /-- **Counterexample.** The indicator of a point is bounded, measurable, and not constant, but its
 networks with one hidden layer are not dense in `L^p` of the unit interval. -/
-theorem hornik_lp_counterexample {p : ℝ≥0∞} (hp0 : p ≠ 0) (hpt : p ≠ ⊤) :
+theorem hornik_lp_counterexample {p : ℝ≥0∞} (hp0 : p ≠ 0) :
     ∃ ψ : ℝ → ℝ, Measurable ψ ∧ (∀ t, |ψ t| ≤ 1) ∧ (¬ ∃ c, ∀ t, ψ t = c) ∧
       ∃ f : (Fin 1 → ℝ) → ℝ, MemLp f p (volume.restrict (Icc 0 1)) ∧
         ∃ ε > 0, ∀ u ∈ fnnSpace 1 ψ, ε ≤ eLpNorm (f - u) p (volume.restrict (Icc 0 1)) := by
   refine ⟨({0} : Set ℝ).indicator fun _ => 1,
-    measurable_const.indicator (measurableSet_singleton 0), fun t => ?_, ?_, not_dense_of_ae_const (c₀ := 0) ?_ hp0 hpt⟩
+    measurable_const.indicator (measurableSet_singleton 0), fun t => ?_, ?_,
+    not_dense_of_ae_const (c₀ := 0) ?_ hp0⟩
   · by_cases h : t = 0 <;> simp [h]
   · rintro ⟨c, hc⟩
     have h0 := hc 0
