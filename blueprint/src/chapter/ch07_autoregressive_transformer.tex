@@ -439,7 +439,11 @@ Proceed by structural induction on the circuit. Product gates become exact linea
     \log|e^x - e^y| &= \min(x, y) + \mathrm{softplus}^{-1}(|x - y|), \\
     \log|z| &= \log|\operatorname{Re} z| + \tfrac{1}{2}\,\mathrm{softplus}\bigl(2\log|\operatorname{Im} z| - 2\log|\operatorname{Re} z|\bigr),
   \end{align*}
-  and the four-quadrant phase reduction to $\arctan(\exp u)$ are approximated uniformly within $\varepsilon \in (0, 1]$ by a mixed $\ReLU$/softplus layer $\R^4 \to \R^2$. With $K = 1 + \log_2\bigl(72(1 + \log(B/f_{\min}))/\varepsilon\bigr)$, it has depth $O(K^2)$ and $O(K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons and edges~\cite[Steps~2--3]{Sharir2022}.
+  and the four-quadrant phase reduction to $\arctan(\exp u)$ are approximated uniformly within $\varepsilon \in (0, 1]$ by a mixed $\ReLU$/softplus layer $\R^4 \to \R^2$. With
+  \[
+    K = 1 + \log_2\bigl(72(1 + \log(B/f_{\min}))/\varepsilon\bigr)
+  \]
+  it has depth $O(K^2)$ and $O(K^2 + \varepsilon^{-1/2}\log(1/\varepsilon))$ neurons and edges~\cite[Steps~2--3]{Sharir2022}.
 \end{enumerate}
 \end{theorem}
 \begin{proof}

@@ -101,7 +101,7 @@ cardinality. For interval parities on $n$ ordered bits with an $m$-bit
 prefill of $m=n-s$ bits, $0\le s\le n$, a correct one-read protocol exists
 exactly when
 \[
-  {s+1\choose 2}+(s\bmod 2)\lfloor (s-1)/2 \rfloor\le n ,
+  \binom{s+1}{2}+(s\bmod 2)\lfloor (s-1)/2 \rfloor\le n ,
 \]
 with the correction defined to be zero at $s=0$.
 Writing $C_r(n)$ for the minimum cache length, every even budget satisfies
@@ -198,7 +198,7 @@ positive-mass encoded prefixes reproduces this channel after stochastic
 suffix decoding to mean conditional total variation at most $\delta$, then
 for every Hamming radius $a$,
 \[
- D\sum_{j=0}^a {m\choose j}
+ D\sum_{j=0}^a \binom{m}{j}
  \ge 2^m\bigl(\Pr[\mathrm{Bin}(m,e)\le a]-\delta\bigr).
 \]
 For $0<e<1$ the target uses independent draws from a single scalar
@@ -209,7 +209,7 @@ encoding, cut and decoder to depend on length.
 \end{theorem}
 \begin{proof}
 \uses{thm:independent-born-reads}
-One output's radius-$a$ list has size $\sum_{j\le a}{m\choose j}$.
+One output's radius-$a$ list has size $\sum_{j\le a}\binom{m}{j}$.
 Count the Born mass over the list using the cut projection bound.
 Each matched bit contributes $1-e$ and each mismatch contributes $e$
 in the target distribution. Group by the number of mismatches and
@@ -248,7 +248,7 @@ A linear head of key dimension $n$ followed by a width-two ReLU network
 of logarithmic depth computes parity on any query-selected subset of $n$
 bits. Any simulator with $S$ states, $L$ precomputed binary cells, and $r$
 adaptive reads achieving pointwise error below $1/2$ must satisfy
-$S\sum_{j=0}^r {L\choose j}\ge 2^n$. For one read, no free state,
+$S\sum_{j=0}^r \binom{L}{j}\ge 2^n$. For one read, no free state,
 and uniform values and masks, the minimum mean squared error is
 $\max(2^n-L-1,0)/(4\cdot2^n)$.
 \end{theorem}

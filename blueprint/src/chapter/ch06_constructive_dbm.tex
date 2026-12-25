@@ -70,7 +70,11 @@ is a spin DBM with one new deep unit $d$ and one new hidden unit for each $r$. I
 Let $G = (V, E)$ be a finite simple interaction graph on $n$ qubits with Ising couplings $V_e \in \R$ and positive transverse fields $\Gamma_l > 0$, defining $H_{\mathrm{TFI}} = H_Z + H_X = \sum_{(l,m) \in E} V_{lm}\sigma_l^z\sigma_m^z - \sum_{l=1}^{n} \Gamma_l \sigma_l^x$~\cite{Carleo2018}.
 \begin{enumerate}
   \item \textbf{Merged second-order Strang DBM:} For every initial spin DBM with $M$ hidden and $M'$ deep units, every $\delta_\tau > 0$, and every $K \ge 1$, the $K$-step symmetric second-order Strang propagator $(e^{-\frac{\delta_\tau}{2} H_Z} e^{-\delta_\tau H_X} e^{-\frac{\delta_\tau}{2} H_Z})^K$ is realized identically by a spin DBM with $M + K(|E| + n) + |E|$ hidden units and $M' + K n$ deep units—saving $(K - 1)|E|$ hidden units over unmerged repetition.
-  \item \textbf{Second-order operator-norm error:} For every $\tau \ge 0$ and $K \ge 1$, the $K$-step Strang propagator approximates $e^{-\tau H_{\mathrm{TFI}}}$ in operator norm with error at most $e^{7 \tau S}\, \tau^3\, S\, \|[H_Z, H_X]\| / (2 K^2)$, where $S = \|H_Z\| + \|H_X\|$. For $\tau$ in a bounded interval this is $O(\tau^3 / K^2)$.
+  \item \textbf{Second-order operator-norm error:} For every $\tau \ge 0$ and $K \ge 1$, the $K$-step Strang propagator approximates $e^{-\tau H_{\mathrm{TFI}}}$ in operator norm with error at most
+  \[
+    e^{7 \tau S}\, \tau^3\, S\, \|[H_Z, H_X]\| / (2 K^2), \qquad S = \|H_Z\| + \|H_X\| .
+  \]
+  For $\tau$ in a bounded interval this is $O(\tau^3 / K^2)$.
   \item \textbf{End-to-end constructive ground-state convergence:} If $H_{\mathrm{TFI}}$ has a unique ground state $|\psi_0\rangle$ with spectral gap $\Delta > 0$ and an initial spin DBM state $|\phi\rangle$ satisfies $\langle \psi_0 | \phi \rangle \neq 0$, then for every $\varepsilon > 0$ there exist $K \ge 1$, a constructive merged Strang spin DBM $|\Psi_K\rangle$ with $M + K(|E| + n) + |E|$ hidden and $M' + K n$ deep units, and a unit complex phase $e^{i\theta}$ such that
   \[
     \left\| \frac{|\Psi_K\rangle}{\| |\Psi_K\rangle \|} - e^{i\theta} |\psi_0\rangle \right\|_2 < \varepsilon.
