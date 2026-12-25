@@ -36,6 +36,7 @@ namespace ConstructiveDBM
 
 open RigorousNN.RBM
 open RigorousNN.DBM
+open Filter Topology
 
 /-! ### Merged second-order Trotter--Suzuki (Strang) TFI DBM -/
 
@@ -473,6 +474,37 @@ theorem tfi_strang_error_le {n : ℕ} (bonds : List (Fin n × Fin n × ℝ)) (Γ
   rw [hlen] at hbound
   simpa using hbound
 
+/-- The `K`-step Strang propagator tends to `exp((-τ) • H_TFI)` as `K → ∞`. -/
+lemma tendsto_tfi_strang {n : ℕ} (bonds : List (Fin n × Fin n × ℝ)) (Γ : Fin n → ℝ)
+    {τ : ℝ} (hτ : 0 ≤ τ) :
+    Tendsto (fun K : ℕ => ProductFormula.strang
+        (![tfiDiagHamiltonian bonds, tfiFieldHamiltonian Γ] :
+          Fin 2 → Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ) [0, 1] ((-τ : ℝ) : ℂ) K)
+      atTop (𝓝 (NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ))) := by
+  let A : Fin 2 → Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ :=
+    ![tfiDiagHamiltonian bonds, tfiFieldHamiltonian Γ]
+  have hS := ProductFormula.normSum_nonneg A [0, 1]
+  have hC := ProductFormula.commSum_nonneg A [0, 1]
+  set S := ProductFormula.normSum A [0, 1]
+  set C := ProductFormula.commSum A [0, 1]
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  refine squeeze_zero' (.of_forall fun _ => norm_nonneg _) (eventually_atTop.2 ⟨1, fun K hK =>
+    (tfi_strang_error_le bonds Γ hτ hK).trans ?_⟩) (tendsto_const_nhds.div_atTop
+      ((tendsto_pow_atTop two_ne_zero).comp tendsto_natCast_atTop_atTop) :
+        Tendsto (fun K : ℕ => Real.exp (7 * (τ * S)) / 2 * τ ^ 3 * C * S / (K : ℝ) ^ 2)
+          atTop (𝓝 0))
+  have hK0 : (1 : ℝ) ≤ K := by exact_mod_cast hK
+  have hM : Real.exp ((τ / K) * S) ^ (4 * K + 3) ≤ Real.exp (7 * (τ * S)) := by
+    rw [← Real.exp_nat_mul, Real.exp_le_exp]
+    calc ((4 * K + 3 : ℕ) : ℝ) * (τ / K * S) = (4 * K + 3) / K * (τ * S) := by push_cast; ring
+      _ ≤ 7 * (τ * S) := by
+        gcongr
+        rw [div_le_iff₀ (by linarith)]
+        linarith
+  calc Real.exp ((τ / K) * S) ^ (4 * K + 3) / (2 * (K : ℝ) ^ 2) * τ ^ 3 * C * S
+      ≤ Real.exp (7 * (τ * S)) / (2 * (K : ℝ) ^ 2) * τ ^ 3 * C * S := by gcongr
+    _ = _ := by ring
+
 /-- The `K`-step Strang operator `ProductFormula.strang ![H_Z, H_X] [0, 1] (-τ) K`
 acts on any wavefunction identically to `(tfiStrangStep bonds Γ (τ / K))^[K]`. -/
 lemma tfi_strang_mulVec_eq {n : ℕ} (bonds : List (Fin n × Fin n × ℝ)) (Γ : Fin n → ℝ)
@@ -545,193 +577,39 @@ theorem tfi_groundState_constructive_dbm {n M M' : ℕ}
       let ψ : EuclideanSpace ℂ (Fin n → Fin 2) := (EuclideanSpace.equiv _ ℂ).symm dbm'.eval
       0 < ‖ψ‖ ∧
       ‖((‖ψ‖⁻¹ : ℝ) : ℂ) • ψ - phase • hH.eigenvectorBasis i₀‖ < ε := by
-  let bonds : List (Fin n × Fin n × ℝ) := tfiGraphBonds G V
-  let b := hH.eigenvectorBasis
-  let φ : EuclideanSpace ℂ (Fin n → Fin 2) := (EuclideanSpace.equiv _ ℂ).symm dbm₀.eval
-  let γ : ℝ := ‖inner ℂ (b i₀) φ‖
-  have hγ_pos : 0 < γ := hγ
-  have hφ_pos : 0 < ‖φ‖ := by
-    have hle : γ ≤ ‖b i₀‖ * ‖φ‖ := norm_inner_le_norm (b i₀) φ
-    rw [b.orthonormal.1 i₀, one_mul] at hle
-    exact lt_of_lt_of_le hγ_pos hle
-  -- Choose `τ > 0` large enough that exact imaginary-time cooling error is `< ε / 2`.
-  let τ : ℝ := max 1 ((1 / Δ) * Real.log (2 * (‖φ‖ / γ) / ε) + 1)
-  have hτ_pos : 0 < τ := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
-  have hτ_nonneg : 0 ≤ τ := le_of_lt hτ_pos
-  have hcool := imaginaryTime_groundState_approx hH i₀ hgap φ hγ_pos hτ_nonneg
-  let ψExact : EuclideanSpace ℂ (Fin n → Fin 2) :=
-    (EuclideanSpace.equiv _ ℂ).symm (NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ) *ᵥ φ.ofLp)
-  let phase : ℂ := inner ℂ (b i₀) φ / (γ : ℂ)
-  have hphase_norm : ‖phase‖ = 1 := by
-    dsimp [phase]
-    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (le_of_lt hγ_pos)]
-    exact div_self (ne_of_gt hγ_pos)
-  have hψE_pos : 0 < ‖ψExact‖ :=
-    lt_of_lt_of_le (mul_pos (Real.exp_pos _) hγ_pos) hcool.1
-  have hcool_lt : ‖((‖ψExact‖⁻¹ : ℝ) : ℂ) • ψExact - phase • b i₀‖ < ε / 2 := by
-    have hlog : Real.log (2 * (‖φ‖ / γ) / ε) < τ * Δ := by
-      have h1 : (1 / Δ) * Real.log (2 * (‖φ‖ / γ) / ε) + 1 ≤ τ := le_max_right _ _
-      have h2 := mul_le_mul_of_nonneg_right h1 (le_of_lt hΔ)
-      have h3 : ((1 / Δ) * Real.log (2 * (‖φ‖ / γ) / ε) + 1) * Δ =
-          Real.log (2 * (‖φ‖ / γ) / ε) + Δ := by field_simp [ne_of_gt hΔ]
-      linarith
-    have hexp : Real.exp (-τ * Δ) * (‖φ‖ / γ) < ε / 2 := by
-      have hr : 0 < 2 * (‖φ‖ / γ) / ε := by positivity
-      have hlt : Real.exp (Real.log (2 * (‖φ‖ / γ) / ε)) < Real.exp (τ * Δ) :=
-        Real.exp_lt_exp.mpr hlog
-      rw [Real.exp_log hr] at hlt
-      have hmul : Real.exp (-τ * Δ) * (2 * (‖φ‖ / γ) / ε) < 1 := by
-        have hposE : 0 < Real.exp (τ * Δ) := Real.exp_pos _
-        have hinv : Real.exp (-τ * Δ) = (Real.exp (τ * Δ))⁻¹ := by
-          rw [← Real.exp_neg]; congr 1; ring
-        rw [hinv]
-        exact (inv_mul_lt_one₀ hposE).mpr hlt
-      have h2 : Real.exp (-τ * Δ) * (‖φ‖ / γ) * (2 / ε) < 1 := by
-        linarith [show Real.exp (-τ * Δ) * (‖φ‖ / γ) * (2 / ε) =
-          Real.exp (-τ * Δ) * (2 * (‖φ‖ / γ) / ε) by ring]
-      have h3 := mul_lt_mul_of_pos_right h2 (div_pos hε zero_lt_two)
-      have hl : Real.exp (-τ * Δ) * (‖φ‖ / γ) * (2 / ε) * (ε / 2) =
-          Real.exp (-τ * Δ) * (‖φ‖ / γ) := by field_simp [ne_of_gt hε]
-      linarith
-    exact lt_of_le_of_lt hcool.2.2 hexp
-  -- Choose `K ≥ 1` large enough that the Strang error satisfies `‖ψK - ψExact‖ < η`,
-  -- where `η = min (‖ψExact‖ / 2) (ε * ‖ψExact‖ / 8)` guarantees `‖ψ̂K - ψ̂Exact‖ < ε / 2`.
-  let A : Fin 2 → Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ :=
-    ![tfiDiagHamiltonian bonds, tfiFieldHamiltonian Γ]
-  let order : List (Fin 2) := [0, 1]
-  let S : ℝ := ProductFormula.normSum A order
-  let Ccomm : ℝ := ProductFormula.commSum A order
-  have hS_nonneg : 0 ≤ S := ProductFormula.normSum_nonneg A order
-  have hC_nonneg : 0 ≤ Ccomm := ProductFormula.commSum_nonneg A order
-  let η : ℝ := min (‖ψExact‖ / 2) (ε * ‖ψExact‖ / 8)
-  have hη_pos : 0 < η := lt_min (by positivity) (by positivity)
-  -- For `K ≥ 1`, `M^(4K + 3) = exp((4 + 3/K) τ S) ≤ exp(7 τ S)`.
-  let Ctot : ℝ := Real.exp (7 * τ * S) / 2 * τ ^ 3 * Ccomm * S * ‖φ‖
-  have hCtot_nonneg : 0 ≤ Ctot := by positivity
-  let K : ℕ := max 1 (Nat.ceil (Real.sqrt (Ctot / η)) + 1)
-  have hK1 : 1 ≤ K := le_max_left _ _
-  have hK_pos : (0 : ℝ) < (K : ℝ) := Nat.cast_pos.mpr (Nat.lt_of_lt_of_le Nat.zero_lt_one hK1)
-  have hδ_pos : 0 < τ / K := div_pos hτ_pos hK_pos
-  rcases tfiStrangKSteps_dbm G V Γ hΓ hδ_pos dbm₀ hK1 with ⟨dbm', hdbm'⟩
-  let ψK : EuclideanSpace ℂ (Fin n → Fin 2) := (EuclideanSpace.equiv _ ℂ).symm dbm'.eval
-  have hψK_eq : ψK = (EuclideanSpace.equiv _ ℂ).symm
-      (ProductFormula.strang A order ((-τ : ℝ) : ℂ) K *ᵥ φ.ofLp) := by
+  set φ : EuclideanSpace ℂ (Fin n → Fin 2) := (EuclideanSpace.equiv _ ℂ).symm dbm₀.eval
+  set γ : ℝ := ‖inner ℂ (hH.eigenvectorBasis i₀) φ‖
+  set phase : ℂ := inner ℂ (hH.eigenvectorBasis i₀) φ / (γ : ℂ)
+  have hphase : ‖phase‖ = 1 := by
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg hγ.le, div_self hγ.ne']
+  let P : Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ → EuclideanSpace ℂ (Fin n → Fin 2) :=
+    fun X => (EuclideanSpace.equiv _ ℂ).symm (X *ᵥ φ.ofLp)
+  -- Choose the imaginary time `τ`.
+  have hcool : Tendsto (fun τ : ℝ => Real.exp (-τ * Δ) * (‖φ‖ / γ)) atTop (𝓝 0) := by
+    have h : Tendsto (fun τ : ℝ => -τ * Δ) atTop atBot :=
+      tendsto_neg_atTop_atBot.atBot_mul_const hΔ
+    simpa using (Real.tendsto_exp_atBot.comp h).mul_const (‖φ‖ / γ)
+  obtain ⟨τ, hτε, hτ⟩ := ((hcool.eventually_lt_const hε).and (eventually_gt_atTop 0)).exists
+  obtain ⟨hE, -, hEb⟩ := imaginaryTime_groundState_approx hH i₀ hgap φ hγ hτ.le
+  -- The normalized Strang states tend to the normalized exact state.
+  have hP : Continuous P := (EuclideanSpace.equiv _ ℂ).symm.continuous.comp
+    (continuous_id.matrix_mulVec continuous_const)
+  have hlim := (hP.tendsto _).comp (tendsto_tfi_strang (tfiGraphBonds G V) Γ hτ.le)
+  have hE0 := (mul_pos (Real.exp_pos _) hγ).trans_le hE
+  have hnormalized := (((((Complex.continuous_ofReal.tendsto _).comp
+    (hlim.norm.inv₀ hE0.ne')).smul hlim).sub_const (phase • hH.eigenvectorBasis i₀)).norm)
+  obtain ⟨K, ⟨hKε, hK0⟩, hK⟩ := ((hnormalized.eventually_lt_const (hEb.trans_lt hτε)).and
+    (hlim.norm.eventually_const_lt hE0)).and (eventually_ge_atTop 1) |>.exists
+  obtain ⟨dbm', hdbm'⟩ := tfiStrangKSteps_dbm G V Γ hΓ
+    (div_pos hτ (Nat.cast_pos.mpr hK)) dbm₀ hK
+  have hψ : (EuclideanSpace.equiv _ ℂ).symm dbm'.eval = P (ProductFormula.strang
+      ![tfiDiagHamiltonian (tfiGraphBonds G V), tfiFieldHamiltonian Γ] [0, 1] ((-τ : ℝ) : ℂ) K) := by
     ext v
-    change dbm'.eval v = (ProductFormula.strang A order ((-τ : ℝ) : ℂ) K *ᵥ φ.ofLp) v
+    change dbm'.eval v = (_ *ᵥ dbm₀.eval) v
     rw [hdbm' v, tfi_strang_mulVec_eq]
-    rfl
-  have hdiff_lt : ‖ψK - ψExact‖ < η := by
-    have hsub_eq : ψK - ψExact = (EuclideanSpace.equiv _ ℂ).symm
-        ((ProductFormula.strang A order ((-τ : ℝ) : ℂ) K -
-          NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ)) *ᵥ φ.ofLp) := by
-      rw [hψK_eq]
-      ext v
-      change (ProductFormula.strang A order ((-τ : ℝ) : ℂ) K *ᵥ φ.ofLp) v -
-          (NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ) *ᵥ φ.ofLp) v =
-        ((ProductFormula.strang A order ((-τ : ℝ) : ℂ) K -
-          NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ)) *ᵥ φ.ofLp) v
-      rw [Matrix.sub_mulVec, Pi.sub_apply]
-    rw [hsub_eq]
-    have hop := Matrix.l2_opNorm_mulVec
-      (ProductFormula.strang A order ((-τ : ℝ) : ℂ) K -
-        NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ)) φ
-    have hstr := tfi_strang_error_le bonds Γ hτ_nonneg hK1
-    have hMpow_le : (Real.exp ((τ / K) * S)) ^ (4 * K + 3) ≤ Real.exp (7 * τ * S) := by
-      rw [← Real.exp_nat_mul]
-      refine Real.exp_le_exp.mpr ?_
-      have hK_ge1 : (1 : ℝ) ≤ (K : ℝ) := by exact_mod_cast hK1
-      have hdiv_le : (4 * (K : ℝ) + 3) / (K : ℝ) ≤ 7 := by
-        rw [div_le_iff₀ hK_pos]; linarith
-      have heq : ((4 * K + 3 : ℕ) : ℝ) * (τ / K * S) =
-          ((4 * (K : ℝ) + 3) / (K : ℝ)) * (τ * S) := by push_cast; ring
-      rw [heq]
-      have hτS : 0 ≤ τ * S := mul_nonneg hτ_nonneg hS_nonneg
-      calc
-        ((4 * (K : ℝ) + 3) / (K : ℝ)) * (τ * S) ≤ 7 * (τ * S) :=
-          mul_le_mul_of_nonneg_right hdiv_le hτS
-        _ = 7 * τ * S := by ring
-    have hle1 : ‖(EuclideanSpace.equiv _ ℂ).symm
-        ((ProductFormula.strang A order ((-τ : ℝ) : ℂ) K -
-          NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ)) *ᵥ φ.ofLp)‖ ≤
-        Ctot / (K : ℝ) ^ 2 := by
-      calc
-        _ ≤ ‖ProductFormula.strang A order ((-τ : ℝ) : ℂ) K -
-              NormedSpace.exp ((-τ : ℂ) • tfiHamiltonian bonds Γ)‖ * ‖φ‖ := hop
-        _ ≤ (Real.exp ((τ / K) * S) ^ (4 * K + 3) / (2 * (K : ℝ) ^ 2) *
-              τ ^ 3 * Ccomm * S) * ‖φ‖ :=
-              mul_le_mul_of_nonneg_right hstr (norm_nonneg φ)
-        _ ≤ (Real.exp (7 * τ * S) / (2 * (K : ℝ) ^ 2) * τ ^ 3 * Ccomm * S) * ‖φ‖ := by
-              gcongr
-        _ = Ctot / (K : ℝ) ^ 2 := by dsimp [Ctot]; ring
-    have hK_gt : Real.sqrt (Ctot / η) < (K : ℝ) := by
-      have h1 : (Nat.ceil (Real.sqrt (Ctot / η)) + 1 : ℕ) ≤ K := le_max_right _ _
-      have h2 : (Nat.ceil (Real.sqrt (Ctot / η)) : ℝ) + 1 ≤ (K : ℝ) := by exact_mod_cast h1
-      linarith [Nat.le_ceil (Real.sqrt (Ctot / η))]
-    have hKsq_gt : Ctot / η < (K : ℝ) ^ 2 := by
-      have hsq : (Real.sqrt (Ctot / η)) ^ 2 < (K : ℝ) ^ 2 :=
-        sq_lt_sq' (by linarith [Real.sqrt_nonneg (Ctot / η)]) hK_gt
-      rwa [Real.sq_sqrt (div_nonneg hCtot_nonneg (le_of_lt hη_pos))] at hsq
-    have hdiv_lt : Ctot / (K : ℝ) ^ 2 < η := by
-      rw [div_lt_iff₀ (sq_pos_of_pos hK_pos)]
-      have hmul := mul_lt_mul_of_pos_right hKsq_gt hη_pos
-      rw [div_mul_cancel₀ _ (ne_of_gt hη_pos)] at hmul
-      linarith
-    exact lt_of_le_of_lt hle1 hdiv_lt
-  have hη_le1 : η ≤ ‖ψExact‖ / 2 := min_le_left _ _
-  have hη_le2 : η ≤ ε * ‖ψExact‖ / 8 := min_le_right _ _
-  have hψK_ge : ‖ψExact‖ / 2 < ‖ψK‖ := by
-    have htri : ‖ψExact‖ - ‖ψK‖ ≤ ‖ψK - ψExact‖ := by
-      have := norm_sub_norm_le ψExact ψK
-      rwa [norm_sub_rev] at this
-    linarith
-  have hψK_pos : 0 < ‖ψK‖ := lt_trans (by positivity) hψK_ge
-  -- Standard normalization perturbation: `‖u/‖u‖ - v/‖v‖‖ ≤ 2 ‖u - v‖ / ‖v‖`.
-  have hnorm_pert :
-      ‖((‖ψK‖⁻¹ : ℝ) : ℂ) • ψK - ((‖ψExact‖⁻¹ : ℝ) : ℂ) • ψExact‖ < ε / 2 := by
-    have hsplit : ((‖ψK‖⁻¹ : ℝ) : ℂ) • ψK - ((‖ψExact‖⁻¹ : ℝ) : ℂ) • ψExact =
-        ((‖ψExact‖⁻¹ : ℝ) : ℂ) • (ψK - ψExact) +
-        (((‖ψK‖⁻¹ - ‖ψExact‖⁻¹ : ℝ) : ℂ)) • ψK := by
-      rw [smul_sub, Complex.ofReal_sub, sub_smul]
-      abel
-    rw [hsplit]
-    have h1 : ‖((‖ψExact‖⁻¹ : ℝ) : ℂ) • (ψK - ψExact)‖ = ‖ψK - ψExact‖ / ‖ψExact‖ := by
-      rw [norm_smul, Complex.norm_real, Real.norm_eq_abs, abs_inv, abs_of_pos hψE_pos,
-        inv_mul_eq_div]
-    have h2 : ‖(((‖ψK‖⁻¹ - ‖ψExact‖⁻¹ : ℝ) : ℂ)) • ψK‖ = |‖ψExact‖ - ‖ψK‖| / ‖ψExact‖ := by
-      rw [norm_smul, Complex.norm_real, Real.norm_eq_abs]
-      have hd : ‖ψK‖⁻¹ - ‖ψExact‖⁻¹ = (‖ψExact‖ - ‖ψK‖) / (‖ψK‖ * ‖ψExact‖) := by
-        field_simp [ne_of_gt hψK_pos, ne_of_gt hψE_pos]
-      rw [hd, abs_div, abs_of_pos (mul_pos hψK_pos hψE_pos)]
-      field_simp [ne_of_gt hψK_pos, ne_of_gt hψE_pos]
-    have h3 : |‖ψExact‖ - ‖ψK‖| ≤ ‖ψK - ψExact‖ := by
-      rw [abs_sub_comm]
-      exact abs_norm_sub_norm_le ψK ψExact
-    have hle : ‖((‖ψExact‖⁻¹ : ℝ) : ℂ) • (ψK - ψExact) +
-        (((‖ψK‖⁻¹ - ‖ψExact‖⁻¹ : ℝ) : ℂ)) • ψK‖ ≤ 2 * ‖ψK - ψExact‖ / ‖ψExact‖ := by
-      calc
-        _ ≤ ‖((‖ψExact‖⁻¹ : ℝ) : ℂ) • (ψK - ψExact)‖ +
-            ‖(((‖ψK‖⁻¹ - ‖ψExact‖⁻¹ : ℝ) : ℂ)) • ψK‖ := norm_add_le _ _
-        _ = ‖ψK - ψExact‖ / ‖ψExact‖ + |‖ψExact‖ - ‖ψK‖| / ‖ψExact‖ := by rw [h1, h2]
-        _ ≤ ‖ψK - ψExact‖ / ‖ψExact‖ + ‖ψK - ψExact‖ / ‖ψExact‖ := by
-              gcongr
-        _ = 2 * ‖ψK - ψExact‖ / ‖ψExact‖ := by ring
-    have hlt2 : 2 * ‖ψK - ψExact‖ / ‖ψExact‖ < ε / 2 := by
-      have hnum : 2 * ‖ψK - ψExact‖ < 2 * η := by linarith
-      have hle_num : 2 * η ≤ ε * ‖ψExact‖ / 4 := by linarith
-      rw [div_lt_iff₀ hψE_pos]
-      linarith
-    exact lt_of_le_of_lt hle hlt2
-  refine ⟨K, dbm', phase, hK1, hphase_norm, hψK_pos, ?_⟩
-  have htri : ((‖ψK‖⁻¹ : ℝ) : ℂ) • ψK - phase • b i₀ =
-      (((‖ψK‖⁻¹ : ℝ) : ℂ) • ψK - ((‖ψExact‖⁻¹ : ℝ) : ℂ) • ψExact) +
-      (((‖ψExact‖⁻¹ : ℝ) : ℂ) • ψExact - phase • b i₀) := by abel
-  calc
-    ‖((‖ψK‖⁻¹ : ℝ) : ℂ) • ψK - phase • b i₀‖
-        ≤ ‖((‖ψK‖⁻¹ : ℝ) : ℂ) • ψK - ((‖ψExact‖⁻¹ : ℝ) : ℂ) • ψExact‖ +
-          ‖((‖ψExact‖⁻¹ : ℝ) : ℂ) • ψExact - phase • b i₀‖ := by
-            rw [htri]; exact norm_add_le _ _
-    _ < ε / 2 + ε / 2 := add_lt_add hnorm_pert hcool_lt
-    _ = ε := by ring
+  refine ⟨K, dbm', phase, hK, hphase, ?_⟩
+  rw [hψ]
+  exact ⟨hK0, hKε⟩
 
 end ConstructiveDBM
 end RigorousNN

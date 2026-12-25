@@ -333,6 +333,25 @@ theorem toARState_eval {n D : ℕ} (hn : 1 ≤ n) (rc : RightCanonicalMPS n D)
 
 /-! ### Part 3: Zero-Padded `OpenMPS` with Entrywise Norm `≤ 1` -/
 
+/-- Zero-padding commutes with the product of a row vector and a matrix. -/
+private lemma vecMul_zeroPad {m₁ m₂ D : ℕ} (h₁ : m₁ ≤ D) {x : Fin D → ℂ} {x₀ : Fin m₁ → ℂ}
+    {M : Matrix (Fin D) (Fin D) ℂ} {M₀ : Matrix (Fin m₁) (Fin m₂) ℂ}
+    (hx : ∀ i, x i = if h : i.val < m₁ then x₀ ⟨i.val, h⟩ else 0)
+    (hM : ∀ i j, M i j = if hi : i.val < m₁ then
+      if hj : j.val < m₂ then M₀ ⟨i.val, hi⟩ ⟨j.val, hj⟩ else 0 else 0) (j : Fin D) :
+    (x ᵥ* M) j = if hj : j.val < m₂ then (x₀ ᵥ* M₀) ⟨j.val, hj⟩ else 0 := by
+  have h : (x ᵥ* M) j = ∑ i : Fin m₁, x₀ i * if hj : j.val < m₂ then M₀ i ⟨j.val, hj⟩ else 0 := by
+    refine (Fintype.sum_of_injective (Fin.castLE h₁) (Fin.castLE_injective h₁) _ _
+      (fun i hi => ?_) fun i => ?_).symm
+    · rw [hx, dite_eq_right fun h => hi ⟨⟨i.val, h⟩, rfl⟩, zero_mul]
+    · change _ = x _ * M _ j
+      rw [hx, hM]
+      simp
+  rw [h]
+  split_ifs
+  · rfl
+  · simp
+
 /-- Zero-pad a `RightCanonicalMPS n D` into a uniform `OpenMPS n D`. -/
 def toOpenMPS {n D d : ℕ} (rc : RightCanonicalMPS n D d) : OpenMPS n D d where
   leftVec i :=
@@ -353,46 +372,8 @@ private lemma toOpenMPS_prefixVec {n D d : ℕ} (rc : RightCanonicalMPS n D d)
           rc.prefixVec v k hk ⟨i.val, h⟩
         else 0
   | 0, _, _ => rfl
-  | k + 1, hk, j => by
-    have hkle : k ≤ n := Nat.le_of_succ_le hk
-    rw [OpenMPS.prefixVec, Matrix.vecMul, dotProduct]
-    simp_rw [rc.toOpenMPS_prefixVec v k hkle]
-    by_cases hj : j.val < rc.bondDim ⟨k + 1, Nat.lt_succ_of_le hk⟩
-    · rw [dite_eq_left hj, prefixVec, Matrix.vecMul, dotProduct]
-      have hterm : ∀ i : Fin D,
-          (if hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩ then
-            rc.prefixVec v k hkle ⟨i.val, hi⟩ else 0) *
-          rc.toOpenMPS.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) i j =
-          if hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩ then
-            rc.prefixVec v k hkle ⟨i.val, hi⟩ *
-              rc.tensors ⟨k, hk⟩ (v ⟨k, hk⟩) ⟨i.val, hi⟩ ⟨j.val, hj⟩
-          else 0 := fun i => by
-        by_cases hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩
-        · have hi' : i.val < rc.bondDim (⟨k, hk⟩ : Fin n).castSucc := hi
-          have hj' : j.val < rc.bondDim (⟨k, hk⟩ : Fin n).succ := hj
-          simp only [toOpenMPS, hi, hi', hj', ↓reduceDIte]
-        · simp only [hi, ↓reduceDIte, zero_mul]
-      rw [Finset.sum_congr rfl (fun i _ => hterm i)]
-      rw [← Finset.sum_subset (Finset.filter_subset
-          (fun i : Fin D => i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩) Finset.univ)
-          (fun i _ hi => dite_eq_right (by simpa [Finset.mem_filter] using hi))]
-      refine Finset.sum_bij'
-        (fun i hi => ⟨i.val, (Finset.mem_filter.mp hi).2⟩)
-        (fun α _ => ⟨α.val, lt_of_lt_of_le α.isLt (rc.bondDim_le _)⟩)
-        (fun _ _ => Finset.mem_univ _)
-        (fun α _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, α.isLt⟩)
-        (fun _ _ => by ext; rfl)
-        (fun _ _ => by ext; rfl)
-        (fun i hi => by
-          have hlt := (Finset.mem_filter.mp hi).2
-          rw [dite_eq_left hlt])
-    · rw [dite_eq_right hj]
-      refine Finset.sum_eq_zero fun i _ => ?_
-      by_cases hi : i.val < rc.bondDim ⟨k, Nat.lt_succ_of_le hkle⟩
-      · have hi' : i.val < rc.bondDim (⟨k, hk⟩ : Fin n).castSucc := hi
-        have hj' : ¬ (j.val < rc.bondDim (⟨k, hk⟩ : Fin n).succ) := hj
-        simp only [toOpenMPS, hi, hi', hj', ↓reduceDIte, mul_zero]
-      · simp only [hi, ↓reduceDIte, zero_mul]
+  | k + 1, hk, j => vecMul_zeroPad (rc.bondDim_le _)
+      (rc.toOpenMPS_prefixVec v k (Nat.le_of_succ_le hk)) (fun _ _ => rfl) j
 
 /-- The zero-padded `OpenMPS n D` reproduces `rc.eval v` identically on all `2^n` bit strings. -/
 theorem toOpenMPS_eval {n D d : ℕ} (rc : RightCanonicalMPS n D d)
@@ -436,6 +417,26 @@ theorem toOpenMPS_entry_norm_le_one {n D d : ℕ} (rc : RightCanonicalMPS n D d)
     split_ifs <;> simp
 
 end RightCanonicalMPS
+
+/-- An open-boundary MPS can be written with any larger bond dimension. -/
+lemma OpenMPS.exists_eval_eq_of_le {n D D' d : ℕ} (mps : OpenMPS n D d) (h : D ≤ D') :
+    ∃ mps' : OpenMPS n D' d, ∀ v, mps'.eval v = mps.eval v := by
+  let mps' : OpenMPS n D' d :=
+    { leftVec := fun i => if hi : i.val < D then mps.leftVec ⟨i.val, hi⟩ else 0
+      tensors := fun k s i j => if hi : i.val < D then
+        if hj : j.val < D then mps.tensors k s ⟨i.val, hi⟩ ⟨j.val, hj⟩ else 0 else 0
+      rightVec := fun j => if hj : j.val < D then mps.rightVec ⟨j.val, hj⟩ else 0 }
+  have hpre : ∀ v (k : ℕ) (hk : k ≤ n) (i : Fin D'), mps'.prefixVec v k hk i =
+      if hi : i.val < D then mps.prefixVec v k hk ⟨i.val, hi⟩ else 0 := fun v k => by
+    induction k with
+    | zero => exact fun _ _ => rfl
+    | succ k ih => exact fun hk =>
+        RightCanonicalMPS.vecMul_zeroPad h (ih (Nat.le_of_succ_le hk)) fun _ _ => rfl
+  refine ⟨mps', fun v => (Fintype.sum_of_injective (Fin.castLE h) (Fin.castLE_injective h) _ _
+    (fun i hi => ?_) fun i => ?_).symm⟩
+  · rw [hpre, dite_eq_right fun h => hi ⟨⟨i.val, h⟩, rfl⟩, zero_mul]
+  · rw [hpre]
+    simp [mps']
 
 /-! ### Part 4: Exact Right-Canonicalization of Any Unit-Normalized `OpenMPS` -/
 
