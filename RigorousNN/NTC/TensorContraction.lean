@@ -487,55 +487,27 @@ theorem complexAC_to_softplus_nqs_of_bound {a : ℕ} (c : ArithCircuit ℂ a 1)
       have h := congrFun (c.splitComplex_eval (encodeComplex z)) 0
       rw [decodeComplex_encodeComplex] at h
       exact h.symm
+    have hsub : ∀ a b a' b' : ℝ, |a - a'| ≤ δ / 4 → |b - b'| ≤ δ / 4 →
+        |a - b - (a' - b')| ≤ δ / 2 := fun a b a' b' h h' => by
+      rw [sub_sub_sub_comm]
+      exact (abs_sub _ _).trans ((add_le_add h h').trans_eq (by ring))
     have hw_re : |(w - c.eval z 0).re| ≤ δ / 2 := by
-      have hsub : (w - c.eval z 0).re =
-          (Real.exp (o 0) - cR.eval (encodeComplex z) (quadIdx 0 0)) -
-            (Real.exp (o 1) - cR.eval (encodeComplex z) (quadIdx 0 1)) := by
-        rw [hrec]
-        simp only [w, signedLogComplex, decodeQuad, Complex.sub_re]
-        ring
-      rw [hsub]
-      calc |(Real.exp (o 0) - cR.eval (encodeComplex z) (quadIdx 0 0)) -
-              (Real.exp (o 1) - cR.eval (encodeComplex z) (quadIdx 0 1))|
-          ≤ |Real.exp (o 0) - cR.eval (encodeComplex z) (quadIdx 0 0)| +
-              |Real.exp (o 1) - cR.eval (encodeComplex z) (quadIdx 0 1)| := abs_sub _ _
-        _ ≤ δ / 4 + δ / 4 := add_le_add (hcoord 0) (hcoord 1)
-        _ = δ / 2 := by ring
+      rw [hrec]
+      exact hsub _ _ _ _ (hcoord 0) (hcoord 1)
     have hw_im : |(w - c.eval z 0).im| ≤ δ / 2 := by
-      have hsub : (w - c.eval z 0).im =
-          (Real.exp (o 2) - cR.eval (encodeComplex z) (quadIdx 0 2)) -
-            (Real.exp (o 3) - cR.eval (encodeComplex z) (quadIdx 0 3)) := by
-        rw [hrec]
-        simp only [w, signedLogComplex, decodeQuad, Complex.sub_im]
-        ring
-      rw [hsub]
-      calc |(Real.exp (o 2) - cR.eval (encodeComplex z) (quadIdx 0 2)) -
-              (Real.exp (o 3) - cR.eval (encodeComplex z) (quadIdx 0 3))|
-          ≤ |Real.exp (o 2) - cR.eval (encodeComplex z) (quadIdx 0 2)| +
-              |Real.exp (o 3) - cR.eval (encodeComplex z) (quadIdx 0 3)| := abs_sub _ _
-        _ ≤ δ / 4 + δ / 4 := add_le_add (hcoord 2) (hcoord 3)
-        _ = δ / 2 := by ring
+      rw [hrec]
+      exact hsub _ _ _ _ (hcoord 2) (hcoord 3)
     have hw_norm : ‖w - c.eval z 0‖ ≤ δ := by
       calc ‖w - c.eval z 0‖
           ≤ |(w - c.eval z 0).re| + |(w - c.eval z 0).im| := Complex.norm_le_abs_re_add_abs_im _
         _ ≤ δ / 2 + δ / 2 := add_le_add hw_re hw_im
         _ = δ := by ring
-    have hw_re_ge : fMin' ≤ |w.re| := by
-      have h1 : |(c.eval z 0).re| - |w.re| ≤ |w.re - (c.eval z 0).re| := by
-        rw [abs_sub_comm]
-        exact abs_sub_abs_le_abs_sub _ _
-      have h2 : |w.re - (c.eval z 0).re| ≤ δ / 2 := by simpa only [Complex.sub_re] using hw_re
-      have h3 := (hgap z hz).1
+    have hge : ∀ a b : ℝ, |a - b| ≤ δ / 2 → fMin ≤ |b| → fMin' ≤ |a| := fun a b h h' => by
+      have := (abs_sub_abs_le_abs_sub b a).trans (abs_sub_comm b a).le
       dsimp [fMin']
       linarith
-    have hw_im_ge : fMin' ≤ |w.im| := by
-      have h1 : |(c.eval z 0).im| - |w.im| ≤ |w.im - (c.eval z 0).im| := by
-        rw [abs_sub_comm]
-        exact abs_sub_abs_le_abs_sub _ _
-      have h2 : |w.im - (c.eval z 0).im| ≤ δ / 2 := by simpa only [Complex.sub_im] using hw_im
-      have h3 := (hgap z hz).2
-      dsimp [fMin']
-      linarith
+    have hw_re_ge : fMin' ≤ |w.re| := hge _ _ hw_re (hgap z hz).1
+    have hw_im_ge : fMin' ≤ |w.im| := hge _ _ hw_im (hgap z hz).2
     have hread_err :
         ‖(net.eval xIn 0 : ℂ) + Complex.I * (net.eval xIn 1 : ℂ) - Complex.log w‖ ≤ ε / 2 := by
       change ‖(readout.eval o 0 : ℂ) + Complex.I * (readout.eval o 1 : ℂ) -
@@ -784,8 +756,6 @@ private lemma routeCircuit_row_card {a b : ℕ} (f : Fin b → Fin a) (j : Fin b
     simp [eq_comm]
   rw [hset, Finset.card_singleton]
 
-private lemma routeCircuit_depth {a b : ℕ} (f : Fin b → Fin a) : (routeCircuit f).depth = 1 := rfl
-
 private lemma routeCircuit_numEdges {a b : ℕ} (f : Fin b → Fin a) :
     (routeCircuit f).numEdges = b := by
   classical
@@ -803,12 +773,6 @@ private lemma routeCircuit_maxFanIn {a b : ℕ} (f : Fin b → Fin a) :
       (Finset.univ.filter fun i : Fin a => (if f j = i then (1 : ℂ) else 0) ≠ 0).card) ≤ 1 :=
     Finset.sup_le fun j _ => by rw [routeCircuit_row_card]
   exact max_eq_left hle
-
-private lemma routeCircuit_numSumRows {a b : ℕ} (f : Fin b → Fin a) :
-    (routeCircuit f).numSumRows = b := rfl
-
-private lemma routeCircuit_numGates {a b : ℕ} (f : Fin b → Fin a) :
-    (routeCircuit f).numGates = 1 := rfl
 
 private lemma routeCircuit_hasNonemptySumInputs {a b : ℕ} (f : Fin b → Fin a) :
     (routeCircuit f).HasNonemptySumInputs := by

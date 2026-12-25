@@ -71,37 +71,10 @@ lemma fExt_eq_on_Icc (f : ℝ → ℝ) {x : ℝ} (hx : x ∈ Set.Icc (0 : ℝ) 1
   unfold fExt
   rw [clamp01_eq_self hx]
 
-private lemma abs_max_sub_max_le (a x y : ℝ) : |max a x - max a y| ≤ |x - y| := by
-  rw [abs_le]
-  have h1 : x - y ≤ |x - y| := le_abs_self _
-  have h2 : y - x ≤ |x - y| := by
-    rw [← abs_neg]
-    simpa [neg_sub] using le_abs_self (y - x)
-  have hl : max a x ≤ max a y + |x - y| :=
-    max_le (by linarith [le_max_left a y, abs_nonneg (x - y)])
-      (by linarith [le_max_right a y])
-  have hr : max a y ≤ max a x + |x - y| :=
-    max_le (by linarith [le_max_left a x, abs_nonneg (x - y)])
-      (by linarith [le_max_right a x])
-  constructor <;> linarith
-
-private lemma abs_min_sub_min_le (b x y : ℝ) : |min b x - min b y| ≤ |x - y| := by
-  rw [abs_le]
-  have h1 : x - y ≤ |x - y| := le_abs_self _
-  have h2 : y - x ≤ |x - y| := by
-    rw [← abs_neg]
-    simpa [neg_sub] using le_abs_self (y - x)
-  have hl : min b x - |x - y| ≤ min b y :=
-    le_min (by linarith [min_le_left b x, abs_nonneg (x - y)])
-      (by linarith [min_le_right b x])
-  have hr : min b y - |x - y| ≤ min b x :=
-    le_min (by linarith [min_le_left b y, abs_nonneg (x - y)])
-      (by linarith [min_le_right b y])
-  constructor <;> linarith
-
 /-- Clamping onto `[0, 1]` is `1`-Lipschitz on `ℝ`. -/
 lemma abs_clamp01_sub_le (x y : ℝ) : |clamp01 x - clamp01 y| ≤ |x - y| :=
-  (abs_min_sub_min_le 1 (max 0 x) (max 0 y)).trans (abs_max_sub_max_le 0 x y)
+  (abs_min_sub_min_le_max 1 (max 0 x) 1 (max 0 y)).trans
+    (by simpa using abs_max_sub_max_le_max 0 x 0 y)
 
 /-- If `f` is `L`-Lipschitz on `[0, 1]`, then its clamped extension `fExt f` is `L`-Lipschitz
 on all of `ℝ`. -/
@@ -192,9 +165,6 @@ theorem greedyVal_error {g : ℝ → ℝ} {L : ℝ} (hL : 0 ≤ L)
 noncomputable def packBits (b : ℕ → ℝ) (N j : ℕ) : ℝ :=
   ∑ r ∈ Finset.range (N - j), b (j + r) * (1 / 4 : ℝ) ^ (r + 1)
 
-lemma packBits_end (b : ℕ → ℝ) (N : ℕ) : packBits b N N = 0 := by
-  simp [packBits]
-
 lemma packBits_step (b : ℕ → ℝ) {N j : ℕ} (hj : j < N) :
     packBits b N j = b j / 4 + packBits b N (j + 1) / 4 := by
   unfold packBits
@@ -256,11 +226,6 @@ theorem extractBit_eq {b : ℕ → ℝ} (hb : ∀ i, b i = 0 ∨ b i = 1) {N j :
       exact ramp_eq_one_of_one_le (by linarith)
   refine ⟨hbit, ?_⟩
   rw [hbit, hstep]
-  ring
-
-lemma ramp_of_mem_Icc {t : ℝ} (h0 : 0 ≤ t) (h1 : t ≤ 1) : ramp t = t := by
-  unfold ramp
-  rw [relu_of_nonneg h0, relu_of_nonpos (by linarith)]
   ring
 
 lemma ramp_nonneg (t : ℝ) : 0 ≤ ramp t := by
@@ -823,53 +788,34 @@ theorem shiftedBitExtractNet_error {g : ℝ → ℝ} {L : ℝ} (hL : 0 ≤ L)
     push_cast
     field_simp [hN_ne]
     ring
-  have hlip1 : |g x - g xk| ≤ L * (lam / (N : ℝ) ^ 2) := by
-    have h1 := hg x xk
-    rw [hxk_eq, abs_of_nonneg (div_nonneg hlam0 (sq_nonneg _))] at h1
-    exact h1
-  have hlip2 : |g x - g xk1| ≤ L * ((1 - lam) / (N : ℝ) ^ 2) := by
-    have h1 := hg x xk1
-    rw [abs_sub_comm x xk1, hxk1_eq, abs_of_nonneg (div_nonneg h1m0 (sq_nonneg _))] at h1
-    exact h1
-  have herr1 : |g xk - yk| ≤ L / (N : ℝ) ^ 2 := by
-    rw [abs_sub_comm]
-    exact greedyVal_error hL hg N t₀ k
-  have herr2 : |g xk1 - yk1| ≤ L / (N : ℝ) ^ 2 := by
-    rw [abs_sub_comm]
-    exact greedyVal_error hL hg N t₀ (k + 1)
-  have hsplit : g x - ((1 - lam) * yk + lam * yk1) =
-      ((1 - lam) * (g x - g xk) + lam * (g x - g xk1)) +
-        ((1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)) := by ring
-  have hquad : lam * (1 - lam) ≤ 1 / 4 := by nlinarith [sq_nonneg (lam - 1 / 2)]
-  have hstep_nn : 0 ≤ L / (N : ℝ) ^ 2 := div_nonneg hL (sq_nonneg _)
-  have hpart1 : |(1 - lam) * (g x - g xk) + lam * (g x - g xk1)| ≤
-      L / (2 * (N : ℝ) ^ 2) := by
-    calc |(1 - lam) * (g x - g xk) + lam * (g x - g xk1)|
-        ≤ |(1 - lam) * (g x - g xk)| + |lam * (g x - g xk1)| := abs_add_le _ _
-      _ = (1 - lam) * |g x - g xk| + lam * |g x - g xk1| := by
-          rw [abs_mul, abs_mul, abs_of_nonneg h1m0, abs_of_nonneg hlam0]
-      _ ≤ (1 - lam) * (L * (lam / (N : ℝ) ^ 2)) + lam * (L * ((1 - lam) / (N : ℝ) ^ 2)) :=
-          add_le_add (mul_le_mul_of_nonneg_left hlip1 h1m0)
-            (mul_le_mul_of_nonneg_left hlip2 hlam0)
-      _ = 2 * (lam * (1 - lam)) * (L / (N : ℝ) ^ 2) := by ring
-      _ ≤ 2 * (1 / 4) * (L / (N : ℝ) ^ 2) := by nlinarith
-      _ = L / (2 * (N : ℝ) ^ 2) := by ring
-  have hpart2 : |(1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)| ≤
-      L / (N : ℝ) ^ 2 := by
-    calc |(1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)|
-        ≤ |(1 - lam) * (g xk - yk)| + |lam * (g xk1 - yk1)| := abs_add_le _ _
-      _ = (1 - lam) * |g xk - yk| + lam * |g xk1 - yk1| := by
-          rw [abs_mul, abs_mul, abs_of_nonneg h1m0, abs_of_nonneg hlam0]
-      _ ≤ (1 - lam) * (L / (N : ℝ) ^ 2) + lam * (L / (N : ℝ) ^ 2) :=
-          add_le_add (mul_le_mul_of_nonneg_left herr1 h1m0)
-            (mul_le_mul_of_nonneg_left herr2 hlam0)
-      _ = L / (N : ℝ) ^ 2 := by ring
-  rw [hsplit]
-  calc |((1 - lam) * (g x - g xk) + lam * (g x - g xk1)) +
-        ((1 - lam) * (g xk - yk) + lam * (g xk1 - yk1))|
-      ≤ |(1 - lam) * (g x - g xk) + lam * (g x - g xk1)| +
-          |(1 - lam) * (g xk - yk) + lam * (g xk1 - yk1)| := abs_add_le _ _
-    _ ≤ L / (2 * (N : ℝ) ^ 2) + L / (N : ℝ) ^ 2 := add_le_add hpart1 hpart2
+  have h1 : |g x - yk| ≤ (L * lam + L) / (N : ℝ) ^ 2 := by
+    have h := abs_add_le (g x - g xk) (g xk - yk)
+    have h' := hg x xk
+    have h'' := greedyVal_error hL hg N t₀ k
+    rw [abs_sub_comm] at h''
+    rw [hxk_eq, abs_of_nonneg (div_nonneg hlam0 (sq_nonneg _))] at h'
+    rw [sub_add_sub_cancel] at h
+    exact h.trans ((add_le_add h' h'').trans_eq (by ring))
+  have h2 : |g x - yk1| ≤ (L * (1 - lam) + L) / (N : ℝ) ^ 2 := by
+    have h := abs_add_le (g x - g xk1) (g xk1 - yk1)
+    have h' := hg x xk1
+    have h'' := greedyVal_error hL hg N t₀ (k + 1)
+    rw [abs_sub_comm] at h''
+    rw [abs_sub_comm x xk1, hxk1_eq, abs_of_nonneg (div_nonneg h1m0 (sq_nonneg _))] at h'
+    rw [sub_add_sub_cancel] at h
+    exact h.trans ((add_le_add h' h'').trans_eq (by ring))
+  calc |g x - ((1 - lam) * yk + lam * yk1)|
+      = |(1 - lam) * (g x - yk) + lam * (g x - yk1)| := by congr 1; ring
+    _ ≤ (1 - lam) * |g x - yk| + lam * |g x - yk1| := by
+        refine (abs_add_le _ _).trans_eq ?_
+        rw [abs_mul, abs_mul, abs_of_nonneg h1m0, abs_of_nonneg hlam0]
+    _ ≤ (1 - lam) * ((L * lam + L) / (N : ℝ) ^ 2) +
+          lam * ((L * (1 - lam) + L) / (N : ℝ) ^ 2) :=
+        add_le_add (mul_le_mul_of_nonneg_left h1 h1m0) (mul_le_mul_of_nonneg_left h2 hlam0)
+    _ = (1 + 2 * (lam * (1 - lam))) * (L / (N : ℝ) ^ 2) := by ring
+    _ ≤ 3 / 2 * (L / (N : ℝ) ^ 2) := by
+        gcongr
+        nlinarith [sq_nonneg (lam - 1 / 2)]
     _ = 3 * L / (2 * (N : ℝ) ^ 2) := by ring
 
 end ShiftedBitExtract
@@ -886,13 +832,6 @@ private lemma sub_relu_sub_eq_min (a b : ℝ) : a - relu (a - b) = min a b := by
   · rw [relu_of_nonpos (by linarith), min_eq_left h]
     ring
   · rw [relu_of_nonneg (by linarith), min_eq_right h]
-    ring
-
-private lemma add_relu_sub_eq_max (a b : ℝ) : b + relu (a - b) = max a b := by
-  rcases le_total a b with h | h
-  · rw [relu_of_nonpos (by linarith), max_eq_right h]
-    ring
-  · rw [relu_of_nonneg (by linarith), max_eq_left h]
     ring
 
 /-- Step 1 of `median3Net`: `(a, b, c) ↦ (min a b, max a b, c)` using 1 ReLU. -/
@@ -1290,7 +1229,7 @@ private lemma abs_tent_sub_le (x y : ℝ) : |tent x - tent y| ≤ 2 * |x - y| :=
       |(max 0 y - 1 / 2) - (max 0 x - 1 / 2)| := abs_abs_sub_abs_le _ _
   have h2 : (max 0 y - 1 / 2) - (max 0 x - 1 / 2) = max 0 y - max 0 x := by ring
   rw [h2, abs_sub_comm (max 0 y) (max 0 x)] at h1
-  have h3 := h1.trans (abs_max_sub_max_le 0 x y)
+  have h3 := h1.trans (by simpa using abs_max_sub_max_le_max 0 x 0 y)
   linarith
 
 private lemma abs_tent_iterate_sub_le (n : ℕ) (x y : ℝ) :

@@ -3,7 +3,7 @@ Copyright (c) 2026 RigorousNN contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
-import Mathlib.Analysis.Calculus.LocalExtr.Rolle
+import Mathlib.Analysis.Convex.Deriv
 import RigorousNN.FNN.DeepNarrow
 import RigorousNN.FNN.UATVariants
 
@@ -703,92 +703,41 @@ theorem abs_sub_linear_interp_le_of_hasDerivAt_lipschitz {u v : ℝ} (huv : u < 
     (hg' : ∀ x ∈ Set.Icc u v, ∀ y ∈ Set.Icc u v, |g' x - g' y| ≤ L₁ * |x - y|)
     {x : ℝ} (hx : x ∈ Set.Icc u v) :
     |g x - (g u + ((g v - g u) / (v - u)) * (x - u))| ≤ L₁ * (v - u) ^ 2 / 8 := by
-  have hvu_pos : 0 < v - u := sub_pos.mpr huv
-  have hvu_ne : v - u ≠ 0 := ne_of_gt hvu_pos
-  set s : ℝ := (g v - g u) / (v - u)
-  by_cases hxu : x = u
-  · rw [hxu]
-    simp only [sub_self, mul_zero, add_zero, abs_zero]
-    positivity
-  · by_cases hxv : x = v
-    · rw [hxv]
-      have hs : s * (v - u) = g v - g u := div_mul_cancel₀ _ hvu_ne
-      have hzero : g v - (g u + s * (v - u)) = 0 := by linarith
-      rw [hzero, abs_zero]
-      positivity
-    · have hux : u < x := lt_of_le_of_ne hx.1 (Ne.symm hxu)
-      have hxv' : x < v := lt_of_le_of_ne hx.2 hxv
-      have hprod_pos : 0 < (x - u) * (v - x) :=
-        mul_pos (sub_pos.mpr hux) (sub_pos.mpr hxv')
-      set c : ℝ := (g x - (g u + s * (x - u))) / ((x - u) * (v - x))
-      let ψ : ℝ → ℝ := fun t => g t - (g u + s * (t - u)) - c * ((t - u) * (v - t))
-      let ψ' : ℝ → ℝ := fun t => g' t - s - c * (u + v - 2 * t)
-      have hψ_deriv : ∀ t ∈ Set.Icc u v, HasDerivAt ψ (ψ' t) t := by
-        intro t ht
-        have hlin : HasDerivAt (fun t => g u + s * (t - u)) s t := by
-          have h1 : HasDerivAt (fun t => t - u) 1 t := (hasDerivAt_id t).sub_const u
-          have h2 : HasDerivAt (fun t => s * (t - u)) (s * 1) t := h1.const_mul s
-          simpa using h2.const_add (g u)
-        have hquad : HasDerivAt (fun t => (t - u) * (v - t)) (u + v - 2 * t) t := by
-          have h1 : HasDerivAt (fun t => t - u) 1 t := (hasDerivAt_id t).sub_const u
-          have h2 : HasDerivAt (fun t => v - t) (-1) t := (hasDerivAt_id t).const_sub v
-          have h3 := h1.mul h2
-          convert h3 using 1
-          ring
-        exact ((hg t ht).sub hlin).sub (hquad.const_mul c)
-      have hψu : ψ u = 0 := by
-        dsimp [ψ]
-        ring
-      have hψx : ψ x = 0 := by
-        dsimp [ψ, c]
-        rw [div_mul_cancel₀ _ (ne_of_gt hprod_pos)]
-        ring
-      have hψv : ψ v = 0 := by
-        dsimp [ψ]
-        have hs : s * (v - u) = g v - g u := div_mul_cancel₀ _ hvu_ne
-        linarith
-      have hcont1 : ContinuousOn ψ (Set.Icc u x) := fun t ht =>
-        (hψ_deriv t ⟨ht.1, le_trans ht.2 (le_of_lt hxv')⟩).continuousAt.continuousWithinAt
-      have hcont2 : ContinuousOn ψ (Set.Icc x v) := fun t ht =>
-        (hψ_deriv t ⟨le_trans (le_of_lt hux) ht.1, ht.2⟩).continuousAt.continuousWithinAt
-      obtain ⟨ξ₁, hξ₁_mem, hξ₁_zero⟩ := exists_hasDerivAt_eq_zero hux hcont1
-        (hψu.trans hψx.symm)
-        (fun t ht => hψ_deriv t ⟨le_of_lt ht.1, le_trans (le_of_lt ht.2) (le_of_lt hxv')⟩)
-      obtain ⟨ξ₂, hξ₂_mem, hξ₂_zero⟩ := exists_hasDerivAt_eq_zero hxv' hcont2
-        (hψx.trans hψv.symm)
-        (fun t ht => hψ_deriv t ⟨le_trans (le_of_lt hux) (le_of_lt ht.1), le_of_lt ht.2⟩)
-      have hξ_lt : ξ₁ < ξ₂ := lt_trans hξ₁_mem.2 hξ₂_mem.1
-      have hξ_pos : 0 < ξ₂ - ξ₁ := sub_pos.mpr hξ_lt
-      have hξ₁_icc : ξ₁ ∈ Set.Icc u v :=
-        ⟨le_of_lt hξ₁_mem.1, le_of_lt (lt_trans hξ₁_mem.2 hxv')⟩
-      have hξ₂_icc : ξ₂ ∈ Set.Icc u v :=
-        ⟨le_of_lt (lt_trans hux hξ₂_mem.1), le_of_lt hξ₂_mem.2⟩
-      have hdiff : 2 * c * (ξ₂ - ξ₁) = g' ξ₁ - g' ξ₂ := by
-        dsimp [ψ'] at hξ₁_zero hξ₂_zero
-        linarith
-      have hc_mul : 2 * |c| * (ξ₂ - ξ₁) ≤ L₁ * (ξ₂ - ξ₁) := by
-        have h1 : 2 * |c| * (ξ₂ - ξ₁) = |2 * c * (ξ₂ - ξ₁)| := by
-          rw [abs_mul, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2), abs_of_pos hξ_pos]
-        rw [h1, hdiff]
-        have h2 := hg' ξ₁ hξ₁_icc ξ₂ hξ₂_icc
-        have h3 : |ξ₁ - ξ₂| = ξ₂ - ξ₁ := by
-          rw [abs_of_neg (sub_neg.mpr hξ_lt)]
-          ring
-        rwa [h3] at h2
-      have hc_le : |c| ≤ L₁ / 2 := by
-        have h2c : 2 * |c| ≤ L₁ := le_of_mul_le_mul_right hc_mul hξ_pos
-        linarith
-      have hprod_le : (x - u) * (v - x) ≤ (v - u) ^ 2 / 4 := by
-        nlinarith [sq_nonneg ((x - u) - (v - x))]
-      have herr_eq : g x - (g u + s * (x - u)) = c * ((x - u) * (v - x)) := by
-        dsimp [c]
-        exact (div_mul_cancel₀ _ (ne_of_gt hprod_pos)).symm
-      rw [herr_eq, abs_mul, abs_of_pos hprod_pos]
-      calc
-        |c| * ((x - u) * (v - x))
-            ≤ (L₁ / 2) * ((v - u) ^ 2 / 4) :=
-              mul_le_mul hc_le hprod_le (le_of_lt hprod_pos) (by linarith)
-        _ = L₁ * (v - u) ^ 2 / 8 := by ring
+  -- `g t + L₁ t ^ 2 / 2` is convex, so it lies below its chord; the same holds for `-g`.
+  have key : ∀ g g' : ℝ → ℝ, (∀ t ∈ Set.Icc u v, HasDerivAt g (g' t) t) →
+      (∀ x ∈ Set.Icc u v, ∀ y ∈ Set.Icc u v, |g' x - g' y| ≤ L₁ * |x - y|) →
+      g x - (g u + ((g v - g u) / (v - u)) * (x - u)) ≤ L₁ * (v - u) ^ 2 / 8 := by
+    intro g g' hg hg'
+    have hd : ∀ t ∈ Set.Icc u v,
+        HasDerivAt (fun t => g t + L₁ / 2 * t ^ 2) (g' t + L₁ * t) t := fun t ht =>
+      ((hg t ht).add ((hasDerivAt_pow 2 t).const_mul (L₁ / 2))).congr_deriv (by norm_num; ring)
+    have hc : ConvexOn ℝ (Set.Icc u v) fun t => g t + L₁ / 2 * t ^ 2 := by
+      refine MonotoneOn.convexOn_of_deriv (convex_Icc u v)
+        (fun t ht => (hd t ht).continuousAt.continuousWithinAt)
+        (fun t ht => (hd t (interior_subset ht)).differentiableAt.differentiableWithinAt) ?_
+      intro s hs t ht hst
+      rw [(hd s (interior_subset hs)).deriv, (hd t (interior_subset ht)).deriv]
+      have h := (abs_le.mp (hg' s (interior_subset hs) t (interior_subset ht))).2
+      rw [abs_of_nonpos (sub_nonpos.mpr hst)] at h
+      linarith
+    have hvu : 0 < v - u := sub_pos.mpr huv
+    have h := hc.2 (Set.left_mem_Icc.mpr huv.le) (Set.right_mem_Icc.mpr huv.le)
+      (div_nonneg (sub_nonneg.mpr hx.2) hvu.le) (div_nonneg (sub_nonneg.mpr hx.1) hvu.le)
+      (by field_simp; ring)
+    simp only [smul_eq_mul] at h
+    rw [show (v - x) / (v - u) * u + (x - u) / (v - u) * v = x by field_simp; ring] at h
+    have e : (v - x) / (v - u) * (g u + L₁ / 2 * u ^ 2) +
+        (x - u) / (v - u) * (g v + L₁ / 2 * v ^ 2) - L₁ / 2 * x ^ 2 =
+        g u + ((g v - g u) / (v - u)) * (x - u) + L₁ / 2 * ((x - u) * (v - x)) := by
+      field_simp
+      ring
+    nlinarith [mul_nonneg hL₁ (sq_nonneg ((x - u) - (v - x)))]
+  refine abs_le.mpr ⟨?_, key g g' hg hg'⟩
+  have h := key (fun t => -g t) (fun t => -g' t) (fun t ht => (hg t ht).neg) fun s hs t ht => by
+    rw [neg_sub_neg, abs_sub_comm]
+    exact hg' s hs t ht
+  rw [show (-g v - -g u) / (v - u) = -((g v - g u) / (v - u)) by ring] at h
+  linarith
 
 /-- **Sharp 1D `C^{1,1}` Quadratic ReLU Rate**: the same depth-`1`, width-`N` network
 `pwLinearNet a b g N` approximates any function `g` with `L₁`-Lipschitz derivative `g'` on

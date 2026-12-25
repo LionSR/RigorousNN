@@ -10,6 +10,7 @@ import Mathlib.Analysis.SpecialFunctions.Complex.Log
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
+import QICLean.Analysis.Real.LogClipping
 
 /-!
 # Quantum State Fidelity and Log-Space vs. Linear-Space Infinity Norm
@@ -187,16 +188,6 @@ theorem fidelity_scale_invariant {ψ φ : α → ℂ} {c₁ c₂ : ℂ} (hc₁ :
       (pow_ne_zero 2 (norm_ne_zero_iff.mpr hc₂))
   rw [hnum, hden, mul_div_mul_left _ _ hc]
 
-/-- Fidelity is invariant under scaling the left wavefunction by a nonzero complex constant. -/
-lemma fidelity_scale_left {ψ φ : α → ℂ} {c : ℂ} (hc : c ≠ 0) :
-    fidelity (fun s => c * ψ s) φ = fidelity ψ φ := by
-  simpa using fidelity_scale_invariant (ψ := ψ) (φ := φ) hc one_ne_zero
-
-/-- Fidelity is invariant under scaling the right wavefunction by a nonzero complex constant. -/
-lemma fidelity_scale_right {ψ φ : α → ℂ} {c : ℂ} (hc : c ≠ 0) :
-    fidelity ψ (fun s => c * φ s) = fidelity ψ φ := by
-  simpa using fidelity_scale_invariant (ψ := ψ) (φ := φ) one_ne_zero hc
-
 end Fidelity
 
 /-- **Normalized distance controls fidelity.** If the normalization of `ψ` is within `δ` of the
@@ -223,27 +214,6 @@ theorem one_sub_sq_le_norm_inner_sq_div {E : Type*} [NormedAddCommGroup E] [Inne
 /-! ## 2. Claim 1: Log-Domain Infinity Norm Implies High Fidelity -/
 
 section ClaimOne
-
-private lemma sinh_le_mul_cosh {u : ℝ} (hu : 0 ≤ u) :
-    Real.sinh u ≤ u * Real.cosh u := by
-  let f : ℝ → ℝ := fun t => t * Real.cosh t - Real.sinh t
-  have hderiv : ∀ t, HasDerivAt f (t * Real.sinh t) t := fun t => by
-    have h1 : HasDerivAt (fun x => x * Real.cosh x) (1 * Real.cosh t + t * Real.sinh t) t :=
-      (hasDerivAt_id t).mul (Real.hasDerivAt_cosh t)
-    have h2 : HasDerivAt Real.sinh (Real.cosh t) t := Real.hasDerivAt_sinh t
-    convert h1.sub h2 using 1
-    ring
-  have hmono : MonotoneOn f (Set.Ici 0) := by
-    refine monotoneOn_of_deriv_nonneg (convex_Ici 0) ?_ ?_ ?_
-    · exact (continuous_iff_continuousAt.mpr fun t => (hderiv t).continuousAt).continuousOn
-    · exact fun t _ => (hderiv t).differentiableAt.differentiableWithinAt
-    · intro t ht
-      rw [interior_Ici] at ht
-      rw [(hderiv t).deriv]
-      exact mul_nonneg ht.le (Real.sinh_nonneg_iff.mpr ht.le)
-  have h0 : f 0 ≤ f u := hmono (Set.mem_Ici.mpr le_rfl) hu hu
-  simp only [f, zero_mul, Real.sinh_zero, sub_self, sub_nonneg] at h0
-  exact h0
 
 private lemma mul_cos_le_sin {v : ℝ} (hv0 : 0 ≤ v) (hv : v ≤ Real.pi / 2) :
     v * Real.cos v ≤ Real.sin v := by
@@ -299,7 +269,7 @@ private lemma cosh_mul_cos_le_cos_arc {ε θ : ℝ} (hε0 : 0 ≤ ε) (hε : ε 
       have hv : ε * Real.sin t ≤ Real.pi / 2 :=
         (mul_le_of_le_one_right hε0 (Real.sin_le_one t)).trans hε
       have h1 : Real.sinh (ε * Real.cos t) ≤ ε * Real.cos t * Real.cosh (ε * Real.cos t) :=
-        sinh_le_mul_cosh hu
+        Entropy.sinh_le_mul_cosh hu
       have h2 : ε * Real.sin t * Real.cos (ε * Real.sin t) ≤ Real.sin (ε * Real.sin t) :=
         mul_cos_le_sin hv0 hv
       have hprod :
@@ -786,87 +756,35 @@ theorem linear_inf_norm_zero_fidelity {N : ℕ} (hN : 1 ≤ N) {ε : ℝ}
       (∀ s, ‖ψ s - φ s‖ < ε) ∧
       fidelity ψ φ = 0 ∧
       fidelity ψ φ < 1 / (2 : ℝ) ^ N := by
-  let idx0 : Fin N := ⟨0, hN⟩
+  let i₀ : Fin N := ⟨0, hN⟩
   let c : ℝ := (Real.sqrt ((2 : ℝ) ^ N))⁻¹
-  have hc_pos : 0 < c := inv_pos.mpr (Real.sqrt_pos.mpr (by positivity))
+  have hc : 0 < c := inv_pos.mpr (Real.sqrt_pos.mpr (by positivity))
   have hc_sq : c ^ 2 = ((2 : ℝ) ^ N)⁻¹ := by
     simp only [c, inv_pow, Real.sq_sqrt (by positivity : (0 : ℝ) ≤ (2 : ℝ) ^ N)]
-  let ψ : (Fin N → Fin 2) → ℂ := fun _ => (c : ℂ)
-  let φ : (Fin N → Fin 2) → ℂ := fun s => if s idx0 = 0 then (c : ℂ) else -(c : ℂ)
-  have hcard : ((Finset.univ : Finset (Fin N → Fin 2)).card : ℝ) = (2 : ℝ) ^ N := by
-    simp
-  have hnorm_ψ : normSq ψ = 1 := by
-    unfold normSq
-    have hcongr : ∑ s : Fin N → Fin 2, ‖ψ s‖ ^ 2 = ∑ _s : Fin N → Fin 2, c ^ 2 := by
-      refine Finset.sum_congr rfl fun s _ => ?_
-      simp [ψ, Complex.norm_real, Real.norm_of_nonneg hc_pos.le]
-    rw [hcongr, Finset.sum_const, nsmul_eq_mul, hcard, hc_sq,
-      mul_inv_cancel₀ (by positivity)]
-  have hnorm_φ : normSq φ = 1 := by
-    unfold normSq
-    have hcongr : ∑ s : Fin N → Fin 2, ‖φ s‖ ^ 2 = ∑ _s : Fin N → Fin 2, c ^ 2 := by
-      refine Finset.sum_congr rfl fun s _ => ?_
-      by_cases hs : s idx0 = 0 <;> simp [φ, hs, Complex.norm_real, Real.norm_of_nonneg hc_pos.le]
-    rw [hcongr, Finset.sum_const, nsmul_eq_mul, hcard, hc_sq,
-      mul_inv_cancel₀ (by positivity)]
+  have hcn : ‖(c : ℂ)‖ = c := by rw [Complex.norm_real, Real.norm_of_nonneg hc.le]
+  let ψ : (Fin N → Fin 2) → ℂ := fun _ => c
+  let φ : (Fin N → Fin 2) → ℂ := fun s => if s i₀ = 0 then c else -c
+  have hnorm : ∀ χ : (Fin N → Fin 2) → ℂ, (∀ s, ‖χ s‖ = c) → normSq χ = 1 := fun χ hχ => by
+    simp [normSq, hχ, hc_sq]
   have hdiff : ∀ s : Fin N → Fin 2, ‖ψ s - φ s‖ < ε := fun s => by
-    by_cases hs : s idx0 = 0
+    by_cases hs : s i₀ = 0
     · simp [ψ, φ, hs, hε0]
-    · simp only [ψ, φ, hs, ↓reduceIte, sub_neg_eq_add]
-      have h2c : (c : ℂ) + (c : ℂ) = ((2 * c : ℝ) : ℂ) := by push_cast; ring
-      rw [h2c, Complex.norm_real, Real.norm_of_nonneg (by positivity)]
-      have hsq : (2 * c) ^ 2 < ε ^ 2 := by
-        rw [mul_pow, hc_sq]
-        have hpos : (0 : ℝ) < (2 : ℝ) ^ N := by positivity
-        rw [← div_eq_mul_inv, div_lt_iff₀ hpos]
-        linarith
-      nlinarith
+    · simp only [ψ, φ, hs, ↓reduceIte, sub_neg_eq_add, ← two_mul, norm_mul, hcn, Complex.norm_ofNat]
+      refine lt_of_pow_lt_pow_left₀ 2 hε0.le ?_
+      rw [mul_pow, hc_sq, ← div_eq_mul_inv, div_lt_iff₀ (by positivity)]
+      linarith
+  -- The terms of the overlap cancel in pairs under a flip of the first bit.
   have hip : innerProd ψ φ = 0 := by
-    unfold innerProd
-    let flip : (Fin N → Fin 2) → (Fin N → Fin 2) :=
-      fun s => Function.update s idx0 (1 - s idx0)
-    have hflip_invol : ∀ s, flip (flip s) = s := fun s => by
-      funext i
-      by_cases hi : i = idx0
-      · subst hi
-        simp only [flip, Function.update_self]
-        generalize s idx0 = b
-        fin_cases b <;> decide
-      · simp [flip, hi]
-    have hflip_val : ∀ s, (if flip s idx0 = 0 then (c : ℂ) else -(c : ℂ)) =
-        -(if s idx0 = 0 then (c : ℂ) else -(c : ℂ)) := fun s => by
-      simp only [flip, Function.update_self]
-      generalize s idx0 = b
-      fin_cases b <;> simp
-    have hsum_flip :
-        ∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s =
-          ∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ (flip s)) * φ (flip s) := by
-      refine (Fintype.sum_equiv (Equiv.ofBijective flip ⟨?_, ?_⟩)
-        (fun s => starRingEnd ℂ (ψ (flip s)) * φ (flip s))
-        (fun s => starRingEnd ℂ (ψ s) * φ s) fun _ => rfl).symm
-      · intro s₁ s₂ heq
-        have := congrArg flip heq
-        simpa [hflip_invol] using this
-      · intro s
-        exact ⟨flip s, hflip_invol s⟩
-    have hneg :
-        ∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ (flip s)) * φ (flip s) =
-          -(∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) := by
-      rw [← Finset.sum_neg_distrib]
-      refine Finset.sum_congr rfl fun s _ => ?_
-      simp only [ψ, φ, hflip_val, mul_neg]
-    have heq : (∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) =
-        -(∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) := hsum_flip.trans hneg
-    have h2 : (2 : ℂ) * (∑ s : Fin N → Fin 2, starRingEnd ℂ (ψ s) * φ s) = 0 := by
-      rw [two_mul]
-      exact add_eq_zero_iff_eq_neg.mpr heq
-    exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
-  have hfid : fidelity ψ φ = 0 := by
-    unfold fidelity
-    rw [hip, norm_zero, zero_pow (by norm_num), zero_div]
-  refine ⟨ψ, φ, hnorm_ψ, hnorm_φ, hdiff, hfid, ?_⟩
-  rw [hfid]
-  positivity
+    have h2 : ∀ b : Fin 2, b = 0 ∨ b = 1 := by decide
+    refine Finset.sum_involution (fun s _ => Function.update s i₀ (1 - s i₀)) (fun s _ => ?_)
+      (fun s _ _ h => ?_) (fun _ _ => Finset.mem_univ _) (fun s _ => by simp)
+    · rcases h2 (s i₀) with h | h <;> simp [ψ, φ, h]
+    · have h' := congrFun h i₀
+      rcases h2 (s i₀) with h | h <;> simp [h] at h'
+  have hfid : fidelity ψ φ = 0 := by simp [fidelity, hip]
+  exact ⟨ψ, φ, hnorm ψ fun _ => hcn,
+    hnorm φ fun s => by by_cases hs : s i₀ = 0 <;> simp [φ, hs, hc.le],
+    hdiff, hfid, by rw [hfid]; positivity⟩
 
 end ClaimTwo
 

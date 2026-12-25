@@ -85,12 +85,6 @@ private theorem savings_fraction_tendsto :
   rw [div_pow, div_le_div_iff₀ (sq_pos_of_pos hn') hn']
   nlinarith [mul_le_mul_of_nonneg_right bound hn'.le]
 
-private theorem remainder_fraction_tendsto (k : ℕ) (hk : 0 < k) :
-    Tendsto (fun n : ℕ => ((n % k : ℕ) : ℝ) / n) atTop (𝓝 0) := by
-  refine squeeze_zero (fun _ => div_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _)) (fun n => ?_)
-    (tendsto_const_div_atTop_nhds_zero_nat (k : ℝ))
-  exact div_le_div_of_nonneg_right (by exact_mod_cast (Nat.mod_lt n hk).le) (Nat.cast_nonneg _)
-
 /-- Over all exact encoders and adaptive decoders, replacing one raw read by
 `2*d` raw reads saves a fraction converging to `2*d/(2*d+1)` of the original
 context length. In particular, the second read alone saves asymptotically
@@ -102,7 +96,7 @@ theorem extra_reads_cache_fraction (d : ℕ) :
   have hk : 0 < k := Nat.succ_pos _
   let gain : ℝ := ((2 * d : ℕ) : ℝ) / k
   have hlim := (tendsto_const_nhds (x := gain)).sub savings_fraction_tendsto
-  have all := hlim.add ((remainder_fraction_tendsto k hk).div_const (k : ℝ))
+  have all := hlim.add ((tendsto_mod_div_atTop_nhds_zero_nat hk).div_const (k : ℝ))
   simp only [sub_zero, zero_div, add_zero] at all
   apply all.congr'
   filter_upwards [eventually_gt_atTop (0 : ℕ)] with n hn

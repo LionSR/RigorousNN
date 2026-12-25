@@ -28,17 +28,13 @@ Following Sharir et al. (PRL 2020) and Wu, Rossi, Vicentini, and Carleo
    overhead), plus an exact translation-invariant realization of every periodic
    `TNLean` MPS `T : MPSTensor 2 D` by a `LinearTensorialRNN L (D * D)`
    (`periodicMPS_to_linearTensorialRNN`).
-3. **Right-canonical MPS → exact Autoregressive Tensorial RNN**: every
-   right-canonical open-boundary MPS of bond dimension `D` on `n ≥ 1` qubits is
-   realized identically by an `ARTensorialRNN n D` of hidden dimension *exactly*
-   `D` (`canonicalMPS_to_arTensorialRNN`).
-4. **Information-theoretic tightness**: across every prefix cut `prefixCut n k`,
+3. **Information-theoretic tightness**: across every prefix cut `prefixCut n k`,
    every `LinearTensorialRNN n D` and `OpenMPS n D` has Schmidt rank at most `D`
    (`linearTensorialRNN_schmidtRank_le`, `openMPS_schmidtRank_le`,
    `linearTensorialRNN_hiddenDim_ge_schmidtRank`), yielding an unconditional
    separation from `RigorousNN.RBM.volumeLawRBM` whenever `D < 2 ^ L`
    (`rbm_volumeLaw_exceeds_linearRNN`).
-5. **2D networks without copies and exact 2D area-law entanglement capacity**:
+4. **2D networks without copies and exact 2D area-law entanglement capacity**:
    every `TensorialRNN2D Lx Ly D`, a tensor network of PEPS type, has
    vertical-cut Schmidt rank at most `D ^ Ly`
    (`tensorialRNN2D_areaLaw_schmidtRank_le`), and an explicit `D = 2` network on
@@ -367,7 +363,7 @@ theorem periodicMPS_to_linearTensorialRNN (L D : ℕ) (T : MPSTensor 2 D) :
   · intro b _ hb; simp [Ne.symm hb]
   · intro h; exact absurd (Finset.mem_univ a) h
 
-/-! ### Section 3: Right-Canonical MPS → Exact Autoregressive Tensorial RNN -/
+/-! ### Section 3: Norms of Hidden States under Right Isometries -/
 
 /-- Squared Euclidean norm `∑ α, ‖x α‖ ^ 2` of a complex hidden vector `x : Fin D → ℂ`. -/
 noncomputable def vecNormSq {D : ℕ} (x : Fin D → ℂ) : ℝ :=
@@ -409,130 +405,10 @@ lemma sum_vecNormSq_vecMul {d d₁ d₂ : ℕ}
     (W : Fin d → Matrix (Fin d₁) (Fin d₂) ℂ)
     (hiso : ∑ s : Fin d, W s * (W s)ᴴ = 1) (h : Fin d₁ → ℂ) :
     (∑ s : Fin d, vecNormSq (h ᵥ* W s)) = vecNormSq h := by
+  have key : ∀ {m : ℕ} (x : Fin m → ℂ), ((vecNormSq x : ℝ) : ℂ) = x ⬝ᵥ star x := ofReal_vecNormSq
   apply Complex.ofReal_injective
-  push_cast
-  simp_rw [ofReal_vecNormSq]
-  have hterm : ∀ s : Fin d,
-      (∑ β : Fin d₂, (h ᵥ* W s) β * star ((h ᵥ* W s) β)) =
-        ∑ α : Fin d₁, ∑ γ : Fin d₁, h α * star (h γ) * (W s * (W s)ᴴ) α γ := by
-    intro s
-    have hmul : ∀ β : Fin d₂,
-        (h ᵥ* W s) β * star ((h ᵥ* W s) β) =
-          ∑ α : Fin d₁, ∑ γ : Fin d₁,
-            h α * star (h γ) * (W s α β * (W s)ᴴ β γ) := by
-      intro β
-      simp only [Matrix.vecMul, dotProduct, star_sum, star_mul', Matrix.conjTranspose_apply]
-      rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl fun α _ => ?_
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun γ _ => by ring
-    simp_rw [hmul]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun α _ => ?_
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun γ _ => ?_
-    rw [← Finset.mul_sum, Matrix.mul_apply]
-  simp_rw [hterm]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun α _ => ?_
-  rw [Finset.sum_comm]
-  have hinner : ∀ γ : Fin d₁,
-      (∑ s : Fin d, h α * star (h γ) * (W s * (W s)ᴴ) α γ) =
-        h α * star (h γ) * (if α = γ then 1 else 0) := by
-    intro γ
-    rw [← Finset.mul_sum]
-    have hent : (∑ s : Fin d, (W s * (W s)ᴴ) α γ) =
-        (1 : Matrix (Fin d₁) (Fin d₁) ℂ) α γ := by
-      rw [← Matrix.sum_apply, hiso]
-    rw [hent, Matrix.one_apply]
-  simp_rw [hinner, mul_ite, mul_one, mul_zero]
-  rw [Finset.sum_eq_single α]
-  · simp
-  · intro γ _ hγ; simp [Ne.symm hγ]
-  · intro hmem; exact absurd (Finset.mem_univ α) hmem
-
-/-- Final-site right-isometry preserves squared norm summed over `s : Fin 2`. -/
-private lemma sum_dotProduct_norm_sq_of_last_iso {D : ℕ}
-    (W : Fin 2 → Matrix (Fin D) (Fin D) ℂ) (r : Fin D → ℂ)
-    (hiso : ∀ α β : Fin D,
-      ∑ s : Fin 2, (W s *ᵥ r) α * star ((W s *ᵥ r) β) = if α = β then 1 else 0)
-    (h : Fin D → ℂ) :
-    (∑ s : Fin 2, ‖dotProduct (h ᵥ* W s) r‖ ^ 2) = vecNormSq h := by
-  apply Complex.ofReal_injective
-  push_cast
-  rw [ofReal_vecNormSq]
-  simp_rw [ofReal_norm_sq]
-  have hterm : ∀ s : Fin 2,
-      dotProduct (h ᵥ* W s) r * star (dotProduct (h ᵥ* W s) r) =
-        ∑ α : Fin D, ∑ β : Fin D,
-          h α * star (h β) * ((W s *ᵥ r) α * star ((W s *ᵥ r) β)) := by
-    intro s
-    rw [← Matrix.dotProduct_mulVec]
-    simp only [dotProduct, star_sum, star_mul']
-    rw [Finset.sum_mul]
-    refine Finset.sum_congr rfl fun α _ => ?_
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl fun β _ => by ring
-  simp_rw [hterm]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun α _ => ?_
-  rw [Finset.sum_comm]
-  have hinner : ∀ β : Fin D,
-      (∑ s : Fin 2, h α * star (h β) * ((W s *ᵥ r) α * star ((W s *ᵥ r) β))) =
-        h α * star (h β) * (if α = β then 1 else 0) := by
-    intro β
-    rw [← Finset.mul_sum, hiso α β]
-  simp_rw [hinner, mul_ite, mul_one, mul_zero]
-  rw [Finset.sum_eq_single α]
-  · simp
-  · intro β _ hβ; simp [Ne.symm hβ]
-  · intro hmem; exact absurd (Finset.mem_univ α) hmem
-
-/-- Right-canonical normalization of an open-boundary MPS: unit-norm left vector,
-right-isometric bulk tensors `∑_s A_k^s (A_k^s)ᴴ = I`, and right-isometric final
-contracted vectors `∑_s (A_{n-1}^s r)(A_{n-1}^s r)ᴴ = I`. -/
-def OpenMPS.IsRightCanonical {n D : ℕ} (mps : OpenMPS n D) : Prop :=
-  (∑ α : Fin D, ‖mps.leftVec α‖ ^ 2 = 1) ∧
-  (∀ k : Fin n, k.1 + 1 < n →
-    ∑ s : Fin 2, mps.tensors k s * (mps.tensors k s)ᴴ = 1) ∧
-  (∀ (hn : 0 < n), ∀ α β : Fin D,
-    ∑ s : Fin 2,
-      (mps.tensors ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩ s *ᵥ mps.rightVec) α *
-      star ((mps.tensors ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩ s *ᵥ mps.rightVec) β) =
-      if α = β then 1 else 0)
-
-/-- Renormalized Autoregressive Tensorial RNN of hidden dimension `D` on `n`
-qubits, equipped with right-isometric transition tensors so that sequential
-renormalization produces an exact normalized `ARState n`. -/
-structure ARTensorialRNN (n D : ℕ) where
-  /-- Unit-normalized initial hidden vector `h_0`. -/
-  h0 : Fin D → ℂ
-  /-- Site- and spin-dependent bilinear update tensors `W_k(s)`. -/
-  W : Fin n → Fin 2 → Matrix (Fin D) (Fin D) ℂ
-  /-- Final readout vector. -/
-  readout : Fin D → ℂ
-  /-- Unit norm of the initial hidden state. -/
-  h0_norm_sq : ∑ α : Fin D, ‖h0 α‖ ^ 2 = 1
-  /-- Bulk right-isometry condition. -/
-  W_right_iso : ∀ k : Fin n, k.1 + 1 < n →
-    ∑ s : Fin 2, W k s * (W k s)ᴴ = 1
-  /-- Last-site right-isometry condition. -/
-  last_right_iso : ∀ (hn : 0 < n), ∀ α β : Fin D,
-    ∑ s : Fin 2,
-      (W ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩ s *ᵥ readout) α *
-      star ((W ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩ s *ᵥ readout) β) =
-      if α = β then 1 else 0
-
-/-- Renormalized hidden state recursion along a length-`k` prefix:
-`h_{k+1} = (‖h_k ᵥ* W_k(v_k)‖)⁻¹ • (h_k ᵥ* W_k(v_k))` (or `0` on zero norm). -/
-noncomputable def ARTensorialRNN.hiddenState {n D : ℕ} (rnn : ARTensorialRNN n D) :
-    (k : ℕ) → k ≤ n → (Fin k → Fin 2) → (Fin D → ℂ)
-  | 0, _, _ => rnn.h0
-  | k + 1, hk, pref =>
-      let prev := rnn.hiddenState k (Nat.le_of_succ_le hk) (Fin.init pref)
-      let raw := prev ᵥ* rnn.W ⟨k, hk⟩ (pref (Fin.last k))
-      let nsq := vecNormSq raw
-      if nsq = 0 then 0 else (((Real.sqrt nsq)⁻¹ : ℝ) : ℂ) • raw
+  simp_rw [Complex.ofReal_sum, key, Matrix.star_vecMul, ← Matrix.dotProduct_mulVec,
+    Matrix.mulVec_mulVec, ← dotProduct_sum, ← Matrix.sum_mulVec, hiso, Matrix.one_mulVec]
 
 /-- A normalized vector is zero or has norm one. -/
 lemma vecNormSq_normalize {D : ℕ} (x : Fin D → ℂ) :
@@ -569,158 +445,6 @@ lemma smul_normalize_vecMul {a b : ℕ} {P : ℂ} {h p : Fin a → ℂ} (hP : P 
         mul_inv_cancel₀ hs, mul_one, Matrix.smul_vecMul]
     · rw [ite_eq_right hr, vecNormSq_eq_zero_iff, Complex.ofReal_inv]
       exact smul_ne_zero (inv_ne_zero hs) hne
-
-lemma ARTensorialRNN.hiddenState_norm_sq_zero_or_one {n D : ℕ}
-    (rnn : ARTensorialRNN n D) :
-    ∀ (k : ℕ) (hk : k ≤ n) (pref : Fin k → Fin 2),
-      vecNormSq (rnn.hiddenState k hk pref) = 0 ∨
-        vecNormSq (rnn.hiddenState k hk pref) = 1
-  | 0, _, _ => Or.inr rnn.h0_norm_sq
-  | _ + 1, _, _ => vecNormSq_normalize _
-
-/-- The exact autoregressive quantum state `ARState n` induced by an
-`ARTensorialRNN n D`. -/
-noncomputable def ARTensorialRNN.toARState {n D : ℕ}
-    (rnn : ARTensorialRNN n D) : ARState n where
-  cond k pref s :=
-    let h := rnn.hiddenState k.1 (Nat.le_of_lt k.2) pref
-    if k.1 + 1 < n then
-      if vecNormSq h = 0 then (if s = 0 then 1 else 0)
-      else ((Real.sqrt (vecNormSq (h ᵥ* rnn.W k s)) : ℝ) : ℂ)
-    else
-      if vecNormSq h = 0 then (if s = 0 then 1 else 0)
-      else dotProduct (h ᵥ* rnn.W k s) rnn.readout
-  cond_norm_sq k pref := by
-    dsimp only
-    set h := rnn.hiddenState k.1 (Nat.le_of_lt k.2) pref
-    by_cases hlt : k.1 + 1 < n
-    · simp only [hlt, ↓reduceIte]
-      by_cases hh0 : vecNormSq h = 0
-      · simp only [hh0, ↓reduceIte]
-        exact sum_ite_fin2_unit
-      · simp only [hh0, ↓reduceIte]
-        have hh1 : vecNormSq h = 1 :=
-          (rnn.hiddenState_norm_sq_zero_or_one k.1 (Nat.le_of_lt k.2) pref).resolve_left hh0
-        have hterm : ∀ s : Fin 2,
-            ‖((Real.sqrt (vecNormSq (h ᵥ* rnn.W k s)) : ℝ) : ℂ)‖ ^ 2 =
-              vecNormSq (h ᵥ* rnn.W k s) := fun s =>
-          norm_ofReal_sqrt_sq (vecNormSq_nonneg _)
-        simp_rw [hterm]
-        rw [sum_vecNormSq_vecMul (rnn.W k) (rnn.W_right_iso k hlt) h, hh1]
-    · simp only [hlt, ↓reduceIte]
-      by_cases hh0 : vecNormSq h = 0
-      · simp only [hh0, ↓reduceIte]
-        exact sum_ite_fin2_unit
-      · simp only [hh0, ↓reduceIte]
-        have hh1 : vecNormSq h = 1 :=
-          (rnn.hiddenState_norm_sq_zero_or_one k.1 (Nat.le_of_lt k.2) pref).resolve_left hh0
-        have hn : 0 < n := Nat.zero_lt_of_lt k.2
-        have hk_eq : k = ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩ := by
-          ext; dsimp; omega
-        rw [hk_eq, sum_dotProduct_norm_sq_of_last_iso _ rnn.readout (rnn.last_right_iso hn) h, hh1]
-
-/-- Wavefunction evaluation of an Autoregressive Tensorial RNN. -/
-noncomputable def ARTensorialRNN.eval {n D : ℕ} (rnn : ARTensorialRNN n D)
-    (v : Fin n → Fin 2) : ℂ :=
-  rnn.toARState.eval v
-
-private lemma OpenMPS.prefixVec_congr_idx {n D : ℕ} (mps : OpenMPS n D) (v : Fin n → Fin 2)
-    {k₁ k₂ : ℕ} (h : k₁ = k₂) (h₁ : k₁ ≤ n) (h₂ : k₂ ≤ n) :
-    mps.prefixVec v k₁ h₁ = mps.prefixVec v k₂ h₂ := by
-  subst h; rfl
-
-/-- **Wu--Rossi--Vicentini--Carleo (PRR 2023) exact MPS-to-AR-RNN theorem**:
-every right-canonical open-boundary MPS of bond dimension `D` on `n ≥ 1` qubits
-is realized identically by an `ARTensorialRNN n D` of hidden dimension *exactly*
-`D`, which is automatically unit-normalized in `ℓ²`. -/
-theorem canonicalMPS_to_arTensorialRNN {n D : ℕ} (hn : 0 < n) (mps : OpenMPS n D)
-    (hcan : mps.IsRightCanonical) :
-    ∃ rnn : ARTensorialRNN n D,
-      (∀ v : Fin n → Fin 2, rnn.eval v = mps.eval v) ∧
-      (∑ v : Fin n → Fin 2, ‖rnn.eval v‖ ^ 2) = 1 := by
-  let rnn : ARTensorialRNN n D :=
-    { h0 := mps.leftVec
-      W := mps.tensors
-      readout := mps.rightVec
-      h0_norm_sq := hcan.1
-      W_right_iso := hcan.2.1
-      last_right_iso := hcan.2.2 }
-  refine ⟨rnn, fun v => ?_, rnn.toARState.norm_sq_eq_one⟩
-  let prefOf : (m : ℕ) → m ≤ n → Fin m → Fin 2 :=
-    fun m hm j => v ⟨j.1, lt_of_lt_of_le j.2 hm⟩
-  let prefProd : (m : ℕ) → m ≤ n → ℂ := fun m hm =>
-    ∏ j : Fin m, rnn.toARState.cond ⟨j.1, lt_of_lt_of_le j.2 hm⟩
-      (ARState.prefixOf v ⟨j.1, lt_of_lt_of_le j.2 hm⟩) (v ⟨j.1, lt_of_lt_of_le j.2 hm⟩)
-  have htel : ∀ (m : ℕ) (hm : m < n),
-      prefProd m (Nat.le_of_lt hm) •
-          rnn.hiddenState m (Nat.le_of_lt hm) (prefOf m (Nat.le_of_lt hm)) =
-        mps.prefixVec v m (Nat.le_of_lt hm) ∧
-      (vecNormSq (rnn.hiddenState m (Nat.le_of_lt hm) (prefOf m (Nat.le_of_lt hm))) = 0 →
-        prefProd m (Nat.le_of_lt hm) = 0) := by
-    intro m
-    induction m with
-    | zero =>
-      intro hm
-      refine ⟨?_, fun h0 => ?_⟩
-      · simp [prefProd, ARTensorialRNN.hiddenState, OpenMPS.prefixVec, rnn]
-      · have h1 : vecNormSq mps.leftVec = 1 := hcan.1
-        change vecNormSq mps.leftVec = 0 at h0
-        rw [h1] at h0
-        exact absurd h0 one_ne_zero
-    | succ m ih =>
-      intro hm
-      have hm_lt : m < n := Nat.lt_of_succ_lt hm
-      rcases ih hm_lt with ⟨ih_vec, ih_zero⟩
-      have hprod_step : prefProd (m + 1) (Nat.le_of_lt hm) = prefProd m (Nat.le_of_lt hm_lt) *
-          rnn.toARState.cond ⟨m, hm_lt⟩ (ARState.prefixOf v ⟨m, hm_lt⟩) (v ⟨m, hm_lt⟩) :=
-        Fin.prod_univ_castSucc _
-      rw [hprod_step]
-      simp only [ARTensorialRNN.toARState, hm, ↓reduceIte]
-      exact smul_normalize_vecMul ih_vec ih_zero _ _
-  have hsplit : rnn.eval v =
-      prefProd (n - 1) (Nat.sub_le n 1) *
-      rnn.toARState.cond ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
-        (ARState.prefixOf v ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩)
-        (v ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩) := by
-    have hpred : n - 1 + 1 = n := Nat.sub_add_cancel hn
-    unfold ARTensorialRNN.eval ARState.eval
-    let e : Fin (n - 1 + 1) ≃ Fin n := finCongr hpred
-    rw [← Fintype.prod_equiv e
-      (fun i => rnn.toARState.cond (e i) (ARState.prefixOf v (e i)) (v (e i)))
-      _ (fun _ => rfl)]
-    rw [Fin.prod_univ_castSucc]
-    rfl
-  have hmp_split : mps.eval v =
-      dotProduct (mps.prefixVec v (n - 1) (Nat.sub_le n 1) ᵥ*
-        mps.tensors ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
-          (v ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩))
-        mps.rightVec := by
-    have hpred : n - 1 + 1 = n := Nat.sub_add_cancel hn
-    have hvec : mps.prefixVec v n le_rfl =
-        mps.prefixVec v (n - 1) (Nat.sub_le n 1) ᵥ*
-          mps.tensors ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
-            (v ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩) :=
-      mps.prefixVec_congr_idx v hpred.symm le_rfl hpred.le
-    unfold OpenMPS.eval
-    rw [hvec]
-  rcases htel (n - 1) (Nat.sub_lt hn Nat.one_pos) with ⟨hvec_last, hzero_last⟩
-  set klast : Fin n := ⟨n - 1, Nat.sub_lt hn Nat.one_pos⟩
-  have hnotlt : ¬ klast.1 + 1 < n := by simp [klast]; omega
-  set h_last := rnn.hiddenState (n - 1) (Nat.sub_le n 1) (prefOf (n - 1) (Nat.sub_le n 1))
-  rw [hsplit, hmp_split]
-  have hcond_last : rnn.toARState.cond klast (ARState.prefixOf v klast) (v klast) =
-      if vecNormSq h_last = 0 then (if v klast = 0 then 1 else 0)
-      else dotProduct (h_last ᵥ* mps.tensors klast (v klast)) mps.rightVec := by
-    simp only [ARTensorialRNN.toARState, hnotlt, ↓reduceIte]
-    rfl
-  rw [hcond_last]
-  by_cases hh0 : vecNormSq h_last = 0
-  · have hp0 : prefProd (n - 1) (Nat.sub_le n 1) = 0 := hzero_last hh0
-    have hpm0 : mps.prefixVec v (n - 1) (Nat.sub_le n 1) = 0 := by
-      rw [← hvec_last, hp0, zero_smul]
-    simp [hp0, hpm0]
-  · simp only [hh0, ↓reduceIte]
-    rw [← smul_eq_mul, ← smul_dotProduct, ← Matrix.smul_vecMul, hvec_last]
 
 /-! ### Section 4: Information-Theoretic Tightness & Schmidt-Rank Bounds -/
 

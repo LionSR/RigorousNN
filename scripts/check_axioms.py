@@ -277,7 +277,6 @@ DECLARATIONS = [
     "RigorousNN.Autoregressive.exists_exact_ar_representation_up_to_phase",
     "RigorousNN.Autoregressive.openMPS_iff_linearTensorialRNN",
     "RigorousNN.Autoregressive.periodicMPS_to_linearTensorialRNN",
-    "RigorousNN.Autoregressive.canonicalMPS_to_arTensorialRNN",
     "RigorousNN.Autoregressive.RightCanonicalMPS.toARState_eval",
     "RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS_eval",
     "RigorousNN.Autoregressive.RightCanonicalMPS.toOpenMPS_entry_norm_le_one",

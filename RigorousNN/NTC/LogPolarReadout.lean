@@ -66,82 +66,25 @@ theorem arg_eq_atan_exp {z : ℂ} (hre : z.re ≠ 0) (him : z.im ≠ 0) :
       (if 0 < z.re then (1 : ℝ) else -1) * (if 0 < z.im then (1 : ℝ) else -1) *
         Real.arctan (Real.exp (Real.log |z.im| - Real.log |z.re|)) +
       (if z.re < 0 then (1 : ℝ) else 0) * (if 0 < z.im then (1 : ℝ) else -1) * Real.pi := by
-  have hre_pos : 0 < |z.re| := abs_pos.mpr hre
-  have him_pos : 0 < |z.im| := abs_pos.mpr him
-  have hz_ne : z ≠ 0 := fun h => hre (by simp [h])
-  have hnorm_pos : 0 < ‖z‖ := norm_pos_iff.mpr hz_ne
-  have hnorm_eq : ‖z‖ = Real.sqrt (z.re ^ 2 + z.im ^ 2) := by
-    rw [Complex.norm_def, Complex.normSq_apply, sq, sq]
-  set r : ℝ := |z.im| / |z.re|
-  have hr_pos : 0 < r := div_pos him_pos hre_pos
-  have hexp_r : Real.exp (Real.log |z.im| - Real.log |z.re|) = r := by
-    rw [Real.exp_sub, Real.exp_log him_pos, Real.exp_log hre_pos]
-  rw [hexp_r]
-  set θ₀ : ℝ := Real.arctan r
-  have hθ₀_pos : 0 < θ₀ := Real.arctan_pos.mpr hr_pos
-  have hθ₀_lt : θ₀ < Real.pi / 2 := Real.arctan_lt_pi_div_two r
-  have hrad : Real.sqrt (1 + r ^ 2) = ‖z‖ / |z.re| := by
-    have h1 : 1 + r ^ 2 = (z.re ^ 2 + z.im ^ 2) / z.re ^ 2 := by
-      dsimp [r]
-      rw [div_pow, sq_abs, sq_abs]
-      field_simp [hre]
-    rw [h1, Real.sqrt_div (by positivity), Real.sqrt_sq_eq_abs, hnorm_eq]
-  have hcos₀ : Real.cos θ₀ = |z.re| / ‖z‖ := by
-    rw [Real.cos_arctan, hrad, one_div_div]
-  have hsin₀ : Real.sin θ₀ = |z.im| / ‖z‖ := by
-    rw [Real.sin_arctan, hrad]
-    dsimp [r]
-    field_simp [hre_pos.ne', hnorm_pos.ne']
-  have happly : ∀ θ : ℝ, θ ∈ Set.Ioc (-Real.pi) Real.pi →
-      Real.cos θ = z.re / ‖z‖ → Real.sin θ = z.im / ‖z‖ → Complex.arg z = θ := by
-    intro θ hθ hc hs
-    have hrepr : (‖z‖ : ℂ) * (Complex.cos θ + Complex.sin θ * Complex.I) = z := by
-      apply Complex.ext
-      · simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, Complex.add_re,
-          Complex.I_re, Complex.I_im, mul_zero, mul_one, sub_zero, zero_mul,
-          ← Complex.ofReal_cos, ← Complex.ofReal_sin, hc]
-        field_simp [hnorm_pos.ne']
-        ring
-      · simp only [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, Complex.add_im,
-          Complex.I_re, Complex.I_im, mul_zero, mul_one, zero_mul, add_zero,
-          ← Complex.ofReal_cos, ← Complex.ofReal_sin, hs]
-        field_simp [hnorm_pos.ne']
-        ring
-    rw [← hrepr]
-    exact Complex.arg_mul_cos_add_sin_mul_I hnorm_pos hθ
-  rcases lt_or_gt_of_ne hre with hre_neg | hre_pos' <;>
-    rcases lt_or_gt_of_ne him with him_neg | him_pos'
-  · have hnot_re : ¬ (0 < z.re) := not_lt.mpr hre_neg.le
-    have hnot_im : ¬ (0 < z.im) := not_lt.mpr him_neg.le
-    simp only [hnot_re, hnot_im, hre_neg, ↓reduceIte]
-    have hθ : (-1 : ℝ) * -1 * θ₀ + 1 * -1 * Real.pi = θ₀ - Real.pi := by ring
-    rw [hθ]
-    refine happly (θ₀ - Real.pi) ⟨by linarith, by linarith⟩ ?_ ?_
-    · rw [Real.cos_sub_pi, hcos₀, abs_of_neg hre_neg, neg_div, neg_neg]
-    · rw [Real.sin_sub_pi, hsin₀, abs_of_neg him_neg, neg_div, neg_neg]
-  · have hnot_re : ¬ (0 < z.re) := not_lt.mpr hre_neg.le
-    simp only [hnot_re, him_pos', hre_neg, ↓reduceIte]
-    have hθ : (-1 : ℝ) * 1 * θ₀ + 1 * 1 * Real.pi = Real.pi - θ₀ := by ring
-    rw [hθ]
-    refine happly (Real.pi - θ₀) ⟨by linarith, by linarith⟩ ?_ ?_
-    · rw [Real.cos_pi_sub, hcos₀, abs_of_neg hre_neg, neg_div, neg_neg]
-    · rw [Real.sin_pi_sub, hsin₀, abs_of_pos him_pos']
-  · have hnot_re : ¬ (z.re < 0) := not_lt.mpr hre_pos'.le
-    have hnot_im : ¬ (0 < z.im) := not_lt.mpr him_neg.le
-    simp only [hre_pos', hnot_re, hnot_im, ↓reduceIte]
-    have hθ : (1 : ℝ) * -1 * θ₀ + 0 * -1 * Real.pi = -θ₀ := by ring
-    rw [hθ]
-    refine happly (-θ₀) ⟨by linarith, by linarith⟩ ?_ ?_
-    · rw [Real.cos_neg, hcos₀, abs_of_pos hre_pos']
-    · rw [Real.sin_neg, hsin₀, abs_of_neg him_neg, neg_div, neg_neg]
-  · have hnot_re : ¬ (z.re < 0) := not_lt.mpr hre_pos'.le
-    simp only [hre_pos', hnot_re, him_pos', ↓reduceIte]
-    have hθ : (1 : ℝ) * 1 * θ₀ + 0 * 1 * Real.pi = θ₀ := by ring
-    rw [hθ]
-    refine happly θ₀ ⟨by linarith, by linarith⟩ ?_ ?_
-    · rw [hcos₀, abs_of_pos hre_pos']
-    · rw [hsin₀, abs_of_pos him_pos']
-
+  have hA : ∀ w : ℂ, 0 < w.re → Complex.arg w = Real.arctan (w.im / w.re) := fun w hw => by
+    have h := abs_lt.mp (Complex.abs_arg_lt_pi_div_two_iff.mpr (.inl hw))
+    rw [← Complex.tan_arg, Real.arctan_tan h.1 h.2]
+  rw [Real.exp_sub, Real.exp_log (abs_pos.mpr him), Real.exp_log (abs_pos.mpr hre)]
+  rcases lt_or_gt_of_ne hre with h | h <;> rcases lt_or_gt_of_ne him with h' | h'
+  · have := Complex.arg_neg_eq_arg_add_pi_of_im_neg h'
+    rw [hA (-z) (by simpa using h)] at this
+    simp only [abs_of_neg, h, h', h.not_gt, h'.not_gt, ite_true, ite_false, Complex.neg_re,
+      Complex.neg_im] at this ⊢
+    linarith
+  · have := Complex.arg_neg_eq_arg_sub_pi_of_im_pos h'
+    rw [hA (-z) (by simpa using h), Complex.neg_im, neg_div, Real.arctan_neg] at this
+    simp only [abs_of_neg, abs_of_pos, h, h', h.not_gt, ite_true, ite_false,
+      Complex.neg_re] at this ⊢
+    linarith
+  · rw [hA z h, abs_of_neg h', abs_of_pos h, neg_div, Real.arctan_neg]
+    simp [h, h.not_gt, h'.not_gt]
+  · rw [hA z h, abs_of_pos h', abs_of_pos h]
+    simp [h, h', h.not_gt]
 
 /-- Exact depth-`1`, width-`2` ReLU gate computing `b * y` for `b ∈ {0, 1}` and `|y| ≤ M`. -/
 noncomputable def bitMulNet (M : ℝ) : Layer 2 1 :=
@@ -154,10 +97,6 @@ lemma bitMulNet_isReLUMLP (M : ℝ) : (bitMulNet M).IsReLUMLP :=
 
 lemma bitMulNet_isReLU (M : ℝ) : (bitMulNet M).IsReLU :=
   (bitMulNet_isReLUMLP M).isReLU
-
-lemma bitMulNet_depth (M : ℝ) : (bitMulNet M).depth = 1 := rfl
-
-lemma bitMulNet_numNeurons (M : ℝ) : (bitMulNet M).numNeurons = 2 := rfl
 
 lemma bitMulNet_eval (M b y : ℝ) :
     (bitMulNet M).eval ![b, y] 0 = relu (M * b + y - M) - relu (M * b - y - M) := by
@@ -378,11 +317,6 @@ noncomputable def clampNegLayer (a : ℝ) : Layer 1 1 :=
 lemma clampNegLayer_isReLUMLP (a : ℝ) : (clampNegLayer a).IsReLUMLP :=
   ⟨⟨trivial, rfl⟩, trivial⟩
 
-lemma clampNegLayer_isReLU (a : ℝ) : (clampNegLayer a).IsReLU :=
-  (clampNegLayer_isReLUMLP a).isReLU
-
-lemma clampNegLayer_depth (a : ℝ) : (clampNegLayer a).depth = 1 := rfl
-
 lemma clampNegLayer_numNeurons (a : ℝ) : (clampNegLayer a).numNeurons = 2 := rfl
 
 lemma clampNegLayer_eval {a : ℝ} (ha : 0 ≤ a) (u : ℝ) :
@@ -413,11 +347,6 @@ noncomputable def atanExpHalfNet (a : ℝ) (N : ℕ) : Layer 1 1 :=
 
 lemma atanExpHalfNet_isReLUMLP (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).IsReLUMLP :=
   (clampNegLayer_isReLUMLP a).seq (pwLinearNet_isReLUMLP (-a) 0 atanExp N)
-
-lemma atanExpHalfNet_isReLU (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).IsReLU :=
-  (atanExpHalfNet_isReLUMLP a N).isReLU
-
-lemma atanExpHalfNet_depth (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).depth = 2 := rfl
 
 lemma atanExpHalfNet_numNeurons (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).numNeurons = N + 2 := by
   change (clampNegLayer a).numNeurons + (pwLinearNet (-a) 0 atanExp N).numNeurons = N + 2
@@ -1146,32 +1075,12 @@ theorem logPolarTower_approx {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) {z : �
     have hsp_lip := lipschitzWith_softplus.dist_le_mul (2 * lim - 2 * lre)
       (2 * Real.log |z.im| - 2 * Real.log |z.re|)
     simp only [Real.dist_eq, NNReal.coe_one, one_mul] at hsp_lip
-    have harg : |(2 * lim - 2 * lre) - (2 * Real.log |z.im| - 2 * Real.log |z.re|)| ≤
-        2 * |lim - Real.log (|z.im|)| + 2 * |lre - Real.log (|z.re|)| := by
-      have hsub : (2 * lim - 2 * lre) - (2 * Real.log |z.im| - 2 * Real.log |z.re|) =
-          2 * (lim - Real.log |z.im|) - 2 * (lre - Real.log |z.re|) := by ring
-      rw [hsub]
-      calc |2 * (lim - Real.log |z.im|) - 2 * (lre - Real.log |z.re|)|
-          ≤ |2 * (lim - Real.log |z.im|)| + |2 * (lre - Real.log |z.re|)| := abs_sub _ _
-        _ = 2 * |lim - Real.log (|z.im|)| + 2 * |lre - Real.log (|z.re|)| := by
-              rw [abs_mul, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
-    have hsplit : lre + (1 / 2) * softplus (2 * lim - 2 * lre) -
-        (Real.log |z.re| + (1 / 2) * softplus (2 * Real.log |z.im| - 2 * Real.log |z.re|)) =
-        (lre - Real.log |z.re|) + (1 / 2) *
-          (softplus (2 * lim - 2 * lre) -
-            softplus (2 * Real.log |z.im| - 2 * Real.log |z.re|)) := by ring
-    rw [hsplit]
-    calc |(lre - Real.log |z.re|) + (1 / 2) *
-            (softplus (2 * lim - 2 * lre) -
-              softplus (2 * Real.log |z.im| - 2 * Real.log |z.re|))|
-        ≤ |lre - Real.log (|z.re|)| +
-            |(1 / 2) * (softplus (2 * lim - 2 * lre) -
-              softplus (2 * Real.log |z.im| - 2 * Real.log |z.re|))| := abs_add_le _ _
-      _ = |lre - Real.log (|z.re|)| + (1 / 2) *
-            |softplus (2 * lim - 2 * lre) -
-              softplus (2 * Real.log |z.im| - 2 * Real.log |z.re|)| := by
-            rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
-      _ ≤ ε / 2 := by linarith
+    obtain ⟨h1, h2⟩ := abs_le.mp hlre_err
+    obtain ⟨h3, h4⟩ := abs_le.mp hlim_err
+    have harg : |(2 * lim - 2 * lre) - (2 * Real.log |z.im| - 2 * Real.log |z.re|)| ≤ 2 * ε / 3 :=
+      abs_le.mpr ⟨by linarith, by linarith⟩
+    obtain ⟨h5, h6⟩ := abs_le.mp (hsp_lip.trans harg)
+    exact abs_le.mpr ⟨by linarith, by linarith⟩
   have hbre_bit : bre = 0 ∨ bre = 1 := by
     rw [hbre_eq]; split_ifs <;> simp
   have hbim_bit : bim = 0 ∨ bim = 1 := by
@@ -1183,24 +1092,15 @@ theorem logPolarTower_approx {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) {z : �
     set θHat : ℝ := (atanExpNet (ε / 6)).eval (fun _ => uHat) 0
     have hatan_err : |atanExp uHat - θHat| ≤ ε / 6 :=
       (atanExpNet_approx (ε := ε / 6) (by linarith) (by linarith)).2.2.2 uHat
-    have hu_err : |uHat - u| ≤ ε / 3 := by
-      have hsub : uHat - u = (lim - Real.log |z.im|) - (lre - Real.log |z.re|) := by
-        dsimp [uHat, u]; ring
-      rw [hsub]
-      calc |(lim - Real.log |z.im|) - (lre - Real.log |z.re|)|
-          ≤ |lim - Real.log (|z.im|)| + |lre - Real.log (|z.re|)| := abs_sub _ _
-        _ ≤ ε / 6 + ε / 6 := add_le_add hlim_err hlre_err
-        _ = ε / 3 := by ring
     have hθ_err : |θHat - atanExp u| ≤ ε / 3 := by
-      have hlip := atanExp_lipschitz uHat u
-      have hsplit : θHat - atanExp u = (θHat - atanExp uHat) + (atanExp uHat - atanExp u) := by
-        ring
-      rw [hsplit]
-      calc |(θHat - atanExp uHat) + (atanExp uHat - atanExp u)|
-          ≤ |θHat - atanExp uHat| + |atanExp uHat - atanExp u| := abs_add_le _ _
-        _ = |atanExp uHat - θHat| + |atanExp uHat - atanExp u| := by rw [abs_sub_comm]
-        _ ≤ ε / 6 + (1 / 2) * (ε / 3) := by linarith
-        _ = ε / 3 := by ring
+      obtain ⟨h1, h2⟩ := abs_le.mp hlre_err
+      obtain ⟨h3, h4⟩ := abs_le.mp hlim_err
+      have hu_err : |uHat - u| ≤ ε / 3 :=
+        abs_le.mpr ⟨by dsimp only [uHat, u]; linarith, by dsimp only [uHat, u]; linarith⟩
+      obtain ⟨h5, h6⟩ := abs_le.mp ((atanExp_lipschitz uHat u).trans
+        (mul_le_mul_of_nonneg_left hu_err (by norm_num)))
+      obtain ⟨h7, h8⟩ := abs_le.mp hatan_err
+      exact abs_le.mpr ⟨by linarith, by linarith⟩
     have hθ_abs : |θHat| ≤ Real.pi / 2 + 1 := by
       have hpos := atanExp_nonneg uHat
       have hlt := atanExp_lt_pi_div_two uHat

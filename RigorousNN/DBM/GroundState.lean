@@ -7,6 +7,7 @@ import Mathlib.Analysis.CStarAlgebra.Matrix
 import Mathlib.Analysis.Matrix.Spectrum
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import QICLean.Analysis.Exponential.MatrixFilter
 import RigorousNN.DBM.TensorNetworks
 
 /-!
@@ -46,29 +47,6 @@ namespace DBM
 open RigorousNN.RBM
 
 /-! ### Part 1: Spectral Ground-State Cooling -/
-
-/-- A matrix exponential acts on an eigenvector by multiplying by `exp c`. -/
-lemma exp_mulVec_of_mulVec_eq_smul {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (X : Matrix ι ι ℂ) {w : ι → ℂ} {c : ℂ} (h : X *ᵥ w = c • w) :
-    NormedSpace.exp X *ᵥ w = Complex.exp c • w := by
-  have hpow : ∀ k : ℕ, (X ^ k) *ᵥ w = c ^ k • w := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      rw [pow_succ, ← Matrix.mulVec_mulVec, h, Matrix.mulVec_smul, ih, smul_smul, pow_succ,
-        mul_comm]
-  let Lin : Matrix ι ι ℂ →ₗ[ℂ] (ι → ℂ) :=
-    { toFun := fun M => M *ᵥ w
-      map_add' := fun M N => Matrix.add_mulVec M N w
-      map_smul' := fun s M => Matrix.smul_mulVec s M w }
-  let L : Matrix ι ι ℂ →L[ℂ] (ι → ℂ) := LinearMap.toContinuousLinearMap Lin
-  have hL : ∀ M : Matrix ι ι ℂ, L M = M *ᵥ w := fun _ => rfl
-  rw [NormedSpace.exp_eq_tsum ℂ, ← hL, L.map_tsum (NormedSpace.expSeries_summable' X)]
-  simp_rw [map_smul, hL, hpow, smul_smul]
-  rw [Complex.exp_eq_exp_ℂ, NormedSpace.exp_eq_tsum ℂ]
-  simpa only [smul_eq_mul] using
-    ((NormedSpace.expSeries_summable' (𝕂 := ℂ) c).tsum_smul_const w)
 
 /-- A matrix power acts on an eigenvector by multiplying by `c ^ K`. -/
 lemma pow_mulVec_of_mulVec_eq_smul {ι : Type*} [Fintype ι] [DecidableEq ι]
@@ -231,7 +209,7 @@ theorem imaginaryTime_groundState_approx {ι : Type*} [Fintype ι] [DecidableEq 
       rw [Matrix.smul_mulVec, hH.mulVec_eigenvectorBasis i, ← Complex.coe_smul, smul_smul]
       push_cast
       rfl
-    rw [exp_mulVec_of_mulVec_eq_smul _ heig, Complex.ofReal_exp]
+    rw [SpectralFilter.exp_mulVec_of_mulVec_eq_smul _ heig, Complex.ofReal_exp]
   have hbound := spectral_filter_groundState_bound b
     (fun i => Real.exp (-τ * hH.eigenvalues i)) i₀
     (le_of_lt (Real.exp_pos (-τ * Δ)))

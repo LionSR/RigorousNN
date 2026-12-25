@@ -68,6 +68,28 @@ def relu (t : ℝ) : ℝ := max t 0
 /-- The piecewise-linear sigmoidal ramp `ramp(t) = ReLU(t) - ReLU(t - 1)`. -/
 def ramp (t : ℝ) : ℝ := relu t - relu (t - 1)
 
+/-- `relu t = t` for `t ≥ 0`. -/
+lemma relu_of_nonneg {t : ℝ} (ht : 0 ≤ t) : relu t = t :=
+  max_eq_left ht
+
+/-- `relu t = 0` for `t ≤ 0`. -/
+lemma relu_of_nonpos {t : ℝ} (ht : t ≤ 0) : relu t = 0 :=
+  max_eq_right ht
+
+/-- The odd part of `relu` is the identity: `relu t - relu (-t) = t`. -/
+lemma relu_sub_relu_neg (t : ℝ) : relu t - relu (-t) = t := by
+  rcases le_total 0 t with ht | ht
+  · rw [relu_of_nonneg ht, relu_of_nonpos (neg_nonpos.mpr ht), sub_zero]
+  · rw [relu_of_nonpos ht, relu_of_nonneg (neg_nonneg.mpr ht), zero_sub, neg_neg]
+
+/-- `b + relu (a - b) = max a b`. -/
+lemma add_relu_sub_eq_max (a b : ℝ) : b + relu (a - b) = max a b := by
+  rw [relu, ← max_add_add_left, add_sub_cancel, add_zero]
+
+/-- `ramp t = t` for `t ∈ [0, 1]`. -/
+lemma ramp_of_mem_Icc {t : ℝ} (h0 : 0 ≤ t) (h1 : t ≤ 1) : ramp t = t := by
+  rw [ramp, relu_of_nonneg h0, relu_of_nonpos (sub_nonpos.mpr h1), sub_zero]
+
 lemma continuous_relu : Continuous relu :=
   continuous_id.max continuous_const
 

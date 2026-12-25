@@ -61,12 +61,6 @@ section GLU
 
 open scoped Layer
 
-/-- The odd part of `relu` is the identity: `relu t - relu (-t) = t`. -/
-lemma relu_sub_relu_neg (t : ℝ) : relu t - relu (-t) = t := by
-  rcases le_total 0 t with ht | ht
-  · simp [relu, max_eq_left ht, max_eq_right (neg_nonpos.mpr ht)]
-  · simp [relu, max_eq_right ht, max_eq_left (neg_nonneg.mpr ht)]
-
 /-- A gated linear unit architecture with gate activation `σ`: built from dense layers,
 `Layer.glu σ`, identities, sequential and parallel composition, concatenation, and skip
 connections. -/
@@ -323,9 +317,6 @@ def Layer.resUnit {d : ℕ} (w : Fin d → ℝ) (b c : ℝ) : Layer (d + 1) (d +
 /-- `Layer.resUnit` is a ReLU architecture. -/
 lemma resUnit_isReLU {d : ℕ} (w : Fin d → ℝ) (b c : ℝ) : (Layer.resUnit w b c).IsReLU :=
   ⟨⟨trivial, rfl⟩, trivial⟩
-
-/-- `Layer.resUnit` has nonlinear depth `1`. -/
-lemma resUnit_depth {d : ℕ} (w : Fin d → ℝ) (b c : ℝ) : (Layer.resUnit w b c).depth = 1 := rfl
 
 /-- `Layer.resUnit` has width `1`. -/
 lemma resUnit_width {d : ℕ} (w : Fin d → ℝ) (b c : ℝ) : (Layer.resUnit w b c).width = 1 := rfl

@@ -72,12 +72,6 @@ noncomputable def tfiDiagOp {n : ℕ} (l m : Fin n) (V δτ : ℝ)
     (ψ : (Fin n → Fin 2) → ℂ) (v : Fin n → Fin 2) : ℂ :=
   Complex.exp (-(δτ * V : ℂ) * spinVal (v l) * spinVal (v m)) * ψ v
 
-/-- Compatibility of `spinVal (v l) * spinVal (v m)` with QICLean's
-`SpinCover.pauli 2` (`σ^z`). -/
-lemma pauliZ_prod_eq_spinVal (x y : Fin 2) :
-    SpinCover.pauli 2 x x * SpinCover.pauli 2 y y = spinVal x * spinVal y := by
-  fin_cases x <;> fin_cases y <;> simp [SpinCover.pauli]
-
 /-- Action of the single-site transverse-field propagator `e^{δτ Γ σ_l^x}` on
 an `n`-qubit wavefunction `ψ`, defined directly from `tfiFieldMatrix`. -/
 noncomputable def tfiFieldOp {n : ℕ} (l : Fin n) (Γ δτ : ℝ)
