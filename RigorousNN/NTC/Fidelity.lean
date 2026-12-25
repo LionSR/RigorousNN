@@ -812,7 +812,8 @@ theorem linear_inf_norm_zero_fidelity {N : ℕ} (hN : 1 ≤ N) {ε : ℝ}
     · have h' := congrFun h i₀
       rcases h2 (s i₀) with h | h <;> simp [h] at h'
   have hfid : fidelity ψ φ = 0 := by simp [fidelity, hip]
-  exact ⟨ψ, φ, hnorm ψ fun _ => hcn, hnorm φ fun s => by by_cases hs : s i₀ = 0 <;> simp [φ, hs, hc.le],
+  exact ⟨ψ, φ, hnorm ψ fun _ => hcn,
+    hnorm φ fun s => by by_cases hs : s i₀ = 0 <;> simp [φ, hs, hc.le],
     hdiff, hfid, by rw [hfid]; positivity⟩
 
 end ClaimTwo

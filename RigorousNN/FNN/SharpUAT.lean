@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: RigorousNN contributors
 -/
 import Mathlib.Analysis.Convex.Deriv
-import Mathlib.Analysis.Calculus.LocalExtr.Rolle
 import RigorousNN.FNN.DeepNarrow
 import RigorousNN.FNN.UATVariants
 

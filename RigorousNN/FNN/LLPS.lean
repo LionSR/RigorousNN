@@ -123,7 +123,8 @@ theorem not_universal_of_polynomial {σ : ℝ → ℝ} (p : ℝ[X]) (hσp : ∀ 
   -- Hence `t ^ (k + 1)` agrees on `[0, 1]`, and so everywhere, with such a polynomial.
   obtain ⟨q, hq, hqX⟩ := hmem
   have hqe : q = Polynomial.X ^ (k + 1) := Polynomial.eq_of_infinite_eval_eq _ _
-    ((Set.Icc_infinite (zero_lt_one' ℝ)).mono fun t ht => congrArg (fun f : C(I, ℝ) => f ⟨t, ht⟩) hqX)
+    ((Set.Icc_infinite (zero_lt_one' ℝ)).mono fun t ht =>
+      congrArg (fun f : C(I, ℝ) => f ⟨t, ht⟩) hqX)
   have h := Polynomial.mem_degreeLT.mp hq
   rw [hqe, Polynomial.degree_X_pow] at h
   exact lt_irrefl _ h
