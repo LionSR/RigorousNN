@@ -203,7 +203,7 @@ and the output is $a / \ell$. In~\cite{Dao2022} the reference logit is the runni
 \end{proof}
 
 \begin{remark}
-Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, its Theorem~2 and its Propositions~3 and~4 are the subject of the next section. The backward pass and floating-point rounding are not formalized.
+Theorem~\ref{thm:flash-attention-exact} is the correctness part of Theorem~1 of~\cite{Dao2022}, over the real numbers. Items (1)--(4) correspond to the running statistics, the unnormalized accumulator with a single final division, and the returned log-sum-exp of the authors' reference implementation, which also visits the key blocks in decreasing order; item (5) is its split-key combination step. The operation and memory counts of that theorem, its Theorem~2 and its Propositions~3 and~4 are the subject of the next section. The backward passes are the subject of Theorem~\ref{thm:backward-io}. Floating-point rounding is not formalized.
 \end{remark}
 
 \section{Attention with a small fast memory}
