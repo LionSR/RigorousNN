@@ -37,6 +37,10 @@ import RigorousNN.FNN.MinWidthUAT
 import RigorousNN.FNN.YarotskySobolev
 import RigorousNN.FNN.SobolevTaylor
 import RigorousNN.FNN.DepthLowerBoundC2
+import RigorousNN.FNN.SignPatterns
+import RigorousNN.FNN.NetworkVC
+import RigorousNN.FNN.NetworkLowerBound
+import RigorousNN.FNN.ContinuousWidths
 import RigorousNN.FNN.AdaptiveNetwork
 import RigorousNN.FNN.FourierBarron
 import RigorousNN.FNN.BarronTheorem

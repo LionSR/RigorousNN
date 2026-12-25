@@ -40,6 +40,13 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      $O(\log(1/\varepsilon))$ with $O(\varepsilon^{-d/n}\log(1/\varepsilon))$ weights. For
      Lipschitz functions on $[0,1]$ an architecture that depends on the function needs four
      hidden layers and $O(1/(\varepsilon\log(1/\varepsilon)))$ weights (`FNN.AdaptiveNetwork`).
+   - Lower bounds for the same class (`FNN.NetworkLowerBound`), from the VC dimension of ReLU
+     networks (`FNN.NetworkVC`) and the number of sign patterns of polynomials
+     (`FNN.SignPatterns`): $c\,\varepsilon^{-d/(2n)}$ weights for one architecture,
+     $c\,\varepsilon^{-d/n}\log^{-p-1}(1/\varepsilon)$ weights at depth $O(\log^p(1/\varepsilon))$,
+     and one function that needs more than $\varepsilon^{-\gamma}$ units, $\gamma < d/(4n)$, for
+     arbitrarily small $\varepsilon$. If the parameters depend continuously on the function,
+     any approximation needs $c\,\varepsilon^{-d/n}$ of them (`FNN.ContinuousWidths`).
    - Hornik's $L^p$ theorem for bounded activations and finite measures on $\mathbb{R}^d$,
      with the counterexample for almost everywhere constant activations (`FNN.HornikLp`).
    - Barron's theorem for every sigmoidal function, every probability measure on a ball,
@@ -212,8 +219,6 @@ The six chapters on universal approximation and Boltzmann machines and the bridg
 are complete as described above. The parts of the cited papers that are not formalized are
 recorded in the [paper-gap notes](paper-gaps/); the main ones are
 
-- Yarotsky 2017 (`arXiv:1610.01145`), Theorems 3–5: the
-  lower bound by continuous nonlinear widths, and the two lower bounds that rest on the VC dimension;
 - Dao et al. 2022 (`arXiv:2205.14135`): block-sparse attention and the backward pass;
 - the operation list of Hoffmann et al. 2022 (`arXiv:2203.15556`), and any model that predicts
   the utilization of a cluster.

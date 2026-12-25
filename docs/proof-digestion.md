@@ -312,6 +312,29 @@ bridge layers or wrapper architectures.
   interval before each of them. The patterns minus their chords vanish at both ends, and a gate
   $\operatorname{ReLU}(a + 2\varphi - 1) - \operatorname{ReLU}(2\varphi - 1)$ with $|a| \le 1$ replaces the wrong values
   by $0$ at the cost of a small error.
+- **Lower bounds from sign patterns (Yarotsky 2017 Theorems 4 and 5, `RigorousNN/FNN/NetworkLowerBound.lean`)**:
+  *Proof mechanism: with prescribed active units a network is a polynomial in its weights.* So the
+  number of subsets of $m$ points that an architecture with $W$ weights can cut out is at most a
+  number of sign patterns of polynomials in $W$ variables.
+  - *Sign patterns* (`SignPatterns.lean`): $s$ polynomials of degree $\le d$ in $n$ variables have
+    at most $(sd + 2)^n$ patterns. Each region contains a critical point of
+    $F^2 (1 + |x|^2)^{-k} e^{a \cdot x}$ with $F = \prod_j f_j$, and for almost every $a$ these are
+    nondegenerate zeros of a polynomial system. A system $p$ of degree $D$ has at most $D^n$
+    nondegenerate zeros $z$, because the products $p^\alpha q_z$, with $q_z$ dual to the zeros, are
+    linearly independent. No connected components and no complex zeros are needed.
+  - *VC dimension* (`NetworkVC.lean`): all sets of active units at once give $m \le 12 W^2$, and
+    counting layer by layer gives $m = O(WL \log(WL))$.
+  - *Smooth functions shatter a grid*: sums of bumps of height $\sim M^{-n}$ at $M^d$ grid points lie
+    in the unit ball, so accuracy $\varepsilon \sim M^{-n}$ needs a VC dimension of $M^d$.
+  - *One hard function*: a series $\sum_k a_k g_k$ of such sums. Thresholds may differ from point to
+    point, so the partial sum only shifts the thresholds, and $g_k$ is a set of grid points that no
+    small network can cut out with the shifted thresholds.
+- **Continuous choice of parameters (Yarotsky 2017 Theorem 3, `RigorousNN/FNN/ContinuousWidths.lean`)**:
+  a continuous map from $[-1,1]^N$ to $\mathbb{R}^W$, $W < N$, is equal at two points of distance
+  $\ge \tfrac12$. Otherwise a smooth partition of unity gives a smooth approximate inverse
+  $h : \mathbb{R}^W \to \mathbb{R}^N$ with range of measure zero, while Brouwer's theorem, applied to
+  $x \mapsto x - h(P(x)) + p$, puts every small $p$ in the range. Brouwer's theorem replaces the
+  Borsuk--Ulam theorem of the original proof.
 - **Deep ReLU super-convergence via bit extraction (Yarotsky 2018, `RigorousNN/FNN/SuperConvergence.lean`)**:
   - Extend $L$-Lipschitz $f$ on $[0, 1]$ by clamping to $\mathbb{R}$, encode values
     on $N$ coarse intervals $\times$ $N$ fine steps ($h = 1/N^2$) by greedy
