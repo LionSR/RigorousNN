@@ -210,11 +210,11 @@ Let $H$ be a real inner-product space and let $f = \sum_{i=1}^{N} p_i g_i$ lie i
 \[
   \left\| f - \frac{1}{m} \sum_{j=1}^{m} g_{i_j} \right\|^2 \le \frac{B^2 - \|f\|^2}{m} \le \frac{B^2}{m}.
 \]
-Consequently~\cite{Barron1993}, for every finite empirical distribution $\nu = \sum_{s=1}^{K} \alpha_s \delta_{x_s}$ on $\R^d$ ($\alpha_s \ge 0$, $\sum_s \alpha_s = 1$) and every function $f$ in the symmetric $B$-scaled convex hull of ridge atoms $\pm B\,\sigma(\langle w_i, \cdot \rangle + b_i)$ bounded by $B$ in $L^2(\nu)$, there exists a width-$m$ single-hidden-layer network $u \in \mathcal{N}_d(\sigma)$ satisfying
+Consequently~\cite{Barron1993}, let $\nu = \sum_{s=1}^{K} \alpha_s \delta_{x_s}$ with $\alpha_s \ge 0$ be a measure on $\R^d$ with finite support, and let $f(x) = \sum_{j=1}^{N} c_j\,\sigma(\langle w_j, x\rangle + b_j)$, where every ridge function $\sigma(\langle w_j, \cdot\rangle + b_j)$ has norm at most $M$ in $L^2(\nu)$. Then for every $m \ge 1$ there is a width-$m$ single-hidden-layer network $u \in \mathcal{N}_d(\sigma)$ with
 \[
-  \|f - u\|_{L^2(\nu)} \le \frac{B}{\sqrt{m}},
+  \|f - u\|_{L^2(\nu)} \le \frac{M \sum_{j=1}^{N} |c_j|}{\sqrt{m}}.
 \]
-completely independent of both the ambient dimension $d$ and the dictionary size $N$.
+The bound does not depend on $d$ or on the dictionary size $N$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -222,7 +222,7 @@ Put $x_i = f - g_i$. Then $\sum_i p_i x_i = 0$, and
 \[
   V := \sum_{i=1}^{N} p_i \|x_i\|^2 = \sum_{i=1}^{N} p_i \|g_i\|^2 - \|f\|^2 \le B^2 - \|f\|^2.
 \]
-Choose the indices one after another. If $S$ is the sum of the vectors $x_{i_j}$ chosen so far, then $\sum_i p_i \|S + x_i\|^2 = \|S\|^2 + V$, so some index $i$ satisfies $\|S + x_i\|^2 \le \|S\|^2 + V$. After $m$ steps $\bigl\|\sum_j x_{i_j}\bigr\|^2 \le mV$. Division by $m^2$ gives the bound. Specializing $H$ to $L^2(\nu)$ yields a width-$m$ network in $\mathcal{N}_d(\sigma)$ with error at most $B/\sqrt{m}$.
+Choose the indices one after another. If $S$ is the sum of the vectors $x_{i_j}$ chosen so far, then $\sum_i p_i \|S + x_i\|^2 = \|S\|^2 + V$, so some index $i$ satisfies $\|S + x_i\|^2 \le \|S\|^2 + V$. After $m$ steps $\bigl\|\sum_j x_{i_j}\bigr\|^2 \le mV$. Division by $m^2$ gives the bound. For the network, take $H = L^2(\nu)$, $C = \sum_j |c_j|$, the vectors $\pm C\,\sigma(\langle w_j, \cdot\rangle + b_j)$ with the sign of $c_j$ and the weights $p_j = |c_j|/C$, and $B = MC$.
 \end{proof}
 
 \begin{theorem}[Classical Fourier Barron $L^2$ rate on Euclidean balls]

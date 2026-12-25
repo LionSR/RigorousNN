@@ -871,7 +871,10 @@ theorem barron_l2_rate_bounded_range {d N K m : ℕ} (hm : 1 ≤ m) (σ : ℝ �
     dsimp [σc, γ, R]
     constructor <;> linarith
   obtain ⟨netW, netB, netC, hbd⟩ :=
-    barron_l2_rate hm σc c w b pts μ hμ_nonneg hμ_sum hR_nonneg hM
+    barron_l2_rate hm σc c w b pts μ hμ_nonneg hR_nonneg fun j =>
+      (Finset.sum_le_sum fun k _ => mul_le_mul_of_nonneg_left
+        (sq_le_sq' (abs_le.mp (hM j k)).1 (abs_le.mp (hM j k)).2) (hμ_nonneg k)).trans_eq
+        (by rw [← Finset.sum_mul, hμ_sum, one_mul])
   let bOut : ℝ := γ * ((∑ j : Fin N, c j) - ∑ r : Fin m, netC r)
   let net : Layer d 1 :=
     Layer.dense netW netB ⨟ Layer.act σ ⨟ Layer.dense (fun _ => netC) (fun _ => bOut)
