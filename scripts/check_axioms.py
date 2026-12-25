@@ -365,6 +365,7 @@ DECLARATIONS = [
     "RigorousNN.NTC.splitComplexOutBound_mpsSeqCircuit_le",
     "RigorousNN.NTC.splitComplexOutBound_mpsParCircuit_le",
     "RigorousNN.NTC.softplus_nqs_volumeLaw_beats_mps",
+    "RigorousNN.NTC.volumeLaw_beats_peps",
     "RigorousNN.NTC.obcChainTensor_to_openMPS_eval",
     "RigorousNN.NTC.isOpenMPS_to_openMPS",
     "RigorousNN.NTC.openMPS_to_dbm",

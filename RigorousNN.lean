@@ -89,6 +89,7 @@ import RigorousNN.NTC.ComplexSplit
 import RigorousNN.NTC.SoftplusInverse
 import RigorousNN.NTC.LogPolarReadout
 import RigorousNN.NTC.TensorContraction
+import RigorousNN.NTC.PEPSSeparation
 import RigorousNN.NTC.ChainGroundState
 import RigorousNN.NTC.StripGroundState
 

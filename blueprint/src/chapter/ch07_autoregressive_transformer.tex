@@ -422,12 +422,12 @@ Let $\psi$ be an open-boundary Matrix Product State on $N \ge 1$ qubits of bond 
 Build explicit complex arithmetic circuits over the $2N$ one-hot site inputs that evaluate the MPS amplitude identically on $\{0,1\}^N$: a left-to-right vector-matrix chain of depth $3N$ and $O(N\chi^2)$ edges for the sequential contraction, and a balanced binary tree of $\chi \times \chi$ matrix multiplications of depth $3(\lceil \log_2 N \rceil + 1)$ and $O(N\chi^3)$ edges for the parallel contraction. Applying Theorem~\ref{thm:ntc-theorem1} to each circuit yields both pure softplus networks and their fidelity bounds.
 \end{proof}
 
-\begin{theorem}[Depth-$1$ softplus NQS volume-law separation from MPS]
+\begin{theorem}[Depth-$1$ softplus NQS volume-law separation from MPS and PEPS]
 \label{thm:ntc-volume-law}
-\lean{RigorousNN.NTC.volumeLawReLULogAmp, RigorousNN.NTC.volumeLawReLULogAmp_eval_exp, RigorousNN.NTC.softplus_nqs_volumeLaw_beats_mps}
+\lean{RigorousNN.NTC.volumeLawReLULogAmp, RigorousNN.NTC.volumeLawReLULogAmp_eval_exp, RigorousNN.NTC.softplus_nqs_volumeLaw_beats_mps, RigorousNN.NTC.columnOrder, RigorousNN.NTC.volumeLaw_beats_peps}
 \leanok
 \uses{thm:rbm-volume-law-mps,thm:trnn-tightness-2d,thm:nn-softplus,thm:ntc-fidelity}
-For every $L \in \N$ and every $\varepsilon > 0$, there exists a depth-$1$ pure softplus neural quantum state on $2L$ qubits with only $L$ softplus neurons that approximates the maximal-entanglement volume-law state $\Psi_{\mathrm{vol},L}(v) = (-1)^{\sum_{r=1}^L v_r v_{L+r}}$ to fidelity at least $1 - \varepsilon^2$. By contrast, no periodic Matrix Product State with bond dimension $D^2 < 2^L$, and no open-boundary Matrix Product State with bond dimension $D < 2^L$, can represent $\Psi_{\mathrm{vol},L}$ even up to an arbitrary global scalar~\cite[Corollary~4]{Sharir2022}.
+For every $L \in \N$ and every $\varepsilon > 0$, there exists a depth-$1$ pure softplus neural quantum state on $2L$ qubits with only $L$ softplus neurons that approximates the maximal-entanglement volume-law state $\Psi_{\mathrm{vol},L}(v) = (-1)^{\sum_{r=1}^L v_r v_{L+r}}$ to fidelity at least $1 - \varepsilon^2$. By contrast, no periodic Matrix Product State with bond dimension $D^2 < 2^L$, and no open-boundary Matrix Product State with bond dimension $D < 2^L$, can represent $\Psi_{\mathrm{vol},L}$ even up to an arbitrary global scalar. If $L = ab$ and the sites are placed on a $2a \times b$ lattice column by column, no PEPS of bond dimension $D < 2^a$ can represent it up to a scalar~\cite[Corollary~4]{Sharir2022}.
 \end{theorem}
 \begin{proof}
 \leanok
