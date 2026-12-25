@@ -45,6 +45,7 @@ import RigorousNN.FNN.HornikLp
 import RigorousNN.FNN.SuperConvergence
 import RigorousNN.RBM.Defs
 import RigorousNN.RBM.UAT
+import RigorousNN.RBM.DeepBelief
 import RigorousNN.RBM.Entanglement
 import RigorousNN.Stabilizer.Gadgets
 import RigorousNN.Stabilizer.NormalForm

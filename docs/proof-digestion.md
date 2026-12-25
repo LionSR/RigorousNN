@@ -148,8 +148,15 @@ The reusable mechanism is a *breakpoint calculus* for functions of one variable.
   the current weight and $h$ the mass to be added, a unit with $e^\theta = h/g$ on the edge and
   $e^\theta \approx 0$ elsewhere turns $g$ into $g(1 + e^\theta) \approx g + h$. The visible biases
   give the first edge. Working with unnormalized weights avoids the bookkeeping of the source,
-  which rescales the other probabilities in each step. The theorem of Montúfar and Ay on deep
-  belief networks is not formalized.
+  which rescales the other probabilities in each step.
+- **Deep belief networks (Montúfar & Ay 2011, Theorem 2)** (`dbn_uat`, `RBM/DeepBelief.lean`):
+  for $n = 2^b/2 + b$, networks with $2^n / (2(n-b))$ hidden layers of width $n$ approximate every
+  distribution on $\{0,1\}^n$. *Proof mechanism: mass moves along $2^b$ paths in the cube, one step
+  in each layer.* A sigmoid unit can flip its entry with arbitrary probabilities on one edge of the
+  cube in another direction and copy it elsewhere. The paths are the translates of one Gray code on
+  $\{0,1\}^H$ by the elements of $H = (\mathbb{Z}/2)^{b-1}$, which replace the cyclic shifts of the
+  source. Continuity of the layer map replaces the error estimate for each layer. With $M$ hidden
+  layers there are $M - 1$ steps, so each path has exactly $M$ members.
 - **Complex wavefunctions (`complex_rbm_quantum_uat`)**: one hidden unit for each point $u$ of the
   support, with angle $b_u - \alpha\,d(u,v)$ for the Hamming distance $d$. As $\alpha \to \infty$
   its factor tends to $1 + e^{b_u}$ at $u$ and to $1$ elsewhere. The equation

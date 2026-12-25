@@ -65,6 +65,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      approximated arbitrarily closely in $\ell^1$ and in KL divergence by a
      real RBM with $2^{n-1} - 1$ hidden units, and with $k - 1$ if $k$ pairs of
      configurations that differ in one entry cover the support.
+   - Universal approximation by deep belief networks with $2^n / (2(n-b))$ hidden layers
+     of width $n = 2^b/2 + b$ (Montúfar & Ay 2011, `RBM.DeepBelief`).
    - Complex RBM universal approximation with at most $2^n$ hidden units, and exact
      representation of every $\psi : \{0,1\}^n \to \mathbb{C}$ (`RBM.Entanglement`):
      $2(2^n - n - 1)$ hidden units when $\psi$ has no zeros, by Walsh--Hadamard

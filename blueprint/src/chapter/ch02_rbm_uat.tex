@@ -83,6 +83,28 @@ Let $\{x, x'\}$ be a pair that differs in the entry $i$. For any two real number
 Assign each point of the support to one pair that contains it, and add a small constant on all pairs to make the function positive. This approximates $p$ uniformly, and normalizing at most doubles the $\ell^1$ error. If the $\ell^1$ error is small compared with the least positive value of $p$, then $q \ge p/2$ on the support and $D_{\mathrm{KL}}(p\|q) \le 2\|p - q\|_1$. For the last claim take the $2^{n-1}$ pairs that differ in the first entry.
 \end{proof}
 
+\begin{definition}[Deep belief network]
+\label{def:dbn}
+\lean{RigorousNN.RBM.SigmoidLayer, RigorousNN.RBM.SigmoidLayer.prob, RigorousNN.RBM.push, RigorousNN.RBM.dbnDist}
+\leanok
+\uses{def:rbm-binary}
+A \emph{deep belief network} with $K \ge 1$ hidden layers of width $n$ has layers $h^0, \dots, h^K \in \{0,1\}^n$, where $h^0$ is visible. The pair $(h^{K-1}, h^K)$ is distributed as the visible and hidden units of an RBM. Given $h^{k}$ with $1 \le k \le K - 1$, the units of $h^{k-1}$ are independent, and $h^{k-1}_l = 1$ with probability $\operatorname{sigmoid}(b_l + \sum_j w_{lj} h^k_j)$, where $b$ and $w$ depend on $k$.
+\end{definition}
+
+\begin{theorem}[Universal approximation by deep belief networks]
+\label{thm:dbn-uat}
+\lean{RigorousNN.RBM.flip_mem_closure, RigorousNN.RBM.push_mem_closure, RigorousNN.RBM.exists_gray, RigorousNN.RBM.mem_closure_dbnSet, RigorousNN.RBM.dbn_uat}
+\leanok
+\uses{def:dbn,thm:rbm-classical-uat}
+Let $b \ge 1$ and $n = 2^b/2 + b$. For every probability distribution $p$ on $\{0,1\}^n$ and every $\varepsilon > 0$ there is a deep belief network with $2^n / (2(n-b))$ hidden layers of width $n$ whose visible distribution $q$ satisfies $\|p - q\|_1 < \varepsilon$ and $D_{\mathrm{KL}}(p \| q) < \varepsilon$~\cite{Montufar2011}.
+\end{theorem}
+\begin{proof}
+\leanok
+Let $H = (\Z/2)^{b-1}$, so that $|H| = 2^{b-1} = n - b$, and write a configuration as $(t, r, y)$ with $t \in \{0,1\}$, $r \in H$, and $y \in \{0,1\}^H$. Let $G_0, \dots, G_{M-1}$ with $M = 2^{n-b}$ be a Gray code of $\{0,1\}^H$. The $2^b$ sequences $S^{t,r}_k = (t, r, G_k(\cdot + r))$ partition $\{0,1\}^n$. If $G_{k+1}$ differs from $G_k$ in the entry $x_k$, then $S^{t,r}_{k+1}$ differs from $S^{t,r}_k$ in the entry $x_k - r$ of $y$. So for each $k$ an entry is changed in the two sequences with the same $r$ only, and their $k$-th members differ exactly in $t$.
+
+Let $\varphi_k$ be the distribution that agrees with $p$ on $S^{t,r}_j$ for $j < k$, has the mass $\sum_{j \ge k} p(S^{t,r}_j)$ at $S^{t,r}_k$, and vanishes at the later members. Then $\varphi_{M-1} = p$. The support of $\varphi_0$ is covered by $2^{b-1}$ pairs that differ in $t$, so by Theorem~\ref{thm:rbm-classical-uat} it is a limit of distributions of RBMs with at most $n$ hidden units. For the step from $\varphi_k$ to $\varphi_{k+1}$, the state $S^{t,r}_k$ has to move to $S^{t,r}_{k+1}$ with a certain probability, and all other states are copied. This means that each unit copies its entry, except on one edge of the cube in another direction, where it flips the entry with given probabilities. Such conditional probabilities are limits of those of sigmoid units, since an affine function can take any two values on an edge and be large elsewhere, with the sign given by the entry to be copied. The distribution of a layer depends continuously on the distribution of the layer above and on the conditional probabilities. By induction $\varphi_k$ is a limit of distributions of networks with $k + 1$ hidden layers, and $M = 2^n/(2(n-b))$.
+\end{proof}
+
 \begin{theorem}[Universal approximation of $n$-qubit quantum states by complex RBMs]
 \label{thm:rbm-quantum-uat}
 \lean{RigorousNN.RBM.complex_rbm_quantum_uat}

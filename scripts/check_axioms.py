@@ -139,6 +139,7 @@ DECLARATIONS = [
     "RigorousNN.RBM.spinToBinary_eval",
     "RigorousNN.RBM.classical_rbm_uat_of_edges",
     "RigorousNN.RBM.classical_rbm_uat",
+    "RigorousNN.RBM.dbn_uat",
     "RigorousNN.RBM.complex_rbm_quantum_uat",
     "RigorousNN.RBM.spinWalsh_inversion",
     "RigorousNN.RBM.spinInteractionRBM",
