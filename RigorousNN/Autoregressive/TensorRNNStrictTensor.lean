@@ -10,8 +10,9 @@ import RigorousNN.Autoregressive.TensorRNNAnalytic
 
 Wu, Rossi, Vicentini, and Carleo (2023, `arXiv:2206.12363`, [Wu2023]) state that the 2D MPS-RNNs
 with memories in `ℂ^χ` are a proper subset of the tensor-RNNs with memories in `ℂ^χ`. We prove this
-for normalized memories and every `χ ≥ 2` (`TensorRNN.exists_tensorRNN_ne_twoDim_l2Scale`). For
-`χ = 1` see `exists_tensorRNN_ne_twoDim`.
+for normalized memories and every `χ ≥ 2` (`TensorRNN.exists_tensorRNN_ne_twoDim_l2Scale`), on all
+lattices with at least `16` rows of length `L ≥ L₀(χ)`. Already the probabilities `|ψ(v)|²` differ.
+The source gives no proof. For `χ = 1` see `exists_tensorRNN_ne_twoDim`.
 
 Both networks have memories of the same total dimension, and we count parameters. At the steps of
 the bulk we let `4 χ (χ² + χ + 1)` real coefficients of the tensor-RNN vary. At a generic network,
@@ -19,8 +20,9 @@ the conditional probabilities have an injective derivative in all these directio
 (`TensorRNN.exists_generic`, `TensorRNN.injective_fderiv_probs`): a variation does not change the
 inputs of the first step where it is not zero, and the conditional probabilities of this step
 determine the variation there. A 2D MPS-RNN has `8 χ² + 5 χ` real parameters at each step for the
-probabilities. This is at most `3/4` of the number above, and the bulk has more than `3/4` of the
-steps. The image of a differentiable map with fewer variables does not contain a neighborhood of the
+probabilities: two complex matrices and a complex vector for each spin, and `χ` weights `η`. The
+phases do not change the probabilities. This number is at most `3/4` of the number above, and the
+bulk has at least `105/128` of the steps. The image of a differentiable map with fewer variables does not contain a neighborhood of the
 generic network (`TensorRNN.finrank_le_of_all_twoDim`).
 -/
 
@@ -476,7 +478,7 @@ lemma exists_mpsParam (net : TensorRNN L ι) (hT : net.T = 0) : ∃ e : MPSParam
 variable [DecidableEq ι]
 
 /-- **Counting parameters of tensor-RNNs and 2D MPS-RNNs.** If every tensor-RNN on `n` sites
-with the weights `1` has the same wave function as a 2D MPS-RNN with memories of the same dimension,
+with the weights `1` has the same probabilities as a 2D MPS-RNN with memories of the same dimension,
 then the number of free parameters at the steps of the bulk is at most the number of parameters of
 the 2D MPS-RNN. -/
 theorem finrank_le_of_all_twoDim {s₀ : ι} {a : Fin n → SiteCoeff ι} (ha : a ∈ region n s₀)
@@ -484,8 +486,8 @@ theorem finrank_le_of_all_twoDim {s₀ : ι} {a : Fin n → SiteCoeff ι} (ha : 
       ((unitNet L a).left l2Scale (extend v) t) ((unitNet L a).up l2Scale (extend v) t) 0 ≠ 0)
     (hinj : ∀ t : Bulk L k n, ∀ u, (∀ v, siteForm L a t.1 v u = 0) → u = 0)
     (hall : ∀ a : Fin n → SiteCoeff ι, ∃ net' : TensorRNN L ι, net'.T = 0 ∧
-      (∀ t s, 0 ≤ net'.η t s) ∧ ∀ v : Fin n → Fin 2, net'.amplitude l2Scale n (extend v) =
-        (unitNet L a).amplitude l2Scale n (extend v)) :
+      (∀ t s, 0 ≤ net'.η t s) ∧ ∀ v : Fin n → Fin 2, ‖net'.amplitude l2Scale n (extend v)‖ =
+        ‖(unitNet L a).amplitude l2Scale n (extend v)‖) :
     Module.finrank ℝ (Bulk L k n → Variation ι) ≤ Module.finrank ℝ (MPSParam n ι) := by
   classical
   have hsum : ∀ a ∈ region n s₀, ∀ v, ∀ t < n,
@@ -583,58 +585,68 @@ theorem finrank_le_of_all_twoDim {s₀ : ι} {a : Fin n → SiteCoeff ι} (ha : 
     exact this.false
 
 /-- **Tensor-RNNs are more general than 2D MPS-RNNs, with normalized memories, for every `χ ≥ 2`.**
-There are a lattice and a state on it that is a tensor-RNN with memories in `ℂ^χ` and not a 2D
-MPS-RNN with memories in `ℂ^χ`. -/
+There is an `L₀`, which depends on `χ`, such that on every lattice with at least `16` rows of length
+`L ≥ L₀` there is a tensor-RNN with memories in `ℂ^χ` whose probabilities `|ψ(v)|²` are not those of
+a 2D MPS-RNN with memories in `ℂ^χ`. In particular its wave function is not that of a 2D MPS-RNN.
+The proof gives no explicit value of `L₀`. The source states the inclusion without a proof. -/
 theorem exists_tensorRNN_ne_twoDim_l2Scale {χ : ℕ} (hχ : 2 ≤ χ) :
-    ∃ (L n : ℕ) (net : TensorRNN L (Fin χ)), (∀ t s, 0 < net.η t s) ∧
+    ∃ L₀, ∀ L R, L₀ ≤ L → 16 ≤ R → ∃ net : TensorRNN L (Fin χ), (∀ t s, 0 < net.η t s) ∧
       ∀ net' : TensorRNN L (Fin χ), net'.T = 0 → (∀ t s, 0 ≤ net'.η t s) →
-        ∃ v : Fin n → Fin 2, net'.amplitude l2Scale n (extend v) ≠
-          net.amplitude l2Scale n (extend v) := by
+        ∃ v : Fin (L * R) → Fin 2, ‖net'.amplitude l2Scale (L * R) (extend v)‖ ≠
+          ‖net.amplitude l2Scale (L * R) (extend v)‖ := by
   obtain ⟨k, hk, h⟩ := exists_generic (⟨0, by omega⟩ : Fin χ)
+  refine ⟨16 * k, fun L R hL hR => ?_⟩
   by_contra! hall
-  obtain ⟨a, ha, hpos, hinj⟩ := h (16 * k) (16 * k * 16)
-  have h1 := finrank_le_of_all_twoDim ha hpos hinj fun a => by
-    obtain ⟨net', hT, hη, h⟩ := hall (16 * k) (16 * k * 16) (unitNet (16 * k) a) fun t s => by
-      simp only [unitNet, ofCoeff]
-      split_ifs <;> exact zero_lt_one
-    exact ⟨net', hT, hη, h⟩
-  have hcard : 15 * (14 * k) ≤ Fintype.card (Bulk (16 * k) k (16 * k * 16)) := by
-    have hmod : ∀ (i : Fin 15) (j : Fin (14 * k)),
-        (16 * k * (i + 1) + (k + j)) % (16 * k) = k + j := fun i j => by
+  obtain ⟨a, ha, hpos, hinj⟩ := h L (L * R)
+  have h1 := finrank_le_of_all_twoDim ha hpos hinj fun a => hall (unitNet L a) fun t s => by
+    simp only [unitNet, ofCoeff]
+    split_ifs <;> exact zero_lt_one
+  have hcard : (R - 1) * (L - 2 * k) ≤ Fintype.card (Bulk L k (L * R)) := by
+    have hmod : ∀ (i : Fin (R - 1)) (j : Fin (L - 2 * k)),
+        (L * (i + 1) + (k + j)) % L = k + j := fun i j => by
       rw [Nat.mul_add_mod, Nat.mod_eq_of_lt (by omega)]
-    have hdiv : ∀ (i : Fin 15) (j : Fin (14 * k)),
-        (16 * k * (i + 1) + (k + j)) / (16 * k) = i + 1 := fun i j => by
+    have hdiv : ∀ (i : Fin (R - 1)) (j : Fin (L - 2 * k)),
+        (L * (i + 1) + (k + j)) / L = i + 1 := fun i j => by
       rw [Nat.mul_add_div (by omega), Nat.div_eq_of_lt (by omega), add_zero]
-    let φ : Fin 15 × Fin (14 * k) → Bulk (16 * k) k (16 * k * 16) := fun p =>
-      ⟨⟨16 * k * (p.1 + 1) + (k + p.2), by
-        have : 16 * k * (p.1 + 1) ≤ 16 * k * 15 := Nat.mul_le_mul_left _ (by omega)
+    let φ : Fin (R - 1) × Fin (L - 2 * k) → Bulk L k (L * R) := fun p =>
+      ⟨⟨L * (p.1 + 1) + (k + p.2), by
+        have h2 : L * (p.1 + 1 + 1) ≤ L * R := Nat.mul_le_mul_left _ (by omega)
+        rw [mul_add L (p.1 + 1)] at h2
         omega⟩, by
         simp only [hmod]
-        have : 16 * k * 1 ≤ 16 * k * (p.1 + 1) := Nat.mul_le_mul_left _ (by omega)
+        have : L * 1 ≤ L * (p.1 + 1) := Nat.mul_le_mul_left _ (by omega)
         omega⟩
     have hφ : Function.Injective φ := fun p p' hpp => by
-      have h2 : 16 * k * (p.1 + 1) + (k + p.2) = 16 * k * (p'.1 + 1) + (k + p'.2) :=
+      have h2 : L * (p.1 + 1) + (k + p.2) = L * (p'.1 + 1) + (k + p'.2) :=
         congrArg (fun t => (t.1 : ℕ)) hpp
-      have h3 := congrArg (· % (16 * k)) h2
-      have h4 := congrArg (· / (16 * k)) h2
+      have h3 := congrArg (· % L) h2
+      have h4 := congrArg (· / L) h2
       simp only [hmod, hdiv] at h3 h4
       exact Prod.ext (Fin.ext (by omega)) (Fin.ext (by omega))
     simpa using Fintype.card_le_of_injective φ hφ
-  have h2 : Module.finrank ℝ (Bulk (16 * k) k (16 * k * 16) → Variation (Fin χ)) =
-      Fintype.card (Bulk (16 * k) k (16 * k * 16)) * (2 * (χ * ((χ + 1 + χ * χ) * 2))) := by
+  have h2 : Module.finrank ℝ (Bulk L k (L * R) → Variation (Fin χ)) =
+      Fintype.card (Bulk L k (L * R)) * (2 * (χ * ((χ + 1 + χ * χ) * 2))) := by
     simp [Module.finrank_pi_fintype, Complex.finrank_real_complex]
-  have h3 : Module.finrank ℝ (MPSParam (16 * k * 16) (Fin χ)) =
-      16 * k * 16 * (2 * (χ * ((χ + χ + 1) * 2)) + χ) := by
+  have h3 : Module.finrank ℝ (MPSParam (L * R) (Fin χ)) =
+      L * R * (2 * (χ * ((χ + χ + 1) * 2)) + χ) := by
     simp [Module.finrank_pi_fintype, Complex.finrank_real_complex]
     ring
   rw [h2, h3] at h1
   have h4 := (Nat.mul_le_mul_right (2 * (χ * ((χ + 1 + χ * χ) * 2))) hcard).trans h1
-  have h5 : 0 < k * χ := Nat.mul_pos hk (by omega)
-  have h6 : (k * χ) * (840 * (χ + 1 + χ * χ)) ≤ (k * χ) * (256 * (8 * χ + 5)) := by
-    calc _ = 15 * (14 * k) * (2 * (χ * ((χ + 1 + χ * χ) * 2))) := by ring
-      _ ≤ _ := h4
+  -- the bulk has at least `105 / 128` of the steps
+  have h5 : 105 * (L * R) ≤ 128 * ((R - 1) * (L - 2 * k)) := by
+    have := Nat.mul_le_mul (show 15 * R ≤ 16 * (R - 1) by omega)
+      (show 7 * L ≤ 8 * (L - 2 * k) by omega)
+    linarith
+  have h6 : (L * R * χ) * (420 * (χ + 1 + χ * χ)) ≤ (L * R * χ) * (128 * (8 * χ + 5)) := by
+    calc _ = 105 * (L * R) * (2 * (χ * ((χ + 1 + χ * χ) * 2))) := by ring
+      _ ≤ 128 * ((R - 1) * (L - 2 * k)) * (2 * (χ * ((χ + 1 + χ * χ) * 2))) :=
+        Nat.mul_le_mul_right _ h5
+      _ = 128 * ((R - 1) * (L - 2 * k) * (2 * (χ * ((χ + 1 + χ * χ) * 2)))) := by ring
+      _ ≤ 128 * (L * R * (2 * (χ * ((χ + χ + 1) * 2)) + χ)) := Nat.mul_le_mul_left _ h4
       _ = _ := by ring
-  have h7 := Nat.le_of_mul_le_mul_left h6 h5
+  have h7 := Nat.le_of_mul_le_mul_left h6
+    (Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega))
   nlinarith
 
 end Main
