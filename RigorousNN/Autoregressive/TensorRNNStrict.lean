@@ -11,8 +11,8 @@ import RigorousNN.Autoregressive.TensorRNN
 Wu, Rossi, Vicentini, and Carleo (2023, `arXiv:2206.12363`, [Wu2023]) state that 1D MPS-RNNs are a
 strict subset of 2D MPS-RNNs, and these a strict subset of tensor-RNNs, with memories of the same
 dimension. The source gives no proof. `TensorRNNStrictDim` treats memories of every dimension that
-are not normalized. Here are two states on the `2 × 2` lattice, whose sites in the
-snake ordering are `0, 1, 2, 3`, for memories in `ℂ`.
+are not normalized, and `TensorRNNStrictNormalized` normalized memories. Here are two states on the
+`2 × 2` lattice, whose sites in the snake ordering are `0, 1, 2, 3`, for memories in `ℂ`.
 
 * `TensorRNN.exists_twoDim_ne_oneRow`: the state in which the second row repeats the first one is a
   2D MPS-RNN and not a 1D MPS-RNN.

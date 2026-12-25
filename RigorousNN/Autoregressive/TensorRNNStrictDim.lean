@@ -83,19 +83,23 @@ lemma amplitude_eq_of_extend {L' n : ℕ} {net : TensorRNN L ι} {net' : TensorR
     net'.amplitude noScale n v = net.amplitude noScale n v := by
   rw [amplitude_congr net' _ (eq_extend v), amplitude_congr net _ (eq_extend v), h]
 
+/-- In one row, the updates are affine functions of the previous memory. -/
+lemma raw_oneRow {n : ℕ} (net : TensorRNN n ι) (N : (Fin 2 → ι → ℂ) → ℝ) {t : ℕ} (h0 : 0 < t)
+    (ht : t < n) (v : ℕ → Fin 2) (σ : Fin 2) :
+    net.raw N v t σ = net.Mx t σ *ᵥ net.memory N v (t - 1) + net.bias t σ := by
+  have hup : net.up N v t = 0 := by rw [up, ite_eq_right (by omega)]
+  have hl : net.left N v t = net.memory N v (t - 1) := by
+    rw [left, Nat.mod_eq_of_lt ht, ite_eq_right h0.ne']
+  funext s
+  rw [raw, update, hup, hl]
+  simp
+
 /-- In one row, the updates after a cut are affine functions of the memory at the cut. -/
 lemma exists_raw_eq_affine {n : ℕ} (net : TensorRNN n ι) (k : ℕ) (b : ℕ → Fin 2) :
     ∀ t, k < t → t < n → ∃ (A : Fin 2 → Matrix ι ι ℂ) (u : Fin 2 → ι → ℂ), ∀ v : ℕ → Fin 2,
       (∀ j, k < j → j < t → v j = b j) →
         ∀ σ, net.raw noScale v t σ = A σ *ᵥ net.memory noScale v k + u σ := by
-  have step : ∀ t, 0 < t → t < n → ∀ v σ, net.raw noScale v t σ =
-      net.Mx t σ *ᵥ net.memory noScale v (t - 1) + net.bias t σ := fun t h0 ht v σ => by
-    have hup : net.up noScale v t = 0 := by rw [up, ite_eq_right (by omega)]
-    have hl : net.left noScale v t = net.memory noScale v (t - 1) := by
-      rw [left, Nat.mod_eq_of_lt ht, ite_eq_right h0.ne']
-    funext s
-    rw [raw, update, hup, hl]
-    simp
+  have step := fun t h0 ht v σ => raw_oneRow net noScale (t := t) h0 ht v σ
   intro t hkt
   induction t, hkt using Nat.le_induction with
   | base =>
@@ -464,30 +468,29 @@ lemma exists_prefixState_eq {n D : ℕ} (mps : OpenMPS n D) (k : ℕ) (b : ℕ �
     refine ⟨P * siteMatrix mps (k + l) (b (k + l)), fun v hv => ?_⟩
     rw [← add_assoc, prefixState, hP v hv, hv _ (by omega), Matrix.vecMul_vecMul]
 
-/-- **1D MPS-RNNs are more general than MPS, for every `χ`.** On `2 (χ + 1)` spins there is a 1D
-MPS-RNN with memories in `ℂ^χ` whose wave function is not that of an MPS of bond dimension `χ`. The
-memories are not normalized. -/
-theorem exists_oneRow_ne_openMPS_of_dim {χ : ℕ} (hχ : 0 < χ) :
-    ∃ net : TensorRNN (2 * (χ + 1)) (Fin χ), net.T = 0 ∧ net.My = 0 ∧ (∀ t s, 0 < net.η t s) ∧
-      ∀ mps : OpenMPS (2 * (χ + 1)) χ, ∃ v : Fin (2 * (χ + 1)) → Fin 2,
-        net.amplitude noScale (2 * (χ + 1)) (extend v) ≠ mps.eval v := by
-  set m := χ + 1 with hm
-  let γ : ℕ → ℤ := fun t => if t < m then 2 ^ (t + 1) - 2 else -2 ^ (t - m)
-  refine ⟨sumNet (2 * m) ⟨0, hχ⟩ γ, ?_, ?_, fun _ _ => one_pos, fun mps => ?_⟩
-  · funext t σ s i j; simp [sumNet, scalarNet]
-  · funext t σ s i; simp [sumNet, scalarNet]
-  by_contra! h
-  -- The prefix `i` has one spin `1`, and the suffix `j` has one spin `0`.
-  let x : Fin m → Fin m → ℕ → Fin 2 := fun i j t =>
-    if t < m then (if t = i then 1 else 0) else if t = m + j then 0 else 1
+/-- The weights of the partial sums for the comparison with MPS. -/
+def testWeights (m : ℕ) (t : ℕ) : ℤ := if t < m then 2 ^ (t + 1) - 2 else -2 ^ (t - m)
+
+/-- The prefix `i` of `m` spins has one spin `1`, and the suffix `j` has one spin `0`. -/
+def testSpins (m i j t : ℕ) : Fin 2 :=
+  if t < m then (if t = i then 1 else 0) else if t = m + j then 0 else 1
+
+/-- The partial sums on the test spins vanish somewhere for `i < j` and nowhere for `i = j`. -/
+lemma testSpins_partialSum {m : ℕ} (hm : 0 < m) (i j : Fin m) :
+    (i < j → ∃ t < 2 * m, 1 + ∑ l ∈ Finset.range (t + 1),
+      ((testSpins m i j l : ℕ) : ℤ) * testWeights m l = 0) ∧
+    (i = j → ∀ t < 2 * m, 1 + ∑ l ∈ Finset.range (t + 1),
+      ((testSpins m i j l : ℕ) : ℤ) * testWeights m l ≠ 0) := by
+  let γ := testWeights m
+  let x : Fin m → Fin m → ℕ → Fin 2 := fun i j => testSpins m i j
   have hpre : ∀ i j, ∀ t < m, 1 + ∑ l ∈ Finset.range (t + 1), ((x i j l : ℕ) : ℤ) * γ l =
       if (i : ℕ) ≤ t then 2 ^ ((i : ℕ) + 1) - 1 else 1 := fun i j t ht => by
     have : ∀ l ∈ Finset.range (t + 1), ((x i j l : ℕ) : ℤ) * γ l =
         if (i : ℕ) = l then 2 ^ ((i : ℕ) + 1) - 2 else 0 := fun l hl => by
       have hl' : l < m := by have := Finset.mem_range.1 hl; omega
       by_cases h1 : l = i
-      · simp [x, γ, h1]
-      · simp [x, hl', h1, Ne.symm h1]
+      · simp [x, γ, testSpins, testWeights, h1]
+      · simp [x, testSpins, hl', h1, Ne.symm h1]
     rw [Finset.sum_congr rfl this, Finset.sum_ite_eq]
     simp only [Finset.mem_range, Nat.lt_succ_iff]
     split_ifs <;> ring
@@ -495,12 +498,12 @@ theorem exists_oneRow_ne_openMPS_of_dim {χ : ℕ} (hχ : 0 < χ) :
       2 ^ ((i : ℕ) + 1) - 2 ^ (l + 1) + if (j : ℕ) ≤ l then 2 ^ (j : ℕ) else 0 := fun i j l => by
     have hγ : ∀ l, ((x i j (m + l) : ℕ) : ℤ) * γ (m + l) =
         if l = j then 0 else -2 ^ l := fun l => by
-      by_cases h1 : l = j <;> simp [x, γ, h1]
+      by_cases h1 : l = j <;> simp [x, γ, testSpins, testWeights, h1]
     induction l with
     | zero =>
       intro _
-      have h1 := hpre i j χ (by omega)
-      rw [ite_eq_left (by omega), ← hm] at h1
+      have h1 := hpre i j (m - 1) (by omega)
+      rw [ite_eq_left (by omega), Nat.sub_add_cancel hm] at h1
       rw [add_zero, Finset.sum_range_succ, ← add_assoc, h1]
       have := hγ 0
       rw [add_zero] at this
@@ -515,49 +518,95 @@ theorem exists_oneRow_ne_openMPS_of_dim {χ : ℕ} (hχ : 0 < χ) :
       · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]; ring
       · rw [ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left (by omega), h2]; ring
       · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]; ring
-  have hamp : ∀ i j, (sumNet (2 * m) ⟨0, hχ⟩ γ).amplitude noScale (2 * m) (x i j) =
-      prefixState mps (x i j) (2 * m) ⬝ᵥ mps.rightVec := fun i j => by
-    have e := eq_extend (n := 2 * m) (x i j)
-    rw [amplitude_congr _ _ e, h, OpenMPS.eval, ← prefixState_extend mps _ _ le_rfl,
-      ← prefixState_congr mps _ e]
-  choose P hP using fun j => exists_prefixState_eq mps m (x j j) m
-  have hfac : ∀ i j, (sumNet (2 * m) ⟨0, hχ⟩ γ).amplitude noScale (2 * m) (x i j) =
-      prefixState mps (x i i) m ⬝ᵥ (P j *ᵥ mps.rightVec) := fun i j => by
-    have h1 := hP j (x i j) fun t ht => by simp [x, show ¬ t < m by omega]
-    rw [← two_mul] at h1
-    rw [hamp, h1,
-      prefixState_congr mps m (v' := x i i) fun t ht => by simp [x, ht], Matrix.dotProduct_mulVec]
-  have := card_le_of_triangular (fun i => prefixState mps (x i i) m)
-    (fun j => P j *ᵥ mps.rightVec)
-    (fun i j hij => by
-      rw [← hfac, sumNet_amplitude_eq_zero_iff]
-      have : (i : ℕ) < j := hij
-      exact ⟨m + i, by omega, by rw [hsuf i j i i.2, ite_eq_right (by omega)]; ring⟩)
-    fun i => by
-      rw [← hfac, Ne, sumNet_amplitude_eq_zero_iff]
-      rintro ⟨t, ht, h0⟩
-      rcases lt_or_ge t m with h1 | h1
-      · rw [hpre i i t h1] at h0
-        have : (2 : ℤ) ≤ 2 ^ ((i : ℕ) + 1) := by
-          rw [pow_succ]; have := one_le_pow₀ (one_le_two (α := ℤ)) (n := (i : ℕ)); omega
-        split_ifs at h0 <;> omega
-      · obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le h1
-        rw [hsuf i i l (by omega)] at h0
-        have hpos : (0 : ℤ) < 2 ^ (i : ℕ) := by positivity
-        rcases lt_trichotomy l i with h2 | h2 | h2
-        · rw [ite_eq_right (by omega)] at h0
-          have : (2 : ℤ) ^ (l + 1) < 2 ^ ((i : ℕ) + 1) :=
-            pow_lt_pow_right₀ one_lt_two (by omega)
-          omega
-        · rw [ite_eq_left (by omega), h2] at h0
-          omega
-        · rw [ite_eq_left (by omega)] at h0
-          have : (2 : ℤ) ^ ((i : ℕ) + 2) ≤ 2 ^ (l + 1) := pow_le_pow_right₀ one_le_two (by omega)
-          rw [pow_succ] at h0
-          rw [show (2 : ℤ) ^ ((i : ℕ) + 2) = 4 * 2 ^ (i : ℕ) by ring] at this
-          rw [show (2 : ℤ) ^ (l + 1) = 2 ^ l * 2 by ring] at this
-          omega
+  refine ⟨fun hij => ?_, ?_⟩
+  · have : (i : ℕ) < j := hij
+    exact ⟨m + i, by omega, (hsuf i j i i.2).trans (by rw [ite_eq_right (by omega)]; ring)⟩
+  · rintro rfl t ht h0
+    change 1 + ∑ l ∈ Finset.range (t + 1), ((x i i l : ℕ) : ℤ) * γ l = 0 at h0
+    rcases lt_or_ge t m with h1 | h1
+    · rw [hpre i i t h1] at h0
+      have : (2 : ℤ) ≤ 2 ^ ((i : ℕ) + 1) := by
+        rw [pow_succ]; have := one_le_pow₀ (one_le_two (α := ℤ)) (n := (i : ℕ)); omega
+      split_ifs at h0 <;> omega
+    · obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le h1
+      rw [hsuf i i l (by omega)] at h0
+      have hpos : (0 : ℤ) < 2 ^ (i : ℕ) := by positivity
+      rcases lt_trichotomy l i with h2 | h2 | h2
+      · rw [ite_eq_right (by omega)] at h0
+        have : (2 : ℤ) ^ (l + 1) < 2 ^ ((i : ℕ) + 1) :=
+          pow_lt_pow_right₀ one_lt_two (by omega)
+        omega
+      · rw [ite_eq_left (by omega), h2] at h0
+        omega
+      · rw [ite_eq_left (by omega)] at h0
+        have : (2 : ℤ) ^ ((i : ℕ) + 2) ≤ 2 ^ (l + 1) := pow_le_pow_right₀ one_le_two (by omega)
+        rw [pow_succ] at h0
+        rw [show (2 : ℤ) ^ ((i : ℕ) + 2) = 4 * 2 ^ (i : ℕ) by ring] at this
+        rw [show (2 : ℤ) ^ (l + 1) = 2 ^ l * 2 by ring] at this
+        omega
+
+/-- The amplitudes of an MPS for products of prefixes and suffixes form a matrix whose rank is at
+most the bond dimension. -/
+lemma det_openMPS_eq_zero {m l D : ℕ} (hD : D < m) (mps : OpenMPS (l + l) D)
+    (x : Fin m → Fin m → ℕ → Fin 2) (hpre : ∀ i j j', ∀ t < l, x i j t = x i j' t)
+    (hsuf : ∀ i i' j t, l ≤ t → x i j t = x i' j t) :
+    (Matrix.of fun i j => mps.eval fun t => x i j t).det = 0 := by
+  choose P hP using fun j => exists_prefixState_eq mps l (x j j) l
+  have hfac : (Matrix.of fun i j => mps.eval fun t => x i j t) =
+      Matrix.of (fun i => prefixState mps (x i i) l) *
+        (Matrix.of fun j => P j *ᵥ mps.rightVec)ᵀ := by
+    ext i j
+    have e := eq_extend (n := l + l) (x i j)
+    rw [Matrix.of_apply, OpenMPS.eval, ← prefixState_extend mps _ _ le_rfl,
+      ← prefixState_congr mps _ e, hP j (x i j) (fun t ht => hsuf i j j t ht),
+      prefixState_congr mps l (v' := x i i) fun t ht => hpre i j i t ht,
+      ← Matrix.dotProduct_mulVec]
+    rfl
+  by_contra h
+  have hr := Matrix.rank_of_isUnit _ ((Matrix.isUnit_iff_isUnit_det _).2 (isUnit_iff_ne_zero.2 h))
+  rw [hfac, Fintype.card_fin] at hr
+  have := hr.symm.le.trans ((Matrix.rank_mul_le_left _ _).trans (Matrix.rank_le_card_width _))
   rw [Fintype.card_fin] at this
   omega
+
+lemma det_testSpins_eq_zero {m D : ℕ} (hD : D < m) (mps : OpenMPS (2 * m) D) :
+    (Matrix.of fun i j : Fin m => mps.eval fun t => testSpins m i j t).det = 0 := by
+  revert mps
+  rw [two_mul]
+  exact fun mps => det_openMPS_eq_zero hD mps (fun i j => testSpins m i j)
+    (fun i j j' t ht => by simp [testSpins, ht])
+    fun i i' j t ht => by simp [testSpins, show ¬ t < m by omega]
+
+/-- A matrix that vanishes where a partial sum on the test spins vanishes, and only there, is
+invertible. -/
+lemma det_testSpins_ne_zero {m : ℕ} (hm : 0 < m) (ψ : (ℕ → Fin 2) → ℂ)
+    (hψ : ∀ v, ψ v = 0 ↔ ∃ t < 2 * m, 1 + ∑ l ∈ Finset.range (t + 1),
+      ((v l : ℕ) : ℤ) * testWeights m l = 0) :
+    (Matrix.of fun i j : Fin m => ψ (testSpins m i j)).det ≠ 0 := by
+  have ht : (Matrix.of fun i j : Fin m => ψ (testSpins m i j)).IsLowerTriangular :=
+    fun i j hij => (hψ _).2 ((testSpins_partialSum hm i j).1 hij)
+  rw [Matrix.det_of_isLowerTriangular _ ht]
+  refine Finset.prod_ne_zero_iff.2 fun i _ => fun h => ?_
+  obtain ⟨t, ht, h0⟩ := (hψ _).1 h
+  exact (testSpins_partialSum hm i i).2 rfl t ht h0
+
+/-- **1D MPS-RNNs are more general than MPS, for every `χ`.** On `2 (χ + 1)` spins there is a 1D
+MPS-RNN with memories in `ℂ^χ` whose wave function is not that of an MPS of bond dimension `χ`. The
+memories are not normalized. -/
+theorem exists_oneRow_ne_openMPS_of_dim {χ : ℕ} (hχ : 0 < χ) :
+    ∃ net : TensorRNN (2 * (χ + 1)) (Fin χ), net.T = 0 ∧ net.My = 0 ∧ (∀ t s, 0 < net.η t s) ∧
+      ∀ mps : OpenMPS (2 * (χ + 1)) χ, ∃ v : Fin (2 * (χ + 1)) → Fin 2,
+        net.amplitude noScale (2 * (χ + 1)) (extend v) ≠ mps.eval v := by
+  refine ⟨sumNet (2 * (χ + 1)) ⟨0, hχ⟩ (testWeights (χ + 1)), ?_, ?_, fun _ _ => one_pos,
+    fun mps => ?_⟩
+  · funext t σ s i j; simp [sumNet, scalarNet]
+  · funext t σ s i; simp [sumNet, scalarNet]
+  by_contra! h
+  refine det_testSpins_ne_zero χ.succ_pos _
+    (sumNet_amplitude_eq_zero_iff (⟨0, hχ⟩ : Fin χ) (testWeights (χ + 1))) ?_
+  rw [← det_testSpins_eq_zero χ.lt_succ_self mps]
+  congr 1
+  ext i j
+  rw [Matrix.of_apply, Matrix.of_apply, amplitude_congr _ _ (eq_extend _), h]
 
 end RigorousNN.Autoregressive.TensorRNN

@@ -82,6 +82,8 @@ import RigorousNN.Autoregressive.TensorRNNAreaLaw
 import RigorousNN.Autoregressive.TensorRNNVolumeLaw
 import RigorousNN.Autoregressive.TensorRNNStrict
 import RigorousNN.Autoregressive.TensorRNNStrictDim
+import RigorousNN.Autoregressive.SquareRootTower
+import RigorousNN.Autoregressive.TensorRNNStrictNormalized
 import RigorousNN.Autoregressive.CanonicalMPS
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead
