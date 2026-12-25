@@ -12,7 +12,7 @@ import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Logic.Equiv.Prod
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
 import Mathlib.MeasureTheory.Measure.Regular
-import RigorousNN.FNN.LLPS
+import RigorousNN.FNN.Cybenko
 
 /-!
 # Major Variants of the Universal Approximation Theorem
@@ -363,49 +363,25 @@ theorem deriv_not_polynomial_of_not_polynomial {σ : ℝ → ℝ}
     Continuous (deriv σ) ∧ ¬ ∃ p : Polynomial ℝ, ∀ t : ℝ, deriv σ t = p.eval t := by
   refine ⟨hσ.continuous_deriv (by simp), ?_⟩
   rintro ⟨p, hp⟩
-  let q : Polynomial ℝ := Polynomial.C (σ 0) +
-    ∑ i ∈ Finset.range (p.natDegree + 1),
-      Polynomial.C (p.coeff i / ((i + 1 : ℕ) : ℝ)) * Polynomial.X ^ (i + 1)
-  have hq_deriv : ∀ t : ℝ, HasDerivAt (fun x => q.eval x) (p.eval t) t := by
-    intro t
-    have hq_eq : (fun x : ℝ => q.eval x) = fun x =>
-        σ 0 + ∑ i ∈ Finset.range (p.natDegree + 1),
-          (p.coeff i / ((i + 1 : ℕ) : ℝ)) * x ^ (i + 1) := by
-      ext x
-      simp [q, Polynomial.eval_finsetSum]
-    rw [hq_eq]
-    have hsum_deriv : HasDerivAt
-        (fun x : ℝ => ∑ i ∈ Finset.range (p.natDegree + 1),
-          (p.coeff i / ((i + 1 : ℕ) : ℝ)) * x ^ (i + 1))
-        (∑ i ∈ Finset.range (p.natDegree + 1), p.coeff i * t ^ i) t := by
-      have hterm : ∀ i ∈ Finset.range (p.natDegree + 1),
-          HasDerivAt (fun x : ℝ => (p.coeff i / ((i + 1 : ℕ) : ℝ)) * x ^ (i + 1))
-            (p.coeff i * t ^ i) t := by
-        intro i _
-        have hd := (hasDerivAt_pow (i + 1) t).const_mul (p.coeff i / ((i + 1 : ℕ) : ℝ))
-        have hval : (p.coeff i / ((i + 1 : ℕ) : ℝ)) * (((i + 1 : ℕ) : ℝ) * t ^ i) =
-            p.coeff i * t ^ i := by
-          have hne : ((i + 1 : ℕ) : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero i)
-          field_simp [hne]
-        convert hd using 1
-        exact hval.symm
-      simpa using HasDerivAt.fun_sum hterm
-    rw [Polynomial.eval_eq_sum_range (p := p) t]
-    exact hsum_deriv.const_add (σ 0)
-  have hσ_diff : Differentiable ℝ σ := hσ.differentiable (by simp)
-  have hdiff_diff : Differentiable ℝ (fun x => σ x - q.eval x) :=
-    fun t => ((hσ_diff t).hasDerivAt.sub (hq_deriv t)).differentiableAt
-  have hdiff_zero : ∀ t : ℝ, deriv (fun x => σ x - q.eval x) t = 0 := by
-    intro t
-    have hsub : HasDerivAt (fun x => σ x - q.eval x) (deriv σ t - p.eval t) t :=
-      (hσ_diff t).hasDerivAt.sub (hq_deriv t)
-    rw [hsub.deriv, hp t, sub_self]
-  have hq0 : q.eval 0 = σ 0 := by
-    simp [q, Polynomial.eval_finsetSum]
-  apply hnp
-  refine ⟨q, fun t => ?_⟩
-  have hconst := is_const_of_deriv_eq_zero hdiff_diff hdiff_zero t 0
-  rw [hq0, sub_self] at hconst
+  obtain ⟨q, rfl⟩ : ∃ q : Polynomial ℝ, q.derivative = p := by
+    clear hp
+    induction p using Polynomial.induction_on' with
+    | add p₁ p₂ h₁ h₂ =>
+      obtain ⟨⟨q₁, rfl⟩, q₂, rfl⟩ := h₁, h₂
+      exact ⟨q₁ + q₂, Polynomial.derivative_add⟩
+    | monomial n a =>
+      refine ⟨Polynomial.monomial (n + 1) (a / (n + 1)), ?_⟩
+      rw [Polynomial.derivative_monomial, Nat.add_sub_cancel]
+      push_cast
+      rw [div_mul_cancel₀ a (by positivity)]
+  have hderiv : ∀ t, HasDerivAt (fun x => σ x - q.eval x) 0 t := fun t => by
+    have h := ((hσ.differentiable (by simp) t).hasDerivAt).sub (q.hasDerivAt t)
+    rw [hp t, sub_self] at h
+    exact h
+  refine hnp ⟨q + Polynomial.C (σ 0 - q.eval 0), fun t => ?_⟩
+  have := is_const_of_deriv_eq_zero (fun t => (hderiv t).differentiableAt)
+    (fun t => (hderiv t).deriv) t 0
+  simp only [Polynomial.eval_add, Polynomial.eval_C]
   linarith
 
 private lemma hasDerivAt_singleUnit_one {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
@@ -445,214 +421,58 @@ theorem hsw_c1_oneDim_uat {σ : ℝ → ℝ} (hσ : ContDiff ℝ 1 σ)
         |deriv g x -
           deriv (fun t => (Layer.shallowScalar σ netW netB netC).eval (fun _ => t) 0) x| < ε := by
   obtain ⟨hdσ_cont, hdσ_np⟩ := deriv_not_polynomial_of_not_polynomial hσ hnp
-  have hs₀ : ∃ s₀ : ℝ, σ s₀ ≠ 0 := by
-    by_contra h
-    push Not at h
+  obtain ⟨s₀, hs₀⟩ : ∃ s₀ : ℝ, σ s₀ ≠ 0 := by
+    by_contra! h
     exact hnp ⟨0, fun t => by simp [h t]⟩
-  rcases hs₀ with ⟨s₀, hs₀_ne⟩
-  have ht₀ : ∃ t₀ : ℝ, deriv σ t₀ ≠ 0 := by
-    by_contra h
-    push Not at h
-    exact hdσ_np ⟨0, fun t => by simp [h t]⟩
-  rcases ht₀ with ⟨t₀, ht₀_ne⟩
   set L : ℝ := max (b - a) 1
-  have hL_ge : 1 ≤ L := le_max_right _ _
-  have hL_pos : 0 < L := lt_of_lt_of_le zero_lt_one hL_ge
-  set η : ℝ := ε / (2 * L)
-  have hη_pos : 0 < η := div_pos hε (by positivity)
-  have hη_lt : η < ε := by
-    dsimp [η]
-    rw [div_lt_iff₀ (by positivity : (0 : ℝ) < 2 * L)]
-    nlinarith
-  have hdg_cont : Continuous (deriv g) := hg.continuous_deriv (by simp)
-  rcases llps_oneDim_uat hdσ_cont hdσ_np a b (deriv g) hdg_cont.continuousOn (half_pos hη_pos)
-    with ⟨uDeriv, ⟨m₀, net₀W, net₀B, net₀C, hnet₀⟩, hdg_approx⟩
-  set R : ℝ := max |a| |b| + 1
-  have hR_pos : 0 < R := by positivity
-  have hx_le_R : ∀ x ∈ Set.Icc a b, |x| ≤ R := by
-    intro x hx
-    rw [abs_le]
-    have ha : -max |a| |b| ≤ a := by
-      have h1 : |a| ≤ max |a| |b| := le_max_left _ _
-      linarith [(abs_le.mp h1).1]
-    have hb : b ≤ max |a| |b| := by
-      have h1 : |b| ≤ max |a| |b| := le_max_right _ _
-      linarith [(abs_le.mp h1).2]
-    exact ⟨by dsimp [R]; linarith [hx.1], by dsimp [R]; linarith [hx.2]⟩
-  have hunit : ∀ j : Fin m₀,
-      ∃ v ∈ fnnSpace 1 σ,
-        ∀ x ∈ Set.Icc a b,
-          |net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
-            deriv (fun t => v (fun _ => t)) x| < η / (2 * ((m₀ : ℝ) + 1)) := by
-    intro j
-    set cj : ℝ := net₀C j
-    set wj : ℝ := net₀W j 0
-    set bj : ℝ := net₀B j
-    have htol_pos : 0 < η / (2 * ((m₀ : ℝ) + 1)) := div_pos hη_pos (by positivity)
-    by_cases hwj : wj = 0
-    · set Cj : ℝ := cj * deriv σ bj
-      set τ : ℝ := (η / (2 * ((m₀ : ℝ) + 1))) * |deriv σ t₀| / (|Cj| + 1)
-      have hτ_pos : 0 < τ := div_pos (mul_pos htol_pos (abs_pos.mpr ht₀_ne)) (by positivity)
-      rcases Metric.continuousAt_iff.mp hdσ_cont.continuousAt τ hτ_pos with ⟨ρ, hρ_pos, hρ_spec⟩
-      set δ : ℝ := ρ / (2 * R)
-      have hδ_pos : 0 < δ := div_pos hρ_pos (by positivity)
-      have hδ_ne : δ ≠ 0 := ne_of_gt hδ_pos
-      let v : (Fin 1 → ℝ) → ℝ := fun x =>
-        (Cj / (δ * deriv σ t₀)) * σ ((∑ i : Fin 1, δ * x i) + t₀)
-      refine ⟨v, mem_fnnSpace_singleUnit σ (Cj / (δ * deriv σ t₀)) (fun _ => δ) t₀, fun x hx => ?_⟩
-      have hv_deriv : deriv (fun t => v (fun _ => t)) x =
-          Cj * (deriv σ (δ * x + t₀) / deriv σ t₀) := by
-        have hd := hasDerivAt_singleUnit_one hσ (Cj / (δ * deriv σ t₀)) δ t₀ x
-        have hfun : (fun t : ℝ => v (fun _ => t)) =
-            fun t => (Cj / (δ * deriv σ t₀)) * σ (δ * t + t₀) := by
-          ext t; simp [v]
-        rw [hfun, hd.deriv]
-        field_simp [hδ_ne, ht₀_ne]
-      have hdist : dist (δ * x + t₀) t₀ < ρ := by
-        rw [Real.dist_eq]
-        have hsub : δ * x + t₀ - t₀ = δ * x := by ring
-        rw [hsub, abs_mul, abs_of_pos hδ_pos]
-        have h1 : δ * |x| ≤ δ * R := mul_le_mul_of_nonneg_left (hx_le_R x hx) (le_of_lt hδ_pos)
-        have h2 : δ * R = ρ / 2 := by
-          dsimp [δ]; field_simp [ne_of_gt hR_pos]
-        linarith
-      have hdσ_close : |deriv σ (δ * x + t₀) - deriv σ t₀| < τ := by
-        simpa [Real.dist_eq] using hρ_spec hdist
-      have hdiff_eq : cj * deriv σ (wj * x + bj) - deriv (fun t => v (fun _ => t)) x =
-          -(Cj * (deriv σ (δ * x + t₀) - deriv σ t₀) / deriv σ t₀) := by
-        rw [hwj, zero_mul, zero_add, hv_deriv]
-        dsimp [Cj]
-        field_simp [ht₀_ne]
-        ring
-      rw [hdiff_eq, abs_neg, abs_div, abs_mul]
-      have hnum : |Cj| * |deriv σ (δ * x + t₀) - deriv σ t₀| ≤ |Cj| * τ :=
-        mul_le_mul_of_nonneg_left (le_of_lt hdσ_close) (abs_nonneg Cj)
-      have hquot : |Cj| * τ / |deriv σ t₀| < η / (2 * ((m₀ : ℝ) + 1)) := by
-        dsimp [τ]
-        have h1 : |Cj| * ((η / (2 * ((m₀ : ℝ) + 1))) * |deriv σ t₀| / (|Cj| + 1)) /
-            |deriv σ t₀| = (η / (2 * ((m₀ : ℝ) + 1))) * (|Cj| / (|Cj| + 1)) := by
-          field_simp [ne_of_gt (abs_pos.mpr ht₀_ne), show (|Cj| + 1 : ℝ) ≠ 0 by positivity]
-        rw [h1]
-        have hlt1 : |Cj| / (|Cj| + 1) < 1 := by
-          rw [div_lt_one (by positivity)]
-          linarith
-        nlinarith
-      calc
-        |Cj| * |deriv σ (δ * x + t₀) - deriv σ t₀| / |deriv σ t₀|
-            ≤ |Cj| * τ / |deriv σ t₀| :=
-              div_le_div_of_nonneg_right hnum (abs_nonneg _)
-        _ < η / (2 * ((m₀ : ℝ) + 1)) := hquot
-    · let v : (Fin 1 → ℝ) → ℝ := fun x =>
-        (cj / wj) * σ ((∑ i : Fin 1, wj * x i) + bj)
-      refine ⟨v, mem_fnnSpace_singleUnit σ (cj / wj) (fun _ => wj) bj, fun x _ => ?_⟩
-      have hfun : (fun t : ℝ => v (fun _ => t)) = fun t => (cj / wj) * σ (wj * t + bj) := by
-        ext t; simp [v]
-      have hd := hasDerivAt_singleUnit_one hσ (cj / wj) wj bj x
-      rw [hfun, hd.deriv]
-      have heq : cj / wj * (deriv σ (wj * x + bj) * wj) = cj * deriv σ (wj * x + bj) := by
-        field_simp [hwj]
-      rw [heq, sub_self, abs_zero]
-      exact htol_pos
-  choose v hv hv_bd using hunit
-  let u₁ : (Fin 1 → ℝ) → ℝ := fun x => ∑ j : Fin m₀, v j x
-  have hu₁_mem : u₁ ∈ fnnSpace 1 σ :=
-    mem_fnnSpace_finset_sum Finset.univ v fun j _ => hv j
-  have hu₁_deriv : ∀ x : ℝ,
-      deriv (fun t => u₁ (fun _ => t)) x = ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x := by
-    intro x
-    have hdiff : ∀ j ∈ (Finset.univ : Finset (Fin m₀)),
-        DifferentiableAt ℝ (fun t => v j (fun _ => t)) x :=
-      fun j _ => differentiable_one_of_mem_fnnSpace hσ (hv j) x
-    simpa [u₁] using deriv_fun_sum hdiff
-  let cShift : ℝ := g a - u₁ (fun _ => a)
-  let u₀ : (Fin 1 → ℝ) → ℝ := fun x => (cShift / σ s₀) * σ ((∑ i : Fin 1, (0 : ℝ) * x i) + s₀)
-  have hu₀_mem : u₀ ∈ fnnSpace 1 σ :=
-    mem_fnnSpace_singleUnit σ (cShift / σ s₀) (fun _ => 0) s₀
-  have hu₀_val : ∀ t : ℝ, u₀ (fun _ => t) = cShift := by
-    intro t
-    simp [u₀, div_mul_cancel₀ _ hs₀_ne]
-  let u : (Fin 1 → ℝ) → ℝ := u₁ + u₀
-  have hu_mem : u ∈ fnnSpace 1 σ := mem_fnnSpace_add hu₁_mem hu₀_mem
-  have hu_deriv : ∀ x : ℝ,
-      deriv (fun t => u (fun _ => t)) x = deriv (fun t => u₁ (fun _ => t)) x := by
-    intro x
-    have hfun : (fun t : ℝ => u (fun _ => t)) = fun t => u₁ (fun _ => t) + cShift := by
-      ext t; simp [u, hu₀_val t]
-    rw [hfun]
-    exact (((differentiable_one_of_mem_fnnSpace hσ hu₁_mem x).hasDerivAt).add_const cShift).deriv
-  have hderiv_bound : ∀ x ∈ Set.Icc a b,
-      |deriv g x - deriv (fun t => u (fun _ => t)) x| < η := by
-    intro x hx
-    rw [hu_deriv x, hu₁_deriv x]
-    have h1 : |deriv g x -
-        (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0| < η / 2 := by
-      rw [hnet₀ (fun _ => x)]
-      exact hdg_approx x hx
-    have h2 : |(Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
-        ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x| < η / 2 := by
-      have hsub : (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
-          ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x =
-          ∑ j : Fin m₀, (net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
-            deriv (fun t => v j (fun _ => t)) x) := by
-        simp [Layer.shallowScalar_eval, Finset.sum_sub_distrib]
-      rw [hsub]
-      calc
-        |∑ j : Fin m₀, (net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
-            deriv (fun t => v j (fun _ => t)) x)|
-            ≤ ∑ j : Fin m₀,
-                |net₀C j * deriv σ (net₀W j 0 * x + net₀B j) -
-                  deriv (fun t => v j (fun _ => t)) x| := Finset.abs_sum_le_sum_abs _ _
-        _ ≤ ∑ _j : Fin m₀, (η / (2 * ((m₀ : ℝ) + 1))) :=
-              Finset.sum_le_sum fun j _ => le_of_lt (hv_bd j x hx)
-        _ = (m₀ : ℝ) * (η / (2 * ((m₀ : ℝ) + 1))) := by simp
-        _ < η / 2 := by
-              have hpos : (0 : ℝ) < 2 * ((m₀ : ℝ) + 1) := by positivity
-              rw [mul_div_assoc', div_lt_div_iff₀ hpos (by norm_num : (0 : ℝ) < 2)]
-              nlinarith
-    calc
-      |deriv g x - ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x|
-          = |(deriv g x - (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0) +
-              ((Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
-                ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x)| := by ring_nf
-      _ ≤ |deriv g x - (Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0| +
-            |(Layer.shallowScalar (deriv σ) net₀W net₀B net₀C).eval (fun _ => x) 0 -
-              ∑ j : Fin m₀, deriv (fun t => v j (fun _ => t)) x| := abs_add_le _ _
-      _ < η / 2 + η / 2 := add_lt_add h1 h2
-      _ = η := add_halves η
-  rcases hu_mem with ⟨m, netW, netB, netC, hnet⟩
-  have hnet_fun : (fun t : ℝ => (Layer.shallowScalar σ netW netB netC).eval (fun _ => t) 0) =
-      fun t => u (fun _ => t) :=
-    funext fun t => hnet (fun _ => t)
-  refine ⟨m, netW, netB, netC, fun x hx => ?_⟩
-  rw [hnet (fun _ => x), hnet_fun]
-  constructor
-  · let h : ℝ → ℝ := fun t => g t - u (fun _ => t)
-    have hh_deriv : ∀ t : ℝ,
-        HasDerivAt h (deriv g t - deriv (fun s => u (fun _ => s)) t) t := by
-      intro t
-      exact ((hg.differentiable (by simp) t).hasDerivAt).sub
-        ((differentiable_one_of_mem_fnnSpace hσ
-          ⟨m, netW, netB, netC, fun y => by rw [hnet y]⟩ t).hasDerivAt)
-    have hh_bd : ∀ t ∈ Set.Icc a b, ‖deriv g t - deriv (fun s => u (fun _ => s)) t‖ ≤ η :=
-      fun t ht => by rw [Real.norm_eq_abs]; exact le_of_lt (hderiv_bound t ht)
-    have hmvt := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
-      (fun t _ => (hh_deriv t).hasDerivWithinAt) hh_bd (convex_Icc a b) ⟨le_rfl, hab⟩ hx
-    have hha : h a = 0 := by
-      simp [h, u, hu₀_val a, cShift]
-    rw [hha, sub_zero, Real.norm_eq_abs, Real.norm_eq_abs] at hmvt
-    have hxa : |x - a| ≤ L := by
-      rw [abs_of_nonneg (sub_nonneg.mpr hx.1)]
-      exact le_trans (sub_le_sub_right hx.2 a) (le_max_left _ _)
-    have hηL : η * L = ε / 2 := by
-      dsimp [η]
-      field_simp [ne_of_gt hL_pos]
-    have hle : |g x - u (fun _ => x)| ≤ ε / 2 := by
-      calc
-        |g x - u (fun _ => x)| ≤ η * |x - a| := hmvt
-        _ ≤ η * L := mul_le_mul_of_nonneg_left hxa (le_of_lt hη_pos)
-        _ = ε / 2 := hηL
-    linarith
-  · exact lt_trans (hderiv_bound x hx) hη_lt
+  have hL : 1 ≤ L := le_max_right _ _
+  have hη : 0 < ε / (2 * L) := by positivity
+  have hηε : ε / (2 * L) < ε := div_lt_self hε (by linarith)
+  -- A network with activation `σ'` is close to `g'`.
+  obtain ⟨v, ⟨m, W, B, c, hnet⟩, hg'⟩ :=
+    llps_oneDim_uat hdσ_cont hdσ_np a b (deriv g) (hg.continuous_deriv (by simp)).continuousOn hη
+  let F : (Fin m → ℝ) → ℝ → ℝ := fun w x => ∑ j, c j * deriv σ (w j * x + B j)
+  have hF : Continuous fun q : (Fin m → ℝ) × ℝ => |deriv g q.2 - F q.1 q.2| := by
+    have := hg.continuous_deriv (by simp)
+    fun_prop
+  -- This persists for nearby weights, so we may take all weights nonzero.
+  have hnear : ∀ᶠ w in 𝓝 fun j => W j 0, ∀ x ∈ Set.Icc a b,
+      |deriv g x - F w x| < ε / (2 * L) := by
+    refine isCompact_Icc.eventually_forall_of_forall_eventually fun x hx =>
+      hF.continuousAt.eventually_lt continuousAt_const ?_
+    simpa [F, ← hnet, Layer.shallowScalar_eval] using hg' x hx
+  obtain ⟨w, hw₀, hw⟩ := ((dense_pi Set.univ fun (_ : Fin m) _ =>
+    dense_compl_singleton (0 : ℝ)).inter_nhds_nonempty hnear)
+  -- With nonzero weights the network has an antiderivative with activation `σ`.
+  let G : ℝ → ℝ := fun x => ∑ j, c j / w j * σ (w j * x + B j)
+  have hG : ∀ x, HasDerivAt G (F w x) x := fun x => by
+    refine HasDerivAt.fun_sum fun j _ => ?_
+    convert hasDerivAt_singleUnit_one hσ (c j / w j) (w j) (B j) x using 1
+    have : w j ≠ 0 := hw₀ j trivial
+    field_simp
+  have hmem : (fun x : Fin 1 → ℝ => G (x 0) + (g a - G a)) ∈ fnnSpace 1 σ := by
+    have h := mem_fnnSpace_add (mem_fnnSpace_finset_sum Finset.univ _ fun j _ =>
+      mem_fnnSpace_singleUnit σ (c j / w j) (fun _ : Fin 1 => w j) (B j))
+      (mem_fnnSpace_singleUnit σ ((g a - G a) / σ s₀) (0 : Fin 1 → ℝ) s₀)
+    convert h using 1
+    ext x
+    simp [G, div_mul_cancel₀ _ hs₀]
+  obtain ⟨m', W', B', c', hu⟩ := hmem
+  refine ⟨m', W', B', c', fun x hx => ?_⟩
+  simp only [hu]
+  rw [((hG x).add_const (g a - G a)).deriv]
+  refine ⟨?_, (hw x hx).trans hηε⟩
+  have hmvt := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
+    (fun t _ => (((hg.differentiable (by simp) t).hasDerivAt).sub (hG t)).hasDerivWithinAt)
+    (fun t ht => (hw t ht).le) (convex_Icc a b) ⟨le_rfl, hab⟩ hx
+  calc |g x - (G x + (g a - G a))| = ‖(g x - G x) - (g a - G a)‖ := by
+        rw [Real.norm_eq_abs]; ring_nf
+    _ ≤ ε / (2 * L) * ‖x - a‖ := hmvt
+    _ ≤ ε / (2 * L) * L := by
+        gcongr
+        rw [Real.norm_of_nonneg (sub_nonneg.mpr hx.1)]
+        exact (sub_le_sub_right hx.2 a).trans (le_max_left _ _)
+    _ < ε := by field_simp; linarith
 
 /-- The dot product `x ↦ ∑ i, w i * x i` as a continuous linear map on `Fin d → ℝ`. -/
 private def dotCLM {d : ℕ} (w : Fin d → ℝ) : (Fin d → ℝ) →L[ℝ] ℝ :=
@@ -726,13 +546,11 @@ theorem hsw_c1_ridge_sum_uat {d r : ℕ} {σ : ℝ → ℝ} (hσ : ContDiff ℝ 
     constructor
     · exact lt_of_lt_of_le hval hη_le
     · rw [(hφk_fderiv x).fderiv, (huk_fderiv x).fderiv]
-      have hsub_clm :
-          deriv (φ k) (∑ i : Fin d, w k i * x i) • dotCLM (w k) -
+      have hsub_clm : deriv (φ k) (∑ i : Fin d, w k i * x i) • dotCLM (w k) -
           deriv (fun t => u1 (fun _ => t)) (∑ i : Fin d, w k i * x i) • dotCLM (w k) =
           (deriv (φ k) (∑ i : Fin d, w k i * x i) -
-            deriv (fun t => u1 (fun _ => t)) (∑ i : Fin d, w k i * x i)) • dotCLM (w k) := by
-        ext v
-        simp [sub_mul]
+            deriv (fun t => u1 (fun _ => t)) (∑ i : Fin d, w k i * x i)) • dotCLM (w k) :=
+        (sub_smul _ _ _).symm
       rw [hsub_clm, norm_smul, Real.norm_eq_abs]
       have hlt : |deriv (φ k) (∑ i : Fin d, w k i * x i) -
           deriv (fun t => u1 (fun _ => t)) (∑ i : Fin d, w k i * x i)| * ‖dotCLM (w k)‖ ≤
@@ -790,12 +608,43 @@ end HornikStinchcombeWhiteC1
 
 section BarronMaurey
 
+/-- Terms chosen one after another: if the weighted mean of the vectors `x j` is `0`, then there are
+`m` of them whose sum has squared norm at most `m` times the weighted mean of `‖x j‖²`. -/
+private lemma exists_norm_sum_sq_le {E ι : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [Fintype ι] {p : ι → ℝ} (hp : ∀ j, 0 ≤ p j) (hp1 : ∑ j, p j = 1) {x : ι → E}
+    (hx : ∑ j, p j • x j = 0) :
+    ∀ m : ℕ, ∃ idx : Fin m → ι, ‖∑ r, x (idx r)‖ ^ 2 ≤ m * ∑ j, p j * ‖x j‖ ^ 2
+  | 0 => ⟨Fin.elim0, by simp⟩
+  | m + 1 => by
+    obtain ⟨idx, hidx⟩ := exists_norm_sum_sq_le hp hp1 hx m
+    set S := ∑ r, x (idx r)
+    set V := ∑ j, p j * ‖x j‖ ^ 2 with hV
+    have hmean : ∑ j, p j * ‖S + x j‖ ^ 2 = ‖S‖ ^ 2 + V := by
+      have h : ∀ j, p j * ‖S + x j‖ ^ 2 = p j * ‖S‖ ^ 2 + 2 * ⟪S, p j • x j⟫ + p j * ‖x j‖ ^ 2 :=
+        fun j => by rw [norm_add_sq_real, real_inner_smul_right]; ring
+      simp_rw [h, Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.mul_sum, ← inner_sum, hx, hp1,
+        inner_zero_right, hV]
+      ring
+    obtain ⟨j, hj⟩ : ∃ j, ‖S + x j‖ ^ 2 ≤ ‖S‖ ^ 2 + V := by
+      by_contra! h
+      obtain ⟨i, -, hi⟩ := Finset.exists_ne_zero_of_sum_ne_zero (hp1.trans_ne one_ne_zero)
+      refine lt_irrefl (‖S‖ ^ 2 + V) ?_
+      calc ‖S‖ ^ 2 + V = ∑ j, p j * (‖S‖ ^ 2 + V) := by rw [← Finset.sum_mul, hp1, one_mul]
+        _ < ∑ j, p j * ‖S + x j‖ ^ 2 :=
+          Finset.sum_lt_sum (fun j _ => mul_le_mul_of_nonneg_left (h j).le (hp j))
+            ⟨i, Finset.mem_univ i, mul_lt_mul_of_pos_left (h i) ((hp i).lt_of_ne' hi)⟩
+        _ = _ := hmean
+    refine ⟨Fin.snoc idx j, ?_⟩
+    simp only [Fin.sum_univ_castSucc, Fin.snoc_castSucc, Fin.snoc_last]
+    push_cast
+    linarith
+
 /-- **Maurey's Empirical Approximation Bound**: for any real inner product space `E`,
 finite dictionary `G : Fin N → E` bounded by `‖G j‖ ≤ B`, convex combination
 `f = ∑ j, p j • G j`, and `m ≥ 1`, there exists an `m`-term empirical average
 achieving squared error `≤ (B ^ 2 - ‖f‖ ^ 2) / m ≤ B ^ 2 / m`. -/
 theorem maurey_empirical_bound {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    {N m : ℕ} (hm : 1 ≤ m) (G : Fin N → E) {B : ℝ} (hB_nonneg : 0 ≤ B)
+    {N m : ℕ} (hm : 1 ≤ m) (G : Fin N → E) {B : ℝ} (_hB_nonneg : 0 ≤ B)
     (hG : ∀ j : Fin N, ‖G j‖ ≤ B)
     (p : Fin N → ℝ) (hp_nonneg : ∀ j : Fin N, 0 ≤ p j) (hp_sum : ∑ j : Fin N, p j = 1) :
     let f : E := ∑ j : Fin N, p j • G j
@@ -803,180 +652,33 @@ theorem maurey_empirical_bound {E : Type*} [NormedAddCommGroup E] [InnerProductS
       ‖f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r)‖ ^ 2 ≤ (B ^ 2 - ‖f‖ ^ 2) / (m : ℝ) ∧
       ‖f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r)‖ ^ 2 ≤ B ^ 2 / (m : ℝ) := by
   intro f
-  have hm_pos : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr (lt_of_lt_of_le zero_lt_one hm)
-  have hm_ne : (m : ℝ) ≠ 0 := ne_of_gt hm_pos
-  let W : (Fin m → Fin N) → ℝ := fun idx => ∏ r : Fin m, p (idx r)
-  have hW_nonneg : ∀ idx : Fin m → Fin N, 0 ≤ W idx :=
-    fun idx => Finset.prod_nonneg fun r _ => hp_nonneg (idx r)
-  have hW_sum : ∑ idx : Fin m → Fin N, W idx = 1 := by
-    calc
-      ∑ idx : Fin m → Fin N, ∏ r : Fin m, p (idx r)
-          = ∏ _r : Fin m, ∑ j : Fin N, p j := (Fintype.prod_sum fun _ j => p j).symm
-      _ = 1 := by simp [hp_sum]
-  have hzero_mean : ∑ j : Fin N, p j • (f - G j) = 0 := by
+  have hm₀ : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  have hmean : ∑ j, p j • (f - G j) = 0 := by
     simp only [smul_sub, Finset.sum_sub_distrib, ← Finset.sum_smul, hp_sum, one_smul]
     exact sub_self f
-  have hvar_eq : ∑ j : Fin N, p j * ‖f - G j‖ ^ 2 =
-      (∑ j : Fin N, p j * ‖G j‖ ^ 2) - ‖f‖ ^ 2 := by
-    have hterm : ∀ j : Fin N,
-        p j * ‖f - G j‖ ^ 2 =
-          p j * ‖f‖ ^ 2 - 2 * ⟪f, p j • G j⟫ + p j * ‖G j‖ ^ 2 := by
-      intro j
-      rw [norm_sub_sq_real, inner_smul_right]
-      ring
-    have hf_def : ∑ j : Fin N, p j • G j = f := rfl
-    simp_rw [hterm, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.sum_mul,
-      hp_sum, one_mul, ← Finset.mul_sum, ← inner_sum, hf_def, real_inner_self_eq_norm_sq]
-    ring
-  have hvar_le : ∑ j : Fin N, p j * ‖f - G j‖ ^ 2 ≤ B ^ 2 - ‖f‖ ^ 2 := by
-    rw [hvar_eq]
-    have hB_sum : ∑ j : Fin N, p j * ‖G j‖ ^ 2 ≤ B ^ 2 := by
-      calc
-        ∑ j : Fin N, p j * ‖G j‖ ^ 2
-            ≤ ∑ j : Fin N, p j * B ^ 2 := by
-              refine Finset.sum_le_sum fun j _ =>
-                mul_le_mul_of_nonneg_left ?_ (hp_nonneg j)
-              exact sq_le_sq₀ (norm_nonneg (G j)) hB_nonneg |>.mpr (hG j)
-        _ = (∑ j : Fin N, p j) * B ^ 2 := (Finset.sum_mul _ _ _).symm
-        _ = B ^ 2 := by rw [hp_sum, one_mul]
-    linarith
-  have hcross : ∀ (r s : Fin m), r ≠ s →
-      ∑ idx : Fin m → Fin N, W idx * ⟪f - G (idx r), f - G (idx s)⟫ = 0 := by
-    intro r s hrs
-    let e := Equiv.funSplitAt r (Fin N)
-    have hsplit : ∑ idx : Fin m → Fin N, W idx * ⟪f - G (idx r), f - G (idx s)⟫ =
-        ∑ q : Fin N × ({t : Fin m // t ≠ r} → Fin N),
-          (p q.1 * ∏ t : {t : Fin m // t ≠ r}, p (q.2 t)) *
-            ⟪f - G q.1, f - G (q.2 ⟨s, hrs.symm⟩)⟫ := by
-      refine Fintype.sum_equiv e _ _ fun idx => ?_
-      have hprod : W idx = p (idx r) * ∏ t : {t : Fin m // t ≠ r}, p (idx t.1) :=
-        Fintype.prod_eq_mul_prod_subtype_ne (fun t => p (idx t)) r
-      simp [e, hprod]
-    rw [hsplit, Fintype.sum_prod_type_right]
-    refine Finset.sum_eq_zero fun rest _ => ?_
-    have hpull : (∑ j : Fin N,
-        (p j * ∏ t : {t : Fin m // t ≠ r}, p (rest t)) *
-          ⟪f - G j, f - G (rest ⟨s, hrs.symm⟩)⟫) =
-        (∏ t : {t : Fin m // t ≠ r}, p (rest t)) *
-          ⟪∑ j : Fin N, p j • (f - G j), f - G (rest ⟨s, hrs.symm⟩)⟫ := by
-      rw [sum_inner, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rw [real_inner_smul_left]
-      ring
-    rw [hpull, hzero_mean, inner_zero_left, mul_zero]
-  have hdiag : ∀ r : Fin m,
-      ∑ idx : Fin m → Fin N, W idx * ⟪f - G (idx r), f - G (idx r)⟫ =
-      ∑ j : Fin N, p j * ‖f - G j‖ ^ 2 := by
-    intro r
-    let e := Equiv.funSplitAt r (Fin N)
-    have hsplit : ∑ idx : Fin m → Fin N, W idx * ⟪f - G (idx r), f - G (idx r)⟫ =
-        ∑ q : Fin N × ({t : Fin m // t ≠ r} → Fin N),
-          (p q.1 * ∏ t : {t : Fin m // t ≠ r}, p (q.2 t)) * ‖f - G q.1‖ ^ 2 := by
-      refine Fintype.sum_equiv e _ _ fun idx => ?_
-      have hprod : W idx = p (idx r) * ∏ t : {t : Fin m // t ≠ r}, p (idx t.1) :=
-        Fintype.prod_eq_mul_prod_subtype_ne (fun t => p (idx t)) r
-      simp [e, hprod]
-    rw [hsplit, Fintype.sum_prod_type_right]
-    have hrest_sum : ∑ rest : ({t : Fin m // t ≠ r} → Fin N),
-        ∏ t : {t : Fin m // t ≠ r}, p (rest t) = 1 := by
-      calc
-        ∑ rest : ({t : Fin m // t ≠ r} → Fin N), ∏ t : {t : Fin m // t ≠ r}, p (rest t)
-            = ∏ _t : {t : Fin m // t ≠ r}, ∑ j : Fin N, p j :=
-              (Fintype.prod_sum fun _ j => p j).symm
-        _ = 1 := by simp [hp_sum]
-    calc
-      ∑ rest : ({t : Fin m // t ≠ r} → Fin N),
-          ∑ j : Fin N, (p j * ∏ t : {t : Fin m // t ≠ r}, p (rest t)) * ‖f - G j‖ ^ 2
-          = ∑ rest : ({t : Fin m // t ≠ r} → Fin N),
-              (∏ t : {t : Fin m // t ≠ r}, p (rest t)) *
-                (∑ j : Fin N, p j * ‖f - G j‖ ^ 2) := by
-            refine Finset.sum_congr rfl fun rest _ => ?_
-            rw [Finset.mul_sum]
-            refine Finset.sum_congr rfl fun j _ => by ring
-      _ = (∑ rest : ({t : Fin m // t ≠ r} → Fin N),
-              ∏ t : {t : Fin m // t ≠ r}, p (rest t)) *
-            (∑ j : Fin N, p j * ‖f - G j‖ ^ 2) := (Finset.sum_mul _ _ _).symm
-      _ = ∑ j : Fin N, p j * ‖f - G j‖ ^ 2 := by rw [hrest_sum, one_mul]
-  have hexp : ∀ idx : Fin m → Fin N,
-      ‖f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r)‖ ^ 2 =
-      (1 / (m : ℝ) ^ 2) *
-        ∑ r : Fin m, ∑ s : Fin m, ⟪f - G (idx r), f - G (idx s)⟫ := by
-    intro idx
-    have hrewrite : f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r) =
-        (1 / (m : ℝ)) • ∑ r : Fin m, (f - G (idx r)) := by
+  have hvar : ∑ j, p j * ‖f - G j‖ ^ 2 ≤ B ^ 2 - ‖f‖ ^ 2 := by
+    calc ∑ j, p j * ‖f - G j‖ ^ 2
+        ≤ ∑ j, (p j * (‖f‖ ^ 2 + B ^ 2) - 2 * ⟪f, p j • G j⟫) := by
+          refine Finset.sum_le_sum fun j _ => ?_
+          rw [norm_sub_sq_real, real_inner_smul_right]
+          nlinarith [mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) (hG j) 2)
+            (hp_nonneg j)]
+      _ = (‖f‖ ^ 2 + B ^ 2) - 2 * ⟪f, f⟫ := by
+          rw [Finset.sum_sub_distrib, ← Finset.sum_mul, hp_sum, one_mul, ← Finset.mul_sum,
+            ← inner_sum]
+      _ = B ^ 2 - ‖f‖ ^ 2 := by rw [real_inner_self_eq_norm_sq]; ring
+  obtain ⟨idx, hidx⟩ := exists_norm_sum_sq_le hp_nonneg hp_sum hmean m
+  have h : ‖f - (1 / (m : ℝ)) • ∑ r, G (idx r)‖ ^ 2 ≤ (B ^ 2 - ‖f‖ ^ 2) / m := by
+    have hf : f - (1 / (m : ℝ)) • ∑ r, G (idx r) = (1 / (m : ℝ)) • ∑ r, (f - G (idx r)) := by
       rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
-        smul_sub, ← Nat.cast_smul_eq_nsmul ℝ, smul_smul]
-      simp [hm_ne]
-    rw [hrewrite, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos zero_lt_one hm_pos),
-      mul_pow, one_div, inv_pow, ← one_div, ← real_inner_self_eq_norm_sq, sum_inner]
-    congr 1
-    refine Finset.sum_congr rfl fun r _ => ?_
-    rw [inner_sum]
-  have havg_eq :
-      ∑ idx : Fin m → Fin N, W idx * ‖f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r)‖ ^ 2 =
-      (∑ j : Fin N, p j * ‖f - G j‖ ^ 2) / (m : ℝ) := by
-    simp_rw [hexp]
-    have hpull : (∑ idx : Fin m → Fin N,
-        W idx * ((1 / (m : ℝ) ^ 2) *
-          ∑ r : Fin m, ∑ s : Fin m, ⟪f - G (idx r), f - G (idx s)⟫)) =
-        (1 / (m : ℝ) ^ 2) * ∑ r : Fin m, ∑ s : Fin m,
-          ∑ idx : Fin m → Fin N, W idx * ⟪f - G (idx r), f - G (idx s)⟫ := by
-      have h1 : ∀ idx : Fin m → Fin N,
-          W idx * ((1 / (m : ℝ) ^ 2) *
-            ∑ r : Fin m, ∑ s : Fin m, ⟪f - G (idx r), f - G (idx s)⟫) =
-          (1 / (m : ℝ) ^ 2) *
-            ∑ r : Fin m, ∑ s : Fin m, W idx * ⟪f - G (idx r), f - G (idx s)⟫ := by
-        intro idx
-        rw [← mul_assoc, mul_comm (W idx), mul_assoc, Finset.mul_sum]
-        congr 1
-        refine Finset.sum_congr rfl fun r _ => Finset.mul_sum _ _ _
-      simp_rw [h1]
-      rw [← Finset.mul_sum]
-      congr 1
-      rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl fun r _ => Finset.sum_comm
-    rw [hpull]
-    have hinner : ∑ r : Fin m, ∑ s : Fin m,
-        ∑ idx : Fin m → Fin N, W idx * ⟪f - G (idx r), f - G (idx s)⟫ =
-        (m : ℝ) * ∑ j : Fin N, p j * ‖f - G j‖ ^ 2 := by
-      have hrow : ∀ r : Fin m,
-          ∑ s : Fin m, ∑ idx : Fin m → Fin N, W idx * ⟪f - G (idx r), f - G (idx s)⟫ =
-          ∑ j : Fin N, p j * ‖f - G j‖ ^ 2 := by
-        intro r
-        rw [Finset.sum_eq_single r]
-        · exact hdiag r
-        · intro s _ hsr
-          exact hcross r s (Ne.symm hsr)
-        · intro h; exact absurd (Finset.mem_univ r) h
-      simp [hrow]
-    rw [hinner]
-    field_simp [hm_ne]
-  have havg_le :
-      ∑ idx : Fin m → Fin N, W idx * ‖f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r)‖ ^ 2 ≤
-      (B ^ 2 - ‖f‖ ^ 2) / (m : ℝ) := by
-    rw [havg_eq]
-    exact div_le_div_of_nonneg_right hvar_le (le_of_lt hm_pos)
-  have hexists : ∃ idx : Fin m → Fin N,
-      ‖f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r)‖ ^ 2 ≤ (B ^ 2 - ‖f‖ ^ 2) / (m : ℝ) := by
-    by_contra hall
-    push Not at hall
-    have hpos_ex : ∃ idx₀ : Fin m → Fin N, 0 < W idx₀ := by
-      by_contra hnone
-      push Not at hnone
-      have h0 : ∑ idx : Fin m → Fin N, W idx = 0 :=
-        Finset.sum_eq_zero fun idx _ => le_antisymm (hnone idx) (hW_nonneg idx)
-      linarith
-    rcases hpos_ex with ⟨idx₀, hidx₀⟩
-    have hlt : ∑ idx : Fin m → Fin N, W idx * ((B ^ 2 - ‖f‖ ^ 2) / (m : ℝ)) <
-        ∑ idx : Fin m → Fin N, W idx * ‖f - (1 / (m : ℝ)) • ∑ r : Fin m, G (idx r)‖ ^ 2 := by
-      refine Finset.sum_lt_sum (fun idx _ =>
-          mul_le_mul_of_nonneg_left (le_of_lt (hall idx)) (hW_nonneg idx))
-        ⟨idx₀, Finset.mem_univ idx₀, mul_lt_mul_of_pos_left (hall idx₀) hidx₀⟩
-    rw [← Finset.sum_mul, hW_sum, one_mul] at hlt
-    linarith
-  rcases hexists with ⟨idx, hidx⟩
-  refine ⟨idx, hidx, le_trans hidx ?_⟩
-  exact div_le_div_of_nonneg_right (by linarith [sq_nonneg ‖f‖]) (le_of_lt hm_pos)
+        smul_sub, ← Nat.cast_smul_eq_nsmul ℝ, smul_smul, one_div_mul_cancel hm₀.ne', one_smul]
+    rw [hf, norm_smul, mul_pow, Real.norm_of_nonneg (by positivity), le_div_iff₀ hm₀]
+    calc (1 / (m : ℝ)) ^ 2 * ‖∑ r, (f - G (idx r))‖ ^ 2 * m
+        ≤ (1 / (m : ℝ)) ^ 2 * (m * (B ^ 2 - ‖f‖ ^ 2)) * m := by
+          gcongr
+          exact hidx.trans (mul_le_mul_of_nonneg_left hvar hm₀.le)
+      _ = B ^ 2 - ‖f‖ ^ 2 := by field_simp
+  exact ⟨idx, h, h.trans (div_le_div_of_nonneg_right (sub_le_self _ (sq_nonneg _)) hm₀.le)⟩
 
 /-- **Variance-Reduced Barron `L²` Rate**: retains the exact `- ‖f‖²_{L²}` variance reduction
 from `maurey_empirical_bound`. -/

@@ -17,21 +17,13 @@ realizations on a compact set $K \subset \mathbb{R}^d$ is a real linear subspace
 
 The proof separates the activation from the dimension.
 
-- **One dimension, continuous sigmoidal $\sigma$ (Cybenko 1989).** Let $g \in C([a,b])$ vary by
-  at most $\varepsilon$ on intervals of length $\delta$, take a mesh
-  $a = t_0 < \dots < t_N = b$ of width at most $\delta$, and put
-  $$
-    S(x) = g(t_0) + \sum_{k=1}^{N} \bigl(g(t_k) - g(t_{k-1})\bigr)\,\sigma\bigl(\lambda(x - t_{k-1})\bigr).
-  $$
-  For $x \in [t_{j-1}, t_j]$ and $\lambda$ large, $\sigma$ is within $\eta$ of its limits in
-  every term except $k \in \{j, j+1\}$, and those two jumps have size at most $\varepsilon$. The
-  other jumps telescope to $g(t_{j-1})$. With $|\sigma| \le M$ this gives
-  $|S - g| \le (2M + 1)\varepsilon + \eta \sum_k |g(t_k) - g(t_{k-1})|$, uniformly on $[a,b]$.
-  Monotonicity of $\sigma$ is not used, and neither is a representation theorem for measures.
-- **One dimension, $\ReLU$.** The ramp $\ReLU(t) - \ReLU(t-1)$ is a continuous sigmoidal
-  function, so the previous step applies with two $\ReLU$ units for each ramp.
 - **One dimension, continuous non-polynomial $\sigma$ (Leshno--Lin--Pinkus--Schocken 1993).**
   Mollify $\sigma$; derivatives in the weight at $0$ give every monomial $t^k$.
+- **One dimension, continuous sigmoidal $\sigma$ (Cybenko 1989).** A polynomial with a finite
+  limit at $+\infty$ is constant, so no polynomial has the limits $0$ and $1$ at $\mp\infty$.
+  The previous step applies. Monotonicity of $\sigma$ is not used.
+- **One dimension, $\ReLU$.** The ramp $\ReLU(t) - \ReLU(t-1)$ is a continuous sigmoidal
+  function, so the previous step applies with two $\ReLU$ units for each ramp.
 - **From one dimension to $d$ (`uat_of_oneDim`).** The span of
   $x \mapsto \cos\langle w, x\rangle$ and $x \mapsto \sin\langle w, x\rangle$ is a subalgebra
   of $C(K, \mathbb{R})$ by the product-to-sum identities. It separates points: if
@@ -56,9 +48,10 @@ The proof separates the activation from the dimension.
 ### 1a. Barron rates by sampling (Barron 1993; Maurey)
 
 One sampling statement carries all the $L^2$ rates. For vectors $G_j$ of norm at most $B$ with
-mean $f$ under a probability vector $p$, the average of $m$ independent samples has expected
-squared error $(\sum_j p_j\|G_j\|^2 - \|f\|^2)/m \le (B^2 - \|f\|^2)/m$
-(`maurey_empirical_bound`). Applied to the signed ridge functions $\pm C\,\sigma(\langle w_j, x\rangle + b_j)$
+mean $f$ under a probability vector $p$, some average of $m$ of them has squared error at most
+$(B^2 - \|f\|^2)/m$ (`maurey_empirical_bound`). The vectors are chosen one after another: with
+$x_j = f - G_j$ and $V = \sum_j p_j\|x_j\|^2 \le B^2 - \|f\|^2$, the mean of $\|S + x_j\|^2$ is
+$\|S\|^2 + V$, so each step can be chosen to add at most $V$ to the squared norm of the sum. Applied to the signed ridge functions $\pm C\,\sigma(\langle w_j, x\rangle + b_j)$
 with $C = \sum_j |c_j|$ it gives `barron_l2_rate_variance_reduced`; dropping $\|f\|^2$ gives
 `barron_l2_rate`, and centering $\sigma$ halves the constant. The Fourier--Barron theorem needs
 two facts about the ridge function only: cosines on bounded intervals are combinations of its

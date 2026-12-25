@@ -5,7 +5,7 @@ Authors: RigorousNN contributors
 -/
 import RigorousNN.FNN.DepthSeparation
 import RigorousNN.FNN.Euclidean
-import RigorousNN.FNN.UAT
+import RigorousNN.FNN.Cybenko
 import RigorousNN.NN.Lipschitz
 
 /-!
