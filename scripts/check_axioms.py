@@ -195,7 +195,7 @@ DECLARATIONS = [
     "RigorousNN.Stabilizer.hypergraphState_rbm",
     "RigorousNN.Stabilizer.fixedHammingWeight_rbm",
     "RigorousNN.Stabilizer.czxPlaquette_rbm",
-    "RigorousNN.Stabilizer.akltMPTensor_mpv_formula",
+    "RigorousNN.Stabilizer.akltCartesian_mpv_formula",
     "RigorousNN.Stabilizer.akltUnary_rbm",
     # Chapter 4: RBMs, EPS, String-Bond States, Jastrow, Laughlin, and Hierarchy
     "RigorousNN.SBS.shortRangeRBM_is_eps",
@@ -302,6 +302,7 @@ DECLARATIONS = [
     "RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS_of_dim",
     "RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow_of_dim",
     "RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim_of_dim",
+    "RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim_l2Scale",
     "RigorousNN.Autoregressive.CausalTransformerQS.norm_sq_eq_one",
     "RigorousNN.Autoregressive.CausalLinearTransformerQS.norm_sq_eq_one",
     "RigorousNN.Autoregressive.softmax_twoHead_exact_causal_linear",
