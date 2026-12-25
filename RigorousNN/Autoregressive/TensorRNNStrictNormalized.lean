@@ -25,9 +25,9 @@ row. The number of patterns is `2 ^ (m ^ 2)`. Hence a 1D MPS-RNN for the same st
 of at least `m / 24` (`exists_twoDim_le_card`), and for every `χ ≥ 2` the 1D MPS-RNNs are a proper
 subset of the 2D MPS-RNNs (`exists_twoDim_ne_oneRow_l2Scale`).
 
-The inclusion of MPS in 1D MPS-RNNs is also strict (`exists_oneRow_ne_openMPS_l2Scale`). Whether the
-inclusion of 2D MPS-RNNs in tensor-RNNs is strict for normalized memories and `χ ≥ 2` is open here:
-both have memories of the same total dimension, and the count of patterns does not separate them.
+The inclusion of MPS in 1D MPS-RNNs is also strict (`exists_oneRow_ne_openMPS_l2Scale`). For the
+inclusion of 2D MPS-RNNs in tensor-RNNs the count of patterns gives nothing, because both have
+memories of the same total dimension. `TensorRNNStrictTensor` counts parameters instead.
 -/
 
 open scoped BigOperators Matrix

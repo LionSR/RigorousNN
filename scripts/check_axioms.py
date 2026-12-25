@@ -302,6 +302,7 @@ DECLARATIONS = [
     "RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS_of_dim",
     "RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow_of_dim",
     "RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim_of_dim",
+    "RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim_l2Scale",
     "RigorousNN.Autoregressive.CausalTransformerQS.norm_sq_eq_one",
     "RigorousNN.Autoregressive.CausalLinearTransformerQS.norm_sq_eq_one",
     "RigorousNN.Autoregressive.softmax_twoHead_exact_causal_linear",
