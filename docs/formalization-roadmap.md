@@ -222,7 +222,7 @@ The six chapters on universal approximation and Boltzmann machines and the bridg
 are complete as described above. The parts of the cited papers that are not formalized are
 recorded in the [paper-gap notes](paper-gaps/); the main ones are
 
-- Sharir et al. 2022 (`arXiv:2103.10293`), Corollaries 2 and 3 for local dimensions other than `2`;
+- Sharir et al. 2022 (`arXiv:2103.10293`), the depth `O(log N)` of Corollary 3;
 - Wu et al. 2023 (`arXiv:2206.12363`): the simulation of a 2D MPS-RNN by a 1D MPS-RNN when the
   memories are normalized;
 - Dao et al. 2022 (`arXiv:2205.14135`): the forward pass with dropout (Algorithm 2);

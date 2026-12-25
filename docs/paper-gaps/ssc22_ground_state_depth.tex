@@ -1,0 +1,48 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\input{command}
+
+\title{The Depth for Gapped Ground States in Sharir, Shashua and Carleo (2022)}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\gapnote{scope-restriction}{open}
+
+\section{The cited result}
+
+Corollary~3 of~\cite{Sharir2022} concerns a Hamiltonian with a spectral gap on a chain of $N$ sites of finite local dimension $d$. It states that the ground state is represented by a neural network with
+\begin{align}
+  \text{depth } O\Bigl(\ln N + \sqrt{\tfrac{1}{\varepsilon}}\Bigr) \quad\text{and}\quad \operatorname{poly}(N, 1/\varepsilon) \text{ edges.}
+  \tag{\path{source}}
+\end{align}
+The source derives it from the approximation of ground states by matrix product states and from the parallel contraction of Corollary~2.
+
+\section{The formal theorem}
+
+For every $d \ge 1$ and $\varepsilon \in (0, 1]$ the formal theorem\footnote{\leanid{RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel} in \doclink{RigorousNN/NTC/ChainGroundState}. The interaction has range $R$ and terms of norm at most $J$, and the ground state is unique.} gives a softplus network with
+\begin{align}
+  \text{depth } O\bigl(\ln^2 (N/\varepsilon)\bigr) \quad\text{and}\quad \operatorname{poly}(N, 1/\varepsilon) \text{ edges}
+  \tag{\path{formal}}
+\end{align}
+for $N \ge 2$. The error is the $\ell^2$ distance of the normalized states up to a phase. The implied constants depend on $d$, $R$, $J$ and the gap.
+
+\section{Comparison}
+
+The argument of the source gives the same dependence on $N$. The bond dimension $\chi$ of the matrix product state is polynomial in $N/\varepsilon$. The parallel contraction has $O(\ln N)$ levels, and a level multiplies $\chi \times \chi$ matrices. Each entry of a product is a sum of $\chi$ terms, which Theorem~1 of the source computes by a binary tree of softplus units of depth $O(\ln \chi)$. The total is $O(\ln N \ln \chi)$, which is $O(\ln^2 N)$ for fixed $\varepsilon$. Corollary~2 of the source hides the factor $\ln \chi$ in the symbol $\tilde O$, and Corollary~3 omits it.
+
+For fixed $N$ the formal depth is smaller than the printed one, since $\ln^2 (1/\varepsilon) = O(\sqrt{1/\varepsilon})$.
+
+\section{Conclusion}
+
+The depth $O(\ln N)$ at fixed $\varepsilon$ is neither proved nor refuted. It needs another argument than the one in the source.
+
+\bibliographystyle{alpha}
+\bibliography{../../blueprint/src/references}
+
+\end{document}

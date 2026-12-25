@@ -12,8 +12,8 @@ Corollary 4 of Sharir, Shashua, and Carleo (2022, `arXiv:2103.10293`) states tha
 an efficient neural network are not represented efficiently by matrix product states nor by PEPS.
 `softplus_nqs_volumeLaw_beats_mps` in `TensorContraction` contains the network and the bound for
 matrix product states. This file contains the bound for PEPS. The state of
-`RigorousNN.RBM.volumeLawRBM` is placed on a `2a × b` lattice such that the two halves of the lattice
-are maximally entangled. The Schmidt rank `2 ^ (a b)` is at most `D ^ b` for a PEPS of bond
+`RigorousNN.RBM.volumeLawRBM` is placed on a `2a × b` lattice such that the two halves of the
+lattice are maximally entangled. The Schmidt rank `2 ^ (a b)` is at most `D ^ b` for a PEPS of bond
 dimension `D`, so `D ≥ 2 ^ a` (`volumeLaw_beats_peps`).
 -/
 

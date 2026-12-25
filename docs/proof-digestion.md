@@ -472,10 +472,10 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
        MPS contractions of `arXiv:2103.10293`: right-canonicalization ensures
        every tensor entry has modulus $\le 1$, quantitative pigeonhole
        (`exists_mem_Ioo_dist_ge_of_finset`) gives an explicit margin
-       $f_{\min} = \delta / (8 \cdot 4^L)$ while preserving entrywise modulus $\le 1$,
+       $f_{\min} = \delta / (8 d^{2L})$ while preserving entrywise modulus $\le 1$,
        and structural induction on `mpsParCircuit` and `mpsSeqCircuit`
        (`mpsParCircuit_splitComplex_le`, `mpsSeqCircuit_splitComplex_le`) bounds
-       all split outputs by $B \le (16(D + 1))^{L + 1}$, eliminating all
+       all split outputs by $B \le (8d(D + 1))^{L + 1}$, eliminating all
        unquantified parameters. The bisection readout sees only
        $\log\log(B/f_{\min})$, so the depth is $O(\log^2(L/\varepsilon))$ in the
        parallel case, with neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.

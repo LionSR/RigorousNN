@@ -403,24 +403,25 @@ theorem exists_exact_ar_representation_up_to_phase {n : ℕ} (ψ : (Fin n → Fi
 
 /-! ### Section 2: Open-Boundary MPS ↔ Linear Tensorial RNN -/
 
-/-- Open-boundary Matrix Product State on `n` qubits of bond dimension `D`. -/
-structure OpenMPS (n D : ℕ) where
+/-- Open-boundary Matrix Product State on `n` sites of bond dimension `D` and local dimension `d`,
+by default on qubits. -/
+structure OpenMPS (n D : ℕ) (d : ℕ := 2) where
   /-- Left boundary row vector. -/
   leftVec : Fin D → ℂ
   /-- Site-dependent `D × D` transfer matrices `A_k^{s}`. -/
-  tensors : Fin n → Fin 2 → Matrix (Fin D) (Fin D) ℂ
+  tensors : Fin n → Fin d → Matrix (Fin D) (Fin D) ℂ
   /-- Right boundary column vector. -/
   rightVec : Fin D → ℂ
 
 /-- Left-contracted prefix vector `leftVec ᵥ* A_0^{v_0} ⋯ A_{k-1}^{v_{k-1}}`. -/
-def OpenMPS.prefixVec {n D : ℕ} (mps : OpenMPS n D) (v : Fin n → Fin 2) :
+def OpenMPS.prefixVec {n D d : ℕ} (mps : OpenMPS n D d) (v : Fin n → Fin d) :
     (k : ℕ) → k ≤ n → (Fin D → ℂ)
   | 0, _ => mps.leftVec
   | k + 1, hk =>
       mps.prefixVec v k (Nat.le_of_succ_le hk) ᵥ* mps.tensors ⟨k, hk⟩ (v ⟨k, hk⟩)
 
 /-- Amplitude evaluation of an open-boundary MPS on configuration `v`. -/
-def OpenMPS.eval {n D : ℕ} (mps : OpenMPS n D) (v : Fin n → Fin 2) : ℂ :=
+def OpenMPS.eval {n D d : ℕ} (mps : OpenMPS n D d) (v : Fin n → Fin d) : ℂ :=
   dotProduct (mps.prefixVec v n le_rfl) mps.rightVec
 
 /-- Linear Tensorial Recurrent Neural Network on `n` qubits of hidden dimension `D`
@@ -592,15 +593,15 @@ private lemma ofReal_vecNormSq {D : ℕ} (x : Fin D → ℂ) :
   push_cast
   refine Finset.sum_congr rfl fun α _ => ofReal_norm_sq (x α)
 
-/-- Right-isometry preserves squared Euclidean norm summed over `s : Fin 2`. -/
-lemma sum_vecNormSq_vecMul {d₁ d₂ : ℕ}
-    (W : Fin 2 → Matrix (Fin d₁) (Fin d₂) ℂ)
-    (hiso : ∑ s : Fin 2, W s * (W s)ᴴ = 1) (h : Fin d₁ → ℂ) :
-    (∑ s : Fin 2, vecNormSq (h ᵥ* W s)) = vecNormSq h := by
+/-- Right-isometry preserves squared Euclidean norm summed over `s : Fin d`. -/
+lemma sum_vecNormSq_vecMul {d d₁ d₂ : ℕ}
+    (W : Fin d → Matrix (Fin d₁) (Fin d₂) ℂ)
+    (hiso : ∑ s : Fin d, W s * (W s)ᴴ = 1) (h : Fin d₁ → ℂ) :
+    (∑ s : Fin d, vecNormSq (h ᵥ* W s)) = vecNormSq h := by
   apply Complex.ofReal_injective
   push_cast
   simp_rw [ofReal_vecNormSq]
-  have hterm : ∀ s : Fin 2,
+  have hterm : ∀ s : Fin d,
       (∑ β : Fin d₂, (h ᵥ* W s) β * star ((h ᵥ* W s) β)) =
         ∑ α : Fin d₁, ∑ γ : Fin d₁, h α * star (h γ) * (W s * (W s)ᴴ) α γ := by
     intro s
@@ -625,11 +626,11 @@ lemma sum_vecNormSq_vecMul {d₁ d₂ : ℕ}
   refine Finset.sum_congr rfl fun α _ => ?_
   rw [Finset.sum_comm]
   have hinner : ∀ γ : Fin d₁,
-      (∑ s : Fin 2, h α * star (h γ) * (W s * (W s)ᴴ) α γ) =
+      (∑ s : Fin d, h α * star (h γ) * (W s * (W s)ᴴ) α γ) =
         h α * star (h γ) * (if α = γ then 1 else 0) := by
     intro γ
     rw [← Finset.mul_sum]
-    have hent : (∑ s : Fin 2, (W s * (W s)ᴴ) α γ) =
+    have hent : (∑ s : Fin d, (W s * (W s)ᴴ) α γ) =
         (1 : Matrix (Fin d₁) (Fin d₁) ℂ) α γ := by
       rw [← Matrix.sum_apply, hiso]
     rw [hent, Matrix.one_apply]
