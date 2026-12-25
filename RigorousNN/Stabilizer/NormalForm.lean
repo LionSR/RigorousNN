@@ -488,6 +488,38 @@ theorem QuadraticNormalForm.toRBM_eval {n : ℕ} (qnf : QuadraticNormalForm n) (
         ⟨(Finset.mem_filter.mp hp).1, (Finset.mem_filter.mp hp).2, hne⟩)
     simp [hq0, twoMul_zero]
 
+/-- A product of parity indicators is the indicator of the common solutions. -/
+lemma prod_constraints_indicator {n : ℕ} (cs : List (ParityConstraint n)) (v : Fin n → Fin 2) :
+    (cs.map fun pc => pc.indicator v).prod =
+      if ∀ pc ∈ cs, pc.evalMod2 v = 0 then 1 else 0 := by
+  induction cs with
+  | nil => simp
+  | cons pc rest ih =>
+    rw [List.map_cons, List.prod_cons, ih, ParityConstraint.indicator]
+    by_cases h1 : pc.evalMod2 v = 0 <;> by_cases h2 : ∀ pc' ∈ rest, pc'.evalMod2 v = 0 <;>
+      simp [h1, h2]
+
+/-- Let `v₀` satisfy the constraints. Then `v` satisfies them exactly when `v - v₀` is orthogonal to
+the span of their coefficient vectors; in particular, the solutions depend only on this span. -/
+lemma forall_evalMod2_eq_zero_iff {n : ℕ} {cs : List (ParityConstraint n)} {v₀ : Fin n → Fin 2}
+    (hv₀ : ∀ pc ∈ cs, pc.evalMod2 v₀ = 0) (v : Fin n → Fin 2) :
+    (∀ pc ∈ cs, pc.evalMod2 v = 0) ↔
+      ∀ a ∈ Submodule.span (ZMod 2) {a : Fin n → ZMod 2 | ∃ pc ∈ cs, pc.coeff = a},
+        a ⬝ᵥ (fun i => bit2 (v i) - bit2 (v₀ i)) = 0 := by
+  have h : ∀ pc ∈ cs, pc.evalMod2 v = pc.coeff ⬝ᵥ fun i => bit2 (v i) - bit2 (v₀ i) :=
+    fun pc hpc => by
+      rw [← sub_zero (pc.evalMod2 v), ← hv₀ pc hpc]
+      simp [ParityConstraint.evalMod2, dotProduct, mul_sub, Finset.sum_sub_distrib]
+  refine ⟨fun hv a ha => ?_, fun hU pc hpc =>
+    (h pc hpc).trans (hU _ (Submodule.subset_span ⟨pc, hpc, rfl⟩))⟩
+  induction ha using Submodule.span_induction with
+  | mem a ha =>
+    obtain ⟨pc, hpc, rfl⟩ := ha
+    exact (h pc hpc).symm.trans (hv pc hpc)
+  | zero => exact zero_dotProduct _
+  | add a b _ _ ha hb => rw [add_dotProduct, ha, hb, add_zero]
+  | smul c a _ ha => rw [smul_dotProduct, ha, smul_zero]
+
 /-- `𝔽₂`-linear constraint compression: any consistent list of affine parity
 constraints on `Fin n → Fin 2` is equivalent to a list of at most `n` affine
 parity constraints. -/
@@ -496,94 +528,25 @@ theorem compressParityConstraints {n : ℕ} (cs : List (ParityConstraint n))
     ∃ cs' : List (ParityConstraint n), cs'.length ≤ n ∧
       ∀ v : Fin n → Fin 2,
         (cs'.map fun pc => pc.indicator v).prod = (cs.map fun pc => pc.indicator v).prod := by
-  classical
   have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
-  -- Subspace of `𝔽₂^n` spanned by the constraint coefficient vectors.
+  -- Take the constraints through `v₀` given by a basis of the span of the coefficient vectors.
   let U : Submodule (ZMod 2) (Fin n → ZMod 2) :=
-    Submodule.span (ZMod 2) { a : Fin n → ZMod 2 | ∃ pc ∈ cs, pc.coeff = a }
-  let k : ℕ := Module.finrank (ZMod 2) U
-  have hk_le : k ≤ n := by
-    calc
-      k = Module.finrank (ZMod 2) U := rfl
-      _ ≤ Module.finrank (ZMod 2) (Fin n → ZMod 2) := Submodule.finrank_le U
-      _ = n := by simp
-  let b : Module.Basis (Fin k) (ZMod 2) U := Module.finBasis (ZMod 2) U
-  let cs' : List (ParityConstraint n) :=
-    List.ofFn fun j : Fin k =>
-      { const := ∑ i : Fin n, (b j).1 i * bit2 (v₀ i)
-        coeff := (b j).1 }
-  refine ⟨cs', by simp [cs', hk_le], fun v => ?_⟩
-  let d : Fin n → ZMod 2 := fun i => bit2 (v i) - bit2 (v₀ i)
-  have hdot_iff : ∀ (pc : ParityConstraint n), pc.evalMod2 v₀ = 0 →
-      (pc.evalMod2 v = 0 ↔ ∑ i : Fin n, pc.coeff i * d i = 0) := by
-    intro pc h0
-    have hdiff : ∑ i : Fin n, pc.coeff i * d i = pc.evalMod2 v - pc.evalMod2 v₀ := by
-      simp only [d, ParityConstraint.evalMod2, mul_sub, Finset.sum_sub_distrib]
-      ring
-    rw [hdiff, h0, sub_zero]
-  have hcs'_v0 : ∀ pc ∈ cs', pc.evalMod2 v₀ = 0 := by
-    intro pc hpc
-    rw [List.mem_ofFn] at hpc
-    rcases hpc with ⟨j, rfl⟩
-    simp only [ParityConstraint.evalMod2]
+    Submodule.span (ZMod 2) {a : Fin n → ZMod 2 | ∃ pc ∈ cs, pc.coeff = a}
+  let b := Module.finBasis (ZMod 2) U
+  let c := fun j => (⟨∑ i, (b j).1 i * bit2 (v₀ i), (b j).1⟩ : ParityConstraint n)
+  have hspan : Submodule.span (ZMod 2) {a : Fin n → ZMod 2 | ∃ pc ∈ List.ofFn c, pc.coeff = a} =
+      U := by
+    have : {a : Fin n → ZMod 2 | ∃ pc ∈ List.ofFn c, pc.coeff = a} = U.subtype '' Set.range b := by
+      ext a; simp [c, List.mem_ofFn]
+    rw [this, Submodule.span_image, b.span_eq, Submodule.map_top, Submodule.range_subtype]
+  refine ⟨List.ofFn c, by simpa using Submodule.finrank_le U, fun v => ?_⟩
+  have hc : ∀ pc ∈ List.ofFn c, pc.evalMod2 v₀ = 0 := fun pc hpc => by
+    obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hpc
     exact zmod2_add_self _
-  have hiff : (∀ pc ∈ cs', pc.evalMod2 v = 0) ↔ (∀ pc ∈ cs, pc.evalMod2 v = 0) := by
-    constructor
-    · intro h' pc hpc
-      rw [hdot_iff pc (hv₀ pc hpc)]
-      have hmem : pc.coeff ∈ U := Submodule.subset_span ⟨pc, hpc, rfl⟩
-      have hcoeff_eq : pc.coeff = ∑ j : Fin k, (b.repr ⟨pc.coeff, hmem⟩ j) • (b j).1 := by
-        have h1 := congrArg U.subtype (b.sum_repr ⟨pc.coeff, hmem⟩)
-        rw [map_sum] at h1
-        simp only [map_smul, Submodule.coe_subtype] at h1
-        exact h1.symm
-      rw [hcoeff_eq]
-      simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Finset.sum_mul]
-      rw [Finset.sum_comm]
-      apply Finset.sum_eq_zero
-      intro j _
-      have hj : ∑ i : Fin n, (b j).1 i * d i = 0 := by
-        have hmemj : (⟨∑ i : Fin n, (b j).1 i * bit2 (v₀ i), (b j).1⟩ : ParityConstraint n) ∈ cs' :=
-          List.mem_ofFn.mpr ⟨j, rfl⟩
-        exact (hdot_iff _ (hcs'_v0 _ hmemj)).mp (h' _ hmemj)
-      calc
-        ∑ i : Fin n, (b.repr ⟨pc.coeff, hmem⟩ j * (b j).1 i) * d i
-            = b.repr ⟨pc.coeff, hmem⟩ j * ∑ i : Fin n, (b j).1 i * d i := by
-              rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun i _ => by ring
-        _ = 0 := by rw [hj, mul_zero]
-    · intro h pc hpc
-      rw [hdot_iff pc (hcs'_v0 pc hpc)]
-      rw [List.mem_ofFn] at hpc
-      rcases hpc with ⟨j, rfl⟩
-      set a := (b j).1
-      have hmem : a ∈ U := (b j).2
-      clear_value a
-      induction hmem using Submodule.span_induction with
-      | mem a ha =>
-        rcases ha with ⟨pc₀, hpc₀, rfl⟩
-        exact (hdot_iff pc₀ (hv₀ pc₀ hpc₀)).mp (h pc₀ hpc₀)
-      | zero => simp
-      | add a₁ a₂ _ _ ih₁ ih₂ =>
-        simp only [Pi.add_apply, add_mul, Finset.sum_add_distrib, ih₁, ih₂, add_zero]
-      | smul c a _ ih =>
-        simp only [Pi.smul_apply, smul_eq_mul]
-        calc
-          ∑ i : Fin n, (c * a i) * d i = c * ∑ i : Fin n, a i * d i := by
-            rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun i _ => by ring
-          _ = 0 := by rw [ih, mul_zero]
-  have hprod_ind : ∀ (l : List (ParityConstraint n)),
-      (l.map fun pc => pc.indicator v).prod = if ∀ pc ∈ l, pc.evalMod2 v = 0 then 1 else 0 := by
-    intro l
-    induction l with
-    | nil => simp
-    | cons a rest ih =>
-      rw [List.map_cons, List.prod_cons, ih, ParityConstraint.indicator]
-      by_cases ha : a.evalMod2 v = 0 <;> by_cases hr : ∀ pc ∈ rest, pc.evalMod2 v = 0 <;>
-        simp [ha, hr]
-  rw [hprod_ind cs', hprod_ind cs]
-  by_cases h : ∀ pc ∈ cs, pc.evalMod2 v = 0
-  · rw [ite_eq_left (hiff.mpr h), ite_eq_left h]
-  · rw [ite_eq_right (fun h' => h (hiff.mp h')), ite_eq_right h]
+  rw [prod_constraints_indicator, prod_constraints_indicator]
+  have h : (∀ pc ∈ List.ofFn c, pc.evalMod2 v = 0) ↔ ∀ pc ∈ cs, pc.evalMod2 v = 0 := by
+    rw [forall_evalMod2_eq_zero_iff hc, forall_evalMod2_eq_zero_iff hv₀, hspan]
+  simp only [h]
 
 /-- Every nonzero `QuadraticNormalForm` on `n` qubits is realized identically by
 a binary RBM with at most `n.choose 2 + n` hidden units. -/

@@ -1079,16 +1079,11 @@ theorem causal_rref_zmod2 {n : ℕ} (cs : List (ParityConstraint n))
           bit2 (v i) =
             pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) := by
     intro v
-    let d : Fin n → ZMod 2 := fun j => bit2 (v j) - bit2 (v₀ j)
-    have hdot_pc : ∀ pc ∈ cs, (pc.evalMod2 v = 0 ↔ ∑ j : Fin n, pc.coeff j * d j = 0) := by
-      intro pc hpc
-      have hdiff : ∑ j : Fin n, pc.coeff j * d j = pc.evalMod2 v - pc.evalMod2 v₀ := by
-        simp only [d, ParityConstraint.evalMod2, mul_sub, Finset.sum_sub_distrib]
-        ring
-      rw [hdiff, hv₀ pc hpc, sub_zero]
+    rw [forall_evalMod2_eq_zero_iff hv₀]
+    set d : Fin n → ZMod 2 := fun j => bit2 (v j) - bit2 (v₀ j)
     have hpiv_eq_iff : ∀ i : Fin n, HasPivot i →
         (bit2 (v i) = pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) ↔
-          ∑ j : Fin n, pivVec i j * d j = 0) := by
+          pivVec i ⬝ᵥ d = 0) := by
       intro i hi
       have hsplit : (∑ j : Fin n, pivVec i j * bit2 (v j)) =
           bit2 (v i) + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j) := by
@@ -1099,89 +1094,33 @@ theorem causal_rref_zmod2 {n : ℕ} (cs : List (ParityConstraint n))
         · simp [pivotCoeff, h, h.ne']
         · simp [hpiv_diag j hi]
         · simp [hpiv_zero i hi j h, h.ne, h.not_gt]
-      have hsum_d : (∑ j : Fin n, pivVec i j * d j) =
-          bit2 (v i) + (∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j)) - pivotConst i := by
-        simp only [d, mul_sub, Finset.sum_sub_distrib, hsplit, pivotConst]
-      rw [hsum_d, sub_eq_zero]
-      set S := ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j)
-      constructor
-      · intro h
-        rw [h, add_assoc, zmod2_add_self S, add_zero]
-      · intro h
-        calc
-          bit2 (v i) = bit2 (v i) + (S + S) := by rw [zmod2_add_self S, add_zero]
-          _ = (bit2 (v i) + S) + S := by ring
-          _ = pivotConst i + S := by rw [h]
-    constructor
-    · intro hcs i hi
-      have hpi : HasPivot i := of_decide_eq_true hi
-      rw [hpiv_eq_iff i hpi]
-      have hmem : pivVec i ∈ U := hpiv_mem i hpi
-      set a := pivVec i
-      clear_value a
-      induction hmem using Submodule.span_induction with
-      | mem a ha =>
-        rcases ha with ⟨pc, hpc, rfl⟩
-        exact (hdot_pc pc hpc).mp (hcs pc hpc)
-      | zero => simp
-      | add a₁ a₂ _ _ ih₁ ih₂ =>
-        simp only [Pi.add_apply, add_mul, Finset.sum_add_distrib, ih₁, ih₂, add_zero]
-      | smul c a _ ih =>
-        simp only [Pi.smul_apply, smul_eq_mul]
-        calc
-          ∑ j : Fin n, (c * a j) * d j = c * ∑ j : Fin n, a j * d j := by
-            rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun j _ => by ring
-          _ = 0 := by rw [ih, mul_zero]
-    · intro hpiv_all
-      have hdot_piv : ∀ i : Fin n, HasPivot i → ∑ j : Fin n, pivVec i j * d j = 0 :=
-        fun i hi => (hpiv_eq_iff i hi).mp (hpiv_all i (decide_eq_true hi))
-      have hU_zero : ∀ m : ℕ, ∀ a ∈ U, (∀ j : Fin n, m ≤ j.val → a j = 0) →
-          ∑ j : Fin n, a j * d j = 0 := by
-        intro m
-        induction m with
-        | zero =>
-          intro a _ ha0
-          exact Finset.sum_eq_zero fun j _ => by rw [ha0 j (Nat.zero_le _), zero_mul]
-        | succ k ih =>
-          intro a ha ha0
-          by_cases hk : k < n
-          · let i : Fin n := ⟨k, hk⟩
-            by_cases hai : a i = 0
-            · refine ih a ha fun j hj => ?_
-              rcases eq_or_lt_of_le hj with hjk | hjk
-              · have hji : j = i := Fin.ext hjk.symm
-                rw [hji, hai]
-              · exact ha0 j hjk
-            · have hai1 : a i = 1 := by
-                rcases zmod2_cases (a i) with h0 | h1
-                · exact absurd h0 hai
-                · exact h1
-              have hgt0 : ∀ j : Fin n, i < j → a j = 0 := fun j hij => ha0 j hij
-              have hpi : HasPivot i := ⟨a, ha, hai1, hgt0⟩
-              let a' : Fin n → ZMod 2 := a + pivVec i
-              have ha'_mem : a' ∈ U := U.add_mem ha (hpiv_mem i hpi)
-              have ha'_zero : ∀ j : Fin n, k ≤ j.val → a' j = 0 := by
-                intro j hj
-                rcases eq_or_lt_of_le hj with hjk | hjk
-                · have hji : j = i := Fin.ext hjk.symm
-                  rw [hji]
-                  simp only [a', Pi.add_apply, hai1, hpiv_diag i hpi]
-                  exact zmod2_add_self 1
-                · have hij : i < j := hjk
-                  simp only [a', Pi.add_apply, ha0 j hjk, hpiv_zero i hpi j hij, add_zero]
-              have h1 := ih a' ha'_mem ha'_zero
-              have h2 := hdot_piv i hpi
-              have ha_eq : a = a' + pivVec i := by
-                funext j
-                simp only [a', Pi.add_apply, add_assoc, zmod2_add_self, add_zero]
-              rw [ha_eq]
-              simp only [Pi.add_apply, add_mul, Finset.sum_add_distrib, h1, h2, add_zero]
-          · refine ih a ha fun j hj => ?_
-            exact absurd (lt_of_le_of_lt hj j.isLt) hk
-      intro pc hpc
-      rw [hdot_pc pc hpc]
-      exact hU_zero n pc.coeff (Submodule.subset_span ⟨pc, hpc, rfl⟩)
-        (fun j hj => absurd hj (not_le.mpr j.isLt))
+      simp only [dotProduct, d, mul_sub, Finset.sum_sub_distrib, hsplit]
+      rw [sub_eq_zero, ← eq_sub_iff_add_eq, CharTwo.sub_eq_add]
+    refine ⟨fun hU i hi => ?_, fun hpiv a ha => ?_⟩
+    · have hi := of_decide_eq_true hi
+      exact (hpiv_eq_iff i hi).mpr (hU _ (hpiv_mem i hi))
+    -- Subtract pivot vectors to remove the last nonzero coordinate.
+    have hU_zero : ∀ m : ℕ, ∀ a ∈ U, (∀ j : Fin n, m ≤ j.val → a j = 0) → a ⬝ᵥ d = 0 := by
+      intro m
+      induction m with
+      | zero =>
+        intro a _ ha0
+        rw [show a = 0 from funext fun j => ha0 j (Nat.zero_le _), zero_dotProduct]
+      | succ k ih =>
+        intro a ha ha0
+        by_cases hk : ∃ i : Fin n, i.val = k ∧ a i ≠ 0
+        · obtain ⟨i, rfl, hai⟩ := hk
+          have hai1 : a i = 1 := (zmod2_cases (a i)).resolve_left hai
+          have hpi : HasPivot i := ⟨a, ha, hai1, ha0⟩
+          have h := ih (a - pivVec i) (U.sub_mem ha (hpiv_mem i hpi)) fun j hj => by
+            rcases eq_or_lt_of_le hj with hij | hij
+            · rw [← Fin.ext hij, Pi.sub_apply, hai1, hpiv_diag i hpi, sub_self]
+            · rw [Pi.sub_apply, ha0 j hij, hpiv_zero i hpi j hij, sub_zero]
+          rwa [sub_dotProduct, (hpiv_eq_iff i hpi).mp (hpiv i (decide_eq_true hpi)),
+            sub_zero] at h
+        · push Not at hk
+          exact ih a ha fun j hj => (eq_or_lt_of_le hj).elim (fun h => hk j h.symm) (ha0 j)
+    exact hU_zero n a ha fun j hj => absurd hj (not_le.mpr j.isLt)
   let z : Fin n → (Fin n → Fin 2) → ZMod 2 := fun i v =>
     pivotConst i + ∑ j : Fin n with j < i, pivotCoeff i j * bit2 (v j)
   have hcard := card_causal isPivot (fun i v => ⟨(z i v).val, ZMod.val_lt _⟩) fun i v w h => by
@@ -1218,19 +1157,6 @@ private lemma pivot_target_iff (c : ZMod 2) (k : ℕ) (s : Fin 2) :
       exact absurd h0 (by decide)
     rw [ite_eq_right hm, hz]
     fin_cases s <;> decide
-
-/-- Product of `ParityConstraint.indicator` over a list equals `1` iff all
-constraints hold, else `0`. -/
-private lemma prod_constraints_indicator {n : ℕ} (cs : List (ParityConstraint n))
-    (v : Fin n → Fin 2) :
-    (cs.map fun pc => pc.indicator v).prod =
-      if ∀ pc ∈ cs, pc.evalMod2 v = 0 then 1 else 0 := by
-  induction cs with
-  | nil => simp
-  | cons pc rest ih =>
-    rw [List.map_cons, List.prod_cons, ih, ParityConstraint.indicator]
-    by_cases h1 : pc.evalMod2 v = 0 <;> by_cases h2 : ∀ pc' ∈ rest, pc'.evalMod2 v = 0 <;>
-      simp [h1, h2]
 
 /-- The **parity-and-phase readout** for stabilizer states. At site `i` it receives a
 two-dimensional context `(y₀, y₁)`. A free site outputs the uniform magnitude `2^{-1/2}`; a
