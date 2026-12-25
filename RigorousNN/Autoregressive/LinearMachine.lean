@@ -126,7 +126,29 @@ noncomputable def emission (M : TM0.Machine Γ Λ) (x : Register Γ Λ → ℚ) 
   (Circuit.add (nextCircuit M i) (.scale (-1) (.input i))).eval x
 
 /-- One scalar-key linear head with unit queries and keys reads a vector-valued sum. -/
-def readContext {ι : Type*} (history : List (ι → ℚ)) (i : ι) : ℚ := (history.map (fun v => v i)).sum
+def readContext {ι R : Type*} [AddMonoid R] (history : List (ι → R)) (i : ι) : R :=
+  (history.map (fun v => v i)).sum
+
+/-- The first token is the input vector. Later tokens are emitted by the fixed map
+`x ↦ F(x) − x` applied to the sum of the previous tokens. -/
+def linearHistory {ι R : Type*} [AddCommGroup R] (F : (ι → R) → (ι → R)) (input : ι → R) :
+    ℕ → List (ι → R)
+  | 0 => [input]
+  | t + 1 =>
+    let h := linearHistory F input t
+    (F (readContext h) - readContext h) :: h
+
+/-- The linear head reproduces the trajectory of an arbitrary update map. -/
+theorem readContext_linearHistory {ι R : Type*} [AddCommGroup R] (F : (ι → R) → (ι → R))
+    (input : ι → R) (t : ℕ) : readContext (linearHistory F input t) = F^[t] input := by
+  induction t with
+  | zero => funext i; simp [linearHistory, readContext]
+  | succ t ih =>
+    rw [Function.iterate_succ_apply', ← ih]
+    funext i
+    change (F _ i - readContext (linearHistory F input t) i) +
+      readContext (linearHistory F input t) i = _
+    exact sub_add_cancel ..
 
 /-- One rollout token per tick, including stuttering ticks after halting. -/
 noncomputable def rollout (M : TM0.Machine Γ Λ) (word : List Γ) : ℕ → List (Register Γ Λ → ℚ)

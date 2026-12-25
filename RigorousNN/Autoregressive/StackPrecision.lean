@@ -81,17 +81,18 @@ open RationalStacks
 
 variable {Λ : Type*} [DecidableEq Λ]
 
-/-- Every coordinate of the two actual geometric-softmax prompt reads differs
-by at most the last-bit gap. Either right-stack channel reaches that gap. -/
+/-- The two actual geometric-softmax prompt reads differ by exactly the last-bit gap
+in both right-stack coordinates and agree in the others. -/
 theorem finitePrompt_last_gap (p : List Bool) (i : Register Bool (Option Λ)) :
-    |(finitePrompt (p ++ [true])).context i - (finitePrompt (p ++ [false])).context i| ≤
-      1 / (2 * 4 ^ p.length) := by
+    |(finitePrompt (p ++ [true])).context i - (finitePrompt (p ++ [false])).context i| =
+      if ∃ a, i = .right a then 1 / (2 * 4 ^ p.length) else 0 := by
   rw [finitePrompt_context, finitePrompt_context]
   cases i with
   | state q | head a | left a =>
     simp [encode, inputConfig]
   | right a =>
-    change |(listCode a (p ++ [true]) : ℝ) - (listCode a (p ++ [false]) : ℝ)| ≤ _
+    rw [ite_eq_left ⟨a, rfl⟩]
+    change |(listCode a (p ++ [true]) : ℝ) - (listCode a (p ++ [false]) : ℝ)| = _
     rw [← Rat.cast_sub, ← Rat.cast_abs, last_bit_gap]
     push_cast
     rfl
@@ -108,7 +109,11 @@ theorem finitePrompt_last_bit_noise (p : List Bool)
   let mid (i : Register Bool (Option Λ)) := (v true i + v false i) / 2
   have near (b : Bool) (i : Register Bool (Option Λ)) :
       |mid i - v b i| ≤ 1 / (4 * 4 ^ p.length) := by
-    have hg := (abs_le.mp (finitePrompt_last_gap p i))
+    have hg := abs_le.mp ((finitePrompt_last_gap (Λ := Λ) p i).trans_le
+      (show _ ≤ (1 : ℝ) / (2 * 4 ^ p.length) by
+        split_ifs
+        · exact le_rfl
+        · positivity))
     change -(1 / (2 * 4 ^ p.length)) ≤ v true i - v false i ∧
       v true i - v false i ≤ 1 / (2 * 4 ^ p.length) at hg
     have hd : (1 : ℝ) / (2 * 4 ^ p.length) = 2 * (1 / (4 * 4 ^ p.length)) := by
