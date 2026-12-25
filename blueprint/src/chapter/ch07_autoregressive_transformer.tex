@@ -142,6 +142,40 @@ The following hold~\cite{Wu2023}.
 (4) The first row stores its spins in the memories, the next rows copy them, and the last row compares its spins with them. So $\psi(\sigma) = 2^{-L(L-1)/2}$ if the last row is equal to the first one, and $\psi(\sigma) = 0$ otherwise. The reduced density matrix $\rho$ has the entries $2^{-k}$ on the pairs of configurations with the same first row and $0$ elsewhere. Hence $\rho^2 = 2^{-L} \rho$.
 \end{proof}
 
+\begin{theorem}[Strict inclusions]
+\label{thm:tensor-rnn-strict}
+\lean{RigorousNN.Autoregressive.TensorRNN.raw_congr, RigorousNN.Autoregressive.TensorRNN.amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.eq_of_copy, RigorousNN.Autoregressive.TensorRNN.copyState, RigorousNN.Autoregressive.TensorRNN.oneRow_ne_copyState, RigorousNN.Autoregressive.TensorRNN.twoDim_ne_copyState, RigorousNN.Autoregressive.TensorRNN.copyNet, RigorousNN.Autoregressive.TensorRNN.copyNet_amplitude, RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow, RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim}
+\leanok
+\uses{def:tensor-rnn}
+Let the sites of the $2 \times 2$ lattice in the snake ordering be $0, 1, 2, 3$, and let $\chi = 1$.
+\begin{enumerate}
+  \item The state $\psi(\sigma) = \frac12$ if $\sigma_2 = \sigma_1$ and $\sigma_3 = \sigma_0$, and $\psi(\sigma) = 0$ otherwise, is a 2D MPS-RNN of bond dimension $1$ and not a 1D MPS-RNN of bond dimension $1$.
+  \item The state $\psi(\sigma) = \frac12$ if $\sigma_2 = \sigma_1$ and $\sigma_3 = \sigma_0 \sigma_1$, and $\psi(\sigma) = 0$ otherwise, is a tensor-RNN of bond dimension $1$ and not a 2D MPS-RNN of bond dimension $1$.
+\end{enumerate}
+The networks exist with and without normalization of the memories, and the impossibility holds for every normalization.
+\end{theorem}
+\begin{proof}
+\leanok
+Without the tensor term $\tilde h_t(\sigma)$ is an affine function of the memories in $\C$, and an affine function of one variable vanishes at one point or everywhere. The spin $1 - \sigma_1$ is impossible at site $2$, so for each value of $\sigma_1$ the memory $h_1$ is the zero of a function that is not constant. Hence $h_1$ does not depend on $\sigma_0$, and neither does $h_2$ if $\sigma_2 = \sigma_1$. (1) In a 1D MPS-RNN site $3$ reads only $h_2$, so it cannot copy $\sigma_0$. (2) In a 2D MPS-RNN site $3$ reads $h_2$, which depends on $\sigma_1$, and $h_0$, which depends on $\sigma_0$. The function $\tilde h_3(1) = \alpha h_2 + \beta h_0 + \gamma$ vanishes for three of the four values of $(\sigma_0, \sigma_1)$. Then it vanishes for the fourth, but there $\sigma_3 = 1$ is the only possible spin.
+\end{proof}
+
+\begin{theorem}[MPS-RNNs with volume-law entanglement]
+\label{thm:mps-rnn-volume-law}
+\lean{RigorousNN.Autoregressive.TensorRNN.stackNet, RigorousNN.Autoregressive.TensorRNN.stack, RigorousNN.Autoregressive.TensorRNN.stackNet_amplitude, RigorousNN.Autoregressive.TensorRNN.mirrorState, RigorousNN.Autoregressive.TensorRNN.tendsto_prod_stackProb, RigorousNN.Autoregressive.TensorRNN.tendsto_traceEntropy, RigorousNN.Autoregressive.TensorRNN.oneRow_volumeLaw, RigorousNN.Autoregressive.TensorRNN.twoDim_volumeLaw}
+\leanok
+\uses{def:tensor-rnn,thm:tensor-rnn}
+Let $\delta > 0$.
+\begin{enumerate}
+  \item For every $m$ there is a 1D MPS-RNN of bond dimension $3$ on $2m$ spins for which the entropy of the first $m$ spins is larger than $m \log 2 - \delta$.
+  \item For every even $L \ge 2$ there is a 2D MPS-RNN of bond dimension $3$ on the $L \times L$ lattice for which the entropy of the first $L/2$ rows is larger than $\frac{L^2}{2} \log 2 - \delta$.
+\end{enumerate}
+The networks have $v = 0$ and $\eta = 1$, and the memories may be normalized or not. So the statement of~\cite{Wu2023} that the entropy of a 2D MPS-RNN with fixed $\chi$ is $O(\log L)$ is false.
+\end{theorem}
+\begin{proof}
+\leanok
+The memory is a multiple of $(1, x, *)$, where $x$ is a stack. For $t < m$ the two spins have almost equal probabilities, and $x$ becomes $\sigma + \varepsilon x$. For $t \ge m$ the probabilities of $1$ and $0$ are nearly proportional to $x^2$ and $(1-x)^2$, and $x$ becomes $(x - \sigma)/\varepsilon$. As long as the popped spins are the stored ones, $x$ is close to the last spin that is still stored. So for $\varepsilon \to 0$ the wave function tends to $2^{-m/2}$ if the second half is the reverse of the first one and to $0$ otherwise. The reduced density matrix of this limit is $2^{-m}$ times the identity, and the entropy is continuous on density matrices. (2) follows from (1) and Theorem~\ref{thm:tensor-rnn}(2).
+\end{proof}
+
 \section{Exact causal Transformer quantum states with one attention head}
 
 \begin{definition}[BOS-prepended causal Transformer quantum state]

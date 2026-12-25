@@ -27,17 +27,20 @@ The conditional probability of $\sigma$ is proportional to $\sum_s \eta_{t,s} |\
   \item MPS $\subsetneq$ 1D MPS-RNN $\subsetneq$ 2D MPS-RNN $\subsetneq$ tensor-RNN, with the same $\chi$.
   \item A 2D MPS-RNN of bond dimension $\chi$ with rows of length $L$ is a 1D MPS-RNN of bond dimension $L\chi$.
   \item For even $L$ a tensor-RNN with $\chi = 2$ has a state on the $L \times L$ lattice with entanglement entropy $L \log 2$ for every region that consists of the first sites of the snake ordering and ends between the first and the last row.
+  \item For fixed $\chi$ the entanglement entropy of a 2D MPS-RNN grows at most logarithmically with the length $L$ of a horizontal cut.
 \end{enumerate}
 
 \section{The formal theorems}
 
 Statement~1 is proved for every nonzero MPS with open boundary, with the memories normalized or not.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_of_openMPS} in \doclink{RigorousNN/Autoregressive/OpenMPSTensorRNN}.} The wave function of the network is the MPS divided by its norm. The vector $v$ of the first site is used for the left boundary of the MPS; the source has the boundary $(1, \dots, 1)$.
 
-The inclusions in statement~2 are proved.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_snake_of_oneRow} in \doclink{RigorousNN/Autoregressive/TensorRNN}. A 2D MPS-RNN is a tensor-RNN by definition.} The first one is strict for $\chi = 1$ on two spins.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS} in \doclink{RigorousNN/Autoregressive/OpenMPSTensorRNN}.} The source gives no proof that the other two are strict, and this is not formalized.
+The inclusions in statement~2 are proved.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_snake_of_oneRow} in \doclink{RigorousNN/Autoregressive/TensorRNN}. A 2D MPS-RNN is a tensor-RNN by definition.} They are strict for $\chi = 1$: the first one on two spins,\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS} in \doclink{RigorousNN/Autoregressive/OpenMPSTensorRNN}.} and the other two on the $2 \times 2$ lattice.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow} and \leanid{RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim} in \doclink{RigorousNN/Autoregressive/TensorRNNStrict}.} The source gives no proof of strictness. For $\chi \ge 2$ it is not proved here.
 
 Statement~3 is proved for the update without normalization, $h_t = \tilde h_t(\sigma_t)$, with all other parameters.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.toOneRow_amplitude} in \doclink{RigorousNN/Autoregressive/TensorRNN}.}
 
 Statement~4 is proved for every $L \ge 2$, with normalization, and for the reduced density matrices of the first $k$ sites, $L \le k \le L(L-1)$.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.tensorRNN_areaLaw} in \doclink{RigorousNN/Autoregressive/TensorRNNAreaLaw}.}
+
+Statement~5 is false, see Section~\ref{sec:entropy}.
 
 \section{Statement 3 and normalization}
 
@@ -45,11 +48,23 @@ The proof in the source collects the memories of the last $L$ sites in one vecto
 
 This argument does not apply to normalized memories. The memories of different columns are then divided by different numbers, which depend on the previous spins, while the 1D network divides all of $h'$ by one number. The combination $M^{\mathrm x} h_{\mathrm x} + M^{\mathrm y} h_{\mathrm y}$ of the normalized memories is not a multiple of a fixed linear map of $h'$. The source remarks that the normalization does not affect the conditional probabilities. This holds in one row if $v = 0$, because then the memory is only multiplied by a positive number. It is not known here whether statement~3 holds for normalized memories.
 
-The source concludes from statement~3 that the entanglement entropy of a 2D MPS-RNN grows at most logarithmically in $L$. The bond dimension of a 1D MPS-RNN does not bound the Schmidt rank of its wave function when the weights $\eta$ are free parameters: the example above with $\chi = 1$ has Schmidt rank $2$. The conclusion is therefore not proved here in either form.
+\section{Statement 5: a counterexample}
+\label{sec:entropy}
+
+The source concludes statement~5 from statement~3. For an MPS the entropy is at most $\log \chi$. This bound does not hold for a 1D MPS-RNN, because its weights $\eta$, or the matrices $\gamma$ of the vanilla MPS-RNN, are free parameters.
+
+For every even $L$ and every $\delta > 0$ there is a 2D MPS-RNN with $\chi = 3$ on the $L \times L$ lattice for which the entropy of the first $L/2$ rows is larger than
+\begin{align}
+  \tfrac{L^2}{2} \log 2 - \delta.
+  \tag{\path{twoDim_volumeLaw}}
+\end{align}
+This is the volume law.\footnote{\leanid{RigorousNN.Autoregressive.TensorRNN.twoDim_volumeLaw}, and \leanid{RigorousNN.Autoregressive.TensorRNN.oneRow_volumeLaw} for 1D MPS-RNNs, in \doclink{RigorousNN/Autoregressive/TensorRNNVolumeLaw}.} The network has $T = 0$, $v = 0$ and $\eta = 1$. One coordinate $x$ of the memory is a stack. The first $m = L^2/2$ steps store the spins by $x \mapsto \sigma + \varepsilon x$. In the other steps the spin $1$ has a probability close to $x^2 / (x^2 + (1-x)^2)$, and $x \mapsto (x - \sigma)/\varepsilon$ removes it from the stack. For $\varepsilon \to 0$ the state tends to $m$ Bell pairs between the two halves.
+
+The parameters depend on $\varepsilon$, and $x$ holds $m$ spins in the digits of one number. With a fixed precision of the numbers the example does not apply. The comparison of 2D MPS-RNNs and tensor-RNNs by the area law in the source rests on statement~5 and is not valid for the networks as defined.
 
 \section{Conclusion}
 
-The representation of matrix product states and the area law are proved as in~\cite{Wu2023}. The simulation of a 2D MPS-RNN by a 1D MPS-RNN is proved without normalization of the memories. The case of normalized memories, the strictness of the last two inclusions, and the bound for the entropy of 2D MPS-RNNs remain open here.
+The representation of matrix product states and the area law are proved as in~\cite{Wu2023}. The simulation of a 2D MPS-RNN by a 1D MPS-RNN is proved without normalization of the memories. The inclusions are strict for $\chi = 1$. The logarithmic bound for the entropy of 2D MPS-RNNs is false. The simulation for normalized memories and the strictness for $\chi \ge 2$ remain open here.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}
