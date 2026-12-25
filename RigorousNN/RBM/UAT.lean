@@ -472,22 +472,18 @@ lemma spikeComplexRBM_tendsto {n : ℕ} (supp : List (Fin n → Fin 2)) (hnodup 
 
 /-- **Universal Approximation of `n`-qubit Quantum States by Complex RBMs**:
 every `n`-qubit state vector `ψ : (Fin n → Fin 2) → ℂ` is approximated
-arbitrarily closely in both `ℓ^∞` and `ℓ^2` norms by a complex binary RBM with
-at most `2^n` hidden units. -/
+arbitrarily closely in both `ℓ^∞` and `ℓ^2` norms by a complex binary RBM with one hidden unit
+for each point of the support of `ψ`. -/
 theorem complex_rbm_quantum_uat {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ (m : ℕ) (rbm : BinaryRBM n m),
-      m ≤ 2 ^ n ∧
+    ∃ rbm : BinaryRBM n (Finset.univ.filter fun v => ψ v ≠ 0).card,
       (∀ v, ‖ψ v - rbm.eval v‖ < ε) ∧
       Real.sqrt (∑ v : Fin n → Fin 2, ‖ψ v - rbm.eval v‖ ^ 2) < ε := by
   classical
   let suppSet : Finset (Fin n → Fin 2) := Finset.univ.filter fun v => ψ v ≠ 0
   let supp : List (Fin n → Fin 2) := suppSet.toList
   have hnodup : supp.Nodup := Finset.nodup_toList suppSet
-  have hlen : supp.length ≤ 2 ^ n := by
-    calc
-      supp.length = suppSet.card := Finset.length_toList suppSet
-      _ ≤ (Finset.univ : Finset (Fin n → Fin 2)).card := Finset.card_le_univ _
-      _ = 2 ^ n := by simp [Fintype.card_fin]
+  have hlen : supp.length = suppSet.card := Finset.length_toList suppSet
+  change ∃ rbm : BinaryRBM n suppSet.card, _
   by_cases hemp : suppSet.Nonempty
   · let minNorm : ℝ := suppSet.inf' hemp fun v => ‖ψ v‖
     have hmin_pos : 0 < minNorm := by
@@ -536,7 +532,8 @@ theorem complex_rbm_quantum_uat {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) {ε :
       exact (hpt_lim v).eventually (gt_mem_nhds (hpt_bd v))
     rcases Filter.eventually_atTop.mp hev_all with ⟨α, hα⟩
     have hbd := hα α le_rfl
-    refine ⟨supp.length, spikeComplexRBM supp ψ δ α, hlen, ?_, ?_⟩
+    rw [← hlen]
+    refine ⟨spikeComplexRBM supp ψ δ α, ?_, ?_⟩
     · intro v
       have h1 : (1 : ℝ) ≤ (2 ^ n : ℝ) := one_le_pow₀ (by norm_num)
       exact lt_of_lt_of_le (hbd v) (div_le_self (le_of_lt hε) h1)
@@ -576,7 +573,8 @@ theorem complex_rbm_quantum_uat {n : ℕ} (ψ : (Fin n → Fin 2) → ℂ) {ε :
       intro v
       rw [BinaryRBM.eval_eq_prod]
       simp [rbm, Complex.exp_log hδC]
-    refine ⟨0, rbm, Nat.zero_le _, ?_, ?_⟩
+    rw [Finset.card_eq_zero.mpr hemp]
+    refine ⟨rbm, ?_, ?_⟩
     · intro v
       rw [hall0 v, heval v, zero_sub, norm_neg, Complex.norm_real,
         Real.norm_of_nonneg (le_of_lt hδ_pos)]
