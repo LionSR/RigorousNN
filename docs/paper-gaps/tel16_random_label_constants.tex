@@ -36,7 +36,7 @@ The statement holds if both constants are multiplied by $4$:\footnote{\leanid{Ri
   n \ge 32 p l^2 \ln\bigl(8 e m t \alpha \beta p (l + 1)\bigr) + 16 \ln(1/\delta),
   \tag{\path{formal}}
 \end{align}
-for $p, t, \alpha, \beta \ge 1$ and $0 < \delta \le 1$. The probability is stated as a number of labels. The constants are not optimized. The number of labelings is bounded as in Lemma~4.2 of the source, layer by layer, by $(n m t \alpha \beta^l + 2)^{p (l + 1)}$.\footnote{\leanid{RigorousNN.FNN.SemialgebraicGraph.card_labelings_le} in \doclink{RigorousNN/FNN/RandomLabels}.} The source has $(8 e n m t \alpha \beta^l)^{p (l + 1)}$.
+for $p, t, \alpha, \beta \ge 1$ and $0 < \delta \le 1$. The probability is stated as a number of labels. The constants are not optimized. The coefficient of $\ln(1/\delta)$ cannot be smaller than $1/D \approx 7.64$ with $D = \ln 2 + \tfrac14 \ln \tfrac14 + \tfrac34 \ln \tfrac34$, because a single classifier has error below $\tfrac14$ with probability $e^{-(D + o(1)) n}$; this remark is not formalized. The number of labelings is bounded as in Lemma~4.2 of the source, layer by layer, by $(n m t \alpha \beta^l + 2)^{p (l + 1)}$.\footnote{\leanid{RigorousNN.FNN.SemialgebraicGraph.card_labelings_le} in \doclink{RigorousNN/FNN/RandomLabels}.} The source has $(8 e n m t \alpha \beta^l)^{p (l + 1)}$.
 
 Lemma~1.3 of the source, the bound
 \begin{align}
