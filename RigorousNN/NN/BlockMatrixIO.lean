@@ -160,6 +160,13 @@ lemma blockEntry_off (τ : Tiling N Tr B) (κ : Tiling N Tc C) (a : Fin N → Fi
     (i j : Fin N) : blockEntry τ κ a (τ.blk i) (κ.blk j) (τ.off i) (κ.off j) = some (a i j) := by
   simp [blockEntry, τ.row_off, κ.row_off]
 
+/-- The number of operations of an expression for each entry of a block. -/
+lemma ops_getD {R : Type} (τ : Tiling N Tr B) (κ : Tiling N Tc C)
+    (g : Fin N → Fin N → Expr R) {n : ℕ} (hg : ∀ i j, (g i j).ops ≤ n) (T : Fin Tr) (U : Fin Tc)
+    (b : Fin B) (b' : Fin C) : ((blockEntry τ κ g T U b b').getD (const 0)).ops ≤ n := by
+  unfold blockEntry
+  cases τ.row T b <;> cases κ.row U b' <;> simp [ops, hg]
+
 /-! ## The programs -/
 
 /-- Store the block `(T, U)` of an `N × N` matrix. -/

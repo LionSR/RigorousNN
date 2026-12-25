@@ -383,6 +383,33 @@ def ForwardResults (σ : AttentionScheme N) (m : FlashBwdAddr N d → ℝ) : Pro
     ∑ j, if σ.mask i j then
       Real.exp (σ.scale * scoreOf m i j - m (.extra (.extra (.inr i)))) else 0
 
+/-- The words of the forward pass in the slow memory of the backward pass. -/
+def forwardAddr : FlashAddr N d → FlashBwdAddr N d
+  | .q i c => .q i c
+  | .k i c => .k i c
+  | .v i c => .v i c
+  | .o i c => .o i c
+  | .extra x => .extra (.extra x)
+
+/-- **The forward pass supplies the data of the backward pass**: what `flashProgram` leaves in slow
+memory satisfies `ForwardResults`. -/
+theorem flashProgram_forwardResults {Tr' B' Tc' C' : ℕ} (σ : AttentionScheme N)
+    (τ : Tiling N Tr' B') (κ : Tiling N Tc' C')
+    (s : MemState (FlashAddr N d) (AttentionReg B' C' d))
+    {m : FlashBwdAddr N d → ℝ} (hm : ∀ a, m (forwardAddr a) = ((flashProgram σ τ κ).run s).slow a) :
+    ForwardResults σ m := by
+  obtain ⟨⟨hq, hk, hv⟩, hrow⟩ := blockSparseProgram_rowState σ τ κ (fun _ _ => true) s
+  have hq' : ∀ i c, m (.q i c) = s.slow (.q i c) := fun i c => (hm (.q i c)).trans (hq i c)
+  have hk' : ∀ i c, m (.k i c) = s.slow (.k i c) := fun i c => (hm (.k i c)).trans (hk i c)
+  have hv' : ∀ i c, m (.v i c) = s.slow (.v i c) := fun i c => (hm (.v i c)).trans (hv i c)
+  have hs : ∀ i j, scoreOf m i j = scoreOf s.slow i j := fun i j => by
+    simp only [scoreOf, hq', hk']
+  refine ⟨fun i c => (hm (.o i c)).trans ?_, fun i => (hm (.extra (.inl i))).trans ?_⟩
+  · simp only [flashProgram_run, AttentionScheme.out, AttentionScheme.prob,
+      AttentionScheme.expScore, hs, hv']
+  · simp only [hs, show m (.extra (.extra (.inr i))) = _ from hm (.extra (.inr i))]
+    simpa [flashProgram, Finset.sum_filter] using (hrow i).1
+
 /-- The probabilities from the row statistics. -/
 lemma ForwardResults.prob {σ : AttentionScheme N} {m : FlashBwdAddr N d → ℝ}
     (h : ForwardResults σ m) (i j : Fin N) : (if σ.mask i j then
@@ -676,12 +703,6 @@ theorem flashBackward_accesses (σ : AttentionScheme N) (τ : Tiling N Tr B) (κ
     ← Finset.sum_mul, κ.sum_card_rows]
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
   ring
-
-private lemma ops_getD {R : Type} (τ : Tiling N Tr B) (κ : Tiling N Tc C)
-    (g : Fin N → Fin N → Expr R) {n : ℕ} (hg : ∀ i j, (g i j).ops ≤ n) (T : Fin Tr) (U : Fin Tc)
-    (b : Fin B) (b' : Fin C) : ((blockEntry τ κ g T U b b').getD (const 0)).ops ≤ n := by
-  unfold blockEntry
-  cases τ.row T b <;> cases κ.row U b' <;> simp [ops, hg]
 
 /-- **The number of operations of the FlashAttention backward pass.** -/
 theorem flashBackward_flops_le (σ : AttentionScheme N) (τ : Tiling N Tr B) (κ : Tiling N Tc C)

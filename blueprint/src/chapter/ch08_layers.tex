@@ -223,7 +223,7 @@ The slow memory is a function from addresses to $\R$, the fast memory a function
 \lean{RigorousNN.NN.flashProgram, RigorousNN.NN.flashProgram_computesAttention, RigorousNN.NN.flashProgram_accesses, RigorousNN.NN.flashProgram_flops_le, RigorousNN.NN.AttentionReg.card, RigorousNN.NN.flashAttention_io}
 \leanok
 \uses{def:external-memory,thm:flash-attention-exact}
-Let $1 \le d \le M \le Nd$. Algorithm~1 of~\cite{Dao2022} with blocks of $\lfloor M/d \rfloor$ keys and $\min(\lfloor M/d\rfloor, d)$ queries computes exact attention with at most $9M$ registers, $2N$ further words of slow memory, at most $52\,N^2 d$ operations, and a number $A$ of accesses with
+Let $1 \le d \le M \le Nd$. Algorithm~1 of~\cite{Dao2022} with blocks of $\lfloor M/d \rfloor$ keys and $\min(\lfloor M/d\rfloor, d)$ queries computes exact attention with at most $9M$ registers, $2N$ further words of slow memory, at most $60\,N^2 d$ operations, and a number $A$ of accesses with
 \[
   3\,\frac{N^2 d^2}{M} \;\le\; A \;\le\; 33\,\frac{N^2 d^2}{M}.
 \]
@@ -238,11 +238,11 @@ Let $1 \le d \le M \le Nd$. Algorithm~1 of~\cite{Dao2022} with blocks of $\lfloo
 \lean{RigorousNN.NN.blockSparseProgram, RigorousNN.NN.blockSparseProgram_run, RigorousNN.NN.blockSparseProgram_accesses, RigorousNN.NN.maskCard, RigorousNN.NN.blockSparseProgram_flops_le, RigorousNN.NN.blockSparseAttention_io}
 \leanok
 \uses{def:external-memory,thm:flash-attention-exact}
-Let $1 \le d \le M \le Nd$, and divide the keys and the queries into blocks as in Theorem~\ref{thm:flash-io}. Let a mask choose which key blocks each query block sees, and let $\sigma$ be the fraction of the pairs of blocks that it keeps. The algorithm that skips the other pairs computes attention with this mask, with at most $9M$ registers, at most $52\,\sigma N^2 d$ operations, and a number $A$ of accesses with
+Let $1 \le d \le M \le Nd$, and divide the keys and the queries into blocks as in Theorem~\ref{thm:flash-io}. Let a mask choose which key blocks each query block sees, and let $\sigma$ be the fraction of the pairs of blocks that it keeps. The algorithm that skips the other pairs computes attention with this mask, with at most $9M$ registers, at most $60\,\sigma N^2 d$ operations, and a number $A$ of accesses with
 \[
   Nd + \sigma\,\frac{N^2 d^2}{M} \;\le\; A \;\le\; 56\Bigl(Nd + \sigma\,\frac{N^2 d^2}{M}\Bigr).
 \]
-A query that sees no key has the output $0$.
+A query that sees no key has the output $0$. The same holds with a scale, a further mask on the pairs of a query and a key, and dropout factors as in Theorem~\ref{thm:attention-gradient}.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -295,11 +295,23 @@ where $dS_{ij} = P_{ij}(dP_{ij} - D_i)$, $dP = (dO\, V^\top) \circ Z$, and $D_i 
 If $\dot S$ is the derivative of the scaled scores in some direction, that of $P$ is $\dot P_{ij} = P_{ij}(\dot S_{ij} - \sum_l P_{il} \dot S_{il})$. Insert this in $\langle dO, \dot O\rangle$ and collect the terms with $\dot S_{ij}$; then insert $\dot S = \tau(\dot Q K^\top + Q \dot K^\top)$.
 \end{proof}
 
+\begin{theorem}[The forward pass with a scale, a mask and dropout]
+\label{thm:flash-forward-io}
+\lean{RigorousNN.NN.flashProgram_run, RigorousNN.NN.flashForward_io, RigorousNN.NN.flashProgram_forwardResults, RigorousNN.NN.AttentionScheme.plain, RigorousNN.NN.AttentionScheme.plain_out}
+\leanok
+\uses{thm:attention-gradient,thm:flash-io}
+Let $1 \le d \le M \le Nd$. For every scale $\tau$, mask and dropout factors $Z$ the FlashAttention forward pass (Algorithm~2 of~\cite{Dao2022}) computes $O = (P \circ Z)V$ with at most $9M$ registers, $2N$ further words of slow memory, at most $60\,N^2d$ operations, and a number $A$ of accesses with $3\,N^2d^2/M \le A \le 33\,N^2d^2/M$. For each row it leaves a reference logit $m_i$ and the normalizer $\ell_i = \sum_j e^{\tau S_{ij} - m_i}$ over the visible keys, which are the data that the backward pass needs.
+\end{theorem}
+\begin{proof}
+\leanok
+This is the proof of Theorem~\ref{thm:flash-io} with the scores $\tau S_{ij}$, sums over the visible keys, and the values $Z_{ij} V_j$. The dropout factors enter the output and not the normalizers. The mask and the dropout factors are constants of the program, so the accesses are the same.
+\end{proof}
+
 \begin{theorem}[The backward passes with fast memory $M$]
 \label{thm:backward-io}
 \lean{RigorousNN.NN.Program.ComputesGradients, RigorousNN.NN.standardBackward, RigorousNN.NN.standardBackward_computesGradients, RigorousNN.NN.standardBackward_accesses, RigorousNN.NN.standardBackward_io, RigorousNN.NN.ForwardResults, RigorousNN.NN.flashBackward, RigorousNN.NN.flashBackward_computesGradients, RigorousNN.NN.flashBackward_accesses, RigorousNN.NN.flashBackward_flops_le, RigorousNN.NN.flashBackward_io}
 \leanok
-\uses{thm:attention-gradient,thm:standard-io,thm:flash-io}
+\uses{thm:attention-gradient,thm:standard-io,thm:flash-forward-io}
 \begin{enumerate}
   \item Let $1 \le d$ and $d^2 \le M \le Nd$. The standard backward pass (Algorithm~3 of~\cite{Dao2022}, for $\tau = 1$ and without dropout) reads $P$ and stores $dP$ and $dS$. In $d \times d$ blocks it computes the gradients with at most $5M$ registers and between $Nd + N^2$ and $19(Nd + N^2)$ accesses.
   \item Let $1 \le d \le M \le Nd$. The FlashAttention backward pass (Algorithm~4 of~\cite{Dao2022}) reads $O$ and the row statistics $\ell$, $m$ of the forward pass and computes the blocks of $P$, $dP$, $dS$ again. For every scale, mask and dropout factors it computes the gradients with at most $13M$ registers, $2N$ further words of slow memory, at most $96\,N^2d$ operations, and a number $A$ of accesses with $5\,N^2d^2/M \le A \le 33\,N^2d^2/M$.

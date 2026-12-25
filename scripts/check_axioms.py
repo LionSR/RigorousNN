@@ -438,6 +438,8 @@ DECLARATIONS = [
     "RigorousNN.NN.AttentionHead.flashAttend_eq_attend",
     "RigorousNN.NN.AttentionHead.flashAttend_eq_attend_causal",
     "RigorousNN.NN.flashAttention_io",
+    "RigorousNN.NN.flashForward_io",
+    "RigorousNN.NN.flashProgram_forwardResults",
     "RigorousNN.NN.blockSparseProgram_run",
     "RigorousNN.NN.blockSparseAttention_io",
     "RigorousNN.NN.no_attention_algorithm_little_o",
