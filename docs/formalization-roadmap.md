@@ -173,8 +173,9 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      (`FlashAttentionIO`, `ExternalMemory`, `BlockMatrixIO`, `StandardAttentionIO`,
      `MatmulIO`).
      With a block mask that keeps the fraction `σ` of the pairs of blocks it takes
-     `Θ(N d + σ N² d² / M)` accesses. The backward passes compute the gradient of
-     attention, with a scale, a mask and dropout, with the same orders of accesses
+     `Θ(N d + σ N² d² / M)` accesses. The forward pass and the backward passes, which
+     compute the gradient of attention, are also proved with a scale, a mask and dropout, with
+     the same orders of accesses
      (`AttentionGradient`, `FlashAttentionBackward`).
    - Convolution (`causalConv1D`, `circularConv1D`), max and average pooling, batch
      normalization, recurrent cells, `ℓ∞` Lipschitz constants, and the gradients of the
@@ -222,9 +223,7 @@ The six chapters on universal approximation and Boltzmann machines and the bridg
 are complete as described above. The parts of the cited papers that are not formalized are
 recorded in the [paper-gap notes](paper-gaps/); the main ones are
 
-- Sharir et al. 2022 (`arXiv:2103.10293`), the depth `O(log N)` of Corollary 3;
 - Wu et al. 2023 (`arXiv:2206.12363`): the simulation of a 2D MPS-RNN by a 1D MPS-RNN when the
   memories are normalized;
-- Dao et al. 2022 (`arXiv:2205.14135`): the forward pass with dropout (Algorithm 2);
 - the operation list of Hoffmann et al. 2022 (`arXiv:2203.15556`), and any model that predicts
   the utilization of a cluster.

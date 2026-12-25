@@ -142,6 +142,59 @@ The following hold~\cite{Wu2023}.
 (4) The first row stores its spins in the memories, the next rows copy them, and the last row compares its spins with them. So $\psi(\sigma) = 2^{-L(L-1)/2}$ if the last row is equal to the first one, and $\psi(\sigma) = 0$ otherwise. The reduced density matrix $\rho$ has the entries $2^{-k}$ on the pairs of configurations with the same first row and $0$ elsewhere. Hence $\rho^2 = 2^{-L} \rho$.
 \end{proof}
 
+\begin{theorem}[Strict inclusions]
+\label{thm:tensor-rnn-strict}
+\lean{RigorousNN.Autoregressive.TensorRNN.raw_congr, RigorousNN.Autoregressive.TensorRNN.amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.eq_of_copy, RigorousNN.Autoregressive.TensorRNN.copyState, RigorousNN.Autoregressive.TensorRNN.oneRow_ne_copyState, RigorousNN.Autoregressive.TensorRNN.twoDim_ne_copyState, RigorousNN.Autoregressive.TensorRNN.copyNet, RigorousNN.Autoregressive.TensorRNN.copyNet_amplitude, RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow, RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim}
+\leanok
+\uses{def:tensor-rnn}
+Let the sites of the $2 \times 2$ lattice in the snake ordering be $0, 1, 2, 3$, and let $\chi = 1$.
+\begin{enumerate}
+  \item The state $\psi(\sigma) = \frac12$ if $\sigma_2 = \sigma_1$ and $\sigma_3 = \sigma_0$, and $\psi(\sigma) = 0$ otherwise, is a 2D MPS-RNN of bond dimension $1$ and not a 1D MPS-RNN of bond dimension $1$.
+  \item The state $\psi(\sigma) = \frac12$ if $\sigma_2 = \sigma_1$ and $\sigma_3 = \sigma_0 \sigma_1$, and $\psi(\sigma) = 0$ otherwise, is a tensor-RNN of bond dimension $1$ and not a 2D MPS-RNN of bond dimension $1$.
+\end{enumerate}
+The networks exist with and without normalization of the memories, and the impossibility holds for every normalization.
+\end{theorem}
+\begin{proof}
+\leanok
+Without the tensor term $\tilde h_t(\sigma)$ is an affine function of the memories in $\C$, and an affine function of one variable vanishes at one point or everywhere. The spin $1 - \sigma_1$ is impossible at site $2$, so for each value of $\sigma_1$ the memory $h_1$ is the zero of a function that is not constant. Hence $h_1$ does not depend on $\sigma_0$, and neither does $h_2$ if $\sigma_2 = \sigma_1$. (1) In a 1D MPS-RNN site $3$ reads only $h_2$, so it cannot copy $\sigma_0$. (2) In a 2D MPS-RNN site $3$ reads $h_2$, which depends on $\sigma_1$, and $h_0$, which depends on $\sigma_0$. The function $\tilde h_3(1) = \alpha h_2 + \beta h_0 + \gamma$ vanishes for three of the four values of $(\sigma_0, \sigma_1)$. Then it vanishes for the fourth, but there $\sigma_3 = 1$ is the only possible spin.
+\end{proof}
+
+\begin{theorem}[Strict inclusions for every bond dimension]
+\label{thm:tensor-rnn-strict-dim}
+\lean{RigorousNN.Autoregressive.TensorRNN.card_le_of_triangular, RigorousNN.Autoregressive.TensorRNN.exists_raw_eq_affine, RigorousNN.Autoregressive.TensorRNN.card_le_of_oneRow, RigorousNN.Autoregressive.TensorRNN.card_le_of_twoDim, RigorousNN.Autoregressive.TensorRNN.dotNet, RigorousNN.Autoregressive.TensorRNN.eqNet, RigorousNN.Autoregressive.TensorRNN.sumNet, RigorousNN.Autoregressive.TensorRNN.dotNet_amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.eqNet_amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.sumNet_amplitude_eq_zero_iff, RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS_of_dim, RigorousNN.Autoregressive.TensorRNN.exists_twoDim_ne_oneRow_of_dim, RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_ne_twoDim_of_dim}
+\leanok
+\uses{def:tensor-rnn,thm:tensor-rnn}
+Let $\chi \ge 1$, let the weights $\eta$ be nonnegative, and let the memories not be normalized.
+\begin{enumerate}
+  \item On $2(\chi + 1)$ spins there is a 1D MPS-RNN of bond dimension $\chi$ whose wave function is not an MPS of bond dimension $\chi$.
+  \item On the lattice with two rows of length $\chi + 3$ there is a 2D MPS-RNN of bond dimension $\chi$ whose wave function is not that of a 1D MPS-RNN of bond dimension $\chi$.
+  \item On the lattice with two rows of length $\chi + 4$ there is a tensor-RNN of bond dimension $\chi$ whose wave function is not that of a 2D MPS-RNN of bond dimension $\chi$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) Let the memory be the partial sum $1 + \sum_{t' \le t} \gamma_{t'} \sigma_{t'}$ with integers $\gamma$. The wave function vanishes if one of the partial sums is $0$. For $m = \chi + 1$ and $\gamma = (2^{t+1} - 2)_{t < m}, (-2^{l})_{l < m}$, take the prefixes with one spin $1$ at $i$ and the suffixes with one spin $0$ at $j$. The matrix of the amplitudes is triangular with a nonzero diagonal, so its rank is $m > \chi$.
+
+For (2) and (3), suppose that the last spin after the prefix $a_i$ and the suffix $b_j$ can be $1$ exactly if $i = j$, for $i, j \le M$. In a 1D MPS-RNN the last update is an affine function of the memory $h(a_i)$ at the cut, for fixed $b_j$. So there are affine functions $f_j$ with $f_j(h(a_i)) = 0$ exactly for $i \ne j$, and $M \le \chi + 1$. By Theorem~\ref{thm:tensor-rnn} a 2D MPS-RNN with rows of length $L$ has $M \le L \chi + 1$. Now let $a$ and $b$ be the first $L - 1$ spins of the two rows that are above each other. (2) The memory $1 + \sum_r a_r b_r$ is computed by a 2D MPS-RNN, and the last spin can be $1$ if the sum is not $0$. The unit vectors give $M = L - 1 = \chi + 2$. (3) The memory $1 + \prod_r [a_r = b_r]$ is computed by a tensor-RNN, and the last spin can be $1$ if $a = b$. This gives $M = 2^{L-1} = 2^{\chi + 3} > (\chi + 4) \chi + 1$.
+\end{proof}
+
+\begin{theorem}[MPS-RNNs with volume-law entanglement]
+\label{thm:mps-rnn-volume-law}
+\lean{RigorousNN.Autoregressive.TensorRNN.stackNet, RigorousNN.Autoregressive.TensorRNN.stack, RigorousNN.Autoregressive.TensorRNN.stackNet_amplitude, RigorousNN.Autoregressive.TensorRNN.mirrorState, RigorousNN.Autoregressive.TensorRNN.tendsto_prod_stackProb, RigorousNN.Autoregressive.TensorRNN.tendsto_traceEntropy, RigorousNN.Autoregressive.TensorRNN.oneRow_volumeLaw, RigorousNN.Autoregressive.TensorRNN.twoDim_volumeLaw}
+\leanok
+\uses{def:tensor-rnn,thm:tensor-rnn}
+Let $\delta > 0$.
+\begin{enumerate}
+  \item For every $m$ there is a 1D MPS-RNN of bond dimension $3$ on $2m$ spins for which the entropy of the first $m$ spins is larger than $m \log 2 - \delta$.
+  \item For every even $L \ge 2$ there is a 2D MPS-RNN of bond dimension $3$ on the $L \times L$ lattice for which the entropy of the first $L/2$ rows is larger than $\frac{L^2}{2} \log 2 - \delta$.
+\end{enumerate}
+The networks have $v = 0$ and $\eta = 1$, and the memories may be normalized or not. So the statement of~\cite{Wu2023} that the entropy of a 2D MPS-RNN with fixed $\chi$ is $O(\log L)$ is false.
+\end{theorem}
+\begin{proof}
+\leanok
+The memory is a multiple of $(1, x, *)$, where $x$ is a stack. For $t < m$ the two spins have almost equal probabilities, and $x$ becomes $\sigma + \varepsilon x$. For $t \ge m$ the probabilities of $1$ and $0$ are nearly proportional to $x^2$ and $(1-x)^2$, and $x$ becomes $(x - \sigma)/\varepsilon$. As long as the popped spins are the stored ones, $x$ is close to the last spin that is still stored. So for $\varepsilon \to 0$ the wave function tends to $2^{-m/2}$ if the second half is the reverse of the first one and to $0$ otherwise. The reduced density matrix of this limit is $2^{-m}$ times the identity, and the entropy is continuous on density matrices. (2) follows from (1) and Theorem~\ref{thm:tensor-rnn}(2).
+\end{proof}
+
 \section{Exact causal Transformer quantum states with one attention head}
 
 \begin{definition}[BOS-prepended causal Transformer quantum state]
@@ -380,7 +433,7 @@ For (1), each complex sum splits linearly across the four nonnegative components
 
 \begin{theorem}[Neural tensor contraction theorem and fidelity corollary]
 \label{thm:ntc-theorem1}
-\lean{RigorousNN.NTC.logPolarReadoutNet_isReLUOrSoftplus, RigorousNN.NTC.exists_softplus_logPolarReadoutNet, RigorousNN.NTC.complexAC_to_softplus_nqs_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity, RigorousNN.NTC.ArithCircuit.exists_eval_gt_numEdges_mul_maxWeight_pow}
+\lean{RigorousNN.NTC.logPolarReadoutNet_isReLUOrSoftplus, RigorousNN.NTC.SizeBound, RigorousNN.NTC.exists_softplus_logPolarReadoutNet, RigorousNN.NTC.complexAC_to_softplus_nqs_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity_of_bound, RigorousNN.NTC.complexAC_to_softplus_nqs_fidelity, RigorousNN.NTC.ArithCircuit.exists_eval_gt_numEdges_mul_maxWeight_pow}
 \leanok
 \uses{thm:ntc-fidelity,thm:ntc-readout,thm:nn-softplus}
 Let $c : \C^a \to \C$ be a complex arithmetic circuit (with nonempty sum rows) of depth $L$, $n$ gates, $m$ edges, $r_{\mathrm{sum}}$ sum rows, and maximum fan-in $F$, and let $S \subset \C^a$ be a finite input set on which $|\operatorname{Re} c(z)|, |\operatorname{Im} c(z)| \ge f_{\min} > 0$ and the four split outputs are bounded by $B \ge f_{\min}$. Set $Q = 24\bigl(1 + \log((B + 1)/f_{\min})\bigr)/\varepsilon$ and $K = \log_2(12 Q) + 1$. Then for every $\varepsilon \in (0, 1]$, there exist a finite cutoff $\eta > 0$ and a pure softplus feedforward layer $\ell : \R^{4a} \to \R^2$ satisfying~\cite[Theorem~1]{Sharir2022}
@@ -408,7 +461,7 @@ Compose the finite-cutoff perturbed softplus network of Theorem~\ref{thm:ntc-rea
 
 \begin{theorem}[Sequential and $O(\log N)$-depth parallel MPS compilation into softplus NQS]
 \label{thm:ntc-mps-corollaries}
-\lean{RigorousNN.NTC.mpsSeqCircuit, RigorousNN.NTC.mpsSeqCircuit_eval, RigorousNN.NTC.mps_sequential_softplus_nqs, RigorousNN.NTC.mpsParCircuit, RigorousNN.NTC.mpsParCircuit_eval, RigorousNN.NTC.mps_parallel_log_depth_softplus_nqs}
+\lean{RigorousNN.NTC.logState, RigorousNN.NTC.mpsSeqCircuit, RigorousNN.NTC.mpsSeqCircuit_eval, RigorousNN.NTC.mps_sequential_softplus_nqs, RigorousNN.NTC.mpsParCircuit, RigorousNN.NTC.mpsParCircuit_eval, RigorousNN.NTC.mps_parallel_log_depth_softplus_nqs}
 \leanok
 \uses{thm:ntc-theorem1,thm:mps-trnn-exact}
 Let $\psi$ be an open-boundary Matrix Product State on $N \ge 1$ sites of local dimension $d \ge 1$ and bond dimension $\chi \ge 1$ satisfying $|\operatorname{Re}\psi(v)|, |\operatorname{Im}\psi(v)| \ge f_{\min} > 0$ on all $v \in \{0, \dots, d-1\}^N$, and let $\varepsilon \in (0, 1]$. Encoding each configuration $v$ via one-hot site vectors yields two pure softplus neural quantum states achieving uniform complex log-error at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$~\cite[Corollary~2]{Sharir2022}:
@@ -420,6 +473,27 @@ Let $\psi$ be an open-boundary Matrix Product State on $N \ge 1$ sites of local 
 \begin{proof}
 \leanok
 Build explicit complex arithmetic circuits over the $Nd$ one-hot site inputs that evaluate the MPS amplitude identically on $\{0, \dots, d-1\}^N$: a left-to-right vector-matrix chain of depth $3N$ and at most $(d + 5) N \chi^2$ edges for the sequential contraction, and a balanced binary tree of $\chi \times \chi$ matrix multiplications of depth $3(\lceil \log_2 N \rceil + 1)$ and at most $N (d + 5\chi) \chi^2$ edges for the parallel contraction. Applying Theorem~\ref{thm:ntc-theorem1} to each circuit yields both pure softplus networks and their fidelity bounds.
+\end{proof}
+
+\begin{theorem}[Circuits in the linear domain: logarithmic depth for every bond dimension]
+\label{thm:ntc-linear-domain}
+\lean{RigorousNN.NTC.SoftplusLimit, RigorousNN.NTC.SoftplusLimit.seq, RigorousNN.NTC.tendsto_softplus_second_difference, RigorousNN.NTC.mulNet, RigorousNN.NTC.tendsto_mulNet, RigorousNN.NTC.softplusLimit_prod, RigorousNN.NTC.ArithCircuit.mulDepth, RigorousNN.NTC.ArithCircuit.softplusLimit_eval, RigorousNN.NTC.logAbsNet, RigorousNN.NTC.logAbsNet_approx, RigorousNN.NTC.linearReadout, RigorousNN.NTC.linearReadout_approx, RigorousNN.NTC.logPolarTower_approx, RigorousNN.NTC.complexAC_to_softplus_linear, RigorousNN.NTC.mpsParCircuit_mulDepth_le, RigorousNN.NTC.mps_softplus_linear}
+\leanok
+\uses{thm:ntc-readout,thm:nn-softplus,thm:mps-trnn-exact}
+Let $c : \C^a \to \C$ be a complex arithmetic circuit with $n$ gates and $m$ edges. Let $l_\times$ be its depth when a product of $k$ factors counts $\lceil \log_2 k \rceil$ and a sum counts $0$. Let $S$ be a finite set on which $f \le |\operatorname{Re} c|, |\operatorname{Im} c| \le B$ with $f > 0$. For every $\varepsilon \in (0, 1]$ there is a softplus network $\ell : \R^{4a} \to \R^2$ with
+\[
+  \operatorname{depth}(\ell) \le l_\times + 4, \qquad
+  \operatorname{edges}(\ell) \le 16 (80 m + n) + \frac{1008 \log(B/f) + 1680}{\varepsilon},
+\]
+and $|\ell_0(\operatorname{enc}(z)) + i \ell_1(\operatorname{enc}(z)) - \log c(z)| \le \varepsilon$ on $S$. In particular, a matrix product state on $N$ sites with $f \le |\operatorname{Re} \psi|, |\operatorname{Im} \psi| \le B$ is a softplus neural quantum state of depth $\lceil \log_2 N \rceil + 4$ with fidelity at least $1 - \varepsilon^2$. The depth does not depend on the bond dimension or on $\varepsilon$. The weights are not bounded here.
+\end{theorem}
+\begin{proof}
+\leanok
+The network computes the values of the circuit and not their logarithms. Sums are dense layers. For products, let $\sigma$ be the softplus function. The bounds $1 + s^2/2 \le \cosh s \le e^{s^2/2}$ give
+\[
+  \frac{\sigma(ht) + \sigma(-ht) - 2 \log 2}{h^2} = \frac{2}{h^2} \log\cosh\frac{ht}{2} \to \frac{t^2}{4} \qquad (h \to 0),
+\]
+and $xy = \frac14 (x+y)^2 - \frac14 (x-y)^2$. So four softplus units compute a product with an arbitrarily small error, and the size of the network does not depend on this error. The set $S$ is finite and the layers are continuous, so the errors at the output can be made smaller than any given number. The readout computes the logarithms of $|\operatorname{Re} z|$ and $|\operatorname{Im} z|$ in one layer by interpolation on the grid $f e^{k \varepsilon/12}$, which has $O(\log(B/f)/\varepsilon)$ points in $[f, B]$. The rest of the readout is that of Theorem~\ref{thm:ntc-readout}(2). The parallel contraction of a matrix product state has $\lceil \log_2 N \rceil$ levels, each with one product.
 \end{proof}
 
 \begin{theorem}[Depth-$1$ softplus NQS volume-law separation from MPS and PEPS]
@@ -452,10 +526,10 @@ For each cut $k \in \{0, \dots, n\}$, let $V_k \subset \C^{d^{n-k}}$ be the comp
 
 \begin{theorem}[End-to-end neural quantum states for 1D gapped local Hamiltonian ground states]
 \label{thm:chain-ground-state-nqs}
-\lean{RigorousNN.NTC.obcChainTensor_to_openMPS_eval, RigorousNN.NTC.isOpenMPS_to_openMPS, RigorousNN.NTC.openMPS_to_dbm, RigorousNN.NTC.openMPSAddConst_eval, RigorousNN.NTC.exists_mem_Ioo_dist_ge_of_finset, RigorousNN.NTC.openMPS_exists_nonvanishing_shift_unit, RigorousNN.NTC.fidelity_ge_one_sub_sq_of_normalized_dist_le, RigorousNN.NTC.fidelity_ge_one_sub_sq_of_unit_dist_le, RigorousNN.NTC.mpsSeqCircuit_splitComplex_le, RigorousNN.NTC.mpsParCircuit_splitComplex_le, RigorousNN.NTC.splitComplexOutBound_mpsSeqCircuit_le, RigorousNN.NTC.splitComplexOutBound_mpsParCircuit_le, RigorousNN.NTC.softplusMPSLogScale, RigorousNN.NTC.unitOpenMPS_softplus_nqs_parallel, RigorousNN.NTC.unitOpenMPS_softplus_nqs_sequential, RigorousNN.NTC.gapped_1d_chain_polynomial_openMPS, RigorousNN.NTC.gapped_1d_chain_polynomial_relu, RigorousNN.NTC.gapped_1d_chain_polynomial_tensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_arTensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_dbm, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_sequential}
+\lean{RigorousNN.NTC.NearUpToPhase, RigorousNN.NTC.obcChainTensor_to_openMPS_eval, RigorousNN.NTC.isOpenMPS_to_openMPS, RigorousNN.NTC.openMPS_to_dbm, RigorousNN.NTC.openMPSAddConst_eval, RigorousNN.NTC.exists_mem_Ioo_dist_ge_of_finset, RigorousNN.NTC.openMPS_exists_nonvanishing_shift_unit, RigorousNN.NTC.fidelity_ge_one_sub_sq_of_normalized_dist_le, RigorousNN.NTC.fidelity_ge_one_sub_sq_of_unit_dist_le, RigorousNN.NTC.mpsSeqCircuit_splitComplex_le, RigorousNN.NTC.mpsParCircuit_splitComplex_le, RigorousNN.NTC.splitComplexOutBound_mpsSeqCircuit_le, RigorousNN.NTC.splitComplexOutBound_mpsParCircuit_le, RigorousNN.NTC.softplusMPSLogScale, RigorousNN.NTC.unitOpenMPS_softplus_nqs_parallel, RigorousNN.NTC.unitOpenMPS_softplus_nqs_sequential, RigorousNN.NTC.gapped_1d_chain_polynomial_openMPS, RigorousNN.NTC.gapped_1d_chain_polynomial_relu, RigorousNN.NTC.gapped_1d_chain_polynomial_tensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_arTensorialRNN, RigorousNN.NTC.gapped_1d_chain_polynomial_dbm, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_sequential, RigorousNN.NTC.unitOpenMPS_softplus_nqs_log_depth, RigorousNN.NTC.gapped_1d_chain_softplus_nqs_log_depth}
 \leanok
-\uses{thm:mps-exact-relu,thm:mps-trnn-exact,thm:right-canonical-mps-ar,thm:gd-tns-dbm,thm:ntc-mps-corollaries}
-Let $H$ be a Hermitian range-$R$ chain Hamiltonian on $L \ge 1$ sites of local dimension $d \ge 1$ with term norms bounded by $J \ge 0$, spectral gap $\Delta > 0$, and unique normalized ground state $|\Omega\rangle$. Set $C(R, J, \Delta)$ and $c(R, J, \Delta)$ to be the explicit area-law bond prefactor and exponent from \texttt{TNLean}, which also depend on $d$. Items (1)--(4) are for $d = 2$ and item (5) is for every $d$. Then unconditionally for every $\varepsilon \in (0, 1]$, letting $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$, $|\Omega\rangle$ is approximated within Euclidean norm $\varepsilon$ (and quantum state fidelity at least $1 - \varepsilon^2$) by:
+\uses{thm:mps-exact-relu,thm:mps-trnn-exact,thm:right-canonical-mps-ar,thm:gd-tns-dbm,thm:ntc-mps-corollaries,thm:ntc-linear-domain}
+Let $H$ be a Hermitian range-$R$ chain Hamiltonian on $L \ge 1$ sites of local dimension $d \ge 1$ with term norms bounded by $J \ge 0$, spectral gap $\Delta > 0$, and unique normalized ground state $|\Omega\rangle$. Set $C(R, J, \Delta)$ and $c(R, J, \Delta)$ to be the explicit area-law bond prefactor and exponent from \texttt{TNLean}, which also depend on $d$. Items (1)--(4) are for $d = 2$, and items (5) and (6) are for every $d$. Then unconditionally for every $\varepsilon \in (0, 1]$, letting $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$, $|\Omega\rangle$ is approximated within Euclidean norm $\varepsilon$ (and quantum state fidelity at least $1 - \varepsilon^2$) by:
 \begin{enumerate}
   \item a pair of native depth-$L$ $\ReLU$ multilayer perceptrons (for real and imaginary parts) of width at most $L + 4 D$;
   \item a one-dimensional linear tensorial RNN of hidden dimension $D$;
@@ -465,12 +539,13 @@ Let $H$ be a Hermitian range-$R$ chain Hamiltonian on $L \ge 1$ sites of local d
   \[
     K = 1 + \log_2\Bigl(\tfrac{2304}{\varepsilon}\bigl(6 + (3L + 1)\log(8d(D + 1)) + \log(2/\varepsilon)\bigr)\Bigr) = O\bigl(\log(L/\varepsilon)\bigr),
   \]
-  giving depth $O(\log^2(L/\varepsilon))$ from the parallel contraction, depth $O(L\log(L/\varepsilon) + \log^2(L/\varepsilon))$ from the sequential one, and explicit neuron and edge counts $\operatorname{poly}(L, 1/\varepsilon)$, with no unquantified existential parameters.
+  giving depth $O(\log^2(L/\varepsilon))$ from the parallel contraction, depth $O(L\log(L/\varepsilon) + \log^2(L/\varepsilon))$ from the sequential one, and explicit neuron and edge counts $\operatorname{poly}(L, 1/\varepsilon)$, with no unquantified existential parameters; and
+  \item a softplus network of depth $\lceil \log_2 L \rceil + 4$ with $\operatorname{poly}(L, 1/\varepsilon)$ edges, with the errors of item (5)~\cite[Corollary~3]{Sharir2022}.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-The one-dimensional area-law approximation theorem of \texttt{TNLean} yields a normalized open-boundary MPS $|\Phi\rangle$ with bond dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and $\|\Phi - \Omega\|_2 \le \varepsilon$, hence fidelity $F(\Omega, \Phi) \ge 1 - \varepsilon^2$. Zero-padding converts $|\Phi\rangle$ identically into a uniform-bond open MPS. Applying Theorem~\ref{thm:mps-exact-relu} gives~(1), Theorem~\ref{thm:mps-trnn-exact} gives~(2), Theorem~\ref{thm:right-canonical-mps-ar}(1) gives~(3), and contracting the boundary vectors into sites $0$ and $L - 1$ before invoking Theorem~\ref{thm:gd-tns-dbm} on the $L - 1$ internal virtual bonds gives~(4). For~(5), take MPS error $\varepsilon/2$, right-canonicalize $|\Phi\rangle$ via Theorem~\ref{thm:right-canonical-mps-ar}(2) so every tensor entry has modulus at most $1$, and add a rank-$1$ constant shift chosen by quantitative pigeonhole within $\ell^2$ distance $\varepsilon/8$, which preserves entrywise modulus at most $1$ while guaranteeing $|\operatorname{Re}\Phi'(v)|, |\operatorname{Im}\Phi'(v)| \ge f_{\min} = \varepsilon / (64 \cdot 4^L)$ on all $2^L$ basis states. Structural induction on both \texttt{mpsParCircuit} and \texttt{mpsSeqCircuit} bounds every four-component split output by $B \le (16(D + 1))^{L + 1}$, so $\log((B+1)/f_{\min})$ is linear in $L$ and $\log_2(12 Q) + 1 \le K$; combining the shift error with fidelity at least $1 - (\varepsilon/8)^2$ yields normalized $\ell^2$ phase distance at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$.
+The one-dimensional area-law approximation theorem of \texttt{TNLean} yields a normalized open-boundary MPS $|\Phi\rangle$ with bond dimension $D \le C(R, J, \Delta)(L/\varepsilon)^{c(R, J, \Delta)}$ and $\|\Phi - \Omega\|_2 \le \varepsilon$, hence fidelity $F(\Omega, \Phi) \ge 1 - \varepsilon^2$. Zero-padding converts $|\Phi\rangle$ identically into a uniform-bond open MPS. Applying Theorem~\ref{thm:mps-exact-relu} gives~(1), Theorem~\ref{thm:mps-trnn-exact} gives~(2), Theorem~\ref{thm:right-canonical-mps-ar}(1) gives~(3), and contracting the boundary vectors into sites $0$ and $L - 1$ before invoking Theorem~\ref{thm:gd-tns-dbm} on the $L - 1$ internal virtual bonds gives~(4). For~(5), take MPS error $\varepsilon/2$, right-canonicalize $|\Phi\rangle$ via Theorem~\ref{thm:right-canonical-mps-ar}(2) so every tensor entry has modulus at most $1$, and add a rank-$1$ constant shift chosen by quantitative pigeonhole within $\ell^2$ distance $\varepsilon/8$, which preserves entrywise modulus at most $1$ while guaranteeing $|\operatorname{Re}\Phi'(v)|, |\operatorname{Im}\Phi'(v)| \ge f_{\min} = \varepsilon / (64 \cdot 4^L)$ on all $2^L$ basis states. Structural induction on both \texttt{mpsParCircuit} and \texttt{mpsSeqCircuit} bounds every four-component split output by $B \le (16(D + 1))^{L + 1}$, so $\log((B+1)/f_{\min})$ is linear in $L$ and $\log_2(12 Q) + 1 \le K$; combining the shift error with fidelity at least $1 - (\varepsilon/8)^2$ yields normalized $\ell^2$ phase distance at most $\varepsilon$ and fidelity at least $1 - \varepsilon^2$. For~(6), apply Theorem~\ref{thm:ntc-linear-domain} to the same shifted state with $B = 2$.
 \end{proof}
 
 \begin{theorem}[End-to-end neural quantum states for quasi-1D bounded-width strip ground states]

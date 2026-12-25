@@ -93,11 +93,23 @@ lemma sum_prob_mul_gradP (m : AttentionAddr N d X → ℝ) (dO : Fin N → Fin d
   rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => by ring
 
+/-- The output is an average with softmax weights over the visible keys, with the dropout factors in
+the values. -/
+lemma out_eq_softAvg (m : AttentionAddr N d X → ℝ) (i : Fin N) (c : Fin d) :
+    σ.out m i c = softAvg (fun j => σ.scale * scoreOf m i j) (fun j c => σ.drop i j * m (.v j c))
+      (Finset.univ.filter fun j => σ.mask i j) c := by
+  simp only [out, prob, expScore, softAvg, Finset.sum_filter, Finset.sum_div]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  split_ifs <;> ring
+
+/-- Attention without scale, mask and dropout. -/
+def plain (N : ℕ) : AttentionScheme N := ⟨1, fun _ _ => true, fun _ _ => 1⟩
+
 /-- Without scale, mask and dropout the output is `softmax (Q Kᵀ) V`. -/
-lemma out_eq_attentionOut (m : AttentionAddr N d X → ℝ) (i : Fin N) :
-    (⟨1, fun _ _ => true, fun _ _ => 1⟩ : AttentionScheme N).out m i = attentionOut m i := by
+lemma plain_out (m : AttentionAddr N d X → ℝ) (i : Fin N) :
+    (plain N).out m i = attentionOut m i := by
   ext c
-  simp [out, prob, expScore, attentionOut, softAvg, Finset.sum_div, div_mul_eq_mul_div]
+  simp [plain, out, prob, expScore, attentionOut, softAvg, Finset.sum_div, div_mul_eq_mul_div]
 
 variable [Fintype X]
 

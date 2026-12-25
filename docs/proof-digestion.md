@@ -431,6 +431,12 @@ natively on `RigorousNN.NN.Layer` (`Layer.IsSoftplus` and `Layer.toSoftplus`).
     has depth $O(\log N \log \chi)$; the readout adds $O(\log^2(\log(B/f_{\min})/\varepsilon))$
     layers and $O(\log(1/\varepsilon)\sqrt{1/\varepsilon})$ neurons, so $\sqrt{1/\varepsilon}$
     enters the size and not the depth.
+  - In the linear domain (`RigorousNN/NTC/LinearDomain.lean`) sums are dense layers, and a product
+    is the limit of four softplus units, by the second difference
+    $(\sigma(ht) + \sigma(-ht) - 2\ln 2)/h^2 \to t^2/4$. The size of the network does not depend
+    on the accuracy, so cancellations and small amplitudes cost only large weights. One layer
+    of $O(\ln(B/f_{\min})/\varepsilon)$ units interpolates the logarithm at the end. The depth is
+    the number of levels of products plus $4$, which is $\lceil\log_2 N\rceil + 4$ for an MPS.
   - Corollary 4 realizes volume-law NQS directly as native `Layer.IsSoftplus`
     networks (using `log(1 + exp(θ)) = softplus(θ)` or `toSoftplus` on ReLU
     graph states), separating `IsSoftplus` NQS from MPS.
@@ -478,7 +484,9 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
        all split outputs by $B \le (8d(D + 1))^{L + 1}$, eliminating all
        unquantified parameters. The bisection readout sees only
        $\log\log(B/f_{\min})$, so the depth is $O(\log^2(L/\varepsilon))$ in the
-       parallel case, with neuron counts $\operatorname{poly}(L, 1/\varepsilon)$.
+       parallel case, with neuron counts $\operatorname{poly}(L, 1/\varepsilon)$. The contraction
+       in the linear domain has depth $\lceil\log_2 L\rceil + 4$
+       (`gapped_1d_chain_softplus_nqs_log_depth`).
 - **Quasi-1D bounded-width strips (`RigorousNN/NTC/StripGroundState.lean`)**:
   - Lifts `TNLean.MPS.AreaLaw.exists_stripMPS_norm_sub_le` on rectangular
     strips $L \times w$ ($L, w \ge 1$) into end-to-end ReLU FNN, exact

@@ -179,13 +179,14 @@ snake ordering. The matrices act on the memory above at the beginning of a row a
 memory of the row elsewhere. -/
 theorem exists_snake_of_oneRow {n : ℕ} (net : TensorRNN n ι) (hL : 0 < L)
     (N : (Fin 2 → ι → ℂ) → ℝ) : ∃ net' : TensorRNN L ι, net'.T = 0 ∧
-      ∀ v, net'.amplitude N n v = net.amplitude N n v := by
+      net'.bias = net.bias ∧ net'.η = net.η ∧
+        ∀ v, net'.amplitude N n v = net.amplitude N n v := by
   let net' : TensorRNN L ι :=
     { net with
       T := 0
       Mx := fun t σ => if t = 0 ∨ t % L ≠ 0 then net.Mx t σ else 0
       My := fun t σ => if t % L = 0 then net.Mx t σ else 0 }
-  refine ⟨net', rfl, fun v => ?_⟩
+  refine ⟨net', rfl, rfl, rfl, fun v => ?_⟩
   have hraw : ∀ t < n, net'.raw N v t = net.raw N v t := by
     intro t
     induction t using Nat.strong_induction_on with

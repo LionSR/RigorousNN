@@ -852,13 +852,17 @@ noncomputable def readoutPhaseTower (εAtan : ℝ) : Layer 4 1 :=
     Layer.par (signedBitMulNet (Real.pi / 2 + 1)) Layer.identity ⨟
     Layer.dense (fun (_ : Fin 1) => ![1, Real.pi]) 0
 
+/-- Second half of the log-polar readout: maps `(l_re, l_im, b_re, b_im)` to approximations of
+`(log ‖z‖, arg z)`. -/
+noncomputable def logPolarTower (ε : ℝ) : Layer 4 2 :=
+  Layer.concat readoutModulusTower (readoutPhaseTower (ε / 6))
+
 /-- **Combined log-polar readout network (`Layer 4 2`).** Maps four signed log-magnitudes
 `(o_{re,+}, o_{re,-}, o_{im,+}, o_{im,-})` encoding
 `z = ⟨exp o_{re,+} - exp o_{re,-}, exp o_{im,+} - exp o_{im,-}⟩` to `(g₁, g₂)` approximating
 `(log ‖z‖, arg z)` within `ε / 2` in each coordinate (and `ε` in `ℂ`). -/
 noncomputable def logPolarReadoutNet (fMin B ε : ℝ) : Layer 4 2 :=
-  readoutStageA (fMin / B) (ε / 6) ⨟
-    Layer.concat readoutModulusTower (readoutPhaseTower (ε / 6))
+  readoutStageA (fMin / B) (ε / 6) ⨟ logPolarTower ε
 
 lemma readoutModulusTower_depth : readoutModulusTower.depth = 1 := rfl
 
@@ -885,7 +889,7 @@ lemma logPolarReadoutNet_depth (fMin B ε : ℝ) :
     (logPolarReadoutNet fMin B ε).depth =
       softplusInvBisectSteps (fMin / B) (ε / 6) *
         (softplusInvProdDepth (fMin / B) (ε / 6) + 3) + 5 := by
-  unfold logPolarReadoutNet readoutStageA
+  unfold logPolarReadoutNet readoutStageA logPolarTower
   change max (max (logAbsDiffNet (fMin / B) (ε / 6)).depth
       (logAbsDiffNet (fMin / B) (ε / 6)).depth)
       (0 + max (heavisideLayer (fMin / B / 2)).depth (heavisideLayer (fMin / B / 2)).depth) +
@@ -900,7 +904,7 @@ lemma logPolarReadoutNet_numNeurons (fMin B ε : ℝ) :
       2 * (softplusInvBisectSteps (fMin / B) (ε / 6) *
           (18 * softplusInvProdDepth (fMin / B) (ε / 6) + 21)) +
         2 * (Nat.ceil (Real.log (24 / ε) / Real.sqrt (ε / 6)) + 1) + 20 := by
-  unfold logPolarReadoutNet readoutStageA
+  unfold logPolarReadoutNet readoutStageA logPolarTower
   change (((logAbsDiffNet (fMin / B) (ε / 6)).numNeurons +
       (logAbsDiffNet (fMin / B) (ε / 6)).numNeurons) +
       (0 + ((heavisideLayer (fMin / B / 2)).numNeurons +
@@ -912,6 +916,22 @@ lemma logPolarReadoutNet_numNeurons (fMin B ε : ℝ) :
   rw [hdiv]
   omega
 
+lemma logPolarTower_numParams (ε : ℝ) :
+    (logPolarTower ε).numParams =
+      6 * (Nat.ceil (Real.log (24 / ε) / Real.sqrt (ε / 6)) + 1) + 102 := by
+  have hatan (δ : ℝ) : (atanExpNet δ).numParams =
+      6 * (Nat.ceil (Real.log (4 / δ) / Real.sqrt δ) + 1) + 23 := by
+    have hhalf (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).numParams = 3 * N + 8 := by
+      change 4 + 0 + 3 + (N * 1 + N + 0 + (1 * N + 1)) = _
+      ring
+    unfold atanExpNet
+    change 4 + ((atanExpHalfNet _ _).numParams + (atanExpHalfNet _ _).numParams) + 3 = _
+    rw [hhalf]
+    ring
+  change 13 + (5 + (atanExpNet (ε / 6)).numParams + (10 + 21) + 12 + (15 + 0) + 3) = _
+  rw [hatan, show (4 : ℝ) / (ε / 6) = 24 / ε by ring]
+  ring
+
 /-- Exact parameter count of `logPolarReadoutNet fMin B ε`. -/
 lemma logPolarReadoutNet_numParams (fMin B ε : ℝ) :
     (logPolarReadoutNet fMin B ε).numParams =
@@ -922,20 +942,11 @@ lemma logPolarReadoutNet_numParams (fMin B ε : ℝ) :
       (logAbsDiffNet xMin δ).numParams = (softplusInvCoreNet xMin δ).numParams + 31 := by
     change 6 + 0 + 3 + 8 + (3 + 0 + 0) + 8 + ((softplusInvCoreNet xMin δ).numParams + 0) + 3 = _
     ring
-  have hatan (δ : ℝ) : (atanExpNet δ).numParams =
-      6 * (Nat.ceil (Real.log (4 / δ) / Real.sqrt δ) + 1) + 23 := by
-    have hhalf (a : ℝ) (N : ℕ) : (atanExpHalfNet a N).numParams = 3 * N + 8 := by
-      change 4 + 0 + 3 + (N * 1 + N + 0 + (1 * N + 1)) = _
-      ring
-    unfold atanExpNet
-    change 4 + ((atanExpHalfNet _ _).numParams + (atanExpHalfNet _ _).numParams) + 3 = _
-    rw [hhalf]
-    ring
   unfold logPolarReadoutNet readoutStageA
   change (logAbsDiffNet (fMin / B) (ε / 6)).numParams +
       (logAbsDiffNet (fMin / B) (ε / 6)).numParams + (10 + (7 + 7)) +
-      (13 + (5 + (atanExpNet (ε / 6)).numParams + (10 + 21) + 12 + (15 + 0) + 3)) = _
-  rw [hmag, hatan, softplusInvCoreNet_numParams, show (4 : ℝ) / (ε / 6) = 24 / ε by ring]
+      (logPolarTower ε).numParams = _
+  rw [hmag, logPolarTower_numParams, softplusInvCoreNet_numParams]
   ring
 
 private lemma readoutStageA_eval (xMin εMag : ℝ) (o : Fin 4 → ℝ) :
@@ -1104,61 +1115,31 @@ private lemma readoutPhaseTower_eval (εAtan lre lim bre bim : ℝ) :
   change 1 * (signedBitMulNet (Real.pi / 2 + 1)).eval ![bSame, θ] 0 + Real.pi * qPi = _
   ring
 
-/-- **Main Log-Polar Readout Approximation Theorem (Appendix D.3 of Sharir–Shashua–Carleo 2022).**
-For any `0 < fMin ≤ B`, `0 < ε ≤ 1`, and signed-log input `o : Fin 4 → ℝ` encoding
-`z = signedLogComplex o` with `fMin ≤ |z.re|`, `fMin ≤ |z.im|`, and `exp (o i) ≤ B`,
-`logPolarReadoutNet fMin B ε` outputs `(g₁, g₂)` satisfying:
-* `|g₁ - Real.log ‖z‖| ≤ ε / 2`,
-* `|g₂ - Complex.arg z| ≤ ε / 2`,
-* `‖(g₁ + I * g₂) - (Real.log ‖z‖ + I * Complex.arg z)‖ ≤ ε`. -/
-theorem logPolarReadoutNet_approx {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fMin ≤ B)
-    (hε : 0 < ε) (hε1 : ε ≤ 1) {o : Fin 4 → ℝ}
-    (hre : fMin ≤ |(signedLogComplex o).re|)
-    (him : fMin ≤ |(signedLogComplex o).im|)
-    (hbound : ∀ i : Fin 4, Real.exp (o i) ≤ B) :
-    let g := (logPolarReadoutNet fMin B ε).eval o
-    let z := signedLogComplex o
+/-- **The second half of the log-polar readout.** From `log |z.re|` and `log |z.im|` up to `ε / 6`
+and the exact signs, `logPolarTower ε` gives `log ‖z‖` and `arg z` up to `ε / 2`. -/
+theorem logPolarTower_approx {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) {z : ℂ} (hre_ne : z.re ≠ 0)
+    (him_ne : z.im ≠ 0) {lre lim bre bim : ℝ} (hlre_err : |lre - Real.log (|z.re|)| ≤ ε / 6)
+    (hlim_err : |lim - Real.log (|z.im|)| ≤ ε / 6) (hbre_eq : bre = if 0 < z.re then 1 else 0)
+    (hbim_eq : bim = if 0 < z.im then 1 else 0) :
+    let g := (logPolarTower ε).eval ![lre, lim, bre, bim]
     |g 0 - Real.log ‖z‖| ≤ ε / 2 ∧
     |g 1 - Complex.arg z| ≤ ε / 2 ∧
     ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - ((Real.log ‖z‖ : ℂ) + Complex.I * (Complex.arg z : ℂ))‖ ≤
       ε := by
-  intro g z
-  have hB_pos : 0 < B := lt_of_lt_of_le hfMin hfB
-  set xMin : ℝ := fMin / B
-  have hxMin_pos : 0 < xMin := div_pos hfMin hB_pos
-  have hgap_re : xMin ≤ |o 0 - o 1| :=
-    abs_sub_ge_of_exp_sub_ge hfMin (hbound 0) (hbound 1) hre
-  have hgap_im : xMin ≤ |o 2 - o 3| :=
-    abs_sub_ge_of_exp_sub_ge hfMin (hbound 2) (hbound 3) him
-  have hre_ne : z.re ≠ 0 := by
-    intro h
-    rw [h, abs_zero] at hre
-    linarith
-  have him_ne : z.im ≠ 0 := by
-    intro h
-    rw [h, abs_zero] at him
-    linarith
-  set lre : ℝ := (logAbsDiffNet xMin (ε / 6)).eval ![o 0, o 1] 0
-  set lim : ℝ := (logAbsDiffNet xMin (ε / 6)).eval ![o 2, o 3] 0
-  set bre : ℝ := heavisideApprox (xMin / 2) (o 0 - o 1)
-  set bim : ℝ := heavisideApprox (xMin / 2) (o 2 - o 3)
+  intro g
   have hg0 : g 0 = lre + (1 / 2) * softplus (2 * lim - 2 * lre) := by
     change (Layer.concat readoutModulusTower (readoutPhaseTower (ε / 6))).eval
-      ((readoutStageA xMin (ε / 6)).eval o) (Fin.castAdd 1 0) = _
-    rw [readoutStageA_eval, Layer.eval_concat, Fin.append_left]
+      ![lre, lim, bre, bim] (Fin.castAdd 1 0) = _
+    rw [Layer.eval_concat, Fin.append_left]
     exact readoutModulusTower_eval lre lim bre bim
   have hg1 : g 1 =
       (signedBitMulNet (Real.pi / 2 + 1)).eval
         ![signGadgetNet.eval ![bre, bim] 0, (atanExpNet (ε / 6)).eval (fun _ => lim - lre) 0] 0 +
         Real.pi * signGadgetNet.eval ![bre, bim] 1 := by
     change (Layer.concat readoutModulusTower (readoutPhaseTower (ε / 6))).eval
-      ((readoutStageA xMin (ε / 6)).eval o) (Fin.natAdd 1 0) = _
-    rw [readoutStageA_eval, Layer.eval_concat, Fin.append_right]
+      ![lre, lim, bre, bim] (Fin.natAdd 1 0) = _
+    rw [Layer.eval_concat, Fin.append_right]
     exact readoutPhaseTower_eval (ε / 6) lre lim bre bim
-  have hlre_err : |lre - Real.log (|z.re|)| ≤ ε / 6 :=
-    logAbsDiffNet_approx hxMin_pos (by linarith) (by linarith) hgap_re
-  have hlim_err : |lim - Real.log (|z.im|)| ≤ ε / 6 :=
-    logAbsDiffNet_approx hxMin_pos (by linarith) (by linarith) hgap_im
   -- Slot 0: log-modulus error ≤ ε / 2
   have hmod : |g 0 - Real.log ‖z‖| ≤ ε / 2 := by
     rw [hg0, log_norm_eq_softplus hre_ne him_ne]
@@ -1191,24 +1172,6 @@ theorem logPolarReadoutNet_approx {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fM
               softplus (2 * Real.log |z.im| - 2 * Real.log |z.re|)| := by
             rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 1 / 2)]
       _ ≤ ε / 2 := by linarith
-  -- Exact sign bits bre, bim
-  have hbit : ∀ a b : ℝ, xMin ≤ |a - b| →
-      heavisideApprox (xMin / 2) (a - b) = if 0 < Real.exp a - Real.exp b then 1 else 0 := by
-    intro a b hab
-    have hhalf : 0 < xMin / 2 := half_pos hxMin_pos
-    by_cases hpos : 0 < Real.exp a - Real.exp b
-    · have hlt : b < a := Real.exp_lt_exp.mp (by linarith)
-      rw [abs_of_pos (sub_pos.mpr hlt)] at hab
-      simp only [hpos, ↓reduceIte]
-      exact heavisideApprox_eq_one hhalf (by linarith)
-    · have hne : a ≠ b := by
-        intro h; rw [h, sub_self, abs_zero] at hab; linarith
-      have hlt : a < b := lt_of_le_of_ne (Real.exp_le_exp.mp (by linarith)) hne
-      rw [abs_of_neg (sub_neg.mpr hlt), neg_sub] at hab
-      simp only [hpos, ↓reduceIte]
-      exact heavisideApprox_eq_zero hhalf (by linarith)
-  have hbre_eq : bre = if 0 < z.re then 1 else 0 := hbit (o 0) (o 1) hgap_re
-  have hbim_eq : bim = if 0 < z.im then 1 else 0 := hbit (o 2) (o 3) hgap_im
   have hbre_bit : bre = 0 ∨ bre = 1 := by
     rw [hbre_eq]; split_ifs <;> simp
   have hbim_bit : bim = 0 ∨ bim = 1 := by
@@ -1294,6 +1257,66 @@ theorem logPolarReadoutNet_approx {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fM
       _ ≤ ε / 2 + ε / 2 := add_le_add hmod harg
       _ = ε := by ring
   exact ⟨hmod, harg, hcomplex⟩
+
+/-- **Main Log-Polar Readout Approximation Theorem (Appendix D.3 of Sharir–Shashua–Carleo 2022).**
+For any `0 < fMin ≤ B`, `0 < ε ≤ 1`, and signed-log input `o : Fin 4 → ℝ` encoding
+`z = signedLogComplex o` with `fMin ≤ |z.re|`, `fMin ≤ |z.im|`, and `exp (o i) ≤ B`,
+`logPolarReadoutNet fMin B ε` outputs `(g₁, g₂)` satisfying:
+* `|g₁ - Real.log ‖z‖| ≤ ε / 2`,
+* `|g₂ - Complex.arg z| ≤ ε / 2`,
+* `‖(g₁ + I * g₂) - (Real.log ‖z‖ + I * Complex.arg z)‖ ≤ ε`. -/
+theorem logPolarReadoutNet_approx {fMin B ε : ℝ} (hfMin : 0 < fMin) (hfB : fMin ≤ B)
+    (hε : 0 < ε) (hε1 : ε ≤ 1) {o : Fin 4 → ℝ}
+    (hre : fMin ≤ |(signedLogComplex o).re|)
+    (him : fMin ≤ |(signedLogComplex o).im|)
+    (hbound : ∀ i : Fin 4, Real.exp (o i) ≤ B) :
+    let g := (logPolarReadoutNet fMin B ε).eval o
+    let z := signedLogComplex o
+    |g 0 - Real.log ‖z‖| ≤ ε / 2 ∧
+    |g 1 - Complex.arg z| ≤ ε / 2 ∧
+    ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - ((Real.log ‖z‖ : ℂ) + Complex.I * (Complex.arg z : ℂ))‖ ≤
+      ε := by
+  intro g z
+  have hB_pos : 0 < B := lt_of_lt_of_le hfMin hfB
+  set xMin : ℝ := fMin / B
+  have hxMin_pos : 0 < xMin := div_pos hfMin hB_pos
+  have hgap_re : xMin ≤ |o 0 - o 1| :=
+    abs_sub_ge_of_exp_sub_ge hfMin (hbound 0) (hbound 1) hre
+  have hgap_im : xMin ≤ |o 2 - o 3| :=
+    abs_sub_ge_of_exp_sub_ge hfMin (hbound 2) (hbound 3) him
+  have hre_ne : z.re ≠ 0 := by
+    intro h
+    rw [h, abs_zero] at hre
+    linarith
+  have him_ne : z.im ≠ 0 := by
+    intro h
+    rw [h, abs_zero] at him
+    linarith
+  change let g := (logPolarTower ε).eval ((readoutStageA xMin (ε / 6)).eval o)
+    |g 0 - Real.log ‖z‖| ≤ ε / 2 ∧ |g 1 - Complex.arg z| ≤ ε / 2 ∧
+      ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) -
+        ((Real.log ‖z‖ : ℂ) + Complex.I * (Complex.arg z : ℂ))‖ ≤ ε
+  -- Exact sign bits bre, bim
+  have hbit : ∀ a b : ℝ, xMin ≤ |a - b| →
+      heavisideApprox (xMin / 2) (a - b) = if 0 < Real.exp a - Real.exp b then 1 else 0 := by
+    intro a b hab
+    have hhalf : 0 < xMin / 2 := half_pos hxMin_pos
+    by_cases hpos : 0 < Real.exp a - Real.exp b
+    · have hlt : b < a := Real.exp_lt_exp.mp (by linarith)
+      rw [abs_of_pos (sub_pos.mpr hlt)] at hab
+      simp only [hpos, ↓reduceIte]
+      exact heavisideApprox_eq_one hhalf (by linarith)
+    · have hne : a ≠ b := by
+        intro h; rw [h, sub_self, abs_zero] at hab; linarith
+      have hlt : a < b := lt_of_le_of_ne (Real.exp_le_exp.mp (by linarith)) hne
+      rw [abs_of_neg (sub_neg.mpr hlt), neg_sub] at hab
+      simp only [hpos, ↓reduceIte]
+      exact heavisideApprox_eq_zero hhalf (by linarith)
+  rw [readoutStageA_eval]
+  exact logPolarTower_approx hε hε1 hre_ne him_ne
+    (logAbsDiffNet_approx hxMin_pos (by linarith) (by linarith) hgap_re)
+    (logAbsDiffNet_approx hxMin_pos (by linarith) (by linarith) hgap_im)
+    (hbit (o 0) (o 1) hgap_re) (hbit (o 2) (o 3) hgap_im)
 
 /-- The bisection inside `logPolarReadoutNet fMin B ε` takes `O(log(log(B / fMin) / ε))` steps,
 each with a product network of the same order of depth. -/

@@ -12,7 +12,7 @@
 
 \begin{document}
 \maketitle
-\gapnote{scope-restriction}{open}
+\gapnote{scope-restriction}{resolved}
 
 \section{The cited result}
 
@@ -23,24 +23,32 @@ Corollary~3 of~\cite{Sharir2022} concerns a Hamiltonian with a spectral gap on a
 \end{align}
 The source derives it from the approximation of ground states by matrix product states and from the parallel contraction of Corollary~2.
 
-\section{The formal theorem}
+\section{The argument of the source}
 
-For every $d \ge 1$ and $\varepsilon \in (0, 1]$ the formal theorem\footnote{\leanid{RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel} in \doclink{RigorousNN/NTC/ChainGroundState}. The interaction has range $R$ and terms of norm at most $J$, and the ground state is unique.} gives a softplus network with
+The argument does not give this depth. The bond dimension $\chi$ of the matrix product state is polynomial in $N/\varepsilon$. The parallel contraction has $O(\ln N)$ levels, and a level multiplies $\chi \times \chi$ matrices. Each entry of a product is a sum of $\chi$ terms, which Theorem~1 of the source computes in the logarithmic domain by a binary tree of softplus units of depth $O(\ln \chi)$. The total is $O(\ln N \ln \chi)$, which is $O(\ln^2 N)$ for fixed $\varepsilon$. Corollary~2 of the source hides the factor $\ln \chi$ in the symbol $\tilde O$, and Corollary~3 omits it.
+
+The networks of this construction are also formalized. Their depth is $O(\ln^2(N/\varepsilon))$.\footnote{\leanid{RigorousNN.NTC.gapped_1d_chain_softplus_nqs_parallel} in \doclink{RigorousNN/NTC/ChainGroundState}.}
+
+\section{The corollary holds}
+
+For every $N, d \ge 1$ and $\varepsilon \in (0, 1]$ there is a softplus network with
 \begin{align}
-  \text{depth } O\bigl(\ln^2 (N/\varepsilon)\bigr) \quad\text{and}\quad \operatorname{poly}(N, 1/\varepsilon) \text{ edges}
-  \tag{\path{formal}}
+  \text{depth at most } \lceil \log_2 N \rceil + 4 \quad\text{and}\quad \operatorname{poly}(N, 1/\varepsilon) \text{ edges.}
+  \tag{\path{gapped_1d_chain_softplus_nqs_log_depth}}
 \end{align}
-for $N \ge 2$. The error is the $\ell^2$ distance of the normalized states up to a phase. The implied constants depend on $d$, $R$, $J$ and the gap.
+The interaction has range $R$ and terms of norm at most $J$, and the ground state is unique. The error is the $\ell^2$ distance of the normalized states up to a phase. The polynomial depends on $d$, $R$, $J$ and the gap.\footnote{\leanid{RigorousNN.NTC.gapped_1d_chain_softplus_nqs_log_depth} in \doclink{RigorousNN/NTC/ChainGroundState}, from \leanid{RigorousNN.NTC.complexAC_to_softplus_linear} in \doclink{RigorousNN/NTC/LinearDomain}.} This implies the printed bound.
 
-\section{Comparison}
+The network computes the amplitude itself and takes the logarithm at the end. A sum is then a dense layer and has no depth. With $\sigma(t) = \ln(1 + e^t)$,
+\begin{align}
+  \frac{\sigma(ht) + \sigma(-ht) - 2 \ln 2}{h^2} \to \frac{t^2}{4} \qquad (h \to 0),
+\end{align}
+so four softplus units compute a product with an arbitrarily small error. Each level of the contraction costs one layer. The logarithm of the amplitude is interpolated by one layer with $O(\ln(1/f_{\min})/\varepsilon)$ units, where $f_{\min}$ is the smallest modulus of the real and imaginary parts, and $\ln(1/f_{\min}) = O(N + \ln(1/\varepsilon))$.
 
-The argument of the source gives the same dependence on $N$. The bond dimension $\chi$ of the matrix product state is polynomial in $N/\varepsilon$. The parallel contraction has $O(\ln N)$ levels, and a level multiplies $\chi \times \chi$ matrices. Each entry of a product is a sum of $\chi$ terms, which Theorem~1 of the source computes by a binary tree of softplus units of depth $O(\ln \chi)$. The total is $O(\ln N \ln \chi)$, which is $O(\ln^2 N)$ for fixed $\varepsilon$. Corollary~2 of the source hides the factor $\ln \chi$ in the symbol $\tilde O$, and Corollary~3 omits it.
-
-For fixed $N$ the formal depth is smaller than the printed one, since $\ln^2 (1/\varepsilon) = O(\sqrt{1/\varepsilon})$.
+The source works in the logarithmic domain because amplitudes are small and an approximation of them in the linear domain needs a very small error. Here a smaller error does not change the size of the network, but it needs larger weights. The formal theorem does not bound the weights, and Corollary~3 makes no statement about them.
 
 \section{Conclusion}
 
-The depth $O(\ln N)$ at fixed $\varepsilon$ is neither proved nor refuted. It needs another argument than the one in the source.
+Corollary~3 of~\cite{Sharir2022} is proved, with a depth that does not depend on $\varepsilon$. The proof is different from the one in the source.
 
 \bibliographystyle{alpha}
 \bibliography{../../blueprint/src/references}

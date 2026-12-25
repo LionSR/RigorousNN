@@ -299,6 +299,28 @@ private lemma exists_clog_margin {a : ℕ} (c : ArithCircuit ℂ a 1) (S : Finse
       (min_le_right _ _).trans (min_le_right _ _), fun z hz => ?_⟩
     exact False.elim (hS ⟨z, hz⟩)
 
+/-- The size of a softplus network that computes an arithmetic circuit and the logarithm of its
+output. The numbers `l`, `n` and `m` bound the part for the circuit. The other terms bound the
+readout with error `ε`, where `K` is the logarithm of a quantity of order `log (B / fMin) / ε`. -/
+structure SizeBound {a b : ℕ} (net : Layer a b) (l n m : ℕ) (K ε : ℝ) : Prop where
+  /-- The number of layers with activations. -/
+  depth : (net.depth : ℝ) ≤ l + (10 * K ^ 2 + 6 * K + 5)
+  /-- The number of activation units. -/
+  numNeurons : (net.numNeurons : ℝ) ≤
+    n + (360 * K ^ 2 + 84 * K + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24)
+  /-- The number of connections. -/
+  numEdges : (net.numEdges : ℝ) ≤
+    m + (5400 * K ^ 2 + 2580 * K + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732)
+
+lemma SizeBound.mono {a b : ℕ} {net : Layer a b} {l n m l' n' m' : ℕ} {K ε : ℝ}
+    (h : SizeBound net l n m K ε) (hl : l ≤ l') (hn : n ≤ n') (hm : m ≤ m') :
+    SizeBound net l' n' m' K ε :=
+  ⟨h.depth.trans (by gcongr), h.numNeurons.trans (by gcongr), h.numEdges.trans (by gcongr)⟩
+
+lemma SizeBound.mono_log {a b : ℕ} {net : Layer a b} {l n m : ℕ} {K K' ε : ℝ}
+    (h : SizeBound net l n m K ε) (hK : 0 ≤ K) (hK' : K ≤ K') : SizeBound net l n m K' ε :=
+  ⟨h.depth.trans (by gcongr), h.numNeurons.trans (by gcongr), h.numEdges.trans (by gcongr)⟩
+
 /-- **Theorem 1 of Sharir–Shashua–Carleo (2022) (explicit component bound).**
 Any complex arithmetic circuit `c : ArithCircuit ℂ a 1` with nonempty sum inputs whose output on
 a finite set `S` satisfies `fMin ≤ |(c.eval z 0).re|, |(c.eval z 0).im|` and split-component
@@ -316,15 +338,9 @@ theorem complexAC_to_softplus_nqs_of_bound {a : ℕ} (c : ArithCircuit ℂ a 1)
     ∃ (η : ℝ) (net : Layer (4 * a) 2),
       0 < η ∧
       net.IsSoftplus ∧
-      (net.depth : ℝ) ≤
-        ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) +
-          (10 * L ^ 2 + 6 * L + 5) ∧
-      (net.numNeurons : ℝ) ≤
-        ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) +
-          (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
-      (net.numEdges : ℝ) ≤
-        ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) +
-          (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
+      SizeBound net (3 * c.depth * Nat.clog 2 (4 * c.maxFanIn))
+        (116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates)
+        (696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates) L ε ∧
       ∀ z ∈ S,
         let g := net.eval (fun q => Real.log (encodeComplex z q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (c.eval z 0)‖ ≤ ε := by
@@ -378,7 +394,7 @@ theorem complexAC_to_softplus_nqs_of_bound {a : ℕ} (c : ArithCircuit ℂ a 1)
     linarith [div_le_div_of_nonneg_right hlog_le hlog2_pos.le]
   refine ⟨η, net, hη_pos,
     (((cR.perturbPos η).toSoftplusLayer_isSoftplus hcP_pos).seq
-      (reindexLayer_isSoftplus _)).seq hread_sp, ?_, ?_, ?_, ?_⟩
+      (reindexLayer_isSoftplus _)).seq hread_sp, ⟨?_, ?_, ?_⟩, ?_⟩
   · -- Depth bound
     have hbody_depth :
         body.depth ≤ 3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) :=
@@ -547,15 +563,9 @@ theorem complexAC_to_softplus_nqs {a : ℕ} (c : ArithCircuit ℂ a 1)
     ∃ (η : ℝ) (net : Layer (4 * a) 2),
       0 < η ∧
       net.IsSoftplus ∧
-      (net.depth : ℝ) ≤
-        ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) +
-          (10 * L ^ 2 + 6 * L + 5) ∧
-      (net.numNeurons : ℝ) ≤
-        ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) +
-          (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
-      (net.numEdges : ℝ) ≤
-        ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) +
-          (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
+      SizeBound net (3 * c.depth * Nat.clog 2 (4 * c.maxFanIn))
+        (116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates)
+        (696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates) L ε ∧
       ∀ z ∈ S,
         let g := net.eval (fun q => Real.log (encodeComplex z q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (c.eval z 0)‖ ≤ ε :=
@@ -577,15 +587,9 @@ theorem complexAC_to_softplus_nqs_fidelity_of_bound {α : Type*} [Fintype α] [N
     ∃ (η : ℝ) (net : Layer (4 * a) 2),
       0 < η ∧
       net.IsSoftplus ∧
-      (net.depth : ℝ) ≤
-        ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) +
-          (10 * L ^ 2 + 6 * L + 5) ∧
-      (net.numNeurons : ℝ) ≤
-        ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) +
-          (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
-      (net.numEdges : ℝ) ≤
-        ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) +
-          (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
+      SizeBound net (3 * c.depth * Nat.clog 2 (4 * c.maxFanIn))
+        (116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates)
+        (696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates) L ε ∧
       (∀ s : α,
         let g := net.eval (fun q => Real.log (encodeComplex (enc s) q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (c.eval (enc s) 0)‖ ≤ ε) ∧
@@ -604,14 +608,14 @@ theorem complexAC_to_softplus_nqs_fidelity_of_bound {α : Type*} [Fintype α] [N
     intro z hz r
     rcases Finset.mem_image.mp hz with ⟨s, _, rfl⟩
     exact hB s r
-  obtain ⟨η, net, hη, hsp, hdepth, hneurons, hedges, herr⟩ :=
+  obtain ⟨η, net, hη, hsp, hsize, herr⟩ :=
     complexAC_to_softplus_nqs_of_bound c hne S hfMin hfB hε hε1 hgapS hBS
   have hs_err : ∀ s : α,
       ‖((net.eval (fun q => Real.log (encodeComplex (enc s) q + η)) 0 : ℂ) +
           Complex.I * (net.eval (fun q => Real.log (encodeComplex (enc s) q + η)) 1 : ℂ)) -
         Complex.log (c.eval (enc s) 0)‖ ≤ ε := fun s =>
     herr (enc s) (Finset.mem_image_of_mem enc (Finset.mem_univ s))
-  refine ⟨η, net, hη, hsp, hdepth, hneurons, hedges, hs_err, ?_⟩
+  refine ⟨η, net, hη, hsp, hsize, hs_err, ?_⟩
   have hψ_eq : (fun s : α => Complex.exp (Complex.log (c.eval (enc s) 0))) =
       fun s => c.eval (enc s) 0 := by
     funext s
@@ -635,15 +639,9 @@ theorem complexAC_to_softplus_nqs_fidelity {α : Type*} [Fintype α] [Nonempty �
     ∃ (η : ℝ) (net : Layer (4 * a) 2),
       0 < η ∧
       net.IsSoftplus ∧
-      (net.depth : ℝ) ≤
-        ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) +
-          (10 * L ^ 2 + 6 * L + 5) ∧
-      (net.numNeurons : ℝ) ≤
-        ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) +
-          (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
-      (net.numEdges : ℝ) ≤
-        ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) +
-          (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
+      SizeBound net (3 * c.depth * Nat.clog 2 (4 * c.maxFanIn))
+        (116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates)
+        (696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates) L ε ∧
       (∀ s : α,
         let g := net.eval (fun q => Real.log (encodeComplex (enc s) q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (c.eval (enc s) 0)‖ ≤ ε) ∧
@@ -668,6 +666,13 @@ theorem complexAC_to_softplus_nqs_fidelity {α : Type*} [Fintype α] [Nonempty �
 wire `finProdFinEquiv (k, s)` receives `1` if `v k = s` and `0` otherwise. -/
 def mpsOneHot {N d : ℕ} (v : Fin N → Fin d) : Fin (N * d) → ℂ :=
   fun idx => if v (finProdFinEquiv.symm idx).1 = (finProdFinEquiv.symm idx).2 then 1 else 0
+
+/-- The wave function of a network that reads the logarithms of the one-hot vectors, with cutoff
+`η`, and returns the logarithm of the modulus and the phase. -/
+noncomputable def logState {N d : ℕ} (net : Layer (4 * (N * d)) 2) (η : ℝ) (v : Fin N → Fin d) :
+    ℂ :=
+  let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
+  Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))
 
 /-- The value of `mpsOneHot v` on the wire of site `i` and spin `s`. -/
 private lemma mpsOneHot_of_val {N d : ℕ} (v : Fin N → Fin d) {p : Fin (N * d)} {i : Fin N}
@@ -1422,22 +1427,13 @@ theorem mps_sequential_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ �
     ∃ (η : ℝ) (net : Layer (4 * (N * d)) 2),
       0 < η ∧
       net.IsSoftplus ∧
-      (net.depth : ℝ) ≤
-        ((9 * N * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) +
-          (10 * L ^ 2 + 6 * L + 5) ∧
-      (net.numNeurons : ℝ) ≤
-        ((N * (116 * d + 620) * χ ^ 2 : ℕ) : ℝ) +
-          (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
-      (net.numEdges : ℝ) ≤
-        ((N * (696 * d + 3720) * χ ^ 2 : ℕ) : ℝ) +
-          (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
+      SizeBound net (9 * N * Nat.clog 2 (4 * max 2 (max d χ)))
+        (N * (116 * d + 620) * χ ^ 2)
+        (N * (696 * d + 3720) * χ ^ 2) L ε ∧
       (∀ v : Fin N → Fin d,
         let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (mps.eval v)‖ ≤ ε) ∧
-      1 - ε ^ 2 ≤
-        fidelity mps.eval (fun v =>
-          let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-          Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))) := by
+      1 - ε ^ 2 ≤ fidelity mps.eval (logState net η) := by
   classical
   have : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
   let c := mpsSeqCircuit hN mps
@@ -1447,7 +1443,7 @@ theorem mps_sequential_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ �
       fMin ≤ |(c.eval (mpsOneHot v) 0).re| ∧ fMin ≤ |(c.eval (mpsOneHot v) 0).im| := fun v => by
     rw [mpsSeqCircuit_eval]
     exact hgap v
-  obtain ⟨η, net, hη, hsp, hdepth, hneurons, hedges, herr, hfid⟩ :=
+  obtain ⟨η, net, hη, hsp, hsize, herr, hfid⟩ :=
     complexAC_to_softplus_nqs_fidelity mpsOneHot c
       (mpsSeqCircuit_hasNonemptySumInputs hN hχ hd mps) hfMin hε hε1 hgapC
   have hcd : c.depth ≤ 3 * N := mpsSeqCircuit_depth_le hN mps
@@ -1468,23 +1464,10 @@ theorem mps_sequential_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ : 1 ≤ �
     calc _ ≤ 116 * ((d + 5) * N * χ ^ 2) + 4 * (4 * N * χ ^ 2 + 1) + 5 * (4 * N * χ ^ 2) := by
           gcongr
       _ ≤ N * (116 * d + 620) * χ ^ 2 := by linarith
-  refine ⟨η, net, hη, hsp, ?_, ?_, ?_, ?_, ?_⟩
-  · have hcast : ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) ≤
-        ((9 * N * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) :=
-      Nat.cast_le.mpr hdepth_nat
-    linarith
-  · have hcast : ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) ≤
-        ((N * (116 * d + 620) * χ ^ 2 : ℕ) : ℝ) :=
-      Nat.cast_le.mpr hneurons_nat
-    linarith
-  · have hcast : ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) ≤
-        ((N * (696 * d + 3720) * χ ^ 2 : ℕ) : ℝ) :=
-      Nat.cast_le.mpr (by linarith [hneurons_nat])
-    linarith
-  · intro v
-    have hv := herr v
-    rwa [mpsSeqCircuit_eval] at hv
-  · simpa only [hev] using hfid
+  refine ⟨η, net, hη, hsp, hsize.mono hdepth_nat hneurons_nat (by linarith [hneurons_nat]),
+    fun v => ?_, hev ▸ hfid⟩
+  have hv := herr v
+  rwa [mpsSeqCircuit_eval] at hv
 
 /-! ### Parallel Binary-Tree MPS Contraction Circuit -/
 
@@ -1870,22 +1853,13 @@ theorem mps_parallel_log_depth_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ :
     ∃ (η : ℝ) (net : Layer (4 * (N * d)) 2),
       0 < η ∧
       net.IsSoftplus ∧
-      (net.depth : ℝ) ≤
-        ((9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) +
-          (10 * L ^ 2 + 6 * L + 5) ∧
-      (net.numNeurons : ℝ) ≤
-        ((N * (116 * d + 620 * χ) * χ ^ 2 : ℕ) : ℝ) +
-          (360 * L ^ 2 + 84 * L + 2 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 24) ∧
-      (net.numEdges : ℝ) ≤
-        ((N * (696 * d + 3720 * χ) * χ ^ 2 : ℕ) : ℝ) +
-          (5400 * L ^ 2 + 2580 * L + 24 * (Real.log (96 / ε) / Real.sqrt (ε / 24)) + 732) ∧
+      SizeBound net (9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 (max d χ)))
+        (N * (116 * d + 620 * χ) * χ ^ 2)
+        (N * (696 * d + 3720 * χ) * χ ^ 2) L ε ∧
       (∀ v : Fin N → Fin d,
         let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
         ‖(g 0 : ℂ) + Complex.I * (g 1 : ℂ) - Complex.log (mps.eval v)‖ ≤ ε) ∧
-      1 - ε ^ 2 ≤
-        fidelity mps.eval (fun v =>
-          let g := net.eval (fun q => Real.log (encodeComplex (mpsOneHot v) q + η))
-          Complex.exp ((g 0 : ℂ) + Complex.I * (g 1 : ℂ))) := by
+      1 - ε ^ 2 ≤ fidelity mps.eval (logState net η) := by
   classical
   have : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
   let c := mpsParCircuit hN mps
@@ -1895,7 +1869,7 @@ theorem mps_parallel_log_depth_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ :
       fMin ≤ |(c.eval (mpsOneHot v) 0).re| ∧ fMin ≤ |(c.eval (mpsOneHot v) 0).im| := fun v => by
     rw [mpsParCircuit_eval]
     exact hgap v
-  obtain ⟨η, net, hη, hsp, hdepth, hneurons, hedges, herr, hfid⟩ :=
+  obtain ⟨η, net, hη, hsp, hsize, herr, hfid⟩ :=
     complexAC_to_softplus_nqs_fidelity mpsOneHot c
       (mpsParCircuit_hasNonemptySumInputs hN hχ hd mps) hfMin hε hε1 hgapC
   have hcd : c.depth ≤ 3 * Nat.clog 2 N + 3 := mpsParCircuit_depth_le hN mps
@@ -1916,23 +1890,10 @@ theorem mps_parallel_log_depth_softplus_nqs {N χ d : ℕ} (hN : 1 ≤ N) (hχ :
     calc _ ≤ 116 * (N * (d + 5 * χ) * χ ^ 2) + 4 * (4 * N * χ ^ 3 + 1) + 5 * (4 * N * χ ^ 3) := by
           gcongr
       _ ≤ N * (116 * d + 620 * χ) * χ ^ 2 := by linarith
-  refine ⟨η, net, hη, hsp, ?_, ?_, ?_, ?_, ?_⟩
-  · have hcast : ((3 * c.depth * Nat.clog 2 (4 * c.maxFanIn) : ℕ) : ℝ) ≤
-        ((9 * (Nat.clog 2 N + 1) * Nat.clog 2 (4 * max 2 (max d χ)) : ℕ) : ℝ) :=
-      Nat.cast_le.mpr hdepth_nat
-    linarith
-  · have hcast : ((116 * c.numEdges + 4 * c.numSumRows + 5 * c.numGates : ℕ) : ℝ) ≤
-        ((N * (116 * d + 620 * χ) * χ ^ 2 : ℕ) : ℝ) :=
-      Nat.cast_le.mpr hneurons_nat
-    linarith
-  · have hcast : ((696 * c.numEdges + 24 * c.numSumRows + 30 * c.numGates : ℕ) : ℝ) ≤
-        ((N * (696 * d + 3720 * χ) * χ ^ 2 : ℕ) : ℝ) :=
-      Nat.cast_le.mpr (by linarith [hneurons_nat])
-    linarith
-  · intro v
-    have hv := herr v
-    rwa [mpsParCircuit_eval] at hv
-  · simpa only [hev] using hfid
+  refine ⟨η, net, hη, hsp, hsize.mono hdepth_nat hneurons_nat (by linarith [hneurons_nat]),
+    fun v => ?_, hev ▸ hfid⟩
+  have hv := herr v
+  rwa [mpsParCircuit_eval] at hv
 
 /-! ### Explicit Split-Circuit Component Bounds for Entry-Bounded Open MPS -/
 

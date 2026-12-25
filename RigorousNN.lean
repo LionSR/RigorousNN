@@ -79,6 +79,9 @@ import RigorousNN.Autoregressive.TensorialRNN
 import RigorousNN.Autoregressive.TensorRNN
 import RigorousNN.Autoregressive.OpenMPSTensorRNN
 import RigorousNN.Autoregressive.TensorRNNAreaLaw
+import RigorousNN.Autoregressive.TensorRNNVolumeLaw
+import RigorousNN.Autoregressive.TensorRNNStrict
+import RigorousNN.Autoregressive.TensorRNNStrictDim
 import RigorousNN.Autoregressive.CanonicalMPS
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead
@@ -89,6 +92,7 @@ import RigorousNN.NTC.ComplexSplit
 import RigorousNN.NTC.SoftplusInverse
 import RigorousNN.NTC.LogPolarReadout
 import RigorousNN.NTC.TensorContraction
+import RigorousNN.NTC.LinearDomain
 import RigorousNN.NTC.PEPSSeparation
 import RigorousNN.NTC.ChainGroundState
 import RigorousNN.NTC.StripGroundState
