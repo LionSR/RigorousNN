@@ -115,10 +115,7 @@ For every deterministic time-homogeneous $P$-state update, some nonempty binary
 input of length at most $8P+6P^2$ has empirical-mean error at least $3/8$.
 The comparison uses equal-length input histories and allows the readout to see
 the clock. Hence even a uniform softmax head requires $\Omega(\log N)$ bits to
-guarantee smaller error up to horizon $N$. For i.i.d. Bernoulli inputs and the
-long-term average of the quadratic risk the answer is different: the minimax
-risk of deterministic time-homogeneous $S$-state machines is of order $1/S$
-\cite{BergEtAl2021}.
+guarantee smaller error up to horizon $N$.
 
 For a negative linear age bias $i\log\beta$, $\beta=p/q\in(0,1)$ rational,
 there is a fixed finite-state implementation. With integer cell weights
@@ -143,3 +140,8 @@ bounded by $1+\beta+\cdots+\beta^{n-1}$. The true positive denominator
 grows at least as $Lw_{\min}$ times this same mass. Monotonicity keeps the
 integer numerators below the denominator, giving the stated normalized bound.
 \end{proof}
+
+The lower bound concerns the worst input. For i.i.d.\ Bernoulli inputs and the
+long-term average of the quadratic risk, the minimax risk of deterministic
+time-homogeneous $S$-state machines is of order $1/S$~\cite{BergEtAl2021}. This
+result is cited here and is not formalized.
