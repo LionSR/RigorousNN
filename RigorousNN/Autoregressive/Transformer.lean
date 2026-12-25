@@ -1317,13 +1317,8 @@ theorem stabilizer_parity_phase_readout {m : ℕ} (C : CliffordCircuit (m + 1)) 
   have hn : 0 < n := Nat.succ_pos m
   -- Extract the quadratic normal form of `C`.
   rcases C.toGaussSum with ⟨k, g, _, hg⟩
-  have hqnf_ex : ∃ qnf : QuadraticNormalForm n, ∀ v : Fin n → Fin 2, qnf.eval v = C.eval v := by
-    rcases BinaryGaussSum.elim_all k g with hzero | ⟨qnf, hqnf⟩
-    · exfalso
-      rcases C.exists_nonzero with ⟨v₀, hv₀⟩
-      exact hv₀ ((hg v₀).symm.trans (hzero v₀))
-    · exact ⟨qnf, fun v => (hqnf v).trans (hg v)⟩
-  rcases hqnf_ex with ⟨qnf, hqnf⟩
+  obtain ⟨qnf, hqnf⟩ := BinaryGaussSum.elim_all k g
+  replace hqnf : ∀ v : Fin n → Fin 2, qnf.eval v = C.eval v := fun v => (hqnf v).trans (hg v)
   -- Obtain a witness in the support and compute causal RREF over `𝔽₂`.
   rcases C.exists_nonzero with ⟨v₀, hv₀C⟩
   have hv₀_cs : ∀ pc ∈ qnf.constraints, pc.evalMod2 v₀ = 0 := by

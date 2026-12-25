@@ -44,7 +44,7 @@ In particular, a single translation-invariant string traversing all $n$ sites re
 \lean{RigorousNN.SBS.rbm_is_sbs_bondDim_two, RigorousNN.SBS.rbm_is_sbs_bondDim_le_two}
 \leanok
 \uses{def:rbm-spin,def:sbs}
-For $n \ge 1$ and $m \ge 1$, every spin RBM on $n$ qubits with $m$ hidden units is realized identically as a String-Bond State with $m$ full-lattice strings of bond dimension $D = 2$ using diagonal $2 \times 2$ matrices~\cite{Glasser2018}. For arbitrary $m \ge 0$ (including $m = 0$), placing the global scale and visible biases on one additional bond-dimension-$1$ string yields an exact String-Bond State with $m + 1$ strings of bond dimension at most $2$.
+For $n \ge 1$ and $m \ge 1$, every spin RBM on $n$ qubits with $m$ hidden units is realized identically as a String-Bond State with $m$ full-lattice strings of bond dimension $D = 2$ using diagonal $2 \times 2$ matrices~\cite{Glasser2018}. For $n \ge 1$ and arbitrary $m \ge 0$ (including $m = 0$), placing the global scale and visible biases on one additional bond-dimension-$1$ string yields an exact String-Bond State with $m + 1$ strings of bond dimension at most $2$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -121,7 +121,7 @@ Each pairwise Jastrow factor $F_{ij}(s_i, s_j) = \exp(\frac{1}{2} s_i s_j \log(z
 \uses{def:eps,def:sbs,thm:srbm-is-eps,thm:rbm-is-sbs,thm:gd-tns-dbm}
 \begin{enumerate}
   \item Every Entangled Plaquette State on $n$ qubits with $P$ plaquettes $S_1, \dots, S_P$ is realized identically by a two-hidden-layer DBM with $4 \sum_{p=1}^{P} 2^{|S_p|}$ hidden units and $P$ deep units.
-  \item Every String-Bond State on $n$ qubits with $M$ strings $L_1, \dots, L_M$ of bond dimensions $D_r \le 2^{k_r}$ is realized identically by a two-hidden-layer DBM with $\sum_{r=1}^{M} 8 |L_r| (2^{k_r})^2$ hidden units and $\sum_{r=1}^{M} |L_r|(k_r + 1)$ deep units.
+  \item Every String-Bond State on $n$ qubits with $M$ nonempty strings $L_1, \dots, L_M$ of bond dimensions $D_r \le 2^{k_r}$ is realized identically by a two-hidden-layer DBM with $\sum_{r=1}^{M} 8 |L_r| (2^{k_r})^2$ hidden units and $\sum_{r=1}^{M} |L_r|(k_r + 1)$ deep units.
 \end{enumerate}
 Together with Theorems~\ref{thm:srbm-is-eps} and~\ref{thm:rbm-is-sbs}, this establishes the exact chain of inclusions $\mathrm{SRBM} \subseteq \mathrm{EPS} \subseteq \mathrm{DBM}$ and $\mathrm{RBM} \subseteq \mathrm{SBS} \subseteq \mathrm{DBM}$.
 \end{theorem}

@@ -264,15 +264,10 @@ theorem cliffordCircuit_has_exact_rbm {n : ℕ} (C : CliffordCircuit n) :
     ∃ (m : ℕ) (rbm : BinaryRBM n m),
       m ≤ n.choose 2 + n ∧ ∀ v : Fin n → Fin 2, rbm.eval v = C.eval v := by
   rcases C.toGaussSum with ⟨k, g, _, hg⟩
-  rcases BinaryGaussSum.elim_all k g with hzero | ⟨qnf, hqnf⟩
-  · exfalso
-    rcases C.exists_nonzero with ⟨v₀, hv₀⟩
-    exact hv₀ ((hg v₀).symm.trans (hzero v₀))
-  · have hnz : ∃ v₀ : Fin n → Fin 2, qnf.eval v₀ ≠ 0 := by
-      rcases C.exists_nonzero with ⟨v₀, hv₀⟩
-      exact ⟨v₀, by rw [hqnf v₀, hg v₀]; exact hv₀⟩
-    rcases qnf.exists_efficient_rbm hnz with ⟨m, rbm, hm, hrbm⟩
-    exact ⟨m, rbm, hm, fun v => by rw [hrbm v, hqnf v, hg v]⟩
+  obtain ⟨qnf, hqnf⟩ := BinaryGaussSum.elim_all k g
+  obtain ⟨v₀, hv₀⟩ := C.exists_nonzero
+  obtain ⟨m, rbm, hm, hrbm⟩ := qnf.exists_efficient_rbm ⟨v₀, by rwa [hqnf v₀, hg v₀]⟩
+  exact ⟨m, rbm, hm, fun v => by rw [hrbm v, hqnf v, hg v]⟩
 
 
 end Stabilizer

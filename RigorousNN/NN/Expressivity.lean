@@ -45,8 +45,8 @@ bridge layers):
 5. **Positional and causal `SeqLayer`s vs. position-free attention**:
    every permutation-equivariant `SeqLayer` assigns identical outputs to identical tokens
    (`permEquiv_same_token_same_output`), unconditionally separating full-mask RoPE attention
-   (`rotaryAttention_separates_permEquiv`), causal 1D convolution
-   (`causalConv1D_separates_permEquiv`), and Elman RNNs (`rnn_separates_permEquiv`) from every
+   (`rotaryAttention_separates_tokens`), causal 1D convolution
+   (`causalConv1D_separates_tokens`), and Elman RNNs (`rnn_separates_tokens`) from every
    permutation-equivariant sequence stack.
 -/
 
@@ -667,20 +667,18 @@ private lemma sum_eye2_mul (x : Fin 2 → ℝ) (i : Fin 2) :
 full-mask `SeqLayer.rotaryAttention` with zero `addPos` distinguishes two identical tokens
 `X 0 = X 1 = e₁` in the sequence `(e₁, e₁, e₂)`, which is impossible for any
 `IsPermEquivariant` `SeqLayer`. -/
-theorem rotaryAttention_separates_permEquiv :
+theorem rotaryAttention_separates_tokens :
     ∃ (freqs : Fin 1 → ℝ) (heads : Fin 1 → AttentionHead 2 (1 + 1) 2)
       (WO : Fin 2 → Fin 1 → Fin 2 → ℝ),
-      ∀ l : SeqLayer 3 2 2, l.IsPermEquivariant →
-        (SeqLayer.rotaryAttention (fullMask 3) freqs heads WO).eval ≠ l.eval := by
+      ∃ X : Fin 3 → Fin 2 → ℝ, X 0 = X 1 ∧
+        (SeqLayer.rotaryAttention (fullMask 3) freqs heads WO).eval X 0 ≠
+          (SeqLayer.rotaryAttention (fullMask 3) freqs heads WO).eval X 1 := by
   let freqs : Fin 1 → ℝ := fun _ => Real.pi / 2
   let head : AttentionHead 2 (1 + 1) 2 := ⟨eye2, eye2, eye2⟩
   let heads : Fin 1 → AttentionHead 2 (1 + 1) 2 := fun _ => head
   let WO : Fin 2 → Fin 1 → Fin 2 → ℝ := fun j _ r => eye2 j r
-  refine ⟨freqs, heads, WO, fun l hl heq => ?_⟩
   let X : Fin 3 → Fin 2 → ℝ := ![![1, 0], ![1, 0], ![0, 1]]
-  have hX01 : X 0 = X 1 := rfl
-  have hl01 : l.eval X 0 1 = l.eval X 1 1 :=
-    congrFun (permEquiv_same_token_same_output l hl X hX01) 1
+  refine ⟨freqs, heads, WO, X, rfl, fun heq => ?_⟩
   have hscore_e1 : ∀ (pt ps : ℝ) (y : Fin 2 → ℝ),
       head.rotaryScore freqs pt ps ![1, 0] y =
         Real.cos ((pt - ps) * (Real.pi / 2)) * y 0 +
@@ -745,7 +743,7 @@ theorem rotaryAttention_separates_permEquiv :
       Nat.cast_ofNat, h10, h11, h12, Real.exp_zero]
     ring
   have hsame : 1 / (Real.exp 1 + 2) = Real.exp (-1) / (Real.exp 1 + 1 + Real.exp (-1)) := by
-    rw [← hr0, ← hr1, heq, hl01]
+    rw [← hr0, ← hr1, heq]
   have hd0 : 0 < Real.exp 1 + 2 := by positivity
   have hd1 : 0 < Real.exp 1 + 1 + Real.exp (-1) := by positivity
   rw [div_eq_div_iff hd0.ne' hd1.ne'] at hsame
@@ -757,16 +755,14 @@ theorem rotaryAttention_separates_permEquiv :
 /-- **Causal 1D convolution strictly separates position-free attention.** A kernel-`2` causal
 1D convolution distinguishes identical tokens `X 0 = X 1 = ![1]` (producing `1` at position
 `0` and `2` at position `1`), impossible for any `IsPermEquivariant` `SeqLayer`. -/
-theorem causalConv1D_separates_permEquiv :
+theorem causalConv1D_separates_tokens :
     ∃ (W : Fin 1 → Fin 1 → Fin 2 → ℝ) (bias : Fin 1 → ℝ),
-      ∀ l : SeqLayer 2 1 1, l.IsPermEquivariant →
-        (SeqLayer.causalConv1D W bias).eval ≠ l.eval := by
+      ∃ X : Fin 2 → Fin 1 → ℝ, X 0 = X 1 ∧
+        (SeqLayer.causalConv1D W bias).eval X 0 ≠ (SeqLayer.causalConv1D W bias).eval X 1 := by
   let W : Fin 1 → Fin 1 → Fin 2 → ℝ := fun _ _ _ => 1
   let bias : Fin 1 → ℝ := 0
-  refine ⟨W, bias, fun l hl heq => ?_⟩
   let X : Fin 2 → Fin 1 → ℝ := fun _ _ => 1
-  have hl01 : l.eval X 0 0 = l.eval X 1 0 :=
-    congrFun (permEquiv_same_token_same_output l hl X rfl) 0
+  refine ⟨W, bias, X, rfl, fun heq => ?_⟩
   have hc0 : (SeqLayer.causalConv1D (T := 2) W bias).eval X 0 0 = 1 := by
     simp only [SeqLayer.causalConv1D, SeqLayer.eval, W, bias, X, Fin.sum_univ_one,
       Fin.sum_univ_two, Pi.zero_apply, add_zero, one_mul, Fin.val_zero, Fin.val_one]
@@ -775,7 +771,7 @@ theorem causalConv1D_separates_permEquiv :
     simp only [SeqLayer.causalConv1D, SeqLayer.eval, W, bias, X, Fin.sum_univ_one,
       Fin.sum_univ_two, Pi.zero_apply, add_zero, one_mul, Fin.val_zero, Fin.val_one]
     norm_num
-  have hsame : (1 : ℝ) = 2 := by rw [← hc0, ← hc1, heq, hl01]
+  have hsame : (1 : ℝ) = 2 := by rw [← hc0, ← hc1, heq]
   norm_num at hsame
 
 private lemma strictMono_tanh : StrictMono Real.tanh := by
@@ -792,18 +788,16 @@ private lemma strictMono_tanh : StrictMono Real.tanh := by
 identical tokens `X 0 = X 1 = ![1]` (producing `tanh 1` at position `0` and
 `tanh (1 + tanh 1) > tanh 1` at position `1`), impossible for any `IsPermEquivariant`
 `SeqLayer`. -/
-theorem rnn_separates_permEquiv :
+theorem rnn_separates_tokens :
     ∃ (Wih : Fin 1 → Fin 1 → ℝ) (Whh : Fin 1 → Fin 1 → ℝ) (b h₀ : Fin 1 → ℝ),
-      ∀ l : SeqLayer 2 1 1, l.IsPermEquivariant →
-        (SeqLayer.rnn Wih Whh b h₀).eval ≠ l.eval := by
+      ∃ X : Fin 2 → Fin 1 → ℝ, X 0 = X 1 ∧
+        (SeqLayer.rnn Wih Whh b h₀).eval X 0 ≠ (SeqLayer.rnn Wih Whh b h₀).eval X 1 := by
   let Wih : Fin 1 → Fin 1 → ℝ := fun _ _ => 1
   let Whh : Fin 1 → Fin 1 → ℝ := fun _ _ => 1
   let b : Fin 1 → ℝ := 0
   let h₀ : Fin 1 → ℝ := 0
-  refine ⟨Wih, Whh, b, h₀, fun l hl heq => ?_⟩
   let X : Fin 2 → Fin 1 → ℝ := fun _ _ => 1
-  have hl01 : l.eval X 0 0 = l.eval X 1 0 :=
-    congrFun (permEquiv_same_token_same_output l hl X rfl) 0
+  refine ⟨Wih, Whh, b, h₀, X, rfl, fun heq => ?_⟩
   have hr0 : (SeqLayer.rnn (T := 2) Wih Whh b h₀).eval X 0 0 = Real.tanh 1 := by
     simp [SeqLayer.rnn, SeqLayer.eval, RecurrentCell.unroll, scan, scanCarry,
       RecurrentCell.step, RecurrentCell.affinePre, Wih, Whh, b, h₀, X]
@@ -813,13 +807,8 @@ theorem rnn_separates_permEquiv :
   have htpos : 0 < Real.tanh 1 := by
     simpa only [Real.tanh_zero] using strictMono_tanh zero_lt_one
   have hlt : Real.tanh 1 < Real.tanh (1 + Real.tanh 1) := strictMono_tanh (by linarith)
-  have hsame : Real.tanh 1 = Real.tanh (1 + Real.tanh 1) := calc
-    Real.tanh 1 = (SeqLayer.rnn (T := 2) Wih Whh b h₀).eval X 0 0 := hr0.symm
-    _ = l.eval X 0 0 := congrFun (congrFun (congrFun heq X) 0) 0
-    _ = l.eval X 1 0 := hl01
-    _ = (SeqLayer.rnn (T := 2) Wih Whh b h₀).eval X 1 0 :=
-      (congrFun (congrFun (congrFun heq X) 1) 0).symm
-    _ = Real.tanh (1 + Real.tanh 1) := hr1
+  have hsame : Real.tanh 1 = Real.tanh (1 + Real.tanh 1) :=
+    hr0.symm.trans ((congrFun heq 0).trans hr1)
   linarith
 
 end SequenceSeparation

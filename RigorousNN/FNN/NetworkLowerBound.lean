@@ -25,9 +25,9 @@ ball of `W^{n,∞}([0, 1]ᵈ)` (`sobolevBall`).
   that may depend on `ε`, is not `o(ε ^ (-d / (9 n)))`. `exists_hard_function` has every exponent
   `γ < d / (4 n)`.
 
-For the first two, sums of small smooth bumps at `M ^ d` grid points show that the architecture
-shatters the grid (`exists_gridFun`, `exists_shatters`), and `NetworkVC` bounds the number of its
-points.
+For the first two, sums of small smooth bumps (`exists_bumps`) at `M ^ d` grid points show that the
+architecture shatters the grid (`exists_gridFun`, `exists_shatters`), and `NetworkVC` bounds the
+number of its points.
 
 The hard function is a series of such sums. The source subtracts the network of a partial sum. Here
 the partial sum enters the thresholds instead, which may differ from point to point, so no networks
@@ -69,10 +69,11 @@ lemma lineDeriv_toDistribution {f : (Fin d → ℝ) → ℝ} (hf : ContDiff ℝ 
   rw [neg_eq_iff_eq_neg]
   simpa only [mul_comm] using h
 
-/-- A `Cⁿ` function whose derivatives up to order `n` are bounded by `1` lies in the unit ball
-of `W^{n,∞}([0, 1]ᵈ)`. -/
-lemma mem_sobolevBall_of_contDiff {n : ℕ} {f : (Fin d → ℝ) → ℝ} (hf : ContDiff ℝ n f)
-    (hb : ∀ m ≤ n, ∀ x, ‖iteratedFDeriv ℝ m f x‖ ≤ 1) : f ∈ sobolevBall n d := by
+/-- A `Cⁿ` function whose partial derivatives up to order `n` are bounded by `1` lies in the unit
+ball of `W^{n,∞}([0, 1]ᵈ)`. -/
+lemma mem_sobolevBall_of_partialDeriv {n : ℕ} {f : (Fin d → ℝ) → ℝ} (hf : ContDiff ℝ n f)
+    (hb : ∀ m ≤ n, ∀ (v : Fin m → Fin d) x,
+      ‖iteratedFDeriv ℝ m f x fun j => Pi.single (v j) 1‖ ≤ 1) : f ∈ sobolevBall n d := by
   have key : ∀ (m : ℕ), m ≤ n → ∀ v : Fin m → Fin d → ℝ,
       ∂^{v} (toDistribution f) = toDistribution fun x => iteratedFDeriv ℝ m f x v := by
     intro m
@@ -92,16 +93,176 @@ lemma mem_sobolevBall_of_contDiff {n : ℕ} {f : (Fin d → ℝ) → ℝ} (hf : 
         ((ContinuousMultilinearMap.apply ℝ (fun _ : Fin m => Fin d → ℝ) ℝ _).hasFDerivAt.comp x
           (hsm.differentiable one_ne_zero x).hasFDerivAt).fderiv
   refine ⟨hf.continuous.locallyIntegrable.locallyIntegrableOn _, fun m hm v =>
-    ⟨_, ⟨?_, Filter.Eventually.of_forall fun x => ?_⟩, key m hm _⟩⟩
-  · have : Continuous fun x => iteratedFDeriv ℝ m f x
-        fun j => (Pi.single (v j) 1 : Fin d → ℝ) := by
-      have := hf.continuous_iteratedFDeriv (m := m) (by exact_mod_cast hm)
-      fun_prop
-    exact this.aestronglyMeasurable
-  · refine ((iteratedFDeriv ℝ m f x).le_opNorm _).trans ?_
-    have h1 : ∀ i : Fin d, ‖(Pi.single i 1 : Fin d → ℝ)‖ = 1 := fun i => by
-      rw [Pi.norm_single, norm_one]
-    simpa [h1] using hb m hm x
+    ⟨_, ⟨?_, Filter.Eventually.of_forall fun x => hb m hm v x⟩, key m hm _⟩⟩
+  have : Continuous fun x => iteratedFDeriv ℝ m f x
+      fun j => (Pi.single (v j) 1 : Fin d → ℝ) := by
+    have := hf.continuous_iteratedFDeriv (m := m) (by exact_mod_cast hm)
+    fun_prop
+  exact this.aestronglyMeasurable
+
+/-- A `Cⁿ` function whose derivatives up to order `n` are bounded by `1` lies in the unit ball
+of `W^{n,∞}([0, 1]ᵈ)`. -/
+lemma mem_sobolevBall_of_contDiff {n : ℕ} {f : (Fin d → ℝ) → ℝ} (hf : ContDiff ℝ n f)
+    (hb : ∀ m ≤ n, ∀ x, ‖iteratedFDeriv ℝ m f x‖ ≤ 1) : f ∈ sobolevBall n d := by
+  refine mem_sobolevBall_of_partialDeriv hf fun m hm v x =>
+    ((iteratedFDeriv ℝ m f x).le_opNorm _).trans ?_
+  have h1 : ∀ i : Fin d, ‖(Pi.single i 1 : Fin d → ℝ)‖ = 1 := fun i => by
+    rw [Pi.norm_single, norm_one]
+  simpa [h1] using hb m hm x
+
+/-! ## Bump functions with bounds independent of the dimension -/
+
+/-- The derivatives of the identity are bounded by `1` on the unit ball. -/
+private lemma norm_iteratedFDeriv_id_le {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {x : E} (hx : ‖x‖ ≤ 1) : ∀ m : ℕ, ‖iteratedFDeriv ℝ m (fun y : E => y) x‖ ≤ 1
+  | 0 => by simpa using hx
+  | 1 => by
+    rw [norm_iteratedFDeriv_one, fderiv_fun_id]
+    exact ContinuousLinearMap.norm_id_le
+  | m + 2 => by
+    rw [← norm_iteratedFDeriv_fderiv]
+    have : fderiv ℝ (fun y : E => y) = fun _ => ContinuousLinearMap.id ℝ E := by
+      funext y; exact fderiv_fun_id
+    rw [this, iteratedFDeriv_const_of_ne (Nat.succ_ne_zero m)]
+    simp
+
+/-- There is a smooth `φ` with `φ 0 = 1` such that `x ↦ φ (|x|²)` is supported in the unit ball of
+`ℝᵈ` with the Euclidean norm, and its derivatives of order `m ≤ n` are bounded by `K ^ m`, where
+`K` does not depend on `d`. -/
+lemma exists_radial_bump (n : ℕ) : ∃ (φ : ℝ → ℝ) (K : ℝ), 1 ≤ K ∧ ContDiff ℝ ∞ φ ∧ φ 0 = 1 ∧
+    ∀ (d m : ℕ) (x : EuclideanSpace ℝ (Fin d)),
+      (1 ≤ ‖x‖ → iteratedFDeriv ℝ m (fun x => φ (‖x‖ ^ 2)) x = 0) ∧
+      (m ≤ n → ‖iteratedFDeriv ℝ m (fun x => φ (‖x‖ ^ 2)) x‖ ≤ K ^ m) := by
+  let φ : ContDiffBump (0 : ℝ) := ⟨1 / 4, 1 / 2, by norm_num, by norm_num⟩
+  have hφ : ContDiff ℝ ∞ φ := φ.contDiff
+  have hB : ∀ m, ∃ C, ∀ x, ‖iteratedFDeriv ℝ m φ x‖ ≤ C := fun m =>
+    (hφ.continuous_iteratedFDeriv (m := m)
+      (by exact_mod_cast le_top)).bounded_above_of_compact_support
+      (φ.hasCompactSupport.iteratedFDeriv m)
+  choose C hC using hB
+  let D : ℝ := ∑ m ∈ Finset.range (n + 1), |C m|
+  have hD0 : 0 ≤ D := Finset.sum_nonneg fun _ _ => abs_nonneg _
+  have hD : ∀ m ≤ n, ∀ t, ‖iteratedFDeriv ℝ m φ t‖ ≤ D := fun m hm t =>
+    ((hC m t).trans (le_abs_self _)).trans (Finset.single_le_sum (f := fun m => |C m|)
+      (fun _ _ => abs_nonneg _) (Finset.mem_range.2 (Nat.lt_succ_of_le hm)))
+  let K : ℝ := 1 + n.factorial * D * 2 ^ n
+  have hK1 : 1 ≤ K := le_add_of_nonneg_right (by positivity)
+  refine ⟨φ, K, hK1, hφ, φ.one_of_mem_closedBall (Metric.mem_closedBall_self φ.rIn_pos.le),
+    fun d m x => ?_⟩
+  have h0 : 1 ≤ ‖x‖ → iteratedFDeriv ℝ m (fun x => φ (‖x‖ ^ 2)) x = 0 := fun hx => by
+    have hev : (fun x : EuclideanSpace ℝ (Fin d) => φ (‖x‖ ^ 2)) =ᶠ[𝓝 x] fun _ => 0 := by
+      have : ∀ᶠ y in 𝓝 x, 1 / 2 < ‖y‖ ^ 2 :=
+        ((continuous_norm.pow 2).tendsto x).eventually_const_lt
+          (show 1 / 2 < ‖x‖ ^ 2 by nlinarith)
+      filter_upwards [this] with y hy
+      refine φ.zero_of_le_dist ?_
+      rw [Real.dist_eq, sub_zero, abs_of_nonneg (by positivity)]
+      exact hy.le
+    rw [(hev.iteratedFDeriv ℝ m).eq_of_nhds]
+    exact congrFun (iteratedFDeriv_fun_zero (𝕜 := ℝ)) x
+  refine ⟨h0, fun hm => ?_⟩
+  rcases Nat.eq_zero_or_pos m with rfl | hm0
+  · rw [norm_iteratedFDeriv_zero, pow_zero, Real.norm_of_nonneg φ.nonneg]
+    exact φ.le_one
+  refine le_trans ?_ (le_self_pow₀ hK1 hm0.ne')
+  rcases le_total 1 ‖x‖ with hx | hx
+  · rw [h0 hx, norm_zero]; exact zero_le_one.trans hK1
+  have hsq : ∀ i, ‖iteratedFDeriv ℝ i (fun x : EuclideanSpace ℝ (Fin d) => ‖x‖ ^ 2) x‖ ≤ 2 ^ i := by
+    intro i
+    have h := ContinuousLinearMap.norm_iteratedFDeriv_le_of_bilinear_of_le_one
+      (innerSL ℝ (E := EuclideanSpace ℝ (Fin d))) (f := fun y => y) (g := fun y => y)
+      (N := i) contDiff_id contDiff_id x (n := i) le_rfl (norm_innerSL_le ℝ)
+    have e : (fun y : EuclideanSpace ℝ (Fin d) => innerSL ℝ y y) = fun y => ‖y‖ ^ 2 := by
+      funext y; simp
+    rw [e] at h
+    refine h.trans ?_
+    calc _ ≤ ∑ j ∈ Finset.range (i + 1), (i.choose j : ℝ) * 1 * 1 := by
+          gcongr <;> exact norm_iteratedFDeriv_id_le hx _
+      _ = 2 ^ i := by
+          simp only [mul_one]
+          exact_mod_cast Nat.sum_range_choose i
+  have h := norm_iteratedFDeriv_comp_le (g := φ)
+    (f := fun x : EuclideanSpace ℝ (Fin d) => ‖x‖ ^ 2) (n := m) (N := ∞)
+    hφ (contDiff_norm_sq ℝ) (by exact_mod_cast le_top) x (C := D) (D := 2)
+    (fun i hi => hD i (hi.trans hm) _) fun i _ _ => hsq i
+  refine (h.trans ?_).trans (le_add_of_nonneg_left zero_le_one)
+  gcongr
+  norm_num
+
+/-- Bumps at separated points: sums with coefficients in `[-r, r]` have derivatives up to order `n`
+bounded by `r`, and take the value `u ^ n y j` at the point `q j`. The constant `K` does not depend
+on the dimension. -/
+lemma exists_bumps (n : ℕ) : ∃ K : ℝ, 1 ≤ K ∧
+    ∀ (d N : ℕ) (q : Fin N → EuclideanSpace ℝ (Fin d)) (u : ℝ), 0 < u → u ≤ 1 →
+    (∀ i j, i ≠ j → 2 * (K * u) ≤ ‖q i - q j‖) →
+    ∃ b : Fin N → EuclideanSpace ℝ (Fin d) → ℝ, ∀ (y : Fin N → ℝ) (r : ℝ), (∀ j, |y j| ≤ r) →
+      0 ≤ r → ContDiff ℝ ∞ (fun x => ∑ j, y j * b j x) ∧
+      (∀ m ≤ n, ∀ x, ‖iteratedFDeriv ℝ m (fun x => ∑ j, y j * b j x) x‖ ≤ r) ∧
+      ∀ j, ∑ i, y i * b i (q j) = u ^ n * y j := by
+  classical
+  obtain ⟨φ, K, hK, hφ, hφ0, hb⟩ := exists_radial_bump n
+  refine ⟨K, hK, fun d N q u hu hu1 hq => ?_⟩
+  let R : ℝ := K * u
+  have hR : 0 < R := by positivity
+  let B : EuclideanSpace ℝ (Fin d) → ℝ := fun x => φ (‖x‖ ^ 2)
+  have hB : ContDiff ℝ ∞ B := hφ.comp (contDiff_norm_sq ℝ)
+  let g : Fin N → EuclideanSpace ℝ (Fin d) → ℝ := fun j x => B (R⁻¹ • (x - q j))
+  have hg : ∀ j, ContDiff ℝ ∞ (g j) := fun j => hB.comp (by fun_prop)
+  have hgd : ∀ j m x, iteratedFDeriv ℝ m (g j) x =
+      R⁻¹ ^ m • iteratedFDeriv ℝ m B (R⁻¹ • (x - q j)) := fun j m x => by
+    have h1 := iteratedFDeriv_comp_sub (𝕜 := ℝ) (f := fun y => B (R⁻¹ • y)) m (q j) x
+    rw [iteratedFDeriv_comp_const_smul R⁻¹ (hB.of_le (by exact_mod_cast le_top))] at h1
+    exact h1
+  -- The supports are disjoint.
+  have hfar : ∀ i j x, i ≠ j → ‖R⁻¹ • (x - q j)‖ < 1 → 1 ≤ ‖R⁻¹ • (x - q i)‖ := by
+    intro i j x hij h
+    rw [norm_smul, norm_inv, Real.norm_of_nonneg hR.le, inv_mul_lt_iff₀ hR, mul_one] at h
+    rw [norm_smul, norm_inv, Real.norm_of_nonneg hR.le, le_inv_mul_iff₀ hR, mul_one]
+    have h1 : 2 * R ≤ ‖q i - q j‖ := hq i j hij
+    have h2 := norm_sub_le_norm_sub_add_norm_sub (q i) x (q j)
+    rw [norm_sub_rev (q i) x] at h2
+    linarith
+  refine ⟨fun j x => u ^ n * g j x, fun y r hy hr => ?_⟩
+  simp only [← mul_assoc]
+  refine ⟨ContDiff.sum fun j _ => contDiff_const.mul (hg j), fun m hm x => ?_, fun j => ?_⟩
+  · have h1 : iteratedFDeriv ℝ m (fun x => ∑ j, y j * u ^ n * g j x) x =
+        ∑ j, (y j * u ^ n * R⁻¹ ^ m) • iteratedFDeriv ℝ m B (R⁻¹ • (x - q j)) := by
+      rw [iteratedFDeriv_fun_sum_apply fun j _ =>
+        ((contDiff_const.mul (hg j)).of_le (by exact_mod_cast le_top)).contDiffAt]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      rw [mul_smul, ← hgd]
+      exact iteratedFDeriv_const_smul_apply (a := y j * u ^ n)
+        ((hg j).of_le (by exact_mod_cast le_top)).contDiffAt
+    have h2 : ∀ j, ‖(y j * u ^ n * R⁻¹ ^ m) •
+        iteratedFDeriv ℝ m B (R⁻¹ • (x - q j))‖ ≤ r := fun j => by
+      rw [norm_smul, norm_mul, norm_mul, Real.norm_of_nonneg (by positivity : 0 ≤ u ^ n),
+        Real.norm_of_nonneg (by positivity : 0 ≤ R⁻¹ ^ m)]
+      calc _ ≤ r * u ^ m * R⁻¹ ^ m * K ^ m := by
+            gcongr ?_ * ?_ * _ * ?_
+            · exact hy j
+            · exact pow_le_pow_of_le_one hu.le hu1 hm
+            · exact (hb d m _).2 hm
+        _ = r := by
+            have : u * R⁻¹ * K = 1 := by simp only [R]; field_simp
+            rw [mul_assoc, mul_assoc, ← mul_pow, ← mul_pow, ← mul_assoc, this, one_pow, mul_one]
+    rw [h1]
+    by_cases hex : ∃ j, ‖R⁻¹ • (x - q j)‖ < 1
+    · obtain ⟨j, hj⟩ := hex
+      rw [Finset.sum_eq_single_of_mem j (Finset.mem_univ _)]
+      · exact h2 j
+      · intro i _ hij
+        rw [(hb d m _).1 (hfar i j _ hij hj), smul_zero]
+    · push Not at hex
+      rw [Finset.sum_eq_zero fun j _ => by rw [(hb d m _).1 (hex j), smul_zero], norm_zero]
+      exact hr
+  · have h1 : ∀ i, g i (q j) = if i = j then 1 else 0 := fun i => by
+      split_ifs with h
+      · subst h; simp [g, B, hφ0]
+      · have := congrArg (fun T => T 0) ((hb d 0 _).1 (hfar i j (q j) h (by simp)))
+        simpa using this
+    simp [h1, mul_comm]
+
+/-! ## Shattering a grid -/
 
 lemma ReLUArchitecture.continuous_value {N : ℕ} (A : ReLUArchitecture d N) (w : A.Param → ℝ)
     (v : Fin N) : Continuous fun x => A.value w x v := by
@@ -148,127 +309,54 @@ noncomputable def gridPoint (d M : ℕ) (j : Fin (M ^ d)) : Fin d → ℝ :=
 lemma gridPoint_mem {M : ℕ} (j : Fin (M ^ d)) :
     gridPoint d M j ∈ (openCube d : Set (Fin d → ℝ)) := cubePoint_mem _
 
-/-- Smooth functions, one for each grid point, whose sums with coefficients in `[-r, r]` have
-derivatives up to order `n` bounded by `r`. At a grid point such a sum is its coefficient divided by
-`K M ^ n`. -/
-lemma exists_gridBasis (d n : ℕ) : ∃ K : ℝ, 1 ≤ K ∧ ∀ M : ℕ, 0 < M →
-    ∃ b : Fin (M ^ d) → (Fin d → ℝ) → ℝ, ∀ (y : Fin (M ^ d) → ℝ) (r : ℝ), (∀ j, |y j| ≤ r) → 0 ≤ r →
-      ContDiff ℝ ∞ (fun x => ∑ j, y j * b j x) ∧
-      (∀ m ≤ n, ∀ x, ‖iteratedFDeriv ℝ m (fun x => ∑ j, y j * b j x) x‖ ≤ r) ∧
-      ∀ j, ∑ i, y i * b i (gridPoint d M j) = y j / (K * (M : ℝ) ^ n) := by
-  let φ : ContDiffBump (0 : Fin d → ℝ) := ⟨1 / 8, 1 / 4, by norm_num, by norm_num⟩
-  have hφ : ContDiff ℝ ∞ φ := φ.contDiff
-  have hB : ∀ m, ∃ C, ∀ x, ‖iteratedFDeriv ℝ m φ x‖ ≤ C := fun m =>
-    (hφ.continuous_iteratedFDeriv (m := m)
-      (by exact_mod_cast le_top)).bounded_above_of_compact_support
-      (φ.hasCompactSupport.iteratedFDeriv m)
-  choose C hC using hB
-  let K : ℝ := 1 + ∑ m ∈ Finset.range (n + 1), |C m|
-  have hK1 : 1 ≤ K := le_add_of_nonneg_right (Finset.sum_nonneg fun _ _ => abs_nonneg _)
-  have hK : ∀ m ≤ n, ∀ x, ‖iteratedFDeriv ℝ m φ x‖ ≤ K := fun m hm x => by
-    have := Finset.single_le_sum (f := fun m => |C m|) (fun _ _ => abs_nonneg _)
-      (Finset.mem_range.2 (Nat.lt_succ_of_le hm))
-    have h2 := (hC m x).trans (le_abs_self _)
-    simp only [K]; linarith
-  refine ⟨K, hK1, fun M hM => ?_⟩
-  have hM' : (0 : ℝ) < M := Nat.cast_pos.2 hM
-  have hMn : (1 : ℝ) ≤ M := by exact_mod_cast hM
-  classical
-  let g : (Fin d → Fin M) → (Fin d → ℝ) → ℝ := fun k x => φ ((M : ℝ) • (x - cubePoint M k))
-  have hg : ∀ k, ContDiff ℝ ∞ (g k) := fun k => hφ.comp (by fun_prop)
-  have hgd : ∀ k m x, iteratedFDeriv ℝ m (g k) x =
-      (M : ℝ) ^ m • iteratedFDeriv ℝ m φ ((M : ℝ) • (x - cubePoint M k)) := by
-    intro k m x
-    have h1 := iteratedFDeriv_comp_sub (𝕜 := ℝ) (f := fun y => φ ((M : ℝ) • y)) m
-      (cubePoint M k) x
-    rw [iteratedFDeriv_comp_const_smul (M : ℝ) (hφ.of_le (by exact_mod_cast le_top))] at h1
-    exact h1
-  -- The supports are disjoint.
-  have hdisj : ∀ (x : Fin d → ℝ) (k k' : Fin d → Fin M), ‖(M : ℝ) • (x - cubePoint M k)‖ ≤ 1 / 4 →
-      ‖(M : ℝ) • (x - cubePoint M k')‖ ≤ 1 / 4 → k = k' := by
-    intro x k k' h h'
-    funext i
-    have h1 := (norm_le_pi_norm _ i).trans h
-    have h2 := (norm_le_pi_norm _ i).trans h'
-    simp only [Pi.smul_apply, Pi.sub_apply, cubePoint, smul_eq_mul, Real.norm_eq_abs, mul_sub,
-      mul_div_cancel₀ _ hM'.ne'] at h1 h2
-    rw [abs_le] at h1 h2
-    have h3 : (((k i : ℕ) : ℝ)) < (k' i : ℕ) + 1 := by linarith
-    have h4 : (((k' i : ℕ) : ℝ)) < (k i : ℕ) + 1 := by linarith
-    have h3 : (k i : ℕ) < (k' i : ℕ) + 1 := by exact_mod_cast h3
-    have h4 : (k' i : ℕ) < (k i : ℕ) + 1 := by exact_mod_cast h4
-    exact Fin.ext (by omega)
-  have hsupp : ∀ m y, iteratedFDeriv ℝ m φ y ≠ 0 → ‖y‖ ≤ 1 / 4 := fun m y hy => by
-    have h1 := (tsupport_iteratedFDeriv_subset (𝕜 := ℝ) m) (subset_tsupport _ hy)
-    rw [φ.tsupport_eq] at h1
-    exact mem_closedBall_zero_iff.1 h1
-  let a : ℝ := 1 / (K * (M : ℝ) ^ n)
-  have ha : 0 < a := by positivity
-  let e : Fin (M ^ d) ≃ (Fin d → Fin M) := finFunctionFinEquiv.symm
-  refine ⟨fun j x => a * g (e j) x, fun y r hy hr => ?_⟩
-  have hf' : ∀ j, ContDiff ℝ ∞ fun x => y j * (a * g (e j) x) := fun j =>
-    contDiff_const.mul (contDiff_const.mul (hg _))
-  refine ⟨ContDiff.sum fun j _ => hf' j, fun m hm x => ?_, fun j => ?_⟩
-  · have h1 : iteratedFDeriv ℝ m (fun x => ∑ j, y j * (a * g (e j) x)) x =
-        ∑ j, (y j * (a * (M : ℝ) ^ m)) •
-          iteratedFDeriv ℝ m φ ((M : ℝ) • (x - cubePoint M (e j))) := by
-      have hg' : ∀ k, ContDiff ℝ m (g k) := fun k => (hg k).of_le (by exact_mod_cast le_top)
-      rw [iteratedFDeriv_fun_sum_apply fun j _ =>
-        ((hf' j).of_le (by exact_mod_cast le_top)).contDiffAt]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rw [← mul_assoc, mul_smul, ← hgd]
-      simp only [← mul_assoc]
-      exact iteratedFDeriv_const_smul_apply (a := y j * a) (hg' (e j)).contDiffAt
-    have h2 : ∀ j, ‖(y j * (a * (M : ℝ) ^ m)) •
-        iteratedFDeriv ℝ m φ ((M : ℝ) • (x - cubePoint M (e j)))‖ ≤ r := fun j => by
-      rw [norm_smul, norm_mul, Real.norm_of_nonneg (by positivity : 0 ≤ a * (M : ℝ) ^ m), mul_assoc]
-      calc _ ≤ r * (a * (M : ℝ) ^ n * K) := by
-            gcongr
-            · exact hy j
-            · exact hK m hm _
-        _ = r := by simp only [a]; field_simp
-    rw [h1]
-    by_cases hex : ∃ j, iteratedFDeriv ℝ m φ ((M : ℝ) • (x - cubePoint M (e j))) ≠ 0
-    · obtain ⟨j, hj0⟩ := hex
-      rw [Finset.sum_eq_single_of_mem j (Finset.mem_univ _)]
-      · exact h2 j
-      · intro j' _ hne
-        by_contra h
-        exact hne (e.injective (hdisj x _ _ (hsupp m _ fun h0 => h (by rw [h0, smul_zero]))
-          (hsupp m _ hj0)))
-    · push Not at hex
-      rw [Finset.sum_eq_zero fun j _ => by rw [hex j, smul_zero], norm_zero]
-      exact hr
-  · have h1 : ∀ i, g (e i) (gridPoint d M j) = if i = j then 1 else 0 := fun i => by
-      split_ifs with h
-      · subst h
-        simp only [g, gridPoint, e, sub_self, smul_zero]
-        exact φ.one_of_mem_closedBall (Metric.mem_closedBall_self φ.rIn_pos.le)
-      · by_contra h0
-        refine h (e.injective (hdisj (gridPoint d M j) _ _ ?_
-          (by rw [gridPoint, sub_self, smul_zero, norm_zero]; norm_num)))
-        have : (M : ℝ) • (gridPoint d M j - cubePoint M (e i)) ∈ tsupport φ :=
-          subset_tsupport _ h0
-        rw [φ.tsupport_eq] at this
-        exact mem_closedBall_zero_iff.1 this
-    simp only [h1, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ite_true, a]
-    ring
-
 /-- For every set of grid points there is a smooth function with derivatives up to order `n`
 bounded by `1` that is `1 / (K M ^ n)` on the set and `0` at the other grid points. -/
 lemma exists_gridFun (d n : ℕ) : ∃ K : ℝ, 1 ≤ K ∧ ∀ M : ℕ, 0 < M → ∀ S : Finset (Fin (M ^ d)),
     ∃ f : (Fin d → ℝ) → ℝ, ContDiff ℝ ∞ f ∧ (∀ m ≤ n, ∀ x, ‖iteratedFDeriv ℝ m f x‖ ≤ 1) ∧
       (∀ j ∈ S, f (gridPoint d M j) = 1 / (K * (M : ℝ) ^ n)) ∧
       ∀ j ∉ S, f (gridPoint d M j) = 0 := by
-  obtain ⟨K, hK1, hK⟩ := exists_gridBasis d n
-  refine ⟨K, hK1, fun M hM S => ?_⟩
   classical
-  obtain ⟨b, hb⟩ := hK M hM
-  obtain ⟨h1, h2, h3⟩ := hb (fun j => if j ∈ S then 1 else 0) 1
-    (fun j => by split_ifs <;> simp) zero_le_one
-  refine ⟨_, h1, h2, fun j hj => ?_, fun j hj => ?_⟩
-  · rw [h3, ite_eq_left hj]
-  · rw [h3, ite_eq_right hj, zero_div]
+  obtain ⟨K, hK1, hK⟩ := exists_bumps n
+  let L : (Fin d → ℝ) →L[ℝ] EuclideanSpace ℝ (Fin d) := (EuclideanSpace.equiv (Fin d) ℝ).symm
+  let A : ℝ := max 1 ‖L‖
+  have hA1 : 1 ≤ A := le_max_left _ _
+  refine ⟨A ^ n * (2 * K) ^ n, one_le_mul_of_one_le_of_one_le (one_le_pow₀ hA1)
+    (one_le_pow₀ (by linarith)), fun M hM S => ?_⟩
+  have hM' : (0 : ℝ) < M := Nat.cast_pos.2 hM
+  have hMn : (1 : ℝ) ≤ M := by exact_mod_cast hM
+  obtain ⟨b, hb⟩ := hK d (M ^ d) (fun j => L (gridPoint d M j)) (2 * K * M)⁻¹ (by positivity)
+    (inv_le_one_of_one_le₀ (by nlinarith)) fun i j hij => by
+      obtain ⟨k, hk⟩ := Function.ne_iff.1 (finFunctionFinEquiv.symm.injective.ne hij)
+      refine le_trans ?_ (PiLp.norm_apply_le _ k)
+      have h1 : (1 : ℝ) ≤ |((finFunctionFinEquiv.symm i k : ℕ) : ℝ) -
+          (finFunctionFinEquiv.symm j k : ℕ)| := by
+        have := Int.one_le_abs (sub_ne_zero.2 fun h : ((finFunctionFinEquiv.symm i k : ℕ) : ℤ) =
+          (finFunctionFinEquiv.symm j k : ℕ) => hk (Fin.ext (by exact_mod_cast h)))
+        exact_mod_cast this
+      have h2 : (L (gridPoint d M i) - L (gridPoint d M j)) k =
+          (((finFunctionFinEquiv.symm i k : ℕ) : ℝ) - (finFunctionFinEquiv.symm j k : ℕ)) / M := by
+        change gridPoint d M i k - gridPoint d M j k = _
+        simp only [gridPoint, cubePoint]; ring
+      rw [h2, Real.norm_eq_abs, abs_div, abs_of_pos hM', le_div_iff₀ hM']
+      refine le_trans (le_of_eq ?_) h1
+      field_simp
+  obtain ⟨h1, h2, h3⟩ := hb (fun j => if j ∈ S then (A ^ n)⁻¹ else 0) (A ^ n)⁻¹
+    (fun j => by split_ifs <;> simp [abs_of_pos (zero_lt_one.trans_le hA1)]; positivity)
+    (by positivity)
+  refine ⟨_, h1.comp L.contDiff, fun m hm x => ?_, fun j hj => ?_, fun j hj => ?_⟩
+  · rw [L.iteratedFDeriv_comp_right h1 x (by exact_mod_cast le_top)]
+    refine (ContinuousMultilinearMap.norm_compContinuousLinearMap_le _ _).trans ?_
+    rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+    calc _ ≤ (A ^ n)⁻¹ * A ^ n := by
+          gcongr
+          · exact h2 m hm _
+          · exact (pow_le_pow_left₀ (norm_nonneg _) (le_max_right _ _) m).trans
+              (pow_le_pow_right₀ hA1 hm)
+      _ = 1 := inv_mul_cancel₀ (by positivity)
+  · refine (h3 j).trans ?_
+    rw [ite_eq_left hj, inv_pow, mul_pow, one_div, mul_inv, mul_inv]
+    ring
+  · exact (h3 j).trans (by rw [ite_eq_right hj, mul_zero])
 
 /-- For continuous functions a bound almost everywhere on the cube holds at every point. -/
 lemma le_of_ae_openCube {f : (Fin d → ℝ) → ℝ} (hf : Continuous f) {ε : ℝ}

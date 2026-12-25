@@ -38,6 +38,7 @@ import RigorousNN.FNN.NarrowMemorization
 import RigorousNN.FNN.TensorNetworkReLU
 import RigorousNN.FNN.Euclidean
 import RigorousNN.FNN.MinWidthUAT
+import RigorousNN.FNN.MinWidthLower
 import RigorousNN.FNN.YarotskySobolev
 import RigorousNN.FNN.SobolevTaylor
 import RigorousNN.FNN.DepthLowerBoundC2
@@ -249,6 +250,7 @@ import RigorousNN.Autoregressive.NewtonAttention
 import RigorousNN.Autoregressive.NormalizedReciprocal
 import RigorousNN.Autoregressive.OneHeadGraphState
 import RigorousNN.Autoregressive.OrderRobustCompression
+import RigorousNN.Autoregressive.PEPSReLU
 import RigorousNN.Autoregressive.PackedLinearAttention
 import RigorousNN.Autoregressive.PartialRecursiveAttention
 import RigorousNN.Autoregressive.PointerJump

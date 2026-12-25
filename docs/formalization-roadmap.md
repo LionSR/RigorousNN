@@ -47,7 +47,8 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      $c\,\varepsilon^{-d/n}\log^{-p-1}(1/\varepsilon)$ weights at depth $O(\log^p(1/\varepsilon))$,
      and one function that needs more than $\varepsilon^{-\gamma}$ units, $\gamma < d/(4n)$, for
      arbitrarily small $\varepsilon$. If the parameters depend continuously on the function,
-     any approximation needs $c\,\varepsilon^{-d/n}$ of them (`FNN.ContinuousWidths`).
+     any approximation needs $c\,\varepsilon^{-d/n}$ of them, with $c$ depending only on $n$
+     (`FNN.ContinuousWidths`).
    - Hornik's $L^p$ theorem for bounded activations and finite measures on $\mathbb{R}^d$,
      with the counterexample for almost everywhere constant activations (`FNN.HornikLp`).
    - Barron's theorem for every sigmoidal function, every probability measure on a ball,
@@ -55,12 +56,14 @@ representations of quantum many-body states, bridging directly to `QICLean` and
      half the constant for finite Fourier sums (`FNN.FourierBarron`); density in $C^1$
      (`FNN.C1Approximation`).
    - Barron rates for sums of ridge functions (`FNN.UATVariants`, `FNN.SharpUAT`), exact
-     minimum width $d + 1$ (`FNN.MinWidthUAT`), and approximation by bit extraction
+     minimum width $d + 1$ (`FNN.MinWidthUAT`, `FNN.MinWidthLower`), and approximation by bit extraction
      (`FNN.SuperConvergence`).
    - Tensor networks as feedforward networks (`FNN.TensorNetworkReLU`,
      `Autoregressive.MPSReLU`): every matrix-product recurrence, and hence every
      open-boundary MPS amplitude, is computed exactly on basis states by a deep
-     $\ReLU$ network with one hidden layer per site.
+     $\ReLU$ network with one hidden layer per site. For PEPS on
+     an $\ell \times W$ strip the width is at most $\ell W + 4 D^{W+1}$
+     (`Autoregressive.PEPSReLU`).
 
 2. **Chapter 2 — Restricted Boltzmann Machines and Universal Approximation**
    (`RigorousNN/RBM/`)

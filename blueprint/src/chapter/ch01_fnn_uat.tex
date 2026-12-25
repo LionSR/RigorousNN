@@ -210,11 +210,11 @@ Let $H$ be a real inner-product space and let $f = \sum_{i=1}^{N} p_i g_i$ lie i
 \[
   \left\| f - \frac{1}{m} \sum_{j=1}^{m} g_{i_j} \right\|^2 \le \frac{B^2 - \|f\|^2}{m} \le \frac{B^2}{m}.
 \]
-Consequently~\cite{Barron1993}, for every finite empirical distribution $\nu = \sum_{s=1}^{K} \alpha_s \delta_{x_s}$ on $\R^d$ ($\alpha_s \ge 0$, $\sum_s \alpha_s = 1$) and every function $f$ in the symmetric $B$-scaled convex hull of ridge atoms $\pm B\,\sigma(\langle w_i, \cdot \rangle + b_i)$ bounded by $B$ in $L^2(\nu)$, there exists a width-$m$ single-hidden-layer network $u \in \mathcal{N}_d(\sigma)$ satisfying
+Consequently~\cite{Barron1993}, let $\nu = \sum_{s=1}^{K} \alpha_s \delta_{x_s}$ with $\alpha_s \ge 0$ be a measure on $\R^d$ with finite support, and let $f(x) = \sum_{j=1}^{N} c_j\,\sigma(\langle w_j, x\rangle + b_j)$, where every ridge function $\sigma(\langle w_j, \cdot\rangle + b_j)$ has norm at most $M$ in $L^2(\nu)$. Then for every $m \ge 1$ there is a width-$m$ single-hidden-layer network $u \in \mathcal{N}_d(\sigma)$ with
 \[
-  \|f - u\|_{L^2(\nu)} \le \frac{B}{\sqrt{m}},
+  \|f - u\|_{L^2(\nu)} \le \frac{M \sum_{j=1}^{N} |c_j|}{\sqrt{m}}.
 \]
-completely independent of both the ambient dimension $d$ and the dictionary size $N$.
+The bound does not depend on $d$ or on the dictionary size $N$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -222,7 +222,7 @@ Put $x_i = f - g_i$. Then $\sum_i p_i x_i = 0$, and
 \[
   V := \sum_{i=1}^{N} p_i \|x_i\|^2 = \sum_{i=1}^{N} p_i \|g_i\|^2 - \|f\|^2 \le B^2 - \|f\|^2.
 \]
-Choose the indices one after another. If $S$ is the sum of the vectors $x_{i_j}$ chosen so far, then $\sum_i p_i \|S + x_i\|^2 = \|S\|^2 + V$, so some index $i$ satisfies $\|S + x_i\|^2 \le \|S\|^2 + V$. After $m$ steps $\bigl\|\sum_j x_{i_j}\bigr\|^2 \le mV$. Division by $m^2$ gives the bound. Specializing $H$ to $L^2(\nu)$ yields a width-$m$ network in $\mathcal{N}_d(\sigma)$ with error at most $B/\sqrt{m}$.
+Choose the indices one after another. If $S$ is the sum of the vectors $x_{i_j}$ chosen so far, then $\sum_i p_i \|S + x_i\|^2 = \|S\|^2 + V$, so some index $i$ satisfies $\|S + x_i\|^2 \le \|S\|^2 + V$. After $m$ steps $\bigl\|\sum_j x_{i_j}\bigr\|^2 \le mV$. Division by $m^2$ gives the bound. For the network, take $H = L^2(\nu)$, $C = \sum_j |c_j|$, the vectors $\pm C\,\sigma(\langle w_j, \cdot\rangle + b_j)$ with the sign of $c_j$ and the weights $p_j = |c_j|/C$, and $B = MC$.
 \end{proof}
 
 \begin{theorem}[Classical Fourier Barron $L^2$ rate on Euclidean balls]
@@ -504,14 +504,18 @@ For (1), shift the input to $x - a \ge 0$ and add a single constant offset $M \g
 
 \begin{theorem}[Exact minimum width $d + 1$ for $\ReLU$ universal approximation]
 \label{thm:min-width-uat}
-\lean{RigorousNN.FNN.MaxMinString, RigorousNN.FNN.maxMinString_exact_width_d_add_one, RigorousNN.FNN.relu_convex_min_width_exact, RigorousNN.FNN.maxMinString_approx_lipschitz, RigorousNN.FNN.maxMinString_uat, RigorousNN.FNN.relu_min_width_uat, RigorousNN.FNN.relu_width_two_uat_oneDim}
+\lean{RigorousNN.FNN.MaxMinString, RigorousNN.FNN.maxMinString_exact_width_d_add_one, RigorousNN.FNN.relu_convex_min_width_exact, RigorousNN.FNN.maxMinString_approx_lipschitz, RigorousNN.FNN.maxMinString_uat, RigorousNN.FNN.relu_min_width_uat, RigorousNN.FNN.IndexedMLP.exists_frontier_eval_eq, RigorousNN.FNN.relu_width_isLeast}
 \leanok
 \uses{thm:width-one,thm:deep-narrow,thm:relu-uat,thm:nn-lipschitz}
-For every input dimension $d \in \N$, compact set $K \subset \R^d$, continuous function $f : \R^d \to \R$, and $\varepsilon > 0$, there exists a $\ReLU$ multilayer perceptron $\R^d \to \R$ of width at most $d + 1$, with every intermediate signal of dimension at most $d + 1$, that approximates $f$ uniformly on $K$ within $\varepsilon$~\cite{HaninSellke2017,Park2021}. In dimension $d = 1$, width $2$ is universal on every compact interval $[a, b]$, which combined with Theorem~\ref{thm:width-one} establishes width $2$ as the exact minimum universal width for one-dimensional $\ReLU$ multilayer perceptrons.
+Let $d \ge 1$. The least $w$ such that $\ReLU$ networks $\R^d \to \R$ with hidden layers of at most $w$ units approximate every continuous function uniformly on every compact set $K \subset \R^d$ is $d + 1$~\cite{HaninSellke2017,Park2021}. If $d \ge 2$ and $g$ is a $\ReLU$ network with hidden layers of at most $d$ units, then every value of $g$ in a bounded open set is also a value of $g$ on the boundary of this set.
 \end{theorem}
 \begin{proof}
 \leanok
-A \emph{max--min string} on $\R^d$ is formed inductively from an affine function by taking sequential pointwise maxima and minima with affine functions. Every max--min string agrees identically on any orthant $\{x \ge a\}$ with a $\ReLU$ multilayer perceptron of signal dimension and width at most $d + 1$: $d$ channels carry the nonnegative shifted input $x - a$ through $\ReLU$, while the single remaining channel maintains the running value $v$ shifted by an affine function $\ell(x)$ via $\max(v, \ell) = \ell + \ReLU(v - \ell)$ and $\min(v, \ell) = \ell - \ReLU(\ell - v)$ without needing a second accumulator. To prove density of max--min strings in $C(K)$, first approximate $f$ uniformly within $\varepsilon/2$ by a Lipschitz shallow $\ReLU$ network $u$ (using Theorems~\ref{thm:relu-uat} and~\ref{thm:nn-lipschitz}). Cover $K$ by finitely many Euclidean balls centered at points $p_1, \dots, p_m \in K$ sorted in nondecreasing order of $\|p_j\|_2$. At step $j$, clamping the running approximant from below by a supporting affine floor and from above by an affine roof tangent near $p_j$ enforces $|u(x) - s(x)| \le \varepsilon/2$ on the $j$-th ball while preserving the approximation on all previously covered balls (whose centers have smaller norm).
+A \emph{max--min string} on $\R^d$ is formed inductively from an affine function by taking sequential pointwise maxima and minima with affine functions. Every max--min string agrees identically on any orthant $\{x \ge a\}$ with a $\ReLU$ network whose hidden layers have at most $d + 1$ units: $d$ channels carry the nonnegative shifted input $x - a$ through $\ReLU$, while the single remaining channel maintains the running value $v$ shifted by an affine function $\ell(x)$ via $\max(v, \ell) = \ell + \ReLU(v - \ell)$ and $\min(v, \ell) = \ell - \ReLU(\ell - v)$ without needing a second accumulator. To prove density of max--min strings in $C(K)$, first approximate $f$ uniformly within $\varepsilon/2$ by a Lipschitz shallow $\ReLU$ network $u$ (using Theorems~\ref{thm:relu-uat} and~\ref{thm:nn-lipschitz}). Cover $K$ by finitely many Euclidean balls centered at points $p_1, \dots, p_m \in K$ sorted in nondecreasing order of $\|p_j\|_2$. At step $j$, clamping the running approximant from below by a supporting affine floor and from above by an affine roof tangent near $p_j$ enforces $|u(x) - s(x)| \le \varepsilon/2$ on the $j$-th ball while preserving the approximation on all previously covered balls (whose centers have smaller norm).
+
+Now let the hidden layers have at most $d$ units. For $d = 1$ the network is monotone or antitone, and Theorem~\ref{thm:width-one} applies. Let $d \ge 2$. We prove the statement on values by induction from the last layer to the first. Let $z$ be a point of the bounded open set $U$. An affine map from $\R^d$ whose linear part has a kernel is constant on a line through $z$, and this line meets $\partial U$. This settles the output layer and every layer with fewer than $d$ units. An invertible affine map preserves the property. It remains to compose a function $g$ that has the property with $\ReLU$ on $\R^d$. If $z_j \le 0$ for some $j$, the ray $z - t e_j$, $t \ge 0$, does not change the output, and it meets $\partial U$. If all $z_j$ are positive, apply the property of $g$ to $V = U \cap \{x : x_j > 0 \text{ for all } j\}$. This gives $y \in \partial V$ with $g(y) = g(z)$ and $y \ge 0$. Either $y \in \partial U$, or $y \in U$ has a zero coordinate and the first case applies to $y$.
+
+For $f(x) = \|x\|$ on the unit ball, $g(0) = g(y)$ for some $y$ with $\|y\| = 1$, so the error of $g$ is at least $\tfrac{1}{2}$.
 \end{proof}
 
 \begin{theorem}[Deep $\ReLU$ approximation of the square]
@@ -670,7 +674,7 @@ If the set of active units is prescribed, the input of every unit and the output
 
 \begin{theorem}[Lower bounds for Sobolev functions]
 \label{thm:yarotsky-lower}
-\lean{RigorousNN.FNN.ReLUArchitecture.Expresses, RigorousNN.FNN.mem_sobolevBall_of_contDiff, RigorousNN.FNN.exists_gridBasis, RigorousNN.FNN.exists_gridFun, RigorousNN.FNN.exists_shatters, RigorousNN.FNN.yarotsky_vc_lower_bound, RigorousNN.FNN.vc_lower_bound_of_depth, RigorousNN.FNN.yarotsky_vc_lower_bound_of_depth, RigorousNN.FNN.exists_fullArchitecture_eval, RigorousNN.FNN.exists_hard_function, RigorousNN.FNN.yarotsky_hard_function}
+\lean{RigorousNN.FNN.ReLUArchitecture.Expresses, RigorousNN.FNN.mem_sobolevBall_of_contDiff, RigorousNN.FNN.exists_bumps, RigorousNN.FNN.exists_gridFun, RigorousNN.FNN.exists_shatters, RigorousNN.FNN.yarotsky_vc_lower_bound, RigorousNN.FNN.vc_lower_bound_of_depth, RigorousNN.FNN.yarotsky_vc_lower_bound_of_depth, RigorousNN.FNN.exists_fullArchitecture_eval, RigorousNN.FNN.exists_hard_function, RigorousNN.FNN.yarotsky_hard_function}
 \leanok
 \uses{thm:relu-vc}
 Let $F_{n,d}$ be the unit ball of $W^{n,\infty}([0,1]^d)$ with $n \ge 1$.
@@ -682,26 +686,28 @@ Let $F_{n,d}$ be the unit ball of $W^{n,\infty}([0,1]^d)$ with $n \ge 1$.
 \end{theorem}
 \begin{proof}
 \leanok
-There is a constant $K$ such that for every $M \ge 1$ and every set $S$ of points of the grid $\{(k + \tfrac12)/M\}^d$ there is a smooth function with derivatives up to order $n$ bounded by $1$ that is $1/(K M^n)$ on $S$ and $0$ on the rest of the grid: add scaled bump functions with disjoint supports. An architecture that expresses $F_{n,d}$ with error $\varepsilon < 1/(2 K M^n)$ therefore shatters the $M^d$ grid points. With $M$ of order $\varepsilon^{-1/n}$, Theorem~\ref{thm:relu-vc} gives (1), and also (2), since $\ln V$ is at most a multiple of $\ln(1/\varepsilon)$ unless $W \ge \varepsilon^{-d/n}$.
+There is a constant $K$ such that for every $M \ge 1$ and every set $S$ of points of the grid $\{(k + \tfrac12)/M\}^d$ there is a smooth function with derivatives up to order $n$ bounded by $1$ that is $1/(K M^n)$ on $S$ and $0$ on the rest of the grid: add scaled bump functions $\varphi(|x|^2)$ with disjoint supports. An architecture that expresses $F_{n,d}$ with error $\varepsilon < 1/(2 K M^n)$ therefore shatters the $M^d$ grid points. With $M$ of order $\varepsilon^{-1/n}$, Theorem~\ref{thm:relu-vc} gives (1), and also (2), since $\ln V$ is at most a multiple of $\ln(1/\varepsilon)$ unless $W \ge \varepsilon^{-d/n}$.
 
 (3) All networks with at most $m$ hidden units are cases of one architecture with $m$ layers of one unit and at most $(m + d + 1)^2$ weights. So if $12 (m + d + 1)^4 < M^d$, then for every function $P$ and every $a > 0$ there is a function $g$ of the above kind such that no network with at most $m$ hidden units is closer than $a/(2 K M^n)$ to $P + a g$ on the grid; otherwise this architecture would shatter the grid with the thresholds $P(x_j) + a/(2 K M^n)$. Choose $a_0 = \tfrac12$, a grid $M_k$ depending on $a_k$, $\varepsilon_k = a_k/(8 K M_k^n)$, and $a_{k+1} = \varepsilon_k/2$, such that the condition holds for $m_k = \lfloor \varepsilon_k^{-\gamma} \rfloor$. This is possible because $4 n \gamma < d$. Choose $g_k$ for the partial sum $P = \sum_{i<k} a_i g_i$. The function $f = \sum_k a_k g_k$ differs from the partial sum up to $k$ by at most $\varepsilon_k$, so networks with at most $m_k$ hidden units have an error of at least $3 \varepsilon_k$.
 \end{proof}
 
 \begin{theorem}[Continuous nonlinear widths]
 \label{thm:continuous-widths}
-\lean{RigorousNN.FNN.exists_far_of_continuousOn, RigorousNN.FNN.SobolevContinuous, RigorousNN.FNN.continuous_width_lower_bound, RigorousNN.FNN.continuous_weights_lower_bound}
+\lean{RigorousNN.FNN.exists_far_of_continuousOn, RigorousNN.FNN.SobolevContinuous, RigorousNN.FNN.exists_radial_bump, RigorousNN.FNN.exists_separated_points, RigorousNN.FNN.continuous_width_lower_bound, RigorousNN.FNN.continuous_weights_lower_bound}
 \leanok
 \uses{thm:yarotsky-lower}
 \begin{enumerate}
-\item Let $W < N$ and let $P : [-1,1]^N \to \R^W$ be continuous. There are $x$ and $y$ with $P(x) = P(y)$ and $\|x - y\|_\infty \ge \tfrac12$.
-\item Let $n \ge 1$. There is $c = c(n,d) > 0$ with the following property. Let $\eta$ be any map from $\R^W$, $W \ge 1$, to functions on the cube, and let $P : F_{n,d} \to \R^W$ be continuous in the norm of $W^{n,\infty}$. If $\|f - \eta(P(f))\|_\infty \le \varepsilon$ for all $f \in F_{n,d}$, then $W \ge c\, \varepsilon^{-d/n}$~\cite{DeVoreHowardMicchelli1989}, \cite[Theorem~3]{Yarotsky2017}. In particular a $\ReLU$ architecture whose weights depend continuously on $f$ needs $c\, \varepsilon^{-d/n}$ weights.
+\item Let $W < N$ and let $P : [-1,1]^N \to \R^W$ be continuous. For every $r < 2$ there are $x$ and $y$ with $P(x) = P(y)$ and $\|x - y\|_\infty \ge r$.
+\item Let $n \ge 1$. There is $c = c(n) > 0$ with the following property for every $d$. Let $\eta$ be any map from $\R^W$, $W \ge 1$, to functions on the cube, and let $P : F_{n,d} \to \R^W$ be continuous in the norm of $W^{n,\infty}$. If $\|f - \eta(P(f))\|_\infty \le \varepsilon$ for all $f \in F_{n,d}$, then $W \ge c\, \varepsilon^{-d/n}$~\cite{DeVoreHowardMicchelli1989}, \cite[Theorem~3]{Yarotsky2017}. In particular a $\ReLU$ architecture whose weights depend continuously on $f$ needs $c\, \varepsilon^{-d/n}$ weights.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
 \leanok
-(1) Otherwise, by compactness, there is $\delta > 0$ such that $|P(x) - P(y)| < \delta$ implies $\|x - y\| < \tfrac12$. A smooth partition of unity gives a smooth $h : \R^W \to \R^N$ with $\|h(P(x)) - x\| \le \tfrac12$ on the cube. The range of $h$ has measure zero, because $W < N$, and so misses a point $p$ with $\|p\| < \tfrac12$. By Brouwer's theorem the map $x \mapsto x - h(P(x)) + p$ of the cube into itself has a fixed point, and there $h(P(x)) = p$.
+(1) Otherwise, by compactness, there is $\delta > 0$ such that $|P(x) - P(y)| < \delta$ implies $\|x - y\| < r$. In the maximum norm a set of diameter at most $r$ lies in a ball of radius $r/2$. A smooth partition of unity gives a smooth $h : \R^W \to \R^N$ with $\|h(P(x)) - x\| \le r/2$ on the cube. The range of $h$ has measure zero, because $W < N$, and so misses a point $p$ with $\|p\| < 1 - r/2$. By Brouwer's theorem the map $x \mapsto x - h(P(x)) + p$ of the cube into itself has a fixed point, and there $h(P(x)) = p$.
 
-(2) Apply (1) to the coefficients $y \in [-1,1]^{M^d}$ of the sums of bumps in Theorem~\ref{thm:yarotsky-lower}. If $W < M^d$, two of these sums have the same parameters and differ by at least $1/(2 K M^n)$ at a grid point. So $2 \varepsilon \ge 1/(2 K M^n)$.
+(2) If $\varepsilon \ge 1$, take $c \le 1$. Let $\varepsilon < s < 1$ and $u = s^{1/n}$. Take a smooth $\varphi$ on $\R$ with $\varphi(0) = 1$ and support in $[-\tfrac12, \tfrac12]$. The derivatives of $x \mapsto |x|^2$ on the Euclidean unit ball are bounded independently of $d$, so there is $K = K(n)$ such that the derivatives of $\varphi(|x|^2)$ of order $m \le n$ have norm at most $K^m$. Let $q_1, \dots, q_N$ be points of the cube with Euclidean distances at least $2 K u$. The sums $s \sum_j y_j\, \varphi(|x - q_j|^2/(K u)^2)$ with $y \in [-1,1]^N$ have derivatives of order $m \le n$ of norm at most $s\, u^{-m} \le 1$, so they lie in $F_{n,d}$. If $W < N$, then by (1) for every $r < 2$ two of them have the same parameters and differ by at least $r s$ at some $q_j$. So $2 \varepsilon \ge 2 s$, a contradiction, and $W \ge N$.
+
+It remains to find $N \ge c\, u^{-d}$ such points. Take a maximal set of them in the grid $\{(k + \tfrac12)/m\}^d$ with $m = \lceil 2/u \rceil$. Every point of the grid is closer than $2 K u$ to a point of this set. The difference is $v/m$ for an integer vector $v$ with $\sum_i |v_i| \le \sum_i v_i^2 \le T = \lceil 36 K^2 \rceil$. Such a $v$ is a sum of $T$ vectors $0$ or $\pm e_i$, and there are at most $(2d+1)^T$ of them. So $N \ge m^d/(2d+1)^T \ge u^{-d}\, 2^d/(2d+1)^T$, and $c = \inf_d 2^d/(2d+1)^T > 0$ depends only on $n$. Let $s \to \varepsilon$.
 \end{proof}
 
 \begin{theorem}[Deep $\ReLU$ super-convergence via bit extraction]
