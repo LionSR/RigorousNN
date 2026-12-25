@@ -82,14 +82,14 @@ conditional amplitudes $\psi_k(s \mid v_{<k}) = \|u_k(s)\|_2$ for $k < n$, and f
 Whenever $\|h_{k-1}\|_2 = 1$, the right-isometry condition gives $\sum_{s \in \{0,1\}} \|h_{k-1} A_k^s\|_2^2 = h_{k-1}(\sum_s A_k^s (A_k^s)^\dagger) h_{k-1}^\dagger = \|h_{k-1}\|_2^2 = 1$ for $k < n$, and similarly $\sum_s |h_{n-1} A_n^s r|^2 = 1$ at $k = n$ (falling back to $\delta_{s,0}$ if an intermediate vector vanishes). Thus every site defines a unit-normalized conditional amplitude, guaranteeing $\sum_v |\Psi(v)|^2 = 1$ by Theorem~\ref{thm:ar-universal}. On any configuration where all intermediate norms $\|u_k(v_k)\|_2$ are nonzero, the renormalizing denominators telescope against $\prod_{k=1}^{n-1} \|u_k(v_k)\|_2$ to recover $\ell^\top A_1^{v_1}\cdots A_n^{v_n} r$ identically; if some first step has $u_{k_0}(v_{k_0}) = 0$, both the autoregressive product and the MPS contraction vanish identically.
 \end{proof}
 
-\begin{theorem}[Information-theoretic tightness and 2D area-law tensorial RNNs]
+\begin{theorem}[Information-theoretic tightness and 2D tensor networks]
 \label{thm:trnn-tightness-2d}
 \lean{RigorousNN.Autoregressive.prefixCut, RigorousNN.Autoregressive.linearTensorialRNN_schmidtRank_le, RigorousNN.Autoregressive.openMPS_schmidtRank_le, RigorousNN.Autoregressive.linearTensorialRNN_hiddenDim_ge_schmidtRank, RigorousNN.Autoregressive.rbm_volumeLaw_exceeds_linearRNN, RigorousNN.Autoregressive.TensorialRNN2D, RigorousNN.Autoregressive.TensorialRNN2D.eval, RigorousNN.Autoregressive.bipartitionMatrix2D, RigorousNN.Autoregressive.tensorialRNN2D_areaLaw_schmidtRank_le, RigorousNN.Autoregressive.tensorialRNN2D_achieves_areaLaw}
 \leanok
 \uses{thm:mps-trnn-exact,thm:rbm-volume-law-mps}
 \begin{enumerate}
   \item \textbf{Tightness of hidden dimension $D$:} Across every contiguous prefix cut $\{1, \dots, k\}$, every one-dimensional linear tensorial RNN (and every open-boundary MPS) of hidden dimension $D$ has bipartition Schmidt rank at most $D$. Consequently, any state of Schmidt rank $r$ requires hidden dimension $D \ge r$ (even up to a nonzero scalar); in particular, the $L$-hidden-unit volume-law RBM on $2L$ qubits cannot be represented by any one-dimensional linear tensorial RNN with $D < 2^L$.
-  \item \textbf{2D tensorial RNN area law~\cite{Wu2023}:} On an $L_x \times L_y$ lattice, every two-dimensional multilinear tensorial RNN of bond/hidden dimension $D$ has Schmidt rank at most $D^{L_y}$ across every vertical cut $\{x < c_x\}$ (exact area law). Conversely, on a $2L \times L$ lattice there exists an explicit two-dimensional tensorial RNN of constant hidden dimension $D = 2$ achieving Schmidt rank $2^L$ across the vertical cut, saturating the area-law bound.
+  \item \textbf{2D area law:} On an $L_x \times L_y$ lattice, every two-dimensional tensor network of PEPS type with bond dimension $D$, in which each bond is used once, has Schmidt rank at most $D^{L_y}$ across every vertical cut $\{x < c_x\}$ (exact area law). Conversely, on a $2L \times L$ lattice there exists an explicit such network of bond dimension $D = 2$ achieving Schmidt rank $2^L$ across the vertical cut, saturating the area-law bound. The tensor-RNN of~\cite{Wu2023}, whose memories are used at two later sites, is in Theorem~\ref{thm:tensor-rnn}.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
@@ -99,6 +99,47 @@ For (1), splitting the linear tensorial RNN contraction at index $k$ yields
   \Psi_{\mathrm{RNN}}(v_A, v_B) = \sum_{\alpha=1}^{D} \bigl(h_k(v_A)\bigr)_\alpha \,\bigl(\mathrm{tail}_k(v_B)\bigr)_\alpha,
 \]
 a sum of $D$ rank-$1$ outer products, bounding the Schmidt rank by $D$; combining this with Theorem~\ref{thm:rbm-volume-law-mps} separates volume-law RBMs from linear tensorial RNNs with $D < 2^L$. For (2), cutting the $L_x \times L_y$ bond network along column $c_x$ severs $L_y$ horizontal indices taking $D^{L_y}$ joint configurations, expressing the bipartition matrix as a sum of $D^{L_y}$ outer products. Copying each spin along $L$ decoupled horizontal rows with $D = 2$ produces $L$ parallel GHZ chains whose vertical-cut bipartition matrix is diagonal of full rank $2^L$.
+\end{proof}
+
+\begin{definition}[1D MPS-RNN, 2D MPS-RNN, and tensor-RNN]
+\label{def:tensor-rnn}
+\lean{RigorousNN.Autoregressive.snakeColumn, RigorousNN.Autoregressive.snakeColumn_up, RigorousNN.Autoregressive.TensorRNN, RigorousNN.Autoregressive.TensorRNN.update, RigorousNN.Autoregressive.TensorRNN.memory, RigorousNN.Autoregressive.TensorRNN.weight, RigorousNN.Autoregressive.TensorRNN.phase, RigorousNN.Autoregressive.TensorRNN.amplitude, RigorousNN.Autoregressive.TensorRNN.l2Scale, RigorousNN.Autoregressive.TensorRNN.noScale}
+\leanok
+The sites of a lattice with rows of length $L$ are visited in the snake ordering. A \emph{tensor-RNN} of bond dimension $\chi$ has a memory $h_t \in \C^\chi$ at step $t$. Let $h_{\mathrm x}$ be the memory of the previous step if it is in the same row, and let $h_{\mathrm y}$ be the memory at the site above. Then
+\[
+  \tilde h_t(\sigma) = T_{t,\sigma}(h_{\mathrm x}, h_{\mathrm y}) + M^{\mathrm x}_{t,\sigma} h_{\mathrm x} + M^{\mathrm y}_{t,\sigma} h_{\mathrm y} + v_{t,\sigma}, \qquad
+  h_t = \frac{\tilde h_t(\sigma_t)}{\bigl(\sum_\sigma \|\tilde h_t(\sigma)\|^2\bigr)^{1/2}},
+\]
+where $h_{\mathrm x} = (1, \dots, 1)$ at the first site, $h_{\mathrm x} = 0$ at the beginning of the other rows, and $h_{\mathrm y} = 0$ in the first row. With weights $\eta_t \ge 0$ and parameters $w_t$, $c_t$ the wave function is
+\[
+  \psi(\sigma) = \prod_t \sqrt{p_t(\sigma_t)}\; e^{i \arg(w_{t,\sigma_t} \cdot h_t + c_{t,\sigma_t})}, \qquad
+  p_t(\sigma) = \frac{\sum_s \eta_{t,s} |\tilde h_t(\sigma)_s|^2}{\sum_{\sigma'} \sum_s \eta_{t,s} |\tilde h_t(\sigma')_s|^2}.
+\]
+It is a \emph{2D MPS-RNN} if $T = 0$ and a \emph{1D MPS-RNN} if there is only one row~\cite{Wu2023}. The version \emph{without normalization} has $h_t = \tilde h_t(\sigma_t)$.
+\end{definition}
+
+\begin{theorem}[Matrix product states, MPS-RNNs, and the area law]
+\label{thm:tensor-rnn}
+\lean{RigorousNN.Autoregressive.TensorRNN.exists_tensorRNN_of_openMPS, RigorousNN.Autoregressive.TensorRNN.gammaMatrix, RigorousNN.Autoregressive.TensorRNN.exists_oneRow_ne_openMPS, RigorousNN.Autoregressive.TensorRNN.exists_snake_of_oneRow, RigorousNN.Autoregressive.TensorRNN.toOneRow, RigorousNN.Autoregressive.TensorRNN.toOneRow_amplitude, RigorousNN.Autoregressive.TensorRNN.areaLawNet, RigorousNN.Autoregressive.TensorRNN.areaLawNet_amplitude, RigorousNN.Autoregressive.TensorRNN.reducedDensity, RigorousNN.Autoregressive.TensorRNN.tensorRNN_areaLaw}
+\leanok
+\uses{def:tensor-rnn,def:open-mps-trnn}
+The following hold~\cite{Wu2023}.
+\begin{enumerate}
+  \item Let $\psi \ne 0$ be an open-boundary MPS of bond dimension $\chi$ on $n \ge 1$ spins. Then $\psi / \|\psi\|$ is the wave function of a 1D MPS-RNN of bond dimension $\chi$, with or without normalization of the memories. For $\chi = 1$ and $n = 2$ there is a 1D MPS-RNN whose wave function is not an MPS of bond dimension $1$.
+  \item The wave function of a 1D MPS-RNN is that of a 2D MPS-RNN of the same bond dimension on the same sites in the snake ordering.
+  \item Without normalization of the memories, the wave function of a 2D MPS-RNN of bond dimension $\chi$ with rows of length $L$ is that of a 1D MPS-RNN of bond dimension $L \chi$.
+  \item For every $L \ge 2$ there is a tensor-RNN of bond dimension $2$ on the $L \times L$ lattice with the following property. For $L \le k \le L(L-1)$ the reduced density matrix of the first $k$ sites has trace $1$ and entropy $L \log 2$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\leanok
+(1) Let $h_t$ be the contraction of the first $t$ sites. The sum of $|\psi|^2$ over the remaining spins is $h_t^\dagger \gamma_t h_t$, where $\gamma_t$ is the contraction of the remaining sites with their conjugates. Write $\gamma_t = U_t^\dagger \operatorname{diag}(\eta_t) U_t$ and use the memory $U_t h_t$. The product of the conditional probabilities telescopes to $|\psi|^2 / \|\psi\|^2$, and the last memory gives the phase. Normalization multiplies the memories by positive numbers, which cancel.
+
+(2) Let the matrix of the 1D network act on the memory above at the first site of a row, and on the previous memory in the row elsewhere.
+
+(3) The 1D network stores one memory in $\C^\chi$ for each column. A step replaces the memory of its column by a linear combination of the memories of this column and of the previous one.
+
+(4) The first row stores its spins in the memories, the next rows copy them, and the last row compares its spins with them. So $\psi(\sigma) = 2^{-L(L-1)/2}$ if the last row is equal to the first one, and $\psi(\sigma) = 0$ otherwise. The reduced density matrix $\rho$ has the entries $2^{-k}$ on the pairs of configurations with the same first row and $0$ elsewhere. Hence $\rho^2 = 2^{-L} \rho$.
 \end{proof}
 
 \section{Exact causal Transformer quantum states with one attention head}

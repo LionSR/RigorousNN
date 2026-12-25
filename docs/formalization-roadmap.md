@@ -222,6 +222,8 @@ The six chapters on universal approximation and Boltzmann machines and the bridg
 are complete as described above. The parts of the cited papers that are not formalized are
 recorded in the [paper-gap notes](paper-gaps/); the main ones are
 
+- Wu et al. 2023 (`arXiv:2206.12363`): the simulation of a 2D MPS-RNN by a 1D MPS-RNN when the
+  memories are normalized;
 - Dao et al. 2022 (`arXiv:2205.14135`): the forward pass with dropout (Algorithm 2);
 - the operation list of Hoffmann et al. 2022 (`arXiv:2203.15556`), and any model that predicts
   the utilization of a cluster.

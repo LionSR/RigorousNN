@@ -76,6 +76,9 @@ import RigorousNN.ConstructiveDBM.TFI
 import RigorousNN.ConstructiveDBM.Heisenberg
 import RigorousNN.ConstructiveDBM.Strang
 import RigorousNN.Autoregressive.TensorialRNN
+import RigorousNN.Autoregressive.TensorRNN
+import RigorousNN.Autoregressive.OpenMPSTensorRNN
+import RigorousNN.Autoregressive.TensorRNNAreaLaw
 import RigorousNN.Autoregressive.CanonicalMPS
 import RigorousNN.Autoregressive.Transformer
 import RigorousNN.Autoregressive.TransformerOneHead

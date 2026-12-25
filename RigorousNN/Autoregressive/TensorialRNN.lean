@@ -38,11 +38,13 @@ Following Sharir et al. (PRL 2020) and Wu, Rossi, Vicentini, and Carleo
    `linearTensorialRNN_hiddenDim_ge_schmidtRank`), yielding an unconditional
    separation from `RigorousNN.RBM.volumeLawRBM` whenever `D < 2 ^ L`
    (`rbm_volumeLaw_exceeds_linearRNN`).
-5. **2D Tensorial RNNs and exact 2D area-law entanglement capacity**: every
-   `TensorialRNN2D Lx Ly D` has vertical-cut Schmidt rank at most `D ^ Ly`
+5. **2D networks without copies and exact 2D area-law entanglement capacity**:
+   every `TensorialRNN2D Lx Ly D`, a tensor network of PEPS type, has
+   vertical-cut Schmidt rank at most `D ^ Ly`
    (`tensorialRNN2D_areaLaw_schmidtRank_le`), and an explicit `D = 2` network on
    a `2L × L` lattice saturates this bound with Schmidt rank `2 ^ L`
-   (`tensorialRNN2D_achieves_areaLaw`).
+   (`tensorialRNN2D_achieves_areaLaw`). The tensor-RNN of the paper, whose memories are used at
+   two later sites, is in `TensorRNN`.
 -/
 
 open scoped BigOperators Matrix
@@ -1100,8 +1102,9 @@ theorem rbm_volumeLaw_exceeds_linearRNN {L D : ℕ} (hDL : D < 2 ^ L) :
 
 /-! ### Section 5: 2D Tensorial RNN & Exact 2D Area-Law Entanglement Capacity -/
 
-/-- Open-boundary 2D multilinear Tensorial RNN (equivalently 2D open-boundary PEPS)
-on an `Lx × Ly` lattice with bond / hidden dimension `D`. -/
+/-- Open-boundary 2D multilinear network (equivalently 2D open-boundary PEPS) on an `Lx × Ly`
+lattice with bond / hidden dimension `D`. Each bond is used once. This is not the tensor-RNN of
+[Wu2023], which is `TensorRNN`. -/
 structure TensorialRNN2D (Lx Ly D : ℕ) where
   /-- Left-boundary horizontal vectors along the `Ly` rows. -/
   initH : Fin Ly → Fin D → ℂ

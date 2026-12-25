@@ -463,7 +463,8 @@ Hamiltonians in 1D, quasi-1D strips, and 2D:
     representations end-to-end:
     1. Native depth-$L$, width $\le L + 4D$ ReLU MLPs (`openMPS_exact_relu`);
     2. 1D linear tensorial RNNs of hidden dimension $D$ (`openMPSLinearRNNEquiv`);
-    3. Exact normalized autoregressive tensorial RNNs (`RightCanonicalMPS.toARState`);
+    3. Exact normalized autoregressive tensorial RNNs (`RightCanonicalMPS.toARState`; for any MPS,
+       without a canonical form, `TensorRNN.exists_tensorRNN_of_openMPS`);
     4. Two-hidden-layer DBMs with $m_1 \le 32 L D^2$ and the tight path-graph
        count $m_2 \le (L - 1)\lceil \log_2 D\rceil + L$ via `openMPS_to_dbm`
        (contracting `leftVec` into site $0$ and `rightVec` into site $L - 1$);
